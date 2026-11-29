@@ -51,6 +51,7 @@ One entry for every page of the menu, by top tab, then one for each feature that
 - [Connections](help:settings), Setup › Connections
 - [Spend](help:spend), Setup › Connections › Spend
 - [Background jobs](help:background-jobs), Setup › Connections › Background jobs
+- [Image desk](help:image-desk), Setup › Connections › Image desk
 - [Look](help:look), Setup › Look
 - [Reply display](help:display), Setup › Look › Reply display
 - [Theme](help:look-theme), Setup › Look › Theme

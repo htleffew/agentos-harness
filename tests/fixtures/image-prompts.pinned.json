@@ -1,0 +1,2524 @@
+{
+ "F01_persona_window|one_known|flux3": {
+  "prompt": "Create a full-color photograph of one person. The woman, the person shown in the first, second and third images: a woman in her late twenties, dark brown eyes, straight black hair to the shoulders, a slim build, of about average height, wearing a dark green wool coat over a cream sweater and black trousers. The woman keeps their identity, face, hair and build from the first, second and third images. Half-body shot. The woman is reading a letter. Seen from eye level. The setting is a small apartment by a tall window, in the morning, clear morning daylight.",
+  "negative": "",
+  "refs": [
+   "invented/mira_face.png",
+   "invented/mira_three_quarter.png",
+   "invented/mira_body.png"
+  ],
+  "width": 768,
+  "height": 1344,
+  "upsample": "i2i",
+  "boxes": null,
+  "layout": null,
+  "loras": [],
+  "summary": "medium shot of the woman, a small apartment by a tall window, morning",
+  "notes": []
+ },
+ "F01_persona_window|one_known|flux3_distilled": {
+  "prompt": "Create a full-color photograph of one person. The woman, the person shown in the first, second and third images: a woman in her late twenties, dark brown eyes, straight black hair to the shoulders, a slim build, of about average height, wearing a dark green wool coat over a cream sweater and black trousers. The woman keeps their identity, face, hair and build from the first, second and third images. Half-body shot. The woman is reading a letter. Seen from eye level. The setting is a small apartment by a tall window, in the morning, clear morning daylight.",
+  "negative": null,
+  "refs": [
+   "invented/mira_face.png",
+   "invented/mira_three_quarter.png",
+   "invented/mira_body.png"
+  ],
+  "width": 768,
+  "height": 1344,
+  "upsample": "i2i",
+  "boxes": null,
+  "layout": null,
+  "loras": [],
+  "summary": "medium shot of the woman, a small apartment by a tall window, morning",
+  "notes": []
+ },
+ "F01_persona_window|one_known|qwenedit": {
+  "prompt": "Picture 1: a face photo of a woman in her late twenties, dark brown eyes, straight black hair to the shoulders, a slim build. Picture 2: a three-quarter view of the same person. Picture 3: a full-length photo of the same person. Photograph of one person. The woman from Picture 1 to Picture 3, a woman in her late twenties, dark brown eyes, straight black hair to the shoulders, a slim build, of about average height, wearing a dark green wool coat over a cream sweater and black trousers. Keep the person's face, hair and build the same as in the pictures. Half-body shot. The woman is reading a letter. Seen from eye level. The setting is a small apartment by a tall window, in the morning, clear morning daylight.",
+  "negative": " ",
+  "refs": [
+   "invented/mira_face.png",
+   "invented/mira_three_quarter.png",
+   "invented/mira_body.png"
+  ],
+  "width": 768,
+  "height": 1344,
+  "upsample": null,
+  "boxes": null,
+  "layout": null,
+  "loras": [],
+  "summary": "medium shot of the woman, a small apartment by a tall window, morning",
+  "notes": []
+ },
+ "F01_persona_window|one_known|hidream": {
+  "prompt": "Photograph of one person. The woman, a woman in her late twenties, dark brown eyes, straight black hair to the shoulders, a slim build, of about average height, wearing a dark green wool coat over a cream sweater and black trousers. Half-body shot. The woman is reading a letter. Seen from eye level. The setting is a small apartment by a tall window, in the morning, clear morning daylight.",
+  "negative": "",
+  "refs": [
+   "invented/mira_face.png",
+   "invented/mira_three_quarter.png",
+   "invented/mira_body.png"
+  ],
+  "width": 1440,
+  "height": 2560,
+  "upsample": null,
+  "boxes": null,
+  "layout": null,
+  "loras": [],
+  "summary": "medium shot of the woman, a small apartment by a tall window, morning",
+  "notes": []
+ },
+ "F02_close_night_kitchen|one_known|flux3": {
+  "prompt": "Create a full-color photograph of one person. The man, the person shown in the first and second images: a man in his early forties, grey-blue eyes, short dark brown hair, a close-trimmed beard, a broad build, tall for a man, wearing a grey t-shirt. The man keeps their identity, face, hair and build from the first and second images. Close-up portrait, head and shoulders. The man is looking slightly off camera, calm expression. The man is holding a mug of coffee. The setting is a kitchen, late at night, lamplight.",
+  "negative": "",
+  "refs": [
+   "invented/oren_face.png",
+   "invented/oren_body.png"
+  ],
+  "width": 1024,
+  "height": 1024,
+  "upsample": "i2i",
+  "boxes": null,
+  "layout": null,
+  "loras": [],
+  "summary": "close shot of the man, looking slightly off camera, calm expression, a kitchen, late night",
+  "notes": []
+ },
+ "F02_close_night_kitchen|one_known|flux3_distilled": {
+  "prompt": "Create a full-color photograph of one person. The man, the person shown in the first and second images: a man in his early forties, grey-blue eyes, short dark brown hair, a close-trimmed beard, a broad build, tall for a man, wearing a grey t-shirt. The man keeps their identity, face, hair and build from the first and second images. Close-up portrait, head and shoulders. The man is looking slightly off camera, calm expression. The man is holding a mug of coffee. The setting is a kitchen, late at night, lamplight.",
+  "negative": null,
+  "refs": [
+   "invented/oren_face.png",
+   "invented/oren_body.png"
+  ],
+  "width": 1024,
+  "height": 1024,
+  "upsample": "i2i",
+  "boxes": null,
+  "layout": null,
+  "loras": [],
+  "summary": "close shot of the man, looking slightly off camera, calm expression, a kitchen, late night",
+  "notes": []
+ },
+ "F02_close_night_kitchen|one_known|qwenedit": {
+  "prompt": "Picture 1: a face photo of a man in his early forties, grey-blue eyes, short dark brown hair, a close-trimmed beard, a broad build. Picture 2: a full-length photo of the same person. Photograph of one person. The man from Picture 1 and Picture 2, a man in his early forties, grey-blue eyes, short dark brown hair, a close-trimmed beard, a broad build, tall for a man, wearing a grey t-shirt. Keep the person's face, hair and build the same as in the pictures. Close-up, head and shoulders. The man is looking slightly off camera, calm expression. The man is holding a mug of coffee. The setting is a kitchen, late at night, lamplight.",
+  "negative": " ",
+  "refs": [
+   "invented/oren_face.png",
+   "invented/oren_body.png"
+  ],
+  "width": 1024,
+  "height": 1024,
+  "upsample": null,
+  "boxes": null,
+  "layout": null,
+  "loras": [],
+  "summary": "close shot of the man, looking slightly off camera, calm expression, a kitchen, late night",
+  "notes": []
+ },
+ "F02_close_night_kitchen|one_known|hidream": {
+  "prompt": "Photograph of one person. The man, a man in his early forties, grey-blue eyes, short dark brown hair, a close-trimmed beard, a broad build, tall for a man, wearing a grey t-shirt. Close-up portrait, head and shoulders. The man is looking slightly off camera, calm expression. The man is holding a mug of coffee. The setting is a kitchen, late at night, lamplight.",
+  "negative": "",
+  "refs": [
+   "invented/oren_face.png",
+   "invented/oren_body.png"
+  ],
+  "width": 2048,
+  "height": 2048,
+  "upsample": null,
+  "boxes": null,
+  "layout": null,
+  "loras": [],
+  "summary": "close shot of the man, looking slightly off camera, calm expression, a kitchen, late night",
+  "notes": []
+ },
+ "F03_new_npc_bookshop|new_person|flux3": {
+  "prompt": "Full-color photograph. The older man: a thin man in his late sixties, light grey eyes, a bald head, round wire-rimmed glasses, of about average height, wearing a brown cardigan over a white collared shirt. Half-body shot. The older man is shelving books. The setting is a cramped old bookshop, in the afternoon, clear daylight.",
+  "negative": "",
+  "refs": [],
+  "width": 768,
+  "height": 1344,
+  "upsample": "t2i",
+  "boxes": null,
+  "layout": null,
+  "loras": [],
+  "summary": "medium shot of the older man, a cramped old bookshop, afternoon",
+  "notes": []
+ },
+ "F03_new_npc_bookshop|new_person|flux3_distilled": {
+  "prompt": "Full-color photograph. The older man: a thin man in his late sixties, light grey eyes, a bald head, round wire-rimmed glasses, of about average height, wearing a brown cardigan over a white collared shirt. Half-body shot. The older man is shelving books. The setting is a cramped old bookshop, in the afternoon, clear daylight.",
+  "negative": null,
+  "refs": [],
+  "width": 768,
+  "height": 1344,
+  "upsample": "t2i",
+  "boxes": null,
+  "layout": null,
+  "loras": [],
+  "summary": "medium shot of the older man, a cramped old bookshop, afternoon",
+  "notes": []
+ },
+ "F03_new_npc_bookshop|new_person|hidream": {
+  "prompt": "Photograph of one person. The older man, a thin man in his late sixties, light grey eyes, a bald head, round wire-rimmed glasses, of about average height, wearing a brown cardigan over a white collared shirt. Half-body shot. The older man is shelving books. The setting is a cramped old bookshop, in the afternoon, clear daylight.",
+  "negative": "",
+  "refs": [],
+  "width": 1440,
+  "height": 2560,
+  "upsample": null,
+  "boxes": null,
+  "layout": null,
+  "loras": [],
+  "summary": "medium shot of the older man, a cramped old bookshop, afternoon",
+  "notes": []
+ },
+ "F03_new_npc_bookshop|new_person|zimage_turbo": {
+  "prompt": "Photograph of one person. The older man: a thin man in his late sixties, light grey eyes, a bald head, round wire-rimmed glasses, of about average height, wearing a brown cardigan over a white collared shirt. Half-body shot. The older man is shelving books. The setting is a cramped old bookshop, in the afternoon, clear daylight.",
+  "negative": null,
+  "refs": [],
+  "width": 768,
+  "height": 1344,
+  "upsample": null,
+  "boxes": null,
+  "layout": null,
+  "loras": [],
+  "summary": "medium shot of the older man, a cramped old bookshop, afternoon",
+  "notes": []
+ },
+ "F04_new_npc_rain_street|new_person|flux3": {
+  "prompt": "Full-color photograph. The woman: a woman around fifty, hazel eyes, silver hair cut in a short bob, a lean build, tall for a woman, wearing a long charcoal overcoat and a red scarf. Full-length shot, whole body visible from head to feet. The woman is walking with an umbrella. The setting is a city street with wet pavement, at dusk, low golden evening light, overcast light, rain falling.",
+  "negative": "",
+  "refs": [],
+  "width": 1152,
+  "height": 2048,
+  "upsample": "t2i",
+  "boxes": null,
+  "layout": null,
+  "loras": [],
+  "summary": "full-body shot of the woman, a city street with wet pavement, dusk",
+  "notes": []
+ },
+ "F04_new_npc_rain_street|new_person|flux3_distilled": {
+  "prompt": "Full-color photograph. The woman: a woman around fifty, hazel eyes, silver hair cut in a short bob, a lean build, tall for a woman, wearing a long charcoal overcoat and a red scarf. Full-length shot, whole body visible from head to feet. The woman is walking with an umbrella. The setting is a city street with wet pavement, at dusk, low golden evening light, overcast light, rain falling.",
+  "negative": null,
+  "refs": [],
+  "width": 1152,
+  "height": 2048,
+  "upsample": "t2i",
+  "boxes": null,
+  "layout": null,
+  "loras": [],
+  "summary": "full-body shot of the woman, a city street with wet pavement, dusk",
+  "notes": []
+ },
+ "F04_new_npc_rain_street|new_person|hidream": {
+  "prompt": "Photograph of one person. The woman, a woman around fifty, hazel eyes, silver hair cut in a short bob, a lean build, tall for a woman, wearing a long charcoal overcoat and a red scarf. Full-length shot, whole body visible from head to feet. The woman is walking with an umbrella. The setting is a city street with wet pavement, at dusk, low golden evening light, overcast light, rain falling.",
+  "negative": "",
+  "refs": [],
+  "width": 1440,
+  "height": 2560,
+  "upsample": null,
+  "boxes": null,
+  "layout": null,
+  "loras": [],
+  "summary": "full-body shot of the woman, a city street with wet pavement, dusk",
+  "notes": []
+ },
+ "F04_new_npc_rain_street|new_person|zimage_turbo": {
+  "prompt": "Photograph of one person. The woman: a woman around fifty, hazel eyes, silver hair cut in a short bob, a lean build, tall for a woman, wearing a long charcoal overcoat and a red scarf. Full-length shot, whole body visible from head to feet. The woman is walking with an umbrella. The setting is a city street with wet pavement, at dusk, low golden evening light, overcast light, rain falling.",
+  "negative": null,
+  "refs": [],
+  "width": 1152,
+  "height": 2048,
+  "upsample": null,
+  "boxes": null,
+  "layout": null,
+  "loras": [],
+  "summary": "full-body shot of the woman, a city street with wet pavement, dusk",
+  "notes": []
+ },
+ "F05_two_known_walking|group|flux3": {
+  "prompt": "Create a full-color photograph of exactly two people. On the left is the woman <person_1>, from <ref_image_1>, with the face from <ref_image_0>: a woman in her late twenties, dark brown eyes, straight black hair to the shoulders, a slim build, of about average height, wearing a dark green wool coat over a cream sweater and black trousers. On the right is the man <person_2>, from <ref_image_3>, with the face from <ref_image_2>: a man in his early forties, grey-blue eyes, short dark brown hair, a close-trimmed beard, a broad build, tall for a man, wearing a navy canvas work jacket over a grey t-shirt and dark jeans. Each referenced person keeps their own identity, face, hair and build. Wide shot showing the whole setting. The two people are walking side by side. The woman's eyes are level with the man's chin. The setting is a park path lined with trees, in the afternoon, clear daylight, soft overcast light. This is a newly generated scene with its own background. [{\"id\":\"person_1\",\"from\":\"ref_image_1\",\"src_bbox\":[0,0,1000,1000],\"tgt_bbox\":[175,70,1000,490],\"desc\":\"a woman in her late twenties, dark brown eyes, straight black hair to the shoulders, a slim build, of about average height, wearing a dark green wool coat over a cream sweater and black trousers\"},{\"id\":\"person_2\",\"from\":\"ref_image_3\",\"src_bbox\":[0,0,1000,1000],\"tgt_bbox\":[60,510,1000,930],\"desc\":\"a man in his early forties, grey-blue eyes, short dark brown hair, a close-trimmed beard, a broad build, tall for a man, wearing a navy canvas work jacket over a grey t-shirt and dark jeans\"}]",
+  "negative": "",
+  "refs": [
+   "invented/mira_face.png",
+   "invented/mira_body.png",
+   "invented/oren_face.png",
+   "invented/oren_body.png"
+  ],
+  "width": 1344,
+  "height": 1024,
+  "upsample": "i2i_bbox",
+  "boxes": {
+   "form": "flux_bbox",
+   "rows": [
+    {
+     "id": "person_1",
+     "from": "ref_image_1",
+     "src_bbox": [
+      0,
+      0,
+      1000,
+      1000
+     ],
+     "tgt_bbox": [
+      175,
+      70,
+      1000,
+      490
+     ],
+     "desc": "a woman in her late twenties, dark brown eyes, straight black hair to the shoulders, a slim build, of about average height, wearing a dark green wool coat over a cream sweater and black trousers"
+    },
+    {
+     "id": "person_2",
+     "from": "ref_image_3",
+     "src_bbox": [
+      0,
+      0,
+      1000,
+      1000
+     ],
+     "tgt_bbox": [
+      60,
+      510,
+      1000,
+      930
+     ],
+     "desc": "a man in his early forties, grey-blue eyes, short dark brown hair, a close-trimmed beard, a broad build, tall for a man, wearing a navy canvas work jacket over a grey t-shirt and dark jeans"
+    }
+   ]
+  },
+  "layout": null,
+  "loras": [],
+  "summary": "wide shot of the woman and the man, walking side by side, a park path lined with trees, afternoon",
+  "notes": []
+ },
+ "F05_two_known_walking|group|flux3_distilled": {
+  "prompt": "Create a full-color photograph of exactly two people. On the left is the woman <person_1>, from <ref_image_1>, with the face from <ref_image_0>: a woman in her late twenties, dark brown eyes, straight black hair to the shoulders, a slim build, of about average height, wearing a dark green wool coat over a cream sweater and black trousers. On the right is the man <person_2>, from <ref_image_3>, with the face from <ref_image_2>: a man in his early forties, grey-blue eyes, short dark brown hair, a close-trimmed beard, a broad build, tall for a man, wearing a navy canvas work jacket over a grey t-shirt and dark jeans. Each referenced person keeps their own identity, face, hair and build. Wide shot showing the whole setting. The two people are walking side by side. The woman's eyes are level with the man's chin. The setting is a park path lined with trees, in the afternoon, clear daylight, soft overcast light. This is a newly generated scene with its own background. [{\"id\":\"person_1\",\"from\":\"ref_image_1\",\"src_bbox\":[0,0,1000,1000],\"tgt_bbox\":[175,70,1000,490],\"desc\":\"a woman in her late twenties, dark brown eyes, straight black hair to the shoulders, a slim build, of about average height, wearing a dark green wool coat over a cream sweater and black trousers\"},{\"id\":\"person_2\",\"from\":\"ref_image_3\",\"src_bbox\":[0,0,1000,1000],\"tgt_bbox\":[60,510,1000,930],\"desc\":\"a man in his early forties, grey-blue eyes, short dark brown hair, a close-trimmed beard, a broad build, tall for a man, wearing a navy canvas work jacket over a grey t-shirt and dark jeans\"}]",
+  "negative": null,
+  "refs": [
+   "invented/mira_face.png",
+   "invented/mira_body.png",
+   "invented/oren_face.png",
+   "invented/oren_body.png"
+  ],
+  "width": 1344,
+  "height": 1024,
+  "upsample": "i2i_bbox",
+  "boxes": {
+   "form": "flux_bbox",
+   "rows": [
+    {
+     "id": "person_1",
+     "from": "ref_image_1",
+     "src_bbox": [
+      0,
+      0,
+      1000,
+      1000
+     ],
+     "tgt_bbox": [
+      175,
+      70,
+      1000,
+      490
+     ],
+     "desc": "a woman in her late twenties, dark brown eyes, straight black hair to the shoulders, a slim build, of about average height, wearing a dark green wool coat over a cream sweater and black trousers"
+    },
+    {
+     "id": "person_2",
+     "from": "ref_image_3",
+     "src_bbox": [
+      0,
+      0,
+      1000,
+      1000
+     ],
+     "tgt_bbox": [
+      60,
+      510,
+      1000,
+      930
+     ],
+     "desc": "a man in his early forties, grey-blue eyes, short dark brown hair, a close-trimmed beard, a broad build, tall for a man, wearing a navy canvas work jacket over a grey t-shirt and dark jeans"
+    }
+   ]
+  },
+  "layout": null,
+  "loras": [],
+  "summary": "wide shot of the woman and the man, walking side by side, a park path lined with trees, afternoon",
+  "notes": []
+ },
+ "F05_two_known_walking|group|qwenedit": {
+  "prompt": "Picture 1: a face photo of a woman in her late twenties, dark brown eyes, straight black hair to the shoulders, a slim build. Picture 2: a face photo of a man in his early forties, grey-blue eyes, short dark brown hair, a close-trimmed beard, a broad build. Photograph of exactly two people. On the left, the woman from Picture 1, a woman in her late twenties, dark brown eyes, straight black hair to the shoulders, a slim build, of about average height, wearing a dark green wool coat over a cream sweater and black trousers. On the right, the man from Picture 2, a man in his early forties, grey-blue eyes, short dark brown hair, a close-trimmed beard, a broad build, tall for a man, wearing a navy canvas work jacket over a grey t-shirt and dark jeans. Keep each referenced person's face, hair and build the same as in their own picture. Wide shot showing the whole setting. The two people are walking side by side. The woman's eyes are level with the man's chin. The setting is a park path lined with trees, in the afternoon, clear daylight, soft overcast light.",
+  "negative": " ",
+  "refs": [
+   "invented/mira_face.png",
+   "invented/oren_face.png"
+  ],
+  "width": 1344,
+  "height": 1024,
+  "upsample": null,
+  "boxes": null,
+  "layout": null,
+  "loras": [],
+  "summary": "wide shot of the woman and the man, walking side by side, a park path lined with trees, afternoon",
+  "notes": []
+ },
+ "F05_two_known_walking|group|hidream": {
+  "prompt": "Photograph of exactly two people. On the left, the woman, a woman in her late twenties, dark brown eyes, straight black hair to the shoulders, a slim build, of about average height, wearing a dark green wool coat over a cream sweater and black trousers. On the right, the man, a man in his early forties, grey-blue eyes, short dark brown hair, a close-trimmed beard, a broad build, tall for a man, wearing a navy canvas work jacket over a grey t-shirt and dark jeans. Wide shot showing the whole setting. The two people are walking side by side. The woman's eyes are level with the man's chin. The setting is a park path lined with trees, in the afternoon, clear daylight, soft overcast light.",
+  "negative": "",
+  "refs": [
+   "invented/mira_face.png",
+   "invented/oren_face.png"
+  ],
+  "width": 2304,
+  "height": 1792,
+  "upsample": null,
+  "boxes": null,
+  "layout": {
+   "form": "hidream_xxyy",
+   "boxes": [
+    [
+     0.07,
+     0.49,
+     0.175,
+     1
+    ],
+    [
+     0.51,
+     0.93,
+     0.06,
+     1
+    ]
+   ]
+  },
+  "loras": [],
+  "summary": "wide shot of the woman and the man, walking side by side, a park path lined with trees, afternoon",
+  "notes": []
+ },
+ "F05_two_known_walking|group|zimage_turbo": {
+  "prompt": "Photograph of exactly two people. On the left, the woman: a woman in her late twenties with an oval face, dark brown eyes, straight black hair to the shoulders, a slim build, of about average height, wearing a dark green wool coat over a cream sweater and black trousers. On the right, the man: a man in his early forties with a square jaw, grey-blue eyes, short dark brown hair, a close-trimmed beard, a broad build, tall for a man, wearing a navy canvas work jacket over a grey t-shirt and dark jeans. Wide shot showing the whole setting. The two people are walking side by side. The woman's eyes are level with the man's chin. The setting is a park path lined with trees, in the afternoon, clear daylight, soft overcast light.",
+  "negative": null,
+  "refs": [],
+  "width": 1344,
+  "height": 1024,
+  "upsample": null,
+  "boxes": null,
+  "layout": null,
+  "loras": [],
+  "summary": "wide shot of the woman and the man, walking side by side, a park path lined with trees, afternoon",
+  "notes": [
+   "Z-Image Turbo takes no reference pictures; known people are drawn from their look lines only."
+  ]
+ },
+ "F06_hug|interaction|flux3": {
+  "prompt": "Create a full-color photograph of exactly two people. On the left is the woman <person_1>, from <ref_image_1>, with the face from <ref_image_0>: a woman in her late twenties, dark brown eyes, straight black hair to the shoulders, a slim build, of about average height, wearing a dark green wool coat over a cream sweater and black trousers. On the right is the man <person_2>, from <ref_image_3>, with the face from <ref_image_2>: a man in his early forties, grey-blue eyes, short dark brown hair, a close-trimmed beard, a broad build, tall for a man, wearing a navy canvas work jacket over a grey t-shirt and dark jeans. Each referenced person keeps their own identity, face, hair and build. Half-body shot. The two people are in a close warm hug, arms wrapped around each other, both faces visible to the camera. The woman's eyes are level with the man's chin. The setting is a train platform, in the evening, low golden evening light. This is a newly generated scene with its own background. [{\"id\":\"person_1\",\"from\":\"ref_image_1\",\"src_bbox\":[0,0,1000,1000],\"tgt_bbox\":[175,60,1000,560],\"desc\":\"a woman in her late twenties, dark brown eyes, straight black hair to the shoulders, a slim build, of about average height, wearing a dark green wool coat over a cream sweater and black trousers\"},{\"id\":\"person_2\",\"from\":\"ref_image_3\",\"src_bbox\":[0,0,1000,1000],\"tgt_bbox\":[60,440,1000,940],\"desc\":\"a man in his early forties, grey-blue eyes, short dark brown hair, a close-trimmed beard, a broad build, tall for a man, wearing a navy canvas work jacket over a grey t-shirt and dark jeans\"}]",
+  "negative": "",
+  "refs": [
+   "invented/mira_face.png",
+   "invented/mira_body.png",
+   "invented/oren_face.png",
+   "invented/oren_body.png"
+  ],
+  "width": 768,
+  "height": 1344,
+  "upsample": "i2i_bbox",
+  "boxes": {
+   "form": "flux_bbox",
+   "rows": [
+    {
+     "id": "person_1",
+     "from": "ref_image_1",
+     "src_bbox": [
+      0,
+      0,
+      1000,
+      1000
+     ],
+     "tgt_bbox": [
+      175,
+      60,
+      1000,
+      560
+     ],
+     "desc": "a woman in her late twenties, dark brown eyes, straight black hair to the shoulders, a slim build, of about average height, wearing a dark green wool coat over a cream sweater and black trousers"
+    },
+    {
+     "id": "person_2",
+     "from": "ref_image_3",
+     "src_bbox": [
+      0,
+      0,
+      1000,
+      1000
+     ],
+     "tgt_bbox": [
+      60,
+      440,
+      1000,
+      940
+     ],
+     "desc": "a man in his early forties, grey-blue eyes, short dark brown hair, a close-trimmed beard, a broad build, tall for a man, wearing a navy canvas work jacket over a grey t-shirt and dark jeans"
+    }
+   ]
+  },
+  "layout": null,
+  "loras": [],
+  "summary": "medium shot of the woman and the man, in a close warm hug, arms wrapped around each other, both faces visible to the camera, a train platform, evening",
+  "notes": []
+ },
+ "F06_hug|interaction|flux3_distilled": {
+  "prompt": "Create a full-color photograph of exactly two people. On the left is the woman <person_1>, from <ref_image_1>, with the face from <ref_image_0>: a woman in her late twenties, dark brown eyes, straight black hair to the shoulders, a slim build, of about average height, wearing a dark green wool coat over a cream sweater and black trousers. On the right is the man <person_2>, from <ref_image_3>, with the face from <ref_image_2>: a man in his early forties, grey-blue eyes, short dark brown hair, a close-trimmed beard, a broad build, tall for a man, wearing a navy canvas work jacket over a grey t-shirt and dark jeans. Each referenced person keeps their own identity, face, hair and build. Half-body shot. The two people are in a close warm hug, arms wrapped around each other, both faces visible to the camera. The woman's eyes are level with the man's chin. The setting is a train platform, in the evening, low golden evening light. This is a newly generated scene with its own background. [{\"id\":\"person_1\",\"from\":\"ref_image_1\",\"src_bbox\":[0,0,1000,1000],\"tgt_bbox\":[175,60,1000,560],\"desc\":\"a woman in her late twenties, dark brown eyes, straight black hair to the shoulders, a slim build, of about average height, wearing a dark green wool coat over a cream sweater and black trousers\"},{\"id\":\"person_2\",\"from\":\"ref_image_3\",\"src_bbox\":[0,0,1000,1000],\"tgt_bbox\":[60,440,1000,940],\"desc\":\"a man in his early forties, grey-blue eyes, short dark brown hair, a close-trimmed beard, a broad build, tall for a man, wearing a navy canvas work jacket over a grey t-shirt and dark jeans\"}]",
+  "negative": null,
+  "refs": [
+   "invented/mira_face.png",
+   "invented/mira_body.png",
+   "invented/oren_face.png",
+   "invented/oren_body.png"
+  ],
+  "width": 768,
+  "height": 1344,
+  "upsample": "i2i_bbox",
+  "boxes": {
+   "form": "flux_bbox",
+   "rows": [
+    {
+     "id": "person_1",
+     "from": "ref_image_1",
+     "src_bbox": [
+      0,
+      0,
+      1000,
+      1000
+     ],
+     "tgt_bbox": [
+      175,
+      60,
+      1000,
+      560
+     ],
+     "desc": "a woman in her late twenties, dark brown eyes, straight black hair to the shoulders, a slim build, of about average height, wearing a dark green wool coat over a cream sweater and black trousers"
+    },
+    {
+     "id": "person_2",
+     "from": "ref_image_3",
+     "src_bbox": [
+      0,
+      0,
+      1000,
+      1000
+     ],
+     "tgt_bbox": [
+      60,
+      440,
+      1000,
+      940
+     ],
+     "desc": "a man in his early forties, grey-blue eyes, short dark brown hair, a close-trimmed beard, a broad build, tall for a man, wearing a navy canvas work jacket over a grey t-shirt and dark jeans"
+    }
+   ]
+  },
+  "layout": null,
+  "loras": [],
+  "summary": "medium shot of the woman and the man, in a close warm hug, arms wrapped around each other, both faces visible to the camera, a train platform, evening",
+  "notes": []
+ },
+ "F06_hug|interaction|qwenedit": {
+  "prompt": "Picture 1: a face photo of a woman in her late twenties, dark brown eyes, straight black hair to the shoulders, a slim build. Picture 2: a face photo of a man in his early forties, grey-blue eyes, short dark brown hair, a close-trimmed beard, a broad build. Photograph of exactly two people. On the left, the woman from Picture 1, a woman in her late twenties, dark brown eyes, straight black hair to the shoulders, a slim build, of about average height, wearing a dark green wool coat over a cream sweater and black trousers. On the right, the man from Picture 2, a man in his early forties, grey-blue eyes, short dark brown hair, a close-trimmed beard, a broad build, tall for a man, wearing a navy canvas work jacket over a grey t-shirt and dark jeans. Keep each referenced person's face, hair and build the same as in their own picture. Half-body shot. The two people are in a close warm hug, arms wrapped around each other, both faces visible to the camera. The woman's eyes are level with the man's chin. The setting is a train platform, in the evening, low golden evening light.",
+  "negative": " ",
+  "refs": [
+   "invented/mira_face.png",
+   "invented/oren_face.png"
+  ],
+  "width": 768,
+  "height": 1344,
+  "upsample": null,
+  "boxes": null,
+  "layout": null,
+  "loras": [],
+  "summary": "medium shot of the woman and the man, in a close warm hug, arms wrapped around each other, both faces visible to the camera, a train platform, evening",
+  "notes": []
+ },
+ "F06_hug|interaction|hidream": {
+  "prompt": "Photograph of exactly two people. On the left, the woman, a woman in her late twenties, dark brown eyes, straight black hair to the shoulders, a slim build, of about average height, wearing a dark green wool coat over a cream sweater and black trousers. On the right, the man, a man in his early forties, grey-blue eyes, short dark brown hair, a close-trimmed beard, a broad build, tall for a man, wearing a navy canvas work jacket over a grey t-shirt and dark jeans. Half-body shot. The two people are in a close warm hug, arms wrapped around each other, both faces visible to the camera. The woman's eyes are level with the man's chin. The setting is a train platform, in the evening, low golden evening light.",
+  "negative": "",
+  "refs": [
+   "invented/mira_face.png",
+   "invented/oren_face.png"
+  ],
+  "width": 1440,
+  "height": 2560,
+  "upsample": null,
+  "boxes": null,
+  "layout": {
+   "form": "hidream_xxyy",
+   "boxes": [
+    [
+     0.06,
+     0.56,
+     0.175,
+     1
+    ],
+    [
+     0.44,
+     0.94,
+     0.06,
+     1
+    ]
+   ]
+  },
+  "loras": [],
+  "summary": "medium shot of the woman and the man, in a close warm hug, arms wrapped around each other, both faces visible to the camera, a train platform, evening",
+  "notes": []
+ },
+ "F06_hug|interaction|zimage_turbo": {
+  "prompt": "Photograph of exactly two people. On the left, the woman: a woman in her late twenties with an oval face, dark brown eyes, straight black hair to the shoulders, a slim build, of about average height, wearing a dark green wool coat over a cream sweater and black trousers. On the right, the man: a man in his early forties with a square jaw, grey-blue eyes, short dark brown hair, a close-trimmed beard, a broad build, tall for a man, wearing a navy canvas work jacket over a grey t-shirt and dark jeans. Half-body shot. The two people are in a close warm hug, arms wrapped around each other, both faces visible to the camera. The woman's eyes are level with the man's chin. The setting is a train platform, in the evening, low golden evening light.",
+  "negative": null,
+  "refs": [],
+  "width": 768,
+  "height": 1344,
+  "upsample": null,
+  "boxes": null,
+  "layout": null,
+  "loras": [],
+  "summary": "medium shot of the woman and the man, in a close warm hug, arms wrapped around each other, both faces visible to the camera, a train platform, evening",
+  "notes": [
+   "Z-Image Turbo takes no reference pictures; known people are drawn from their look lines only."
+  ]
+ },
+ "F07_kiss|interaction|flux3": {
+  "prompt": "Create a full-color photograph of exactly two people. On the left is the woman <person_1>, from <ref_image_1>, with the face from <ref_image_0>: a woman in her mid thirties, green eyes, curly auburn hair pinned up, a sturdy build, short for a woman, wearing a mustard yellow raincoat over a white shirt. On the right is the man <person_2>, from <ref_image_3>, with the face from <ref_image_2>: a man in his early forties, grey-blue eyes, short dark brown hair, a close-trimmed beard, a broad build, tall for a man, wearing a navy canvas work jacket over a grey t-shirt and dark jeans. Each referenced person keeps their own identity, face, hair and build. Close-up portrait, head and shoulders. The two people are kissing gently, faces in profile, one hand on the other's cheek, eyes closed. The top of the woman's head reaches the man's chin. The setting is a rooftop garden, at sunset, low golden evening light. This is a newly generated scene with its own background. [{\"id\":\"person_1\",\"from\":\"ref_image_1\",\"src_bbox\":[0,0,1000,1000],\"tgt_bbox\":[225,60,1000,560],\"desc\":\"a woman in her mid thirties, green eyes, curly auburn hair pinned up, a sturdy build, short for a woman, wearing a mustard yellow raincoat over a white shirt\"},{\"id\":\"person_2\",\"from\":\"ref_image_3\",\"src_bbox\":[0,0,1000,1000],\"tgt_bbox\":[60,440,1000,940],\"desc\":\"a man in his early forties, grey-blue eyes, short dark brown hair, a close-trimmed beard, a broad build, tall for a man, wearing a navy canvas work jacket over a grey t-shirt and dark jeans\"}]",
+  "negative": "",
+  "refs": [
+   "invented/lysa_face.png",
+   "invented/lysa_body.png",
+   "invented/oren_face.png",
+   "invented/oren_body.png"
+  ],
+  "width": 1344,
+  "height": 1024,
+  "upsample": "i2i_bbox",
+  "boxes": {
+   "form": "flux_bbox",
+   "rows": [
+    {
+     "id": "person_1",
+     "from": "ref_image_1",
+     "src_bbox": [
+      0,
+      0,
+      1000,
+      1000
+     ],
+     "tgt_bbox": [
+      225,
+      60,
+      1000,
+      560
+     ],
+     "desc": "a woman in her mid thirties, green eyes, curly auburn hair pinned up, a sturdy build, short for a woman, wearing a mustard yellow raincoat over a white shirt"
+    },
+    {
+     "id": "person_2",
+     "from": "ref_image_3",
+     "src_bbox": [
+      0,
+      0,
+      1000,
+      1000
+     ],
+     "tgt_bbox": [
+      60,
+      440,
+      1000,
+      940
+     ],
+     "desc": "a man in his early forties, grey-blue eyes, short dark brown hair, a close-trimmed beard, a broad build, tall for a man, wearing a navy canvas work jacket over a grey t-shirt and dark jeans"
+    }
+   ]
+  },
+  "layout": null,
+  "loras": [],
+  "summary": "close shot of the woman and the man, kissing gently, faces in profile, one hand on the other's cheek, eyes closed, a rooftop garden, sunset",
+  "notes": []
+ },
+ "F07_kiss|interaction|flux3_distilled": {
+  "prompt": "Create a full-color photograph of exactly two people. On the left is the woman <person_1>, from <ref_image_1>, with the face from <ref_image_0>: a woman in her mid thirties, green eyes, curly auburn hair pinned up, a sturdy build, short for a woman, wearing a mustard yellow raincoat over a white shirt. On the right is the man <person_2>, from <ref_image_3>, with the face from <ref_image_2>: a man in his early forties, grey-blue eyes, short dark brown hair, a close-trimmed beard, a broad build, tall for a man, wearing a navy canvas work jacket over a grey t-shirt and dark jeans. Each referenced person keeps their own identity, face, hair and build. Close-up portrait, head and shoulders. The two people are kissing gently, faces in profile, one hand on the other's cheek, eyes closed. The top of the woman's head reaches the man's chin. The setting is a rooftop garden, at sunset, low golden evening light. This is a newly generated scene with its own background. [{\"id\":\"person_1\",\"from\":\"ref_image_1\",\"src_bbox\":[0,0,1000,1000],\"tgt_bbox\":[225,60,1000,560],\"desc\":\"a woman in her mid thirties, green eyes, curly auburn hair pinned up, a sturdy build, short for a woman, wearing a mustard yellow raincoat over a white shirt\"},{\"id\":\"person_2\",\"from\":\"ref_image_3\",\"src_bbox\":[0,0,1000,1000],\"tgt_bbox\":[60,440,1000,940],\"desc\":\"a man in his early forties, grey-blue eyes, short dark brown hair, a close-trimmed beard, a broad build, tall for a man, wearing a navy canvas work jacket over a grey t-shirt and dark jeans\"}]",
+  "negative": null,
+  "refs": [
+   "invented/lysa_face.png",
+   "invented/lysa_body.png",
+   "invented/oren_face.png",
+   "invented/oren_body.png"
+  ],
+  "width": 1344,
+  "height": 1024,
+  "upsample": "i2i_bbox",
+  "boxes": {
+   "form": "flux_bbox",
+   "rows": [
+    {
+     "id": "person_1",
+     "from": "ref_image_1",
+     "src_bbox": [
+      0,
+      0,
+      1000,
+      1000
+     ],
+     "tgt_bbox": [
+      225,
+      60,
+      1000,
+      560
+     ],
+     "desc": "a woman in her mid thirties, green eyes, curly auburn hair pinned up, a sturdy build, short for a woman, wearing a mustard yellow raincoat over a white shirt"
+    },
+    {
+     "id": "person_2",
+     "from": "ref_image_3",
+     "src_bbox": [
+      0,
+      0,
+      1000,
+      1000
+     ],
+     "tgt_bbox": [
+      60,
+      440,
+      1000,
+      940
+     ],
+     "desc": "a man in his early forties, grey-blue eyes, short dark brown hair, a close-trimmed beard, a broad build, tall for a man, wearing a navy canvas work jacket over a grey t-shirt and dark jeans"
+    }
+   ]
+  },
+  "layout": null,
+  "loras": [],
+  "summary": "close shot of the woman and the man, kissing gently, faces in profile, one hand on the other's cheek, eyes closed, a rooftop garden, sunset",
+  "notes": []
+ },
+ "F07_kiss|interaction|qwenedit": {
+  "prompt": "Picture 1: a face photo of a woman in her mid thirties, green eyes, curly auburn hair pinned up, a sturdy build. Picture 2: a face photo of a man in his early forties, grey-blue eyes, short dark brown hair, a close-trimmed beard, a broad build. Photograph of exactly two people. On the left, the woman from Picture 1, a woman in her mid thirties, green eyes, curly auburn hair pinned up, a sturdy build, short for a woman, wearing a mustard yellow raincoat over a white shirt. On the right, the man from Picture 2, a man in his early forties, grey-blue eyes, short dark brown hair, a close-trimmed beard, a broad build, tall for a man, wearing a navy canvas work jacket over a grey t-shirt and dark jeans. Keep each referenced person's face, hair and build the same as in their own picture. Close-up, head and shoulders. The two people are kissing gently, faces in profile, one hand on the other's cheek, eyes closed. The top of the woman's head reaches the man's chin. The setting is a rooftop garden, at sunset, low golden evening light.",
+  "negative": " ",
+  "refs": [
+   "invented/lysa_face.png",
+   "invented/oren_face.png"
+  ],
+  "width": 1344,
+  "height": 1024,
+  "upsample": null,
+  "boxes": null,
+  "layout": null,
+  "loras": [],
+  "summary": "close shot of the woman and the man, kissing gently, faces in profile, one hand on the other's cheek, eyes closed, a rooftop garden, sunset",
+  "notes": []
+ },
+ "F07_kiss|interaction|hidream": {
+  "prompt": "Photograph of exactly two people. On the left, the woman, a woman in her mid thirties, green eyes, curly auburn hair pinned up, a sturdy build, short for a woman, wearing a mustard yellow raincoat over a white shirt. On the right, the man, a man in his early forties, grey-blue eyes, short dark brown hair, a close-trimmed beard, a broad build, tall for a man, wearing a navy canvas work jacket over a grey t-shirt and dark jeans. Close-up portrait, head and shoulders. The two people are kissing gently, faces in profile, one hand on the other's cheek, eyes closed. The top of the woman's head reaches the man's chin. The setting is a rooftop garden, at sunset, low golden evening light.",
+  "negative": "",
+  "refs": [
+   "invented/lysa_face.png",
+   "invented/oren_face.png"
+  ],
+  "width": 2304,
+  "height": 1792,
+  "upsample": null,
+  "boxes": null,
+  "layout": {
+   "form": "hidream_xxyy",
+   "boxes": [
+    [
+     0.06,
+     0.56,
+     0.225,
+     1
+    ],
+    [
+     0.44,
+     0.94,
+     0.06,
+     1
+    ]
+   ]
+  },
+  "loras": [],
+  "summary": "close shot of the woman and the man, kissing gently, faces in profile, one hand on the other's cheek, eyes closed, a rooftop garden, sunset",
+  "notes": []
+ },
+ "F07_kiss|interaction|zimage_turbo": {
+  "prompt": "Photograph of exactly two people. On the left, the woman: a woman in her mid thirties, green eyes, curly auburn hair pinned up, a sturdy build, short for a woman, wearing a mustard yellow raincoat over a white shirt. On the right, the man: a man in his early forties with a square jaw, grey-blue eyes, short dark brown hair, a close-trimmed beard, a broad build, tall for a man, wearing a navy canvas work jacket over a grey t-shirt and dark jeans. Close-up portrait, head and shoulders. The two people are kissing gently, faces in profile, one hand on the other's cheek, eyes closed. The top of the woman's head reaches the man's chin. The setting is a rooftop garden, at sunset, low golden evening light.",
+  "negative": null,
+  "refs": [],
+  "width": 1344,
+  "height": 1024,
+  "upsample": null,
+  "boxes": null,
+  "layout": null,
+  "loras": [],
+  "summary": "close shot of the woman and the man, kissing gently, faces in profile, one hand on the other's cheek, eyes closed, a rooftop garden, sunset",
+  "notes": [
+   "Z-Image Turbo takes no reference pictures; known people are drawn from their look lines only."
+  ]
+ },
+ "F08_character_with_new_npc|group|flux3": {
+  "prompt": "Create a full-color photograph of exactly two people. On the left is the man <person_1>, from <ref_image_1>, with the face from <ref_image_0>: a man in his early forties, grey-blue eyes, short dark brown hair, a close-trimmed beard, a broad build, tall for a man, wearing a navy canvas work jacket over a grey t-shirt and dark jeans. On the right is the older man <person_2>: a thin man in his late sixties, light grey eyes, a bald head, round wire-rimmed glasses, of about average height, wearing a brown cardigan over a white collared shirt. Each referenced person keeps their own identity, face, hair and build. Half-body shot. The man on the left is signing a ledger. The older man on the right is pointing at a map. The older man's eyes are level with the man's chin. The setting is a harbour office with a wide desk, at midday, bright midday daylight. This is a newly generated scene with its own background. [{\"id\":\"person_1\",\"from\":\"ref_image_1\",\"src_bbox\":[0,0,1000,1000],\"tgt_bbox\":[60,70,1000,490],\"desc\":\"a man in his early forties, grey-blue eyes, short dark brown hair, a close-trimmed beard, a broad build, tall for a man, wearing a navy canvas work jacket over a grey t-shirt and dark jeans\"},{\"id\":\"person_2\",\"bbox\":[125,510,1000,930],\"desc\":\"a thin man in his late sixties, light grey eyes, a bald head, round wire-rimmed glasses, of about average height, wearing a brown cardigan over a white collared shirt\"}]",
+  "negative": "",
+  "refs": [
+   "invented/oren_face.png",
+   "invented/oren_body.png"
+  ],
+  "width": 768,
+  "height": 1344,
+  "upsample": "i2i_bbox",
+  "boxes": {
+   "form": "flux_bbox",
+   "rows": [
+    {
+     "id": "person_1",
+     "from": "ref_image_1",
+     "src_bbox": [
+      0,
+      0,
+      1000,
+      1000
+     ],
+     "tgt_bbox": [
+      60,
+      70,
+      1000,
+      490
+     ],
+     "desc": "a man in his early forties, grey-blue eyes, short dark brown hair, a close-trimmed beard, a broad build, tall for a man, wearing a navy canvas work jacket over a grey t-shirt and dark jeans"
+    },
+    {
+     "id": "person_2",
+     "bbox": [
+      125,
+      510,
+      1000,
+      930
+     ],
+     "desc": "a thin man in his late sixties, light grey eyes, a bald head, round wire-rimmed glasses, of about average height, wearing a brown cardigan over a white collared shirt"
+    }
+   ]
+  },
+  "layout": null,
+  "loras": [],
+  "summary": "medium shot of the man and the older man, a harbour office with a wide desk, midday",
+  "notes": []
+ },
+ "F08_character_with_new_npc|group|flux3_distilled": {
+  "prompt": "Create a full-color photograph of exactly two people. On the left is the man <person_1>, from <ref_image_1>, with the face from <ref_image_0>: a man in his early forties, grey-blue eyes, short dark brown hair, a close-trimmed beard, a broad build, tall for a man, wearing a navy canvas work jacket over a grey t-shirt and dark jeans. On the right is the older man <person_2>: a thin man in his late sixties, light grey eyes, a bald head, round wire-rimmed glasses, of about average height, wearing a brown cardigan over a white collared shirt. Each referenced person keeps their own identity, face, hair and build. Half-body shot. The man on the left is signing a ledger. The older man on the right is pointing at a map. The older man's eyes are level with the man's chin. The setting is a harbour office with a wide desk, at midday, bright midday daylight. This is a newly generated scene with its own background. [{\"id\":\"person_1\",\"from\":\"ref_image_1\",\"src_bbox\":[0,0,1000,1000],\"tgt_bbox\":[60,70,1000,490],\"desc\":\"a man in his early forties, grey-blue eyes, short dark brown hair, a close-trimmed beard, a broad build, tall for a man, wearing a navy canvas work jacket over a grey t-shirt and dark jeans\"},{\"id\":\"person_2\",\"bbox\":[125,510,1000,930],\"desc\":\"a thin man in his late sixties, light grey eyes, a bald head, round wire-rimmed glasses, of about average height, wearing a brown cardigan over a white collared shirt\"}]",
+  "negative": null,
+  "refs": [
+   "invented/oren_face.png",
+   "invented/oren_body.png"
+  ],
+  "width": 768,
+  "height": 1344,
+  "upsample": "i2i_bbox",
+  "boxes": {
+   "form": "flux_bbox",
+   "rows": [
+    {
+     "id": "person_1",
+     "from": "ref_image_1",
+     "src_bbox": [
+      0,
+      0,
+      1000,
+      1000
+     ],
+     "tgt_bbox": [
+      60,
+      70,
+      1000,
+      490
+     ],
+     "desc": "a man in his early forties, grey-blue eyes, short dark brown hair, a close-trimmed beard, a broad build, tall for a man, wearing a navy canvas work jacket over a grey t-shirt and dark jeans"
+    },
+    {
+     "id": "person_2",
+     "bbox": [
+      125,
+      510,
+      1000,
+      930
+     ],
+     "desc": "a thin man in his late sixties, light grey eyes, a bald head, round wire-rimmed glasses, of about average height, wearing a brown cardigan over a white collared shirt"
+    }
+   ]
+  },
+  "layout": null,
+  "loras": [],
+  "summary": "medium shot of the man and the older man, a harbour office with a wide desk, midday",
+  "notes": []
+ },
+ "F08_character_with_new_npc|group|qwenedit": {
+  "prompt": "Picture 1: a face photo of a man in his early forties, grey-blue eyes, short dark brown hair, a close-trimmed beard, a broad build. Photograph of exactly two people. On the left, the man from Picture 1, a man in his early forties, grey-blue eyes, short dark brown hair, a close-trimmed beard, a broad build, tall for a man, wearing a navy canvas work jacket over a grey t-shirt and dark jeans. On the right, the older man, a thin man in his late sixties, light grey eyes, a bald head, round wire-rimmed glasses, of about average height, wearing a brown cardigan over a white collared shirt. Keep each referenced person's face, hair and build the same as in their own picture. Half-body shot. The man on the left is signing a ledger. The older man on the right is pointing at a map. The older man's eyes are level with the man's chin. The setting is a harbour office with a wide desk, at midday, bright midday daylight.",
+  "negative": " ",
+  "refs": [
+   "invented/oren_face.png"
+  ],
+  "width": 768,
+  "height": 1344,
+  "upsample": null,
+  "boxes": null,
+  "layout": null,
+  "loras": [],
+  "summary": "medium shot of the man and the older man, a harbour office with a wide desk, midday",
+  "notes": []
+ },
+ "F08_character_with_new_npc|group|hidream": {
+  "prompt": "Photograph of exactly two people. On the left, the man, a man in his early forties, grey-blue eyes, short dark brown hair, a close-trimmed beard, a broad build, tall for a man, wearing a navy canvas work jacket over a grey t-shirt and dark jeans. On the right, the older man, a thin man in his late sixties, light grey eyes, a bald head, round wire-rimmed glasses, of about average height, wearing a brown cardigan over a white collared shirt. Half-body shot. The man on the left is signing a ledger. The older man on the right is pointing at a map. The older man's eyes are level with the man's chin. The setting is a harbour office with a wide desk, at midday, bright midday daylight.",
+  "negative": "",
+  "refs": [
+   "invented/oren_face.png"
+  ],
+  "width": 1440,
+  "height": 2560,
+  "upsample": null,
+  "boxes": null,
+  "layout": {
+   "form": "hidream_xxyy",
+   "boxes": [
+    [
+     0.07,
+     0.49,
+     0.06,
+     1
+    ]
+   ]
+  },
+  "loras": [],
+  "summary": "medium shot of the man and the older man, a harbour office with a wide desk, midday",
+  "notes": []
+ },
+ "F08_character_with_new_npc|group|zimage_turbo": {
+  "prompt": "Photograph of exactly two people. On the left, the man: a man in his early forties with a square jaw, grey-blue eyes, short dark brown hair, a close-trimmed beard, a broad build, tall for a man, wearing a navy canvas work jacket over a grey t-shirt and dark jeans. On the right, the older man: a thin man in his late sixties, light grey eyes, a bald head, round wire-rimmed glasses, of about average height, wearing a brown cardigan over a white collared shirt. Half-body shot. The man on the left is signing a ledger. The older man on the right is pointing at a map. The older man's eyes are level with the man's chin. The setting is a harbour office with a wide desk, at midday, bright midday daylight.",
+  "negative": null,
+  "refs": [],
+  "width": 768,
+  "height": 1344,
+  "upsample": null,
+  "boxes": null,
+  "layout": null,
+  "loras": [],
+  "summary": "medium shot of the man and the older man, a harbour office with a wide desk, midday",
+  "notes": [
+   "Z-Image Turbo takes no reference pictures; known people are drawn from their look lines only."
+  ]
+ },
+ "F09_handshake_new_npc|interaction|flux3": {
+  "prompt": "Create a full-color photograph of exactly two people. On the left is the black-haired woman <person_1>, from <ref_image_1>, with the face from <ref_image_0>: a woman in her late twenties, dark brown eyes, straight black hair to the shoulders, a slim build, of about average height, wearing a dark green wool coat over a cream sweater and black trousers. On the right is the silver-haired woman <person_2>: a woman around fifty, hazel eyes, silver hair cut in a short bob, a lean build, tall for a woman, wearing a long charcoal overcoat and a red scarf. Each referenced person keeps their own identity, face, hair and build. Half-body shot. The two people are shaking hands across a low table. The black-haired woman and the silver-haired woman are about the same height. The setting is a hotel lobby, in the morning, clear morning daylight. This is a newly generated scene with its own background. [{\"id\":\"person_1\",\"from\":\"ref_image_1\",\"src_bbox\":[0,0,1000,1000],\"tgt_bbox\":[93,60,1000,560],\"desc\":\"a woman in her late twenties, dark brown eyes, straight black hair to the shoulders, a slim build, of about average height, wearing a dark green wool coat over a cream sweater and black trousers\"},{\"id\":\"person_2\",\"bbox\":[60,440,1000,940],\"desc\":\"a woman around fifty, hazel eyes, silver hair cut in a short bob, a lean build, tall for a woman, wearing a long charcoal overcoat and a red scarf\"}]",
+  "negative": "",
+  "refs": [
+   "invented/mira_face.png",
+   "invented/mira_body.png"
+  ],
+  "width": 768,
+  "height": 1344,
+  "upsample": "i2i_bbox",
+  "boxes": {
+   "form": "flux_bbox",
+   "rows": [
+    {
+     "id": "person_1",
+     "from": "ref_image_1",
+     "src_bbox": [
+      0,
+      0,
+      1000,
+      1000
+     ],
+     "tgt_bbox": [
+      93,
+      60,
+      1000,
+      560
+     ],
+     "desc": "a woman in her late twenties, dark brown eyes, straight black hair to the shoulders, a slim build, of about average height, wearing a dark green wool coat over a cream sweater and black trousers"
+    },
+    {
+     "id": "person_2",
+     "bbox": [
+      60,
+      440,
+      1000,
+      940
+     ],
+     "desc": "a woman around fifty, hazel eyes, silver hair cut in a short bob, a lean build, tall for a woman, wearing a long charcoal overcoat and a red scarf"
+    }
+   ]
+  },
+  "layout": null,
+  "loras": [],
+  "summary": "medium shot of the black-haired woman and the silver-haired woman, shaking hands across a low table, a hotel lobby, morning",
+  "notes": []
+ },
+ "F09_handshake_new_npc|interaction|flux3_distilled": {
+  "prompt": "Create a full-color photograph of exactly two people. On the left is the black-haired woman <person_1>, from <ref_image_1>, with the face from <ref_image_0>: a woman in her late twenties, dark brown eyes, straight black hair to the shoulders, a slim build, of about average height, wearing a dark green wool coat over a cream sweater and black trousers. On the right is the silver-haired woman <person_2>: a woman around fifty, hazel eyes, silver hair cut in a short bob, a lean build, tall for a woman, wearing a long charcoal overcoat and a red scarf. Each referenced person keeps their own identity, face, hair and build. Half-body shot. The two people are shaking hands across a low table. The black-haired woman and the silver-haired woman are about the same height. The setting is a hotel lobby, in the morning, clear morning daylight. This is a newly generated scene with its own background. [{\"id\":\"person_1\",\"from\":\"ref_image_1\",\"src_bbox\":[0,0,1000,1000],\"tgt_bbox\":[93,60,1000,560],\"desc\":\"a woman in her late twenties, dark brown eyes, straight black hair to the shoulders, a slim build, of about average height, wearing a dark green wool coat over a cream sweater and black trousers\"},{\"id\":\"person_2\",\"bbox\":[60,440,1000,940],\"desc\":\"a woman around fifty, hazel eyes, silver hair cut in a short bob, a lean build, tall for a woman, wearing a long charcoal overcoat and a red scarf\"}]",
+  "negative": null,
+  "refs": [
+   "invented/mira_face.png",
+   "invented/mira_body.png"
+  ],
+  "width": 768,
+  "height": 1344,
+  "upsample": "i2i_bbox",
+  "boxes": {
+   "form": "flux_bbox",
+   "rows": [
+    {
+     "id": "person_1",
+     "from": "ref_image_1",
+     "src_bbox": [
+      0,
+      0,
+      1000,
+      1000
+     ],
+     "tgt_bbox": [
+      93,
+      60,
+      1000,
+      560
+     ],
+     "desc": "a woman in her late twenties, dark brown eyes, straight black hair to the shoulders, a slim build, of about average height, wearing a dark green wool coat over a cream sweater and black trousers"
+    },
+    {
+     "id": "person_2",
+     "bbox": [
+      60,
+      440,
+      1000,
+      940
+     ],
+     "desc": "a woman around fifty, hazel eyes, silver hair cut in a short bob, a lean build, tall for a woman, wearing a long charcoal overcoat and a red scarf"
+    }
+   ]
+  },
+  "layout": null,
+  "loras": [],
+  "summary": "medium shot of the black-haired woman and the silver-haired woman, shaking hands across a low table, a hotel lobby, morning",
+  "notes": []
+ },
+ "F09_handshake_new_npc|interaction|qwenedit": {
+  "prompt": "Picture 1: a face photo of a woman in her late twenties, dark brown eyes, straight black hair to the shoulders, a slim build. Photograph of exactly two people. On the left, the black-haired woman from Picture 1, a woman in her late twenties, dark brown eyes, straight black hair to the shoulders, a slim build, of about average height, wearing a dark green wool coat over a cream sweater and black trousers. On the right, the silver-haired woman, a woman around fifty, hazel eyes, silver hair cut in a short bob, a lean build, tall for a woman, wearing a long charcoal overcoat and a red scarf. Keep each referenced person's face, hair and build the same as in their own picture. Half-body shot. The two people are shaking hands across a low table. The black-haired woman and the silver-haired woman are about the same height. The setting is a hotel lobby, in the morning, clear morning daylight.",
+  "negative": " ",
+  "refs": [
+   "invented/mira_face.png"
+  ],
+  "width": 768,
+  "height": 1344,
+  "upsample": null,
+  "boxes": null,
+  "layout": null,
+  "loras": [],
+  "summary": "medium shot of the black-haired woman and the silver-haired woman, shaking hands across a low table, a hotel lobby, morning",
+  "notes": []
+ },
+ "F09_handshake_new_npc|interaction|hidream": {
+  "prompt": "Photograph of exactly two people. On the left, the black-haired woman, a woman in her late twenties, dark brown eyes, straight black hair to the shoulders, a slim build, of about average height, wearing a dark green wool coat over a cream sweater and black trousers. On the right, the silver-haired woman, a woman around fifty, hazel eyes, silver hair cut in a short bob, a lean build, tall for a woman, wearing a long charcoal overcoat and a red scarf. Half-body shot. The two people are shaking hands across a low table. The black-haired woman and the silver-haired woman are about the same height. The setting is a hotel lobby, in the morning, clear morning daylight.",
+  "negative": "",
+  "refs": [
+   "invented/mira_face.png"
+  ],
+  "width": 1440,
+  "height": 2560,
+  "upsample": null,
+  "boxes": null,
+  "layout": {
+   "form": "hidream_xxyy",
+   "boxes": [
+    [
+     0.06,
+     0.56,
+     0.093,
+     1
+    ]
+   ]
+  },
+  "loras": [],
+  "summary": "medium shot of the black-haired woman and the silver-haired woman, shaking hands across a low table, a hotel lobby, morning",
+  "notes": []
+ },
+ "F09_handshake_new_npc|interaction|zimage_turbo": {
+  "prompt": "Photograph of exactly two people. On the left, the black-haired woman: a woman in her late twenties with an oval face, dark brown eyes, straight black hair to the shoulders, a slim build, of about average height, wearing a dark green wool coat over a cream sweater and black trousers. On the right, the silver-haired woman: a woman around fifty, hazel eyes, silver hair cut in a short bob, a lean build, tall for a woman, wearing a long charcoal overcoat and a red scarf. Half-body shot. The two people are shaking hands across a low table. The black-haired woman and the silver-haired woman are about the same height. The setting is a hotel lobby, in the morning, clear morning daylight.",
+  "negative": null,
+  "refs": [],
+  "width": 768,
+  "height": 1344,
+  "upsample": null,
+  "boxes": null,
+  "layout": null,
+  "loras": [],
+  "summary": "medium shot of the black-haired woman and the silver-haired woman, shaking hands across a low table, a hotel lobby, morning",
+  "notes": [
+   "Z-Image Turbo takes no reference pictures; known people are drawn from their look lines only."
+  ]
+ },
+ "F10_three_at_table|group|flux3": {
+  "prompt": "Create a full-color photograph of exactly three people. On the left is the black-haired woman <person_1>, from <ref_image_1>, with the face from <ref_image_0>: a woman in her late twenties, dark brown eyes, straight black hair to the shoulders, a slim build, of about average height, wearing a dark green wool coat over a cream sweater and black trousers. In the middle is the man <person_2>, from <ref_image_3>, with the face from <ref_image_2>: a man in his early forties, grey-blue eyes, short dark brown hair, a close-trimmed beard, a broad build, tall for a man, wearing a navy canvas work jacket over a grey t-shirt and dark jeans. On the right is the auburn-haired woman <person_3>, from <ref_image_5>, with the face from <ref_image_4>: a woman in her mid thirties, green eyes, curly auburn hair pinned up, a sturdy build, short for a woman, wearing a mustard yellow raincoat over a white shirt. Each referenced person keeps their own identity, face, hair and build. Wide shot showing the whole setting. The three people are sitting around a round wooden table with cards. The black-haired woman's eyes are level with the man's chin. The top of the auburn-haired woman's head reaches the man's chin. The setting is a crowded tavern, at night, lamplight. This is a newly generated scene with its own background. [{\"id\":\"person_1\",\"from\":\"ref_image_1\",\"src_bbox\":[0,0,1000,1000],\"tgt_bbox\":[175,70,1000,343],\"desc\":\"a woman in her late twenties, dark brown eyes, straight black hair to the shoulders, a slim build, of about average height, wearing a dark green wool coat over a cream sweater and black trousers\"},{\"id\":\"person_2\",\"from\":\"ref_image_3\",\"src_bbox\":[0,0,1000,1000],\"tgt_bbox\":[60,363,1000,636],\"desc\":\"a man in his early forties, grey-blue eyes, short dark brown hair, a close-trimmed beard, a broad build, tall for a man, wearing a navy canvas work jacket over a grey t-shirt and dark jeans\"},{\"id\":\"person_3\",\"from\":\"ref_image_5\",\"src_bbox\":[0,0,1000,1000],\"tgt_bbox\":[225,657,1000,930],\"desc\":\"a woman in her mid thirties, green eyes, curly auburn hair pinned up, a sturdy build, short for a woman, wearing a mustard yellow raincoat over a white shirt\"}]",
+  "negative": "",
+  "refs": [
+   "invented/mira_face.png",
+   "invented/mira_body.png",
+   "invented/oren_face.png",
+   "invented/oren_body.png",
+   "invented/lysa_face.png",
+   "invented/lysa_body.png"
+  ],
+  "width": 1344,
+  "height": 768,
+  "upsample": "i2i_bbox",
+  "boxes": {
+   "form": "flux_bbox",
+   "rows": [
+    {
+     "id": "person_1",
+     "from": "ref_image_1",
+     "src_bbox": [
+      0,
+      0,
+      1000,
+      1000
+     ],
+     "tgt_bbox": [
+      175,
+      70,
+      1000,
+      343
+     ],
+     "desc": "a woman in her late twenties, dark brown eyes, straight black hair to the shoulders, a slim build, of about average height, wearing a dark green wool coat over a cream sweater and black trousers"
+    },
+    {
+     "id": "person_2",
+     "from": "ref_image_3",
+     "src_bbox": [
+      0,
+      0,
+      1000,
+      1000
+     ],
+     "tgt_bbox": [
+      60,
+      363,
+      1000,
+      636
+     ],
+     "desc": "a man in his early forties, grey-blue eyes, short dark brown hair, a close-trimmed beard, a broad build, tall for a man, wearing a navy canvas work jacket over a grey t-shirt and dark jeans"
+    },
+    {
+     "id": "person_3",
+     "from": "ref_image_5",
+     "src_bbox": [
+      0,
+      0,
+      1000,
+      1000
+     ],
+     "tgt_bbox": [
+      225,
+      657,
+      1000,
+      930
+     ],
+     "desc": "a woman in her mid thirties, green eyes, curly auburn hair pinned up, a sturdy build, short for a woman, wearing a mustard yellow raincoat over a white shirt"
+    }
+   ]
+  },
+  "layout": null,
+  "loras": [],
+  "summary": "wide shot of the black-haired woman and the man and the auburn-haired woman, sitting around a round wooden table with cards, a crowded tavern, night",
+  "notes": []
+ },
+ "F10_three_at_table|group|flux3_distilled": {
+  "prompt": "Create a full-color photograph of exactly three people. On the left is the black-haired woman <person_1>, from <ref_image_1>, with the face from <ref_image_0>: a woman in her late twenties, dark brown eyes, straight black hair to the shoulders, a slim build, of about average height, wearing a dark green wool coat over a cream sweater and black trousers. In the middle is the man <person_2>, from <ref_image_3>, with the face from <ref_image_2>: a man in his early forties, grey-blue eyes, short dark brown hair, a close-trimmed beard, a broad build, tall for a man, wearing a navy canvas work jacket over a grey t-shirt and dark jeans. On the right is the auburn-haired woman <person_3>, from <ref_image_5>, with the face from <ref_image_4>: a woman in her mid thirties, green eyes, curly auburn hair pinned up, a sturdy build, short for a woman, wearing a mustard yellow raincoat over a white shirt. Each referenced person keeps their own identity, face, hair and build. Wide shot showing the whole setting. The three people are sitting around a round wooden table with cards. The black-haired woman's eyes are level with the man's chin. The top of the auburn-haired woman's head reaches the man's chin. The setting is a crowded tavern, at night, lamplight. This is a newly generated scene with its own background. [{\"id\":\"person_1\",\"from\":\"ref_image_1\",\"src_bbox\":[0,0,1000,1000],\"tgt_bbox\":[175,70,1000,343],\"desc\":\"a woman in her late twenties, dark brown eyes, straight black hair to the shoulders, a slim build, of about average height, wearing a dark green wool coat over a cream sweater and black trousers\"},{\"id\":\"person_2\",\"from\":\"ref_image_3\",\"src_bbox\":[0,0,1000,1000],\"tgt_bbox\":[60,363,1000,636],\"desc\":\"a man in his early forties, grey-blue eyes, short dark brown hair, a close-trimmed beard, a broad build, tall for a man, wearing a navy canvas work jacket over a grey t-shirt and dark jeans\"},{\"id\":\"person_3\",\"from\":\"ref_image_5\",\"src_bbox\":[0,0,1000,1000],\"tgt_bbox\":[225,657,1000,930],\"desc\":\"a woman in her mid thirties, green eyes, curly auburn hair pinned up, a sturdy build, short for a woman, wearing a mustard yellow raincoat over a white shirt\"}]",
+  "negative": null,
+  "refs": [
+   "invented/mira_face.png",
+   "invented/mira_body.png",
+   "invented/oren_face.png",
+   "invented/oren_body.png",
+   "invented/lysa_face.png",
+   "invented/lysa_body.png"
+  ],
+  "width": 1344,
+  "height": 768,
+  "upsample": "i2i_bbox",
+  "boxes": {
+   "form": "flux_bbox",
+   "rows": [
+    {
+     "id": "person_1",
+     "from": "ref_image_1",
+     "src_bbox": [
+      0,
+      0,
+      1000,
+      1000
+     ],
+     "tgt_bbox": [
+      175,
+      70,
+      1000,
+      343
+     ],
+     "desc": "a woman in her late twenties, dark brown eyes, straight black hair to the shoulders, a slim build, of about average height, wearing a dark green wool coat over a cream sweater and black trousers"
+    },
+    {
+     "id": "person_2",
+     "from": "ref_image_3",
+     "src_bbox": [
+      0,
+      0,
+      1000,
+      1000
+     ],
+     "tgt_bbox": [
+      60,
+      363,
+      1000,
+      636
+     ],
+     "desc": "a man in his early forties, grey-blue eyes, short dark brown hair, a close-trimmed beard, a broad build, tall for a man, wearing a navy canvas work jacket over a grey t-shirt and dark jeans"
+    },
+    {
+     "id": "person_3",
+     "from": "ref_image_5",
+     "src_bbox": [
+      0,
+      0,
+      1000,
+      1000
+     ],
+     "tgt_bbox": [
+      225,
+      657,
+      1000,
+      930
+     ],
+     "desc": "a woman in her mid thirties, green eyes, curly auburn hair pinned up, a sturdy build, short for a woman, wearing a mustard yellow raincoat over a white shirt"
+    }
+   ]
+  },
+  "layout": null,
+  "loras": [],
+  "summary": "wide shot of the black-haired woman and the man and the auburn-haired woman, sitting around a round wooden table with cards, a crowded tavern, night",
+  "notes": []
+ },
+ "F10_three_at_table|group|qwenedit": {
+  "prompt": "Picture 1: a face photo of a woman in her late twenties, dark brown eyes, straight black hair to the shoulders, a slim build. Picture 2: a face photo of a man in his early forties, grey-blue eyes, short dark brown hair, a close-trimmed beard, a broad build. Picture 3: a face photo of a woman in her mid thirties, green eyes, curly auburn hair pinned up, a sturdy build. Photograph of exactly three people. On the left, the black-haired woman from Picture 1, a woman in her late twenties, dark brown eyes, straight black hair to the shoulders, a slim build, of about average height, wearing a dark green wool coat over a cream sweater and black trousers. In the middle, the man from Picture 2, a man in his early forties, grey-blue eyes, short dark brown hair, a close-trimmed beard, a broad build, tall for a man, wearing a navy canvas work jacket over a grey t-shirt and dark jeans. On the right, the auburn-haired woman from Picture 3, a woman in her mid thirties, green eyes, curly auburn hair pinned up, a sturdy build, short for a woman, wearing a mustard yellow raincoat over a white shirt. Keep each referenced person's face, hair and build the same as in their own picture. Wide shot showing the whole setting. The three people are sitting around a round wooden table with cards. The black-haired woman's eyes are level with the man's chin. The top of the auburn-haired woman's head reaches the man's chin. The setting is a crowded tavern, at night, lamplight.",
+  "negative": " ",
+  "refs": [
+   "invented/mira_face.png",
+   "invented/oren_face.png",
+   "invented/lysa_face.png"
+  ],
+  "width": 1344,
+  "height": 768,
+  "upsample": null,
+  "boxes": null,
+  "layout": null,
+  "loras": [],
+  "summary": "wide shot of the black-haired woman and the man and the auburn-haired woman, sitting around a round wooden table with cards, a crowded tavern, night",
+  "notes": []
+ },
+ "F10_three_at_table|group|hidream": {
+  "prompt": "Photograph of exactly three people. On the left, the black-haired woman, a woman in her late twenties, dark brown eyes, straight black hair to the shoulders, a slim build, of about average height, wearing a dark green wool coat over a cream sweater and black trousers. In the middle, the man, a man in his early forties, grey-blue eyes, short dark brown hair, a close-trimmed beard, a broad build, tall for a man, wearing a navy canvas work jacket over a grey t-shirt and dark jeans. On the right, the auburn-haired woman, a woman in her mid thirties, green eyes, curly auburn hair pinned up, a sturdy build, short for a woman, wearing a mustard yellow raincoat over a white shirt. Wide shot showing the whole setting. The three people are sitting around a round wooden table with cards. The black-haired woman's eyes are level with the man's chin. The top of the auburn-haired woman's head reaches the man's chin. The setting is a crowded tavern, at night, lamplight.",
+  "negative": "",
+  "refs": [
+   "invented/mira_face.png",
+   "invented/oren_face.png",
+   "invented/lysa_face.png"
+  ],
+  "width": 3104,
+  "height": 1312,
+  "upsample": null,
+  "boxes": null,
+  "layout": {
+   "form": "hidream_xxyy",
+   "boxes": [
+    [
+     0.07,
+     0.343,
+     0.175,
+     1
+    ],
+    [
+     0.363,
+     0.636,
+     0.06,
+     1
+    ],
+    [
+     0.657,
+     0.93,
+     0.225,
+     1
+    ]
+   ]
+  },
+  "loras": [],
+  "summary": "wide shot of the black-haired woman and the man and the auburn-haired woman, sitting around a round wooden table with cards, a crowded tavern, night",
+  "notes": []
+ },
+ "F10_three_at_table|group|zimage_turbo": {
+  "prompt": "Photograph of exactly three people. On the left, the black-haired woman: a woman in her late twenties with an oval face, dark brown eyes, straight black hair to the shoulders, a slim build, of about average height, wearing a dark green wool coat over a cream sweater and black trousers. In the middle, the man: a man in his early forties with a square jaw, grey-blue eyes, short dark brown hair, a close-trimmed beard, a broad build, tall for a man, wearing a navy canvas work jacket over a grey t-shirt and dark jeans. On the right, the auburn-haired woman: a woman in her mid thirties, green eyes, curly auburn hair pinned up, a sturdy build, short for a woman, wearing a mustard yellow raincoat over a white shirt. Wide shot showing the whole setting. The three people are sitting around a round wooden table with cards. The black-haired woman's eyes are level with the man's chin. The top of the auburn-haired woman's head reaches the man's chin. The setting is a crowded tavern, at night, lamplight.",
+  "negative": null,
+  "refs": [],
+  "width": 1344,
+  "height": 768,
+  "upsample": null,
+  "boxes": null,
+  "layout": null,
+  "loras": [],
+  "summary": "wide shot of the black-haired woman and the man and the auburn-haired woman, sitting around a round wooden table with cards, a crowded tavern, night",
+  "notes": [
+   "Z-Image Turbo takes no reference pictures; known people are drawn from their look lines only."
+  ]
+ },
+ "F11_outfit_changes|one_known|flux3": {
+  "prompt": "Create a full-color photograph of one person. The woman, the person shown in the first, second and third images: a woman in her late twenties, dark brown eyes, straight black hair to the shoulders, a slim build, of about average height, wearing a cream sweater, black trousers. The woman keeps their identity, face, hair and build from the first, second and third images. Full-length shot, whole body visible from head to feet. The woman is hanging up her coat. The setting is a hallway with coat hooks, in the evening, low golden evening light.",
+  "negative": "",
+  "refs": [
+   "invented/mira_face.png",
+   "invented/mira_three_quarter.png",
+   "invented/mira_body.png"
+  ],
+  "width": 1152,
+  "height": 2048,
+  "upsample": "i2i",
+  "boxes": null,
+  "layout": null,
+  "loras": [],
+  "summary": "full-body shot of the woman, a hallway with coat hooks, evening",
+  "notes": []
+ },
+ "F11_outfit_changes|one_known|flux3_distilled": {
+  "prompt": "Create a full-color photograph of one person. The woman, the person shown in the first, second and third images: a woman in her late twenties, dark brown eyes, straight black hair to the shoulders, a slim build, of about average height, wearing a cream sweater, black trousers. The woman keeps their identity, face, hair and build from the first, second and third images. Full-length shot, whole body visible from head to feet. The woman is hanging up her coat. The setting is a hallway with coat hooks, in the evening, low golden evening light.",
+  "negative": null,
+  "refs": [
+   "invented/mira_face.png",
+   "invented/mira_three_quarter.png",
+   "invented/mira_body.png"
+  ],
+  "width": 1152,
+  "height": 2048,
+  "upsample": "i2i",
+  "boxes": null,
+  "layout": null,
+  "loras": [],
+  "summary": "full-body shot of the woman, a hallway with coat hooks, evening",
+  "notes": []
+ },
+ "F11_outfit_changes|one_known|qwenedit": {
+  "prompt": "Picture 1: a face photo of a woman in her late twenties, dark brown eyes, straight black hair to the shoulders, a slim build. Picture 2: a three-quarter view of the same person. Picture 3: a full-length photo of the same person. Photograph of one person. The woman from Picture 1 to Picture 3, a woman in her late twenties, dark brown eyes, straight black hair to the shoulders, a slim build, of about average height, wearing a cream sweater, black trousers. Keep the person's face, hair and build the same as in the pictures. Full-length shot, whole body visible from head to feet. The woman is hanging up her coat. The setting is a hallway with coat hooks, in the evening, low golden evening light.",
+  "negative": " ",
+  "refs": [
+   "invented/mira_face.png",
+   "invented/mira_three_quarter.png",
+   "invented/mira_body.png"
+  ],
+  "width": 1152,
+  "height": 2048,
+  "upsample": null,
+  "boxes": null,
+  "layout": null,
+  "loras": [],
+  "summary": "full-body shot of the woman, a hallway with coat hooks, evening",
+  "notes": []
+ },
+ "F11_outfit_changes|one_known|hidream": {
+  "prompt": "Photograph of one person. The woman, a woman in her late twenties, dark brown eyes, straight black hair to the shoulders, a slim build, of about average height, wearing a cream sweater, black trousers. Full-length shot, whole body visible from head to feet. The woman is hanging up her coat. The setting is a hallway with coat hooks, in the evening, low golden evening light.",
+  "negative": "",
+  "refs": [
+   "invented/mira_face.png",
+   "invented/mira_three_quarter.png",
+   "invented/mira_body.png"
+  ],
+  "width": 1440,
+  "height": 2560,
+  "upsample": null,
+  "boxes": null,
+  "layout": null,
+  "loras": [],
+  "summary": "full-body shot of the woman, a hallway with coat hooks, evening",
+  "notes": []
+ },
+ "F12_dawn_fog_beach|one_known|flux3": {
+  "prompt": "Create a full-color photograph of one person. The woman, the person shown in the first and second images: a woman in her mid thirties, green eyes, curly auburn hair pinned up, a sturdy build, short for a woman, wearing a mustard yellow raincoat over a white shirt. The woman keeps their identity, face, hair and build from the first and second images. Wide shot showing the whole setting. The woman is standing at the water line. The setting is an empty beach, at dawn, soft early morning light, soft diffuse light in fog.",
+  "negative": "",
+  "refs": [
+   "invented/lysa_face.png",
+   "invented/lysa_body.png"
+  ],
+  "width": 1344,
+  "height": 1024,
+  "upsample": "i2i",
+  "boxes": null,
+  "layout": null,
+  "loras": [],
+  "summary": "wide shot of the woman, an empty beach, dawn",
+  "notes": []
+ },
+ "F12_dawn_fog_beach|one_known|flux3_distilled": {
+  "prompt": "Create a full-color photograph of one person. The woman, the person shown in the first and second images: a woman in her mid thirties, green eyes, curly auburn hair pinned up, a sturdy build, short for a woman, wearing a mustard yellow raincoat over a white shirt. The woman keeps their identity, face, hair and build from the first and second images. Wide shot showing the whole setting. The woman is standing at the water line. The setting is an empty beach, at dawn, soft early morning light, soft diffuse light in fog.",
+  "negative": null,
+  "refs": [
+   "invented/lysa_face.png",
+   "invented/lysa_body.png"
+  ],
+  "width": 1344,
+  "height": 1024,
+  "upsample": "i2i",
+  "boxes": null,
+  "layout": null,
+  "loras": [],
+  "summary": "wide shot of the woman, an empty beach, dawn",
+  "notes": []
+ },
+ "F12_dawn_fog_beach|one_known|qwenedit": {
+  "prompt": "Picture 1: a face photo of a woman in her mid thirties, green eyes, curly auburn hair pinned up, a sturdy build. Picture 2: a full-length photo of the same person. Photograph of one person. The woman from Picture 1 and Picture 2, a woman in her mid thirties, green eyes, curly auburn hair pinned up, a sturdy build, short for a woman, wearing a mustard yellow raincoat over a white shirt. Keep the person's face, hair and build the same as in the pictures. Wide shot showing the whole setting. The woman is standing at the water line. The setting is an empty beach, at dawn, soft early morning light, soft diffuse light in fog.",
+  "negative": " ",
+  "refs": [
+   "invented/lysa_face.png",
+   "invented/lysa_body.png"
+  ],
+  "width": 1344,
+  "height": 1024,
+  "upsample": null,
+  "boxes": null,
+  "layout": null,
+  "loras": [],
+  "summary": "wide shot of the woman, an empty beach, dawn",
+  "notes": []
+ },
+ "F12_dawn_fog_beach|one_known|hidream": {
+  "prompt": "Photograph of one person. The woman, a woman in her mid thirties, green eyes, curly auburn hair pinned up, a sturdy build, short for a woman, wearing a mustard yellow raincoat over a white shirt. Wide shot showing the whole setting. The woman is standing at the water line. The setting is an empty beach, at dawn, soft early morning light, soft diffuse light in fog.",
+  "negative": "",
+  "refs": [
+   "invented/lysa_face.png",
+   "invented/lysa_body.png"
+  ],
+  "width": 2304,
+  "height": 1792,
+  "upsample": null,
+  "boxes": null,
+  "layout": null,
+  "loras": [],
+  "summary": "wide shot of the woman, an empty beach, dawn",
+  "notes": []
+ },
+ "F13_full_body_cinema|one_known|flux3": {
+  "prompt": "Create a full-color photograph of one person. The man, the person shown in the first and second images: a man in his early forties, grey-blue eyes, short dark brown hair, a close-trimmed beard, a broad build, tall for a man, wearing a navy canvas work jacket over a grey t-shirt and dark jeans. The man keeps their identity, face, hair and build from the first and second images. Full-length shot, whole body visible from head to feet. The man is leaning on a fence post. The setting is a gravel road through open fields, in the afternoon, clear daylight.",
+  "negative": "",
+  "refs": [
+   "invented/oren_face.png",
+   "invented/oren_body.png"
+  ],
+  "width": 1920,
+  "height": 1088,
+  "upsample": "i2i",
+  "boxes": null,
+  "layout": null,
+  "loras": [],
+  "summary": "full-body shot of the man, a gravel road through open fields, afternoon",
+  "notes": []
+ },
+ "F13_full_body_cinema|one_known|flux3_distilled": {
+  "prompt": "Create a full-color photograph of one person. The man, the person shown in the first and second images: a man in his early forties, grey-blue eyes, short dark brown hair, a close-trimmed beard, a broad build, tall for a man, wearing a navy canvas work jacket over a grey t-shirt and dark jeans. The man keeps their identity, face, hair and build from the first and second images. Full-length shot, whole body visible from head to feet. The man is leaning on a fence post. The setting is a gravel road through open fields, in the afternoon, clear daylight.",
+  "negative": null,
+  "refs": [
+   "invented/oren_face.png",
+   "invented/oren_body.png"
+  ],
+  "width": 1920,
+  "height": 1088,
+  "upsample": "i2i",
+  "boxes": null,
+  "layout": null,
+  "loras": [],
+  "summary": "full-body shot of the man, a gravel road through open fields, afternoon",
+  "notes": []
+ },
+ "F13_full_body_cinema|one_known|qwenedit": {
+  "prompt": "Picture 1: a face photo of a man in his early forties, grey-blue eyes, short dark brown hair, a close-trimmed beard, a broad build. Picture 2: a full-length photo of the same person. Photograph of one person. The man from Picture 1 and Picture 2, a man in his early forties, grey-blue eyes, short dark brown hair, a close-trimmed beard, a broad build, tall for a man, wearing a navy canvas work jacket over a grey t-shirt and dark jeans. Keep the person's face, hair and build the same as in the pictures. Full-length shot, whole body visible from head to feet. The man is leaning on a fence post. The setting is a gravel road through open fields, in the afternoon, clear daylight.",
+  "negative": " ",
+  "refs": [
+   "invented/oren_face.png",
+   "invented/oren_body.png"
+  ],
+  "width": 1920,
+  "height": 1088,
+  "upsample": null,
+  "boxes": null,
+  "layout": null,
+  "loras": [],
+  "summary": "full-body shot of the man, a gravel road through open fields, afternoon",
+  "notes": []
+ },
+ "F13_full_body_cinema|one_known|hidream": {
+  "prompt": "Photograph of one person. The man, a man in his early forties, grey-blue eyes, short dark brown hair, a close-trimmed beard, a broad build, tall for a man, wearing a navy canvas work jacket over a grey t-shirt and dark jeans. Full-length shot, whole body visible from head to feet. The man is leaning on a fence post. The setting is a gravel road through open fields, in the afternoon, clear daylight.",
+  "negative": "",
+  "refs": [
+   "invented/oren_face.png",
+   "invented/oren_body.png"
+  ],
+  "width": 3104,
+  "height": 1312,
+  "upsample": null,
+  "boxes": null,
+  "layout": null,
+  "loras": [],
+  "summary": "full-body shot of the man, a gravel road through open fields, afternoon",
+  "notes": []
+ },
+ "F14_pov|one_known|flux3": {
+  "prompt": "Create a full-color photograph of one person. The woman, the person shown in the first, second and third images: a woman in her late twenties, dark brown eyes, straight black hair to the shoulders, a slim build, of about average height, wearing a dark green wool coat over a cream sweater and black trousers. The woman keeps their identity, face, hair and build from the first, second and third images. First-person point of view shot, seen through the viewer's eyes. The woman is smiling across the table, holding a cup of tea. The setting is a cafe table by the window, at midday, bright midday daylight.",
+  "negative": "",
+  "refs": [
+   "invented/mira_face.png",
+   "invented/mira_three_quarter.png",
+   "invented/mira_body.png"
+  ],
+  "width": 1344,
+  "height": 1024,
+  "upsample": "i2i",
+  "boxes": null,
+  "layout": null,
+  "loras": [],
+  "summary": "point of view shot of the woman, a cafe table by the window, midday",
+  "notes": []
+ },
+ "F14_pov|one_known|flux3_distilled": {
+  "prompt": "Create a full-color photograph of one person. The woman, the person shown in the first, second and third images: a woman in her late twenties, dark brown eyes, straight black hair to the shoulders, a slim build, of about average height, wearing a dark green wool coat over a cream sweater and black trousers. The woman keeps their identity, face, hair and build from the first, second and third images. First-person point of view shot, seen through the viewer's eyes. The woman is smiling across the table, holding a cup of tea. The setting is a cafe table by the window, at midday, bright midday daylight.",
+  "negative": null,
+  "refs": [
+   "invented/mira_face.png",
+   "invented/mira_three_quarter.png",
+   "invented/mira_body.png"
+  ],
+  "width": 1344,
+  "height": 1024,
+  "upsample": "i2i",
+  "boxes": null,
+  "layout": null,
+  "loras": [],
+  "summary": "point of view shot of the woman, a cafe table by the window, midday",
+  "notes": []
+ },
+ "F14_pov|one_known|qwenedit": {
+  "prompt": "Picture 1: a face photo of a woman in her late twenties, dark brown eyes, straight black hair to the shoulders, a slim build. Picture 2: a three-quarter view of the same person. Picture 3: a full-length photo of the same person. Photograph of one person. The woman from Picture 1 to Picture 3, a woman in her late twenties, dark brown eyes, straight black hair to the shoulders, a slim build, of about average height, wearing a dark green wool coat over a cream sweater and black trousers. Keep the person's face, hair and build the same as in the pictures. Shot from a first-person point of view. The woman is smiling across the table, holding a cup of tea. The setting is a cafe table by the window, at midday, bright midday daylight.",
+  "negative": " ",
+  "refs": [
+   "invented/mira_face.png",
+   "invented/mira_three_quarter.png",
+   "invented/mira_body.png"
+  ],
+  "width": 1344,
+  "height": 1024,
+  "upsample": null,
+  "boxes": null,
+  "layout": null,
+  "loras": [],
+  "summary": "point of view shot of the woman, a cafe table by the window, midday",
+  "notes": []
+ },
+ "F14_pov|one_known|hidream": {
+  "prompt": "Photograph of one person. The woman, a woman in her late twenties, dark brown eyes, straight black hair to the shoulders, a slim build, of about average height, wearing a dark green wool coat over a cream sweater and black trousers. Shot from a first-person point of view. The woman is smiling across the table, holding a cup of tea. The setting is a cafe table by the window, at midday, bright midday daylight.",
+  "negative": "",
+  "refs": [
+   "invented/mira_face.png",
+   "invented/mira_three_quarter.png",
+   "invented/mira_body.png"
+  ],
+  "width": 2304,
+  "height": 1792,
+  "upsample": null,
+  "boxes": null,
+  "layout": null,
+  "loras": [],
+  "summary": "point of view shot of the woman, a cafe table by the window, midday",
+  "notes": []
+ },
+ "F15_two_new_npcs|group|flux3": {
+  "prompt": "Full-color photograph. On the left, the older man: a thin man in his late sixties, light grey eyes, a bald head, round wire-rimmed glasses, of about average height, wearing a brown cardigan over a white collared shirt. On the right, the young man: a tall young man in his early twenties, brown eyes, messy blond hair, a lanky build, wearing a faded denim jacket and a black hoodie. Half-body shot. The older man on the left is weighing apples. The young man on the right is carrying a crate. The older man and the young man are about the same height. The setting is a village market, in the morning, clear morning daylight, soft overcast light.",
+  "negative": "",
+  "refs": [],
+  "width": 1344,
+  "height": 1024,
+  "upsample": "t2i",
+  "boxes": null,
+  "layout": null,
+  "loras": [],
+  "summary": "medium shot of the older man and the young man, a village market, morning",
+  "notes": []
+ },
+ "F15_two_new_npcs|group|flux3_distilled": {
+  "prompt": "Full-color photograph. On the left, the older man: a thin man in his late sixties, light grey eyes, a bald head, round wire-rimmed glasses, of about average height, wearing a brown cardigan over a white collared shirt. On the right, the young man: a tall young man in his early twenties, brown eyes, messy blond hair, a lanky build, wearing a faded denim jacket and a black hoodie. Half-body shot. The older man on the left is weighing apples. The young man on the right is carrying a crate. The older man and the young man are about the same height. The setting is a village market, in the morning, clear morning daylight, soft overcast light.",
+  "negative": null,
+  "refs": [],
+  "width": 1344,
+  "height": 1024,
+  "upsample": "t2i",
+  "boxes": null,
+  "layout": null,
+  "loras": [],
+  "summary": "medium shot of the older man and the young man, a village market, morning",
+  "notes": []
+ },
+ "F15_two_new_npcs|group|qwenedit": {
+  "prompt": "Photograph of exactly two people. On the left, the older man, a thin man in his late sixties, light grey eyes, a bald head, round wire-rimmed glasses, of about average height, wearing a brown cardigan over a white collared shirt. On the right, the young man, a tall young man in his early twenties, brown eyes, messy blond hair, a lanky build, wearing a faded denim jacket and a black hoodie. Half-body shot. The older man on the left is weighing apples. The young man on the right is carrying a crate. The older man and the young man are about the same height. The setting is a village market, in the morning, clear morning daylight, soft overcast light.",
+  "negative": " ",
+  "refs": [],
+  "width": 1344,
+  "height": 1024,
+  "upsample": null,
+  "boxes": null,
+  "layout": null,
+  "loras": [],
+  "summary": "medium shot of the older man and the young man, a village market, morning",
+  "notes": []
+ },
+ "F15_two_new_npcs|group|hidream": {
+  "prompt": "Photograph of exactly two people. On the left, the older man, a thin man in his late sixties, light grey eyes, a bald head, round wire-rimmed glasses, of about average height, wearing a brown cardigan over a white collared shirt. On the right, the young man, a tall young man in his early twenties, brown eyes, messy blond hair, a lanky build, wearing a faded denim jacket and a black hoodie. Half-body shot. The older man on the left is weighing apples. The young man on the right is carrying a crate. The older man and the young man are about the same height. The setting is a village market, in the morning, clear morning daylight, soft overcast light.",
+  "negative": "",
+  "refs": [],
+  "width": 2304,
+  "height": 1792,
+  "upsample": null,
+  "boxes": null,
+  "layout": null,
+  "loras": [],
+  "summary": "medium shot of the older man and the young man, a village market, morning",
+  "notes": []
+ },
+ "F15_two_new_npcs|group|zimage_turbo": {
+  "prompt": "Photograph of exactly two people. On the left, the older man: a thin man in his late sixties, light grey eyes, a bald head, round wire-rimmed glasses, of about average height, wearing a brown cardigan over a white collared shirt. On the right, the young man: a tall young man in his early twenties, brown eyes, messy blond hair, a lanky build, wearing a faded denim jacket and a black hoodie. Half-body shot. The older man on the left is weighing apples. The young man on the right is carrying a crate. The older man and the young man are about the same height. The setting is a village market, in the morning, clear morning daylight, soft overcast light.",
+  "negative": null,
+  "refs": [],
+  "width": 1344,
+  "height": 1024,
+  "upsample": null,
+  "boxes": null,
+  "layout": null,
+  "loras": [],
+  "summary": "medium shot of the older man and the young man, a village market, morning",
+  "notes": []
+ },
+ "F16_two_women_dancing|interaction|flux3": {
+  "prompt": "Create a full-color photograph of exactly two people. On the left is the black-haired woman <person_1>, from <ref_image_1>, with the face from <ref_image_0>: a woman in her late twenties, dark brown eyes, straight black hair to the shoulders, a slim build, of about average height, wearing a dark green wool coat over a cream sweater and black trousers. On the right is the auburn-haired woman <person_2>, from <ref_image_3>, with the face from <ref_image_2>: a woman in her mid thirties, green eyes, curly auburn hair pinned up, a sturdy build, short for a woman, wearing a mustard yellow raincoat over a white shirt. Each referenced person keeps their own identity, face, hair and build. Half-body shot. The two people are slow dancing close together, one hand on the other's waist. The auburn-haired woman's eyes are level with the black-haired woman's chin. The setting is a softly lit living room, at night, lamplight. This is a newly generated scene with its own background. [{\"id\":\"person_1\",\"from\":\"ref_image_1\",\"src_bbox\":[0,0,1000,1000],\"tgt_bbox\":[60,60,1000,560],\"desc\":\"a woman in her late twenties, dark brown eyes, straight black hair to the shoulders, a slim build, of about average height, wearing a dark green wool coat over a cream sweater and black trousers\"},{\"id\":\"person_2\",\"from\":\"ref_image_3\",\"src_bbox\":[0,0,1000,1000],\"tgt_bbox\":[117,440,1000,940],\"desc\":\"a woman in her mid thirties, green eyes, curly auburn hair pinned up, a sturdy build, short for a woman, wearing a mustard yellow raincoat over a white shirt\"}]",
+  "negative": "",
+  "refs": [
+   "invented/mira_face.png",
+   "invented/mira_body.png",
+   "invented/lysa_face.png",
+   "invented/lysa_body.png"
+  ],
+  "width": 768,
+  "height": 1344,
+  "upsample": "i2i_bbox",
+  "boxes": {
+   "form": "flux_bbox",
+   "rows": [
+    {
+     "id": "person_1",
+     "from": "ref_image_1",
+     "src_bbox": [
+      0,
+      0,
+      1000,
+      1000
+     ],
+     "tgt_bbox": [
+      60,
+      60,
+      1000,
+      560
+     ],
+     "desc": "a woman in her late twenties, dark brown eyes, straight black hair to the shoulders, a slim build, of about average height, wearing a dark green wool coat over a cream sweater and black trousers"
+    },
+    {
+     "id": "person_2",
+     "from": "ref_image_3",
+     "src_bbox": [
+      0,
+      0,
+      1000,
+      1000
+     ],
+     "tgt_bbox": [
+      117,
+      440,
+      1000,
+      940
+     ],
+     "desc": "a woman in her mid thirties, green eyes, curly auburn hair pinned up, a sturdy build, short for a woman, wearing a mustard yellow raincoat over a white shirt"
+    }
+   ]
+  },
+  "layout": null,
+  "loras": [],
+  "summary": "medium shot of the black-haired woman and the auburn-haired woman, slow dancing close together, one hand on the other's waist, a softly lit living room, night",
+  "notes": []
+ },
+ "F16_two_women_dancing|interaction|flux3_distilled": {
+  "prompt": "Create a full-color photograph of exactly two people. On the left is the black-haired woman <person_1>, from <ref_image_1>, with the face from <ref_image_0>: a woman in her late twenties, dark brown eyes, straight black hair to the shoulders, a slim build, of about average height, wearing a dark green wool coat over a cream sweater and black trousers. On the right is the auburn-haired woman <person_2>, from <ref_image_3>, with the face from <ref_image_2>: a woman in her mid thirties, green eyes, curly auburn hair pinned up, a sturdy build, short for a woman, wearing a mustard yellow raincoat over a white shirt. Each referenced person keeps their own identity, face, hair and build. Half-body shot. The two people are slow dancing close together, one hand on the other's waist. The auburn-haired woman's eyes are level with the black-haired woman's chin. The setting is a softly lit living room, at night, lamplight. This is a newly generated scene with its own background. [{\"id\":\"person_1\",\"from\":\"ref_image_1\",\"src_bbox\":[0,0,1000,1000],\"tgt_bbox\":[60,60,1000,560],\"desc\":\"a woman in her late twenties, dark brown eyes, straight black hair to the shoulders, a slim build, of about average height, wearing a dark green wool coat over a cream sweater and black trousers\"},{\"id\":\"person_2\",\"from\":\"ref_image_3\",\"src_bbox\":[0,0,1000,1000],\"tgt_bbox\":[117,440,1000,940],\"desc\":\"a woman in her mid thirties, green eyes, curly auburn hair pinned up, a sturdy build, short for a woman, wearing a mustard yellow raincoat over a white shirt\"}]",
+  "negative": null,
+  "refs": [
+   "invented/mira_face.png",
+   "invented/mira_body.png",
+   "invented/lysa_face.png",
+   "invented/lysa_body.png"
+  ],
+  "width": 768,
+  "height": 1344,
+  "upsample": "i2i_bbox",
+  "boxes": {
+   "form": "flux_bbox",
+   "rows": [
+    {
+     "id": "person_1",
+     "from": "ref_image_1",
+     "src_bbox": [
+      0,
+      0,
+      1000,
+      1000
+     ],
+     "tgt_bbox": [
+      60,
+      60,
+      1000,
+      560
+     ],
+     "desc": "a woman in her late twenties, dark brown eyes, straight black hair to the shoulders, a slim build, of about average height, wearing a dark green wool coat over a cream sweater and black trousers"
+    },
+    {
+     "id": "person_2",
+     "from": "ref_image_3",
+     "src_bbox": [
+      0,
+      0,
+      1000,
+      1000
+     ],
+     "tgt_bbox": [
+      117,
+      440,
+      1000,
+      940
+     ],
+     "desc": "a woman in her mid thirties, green eyes, curly auburn hair pinned up, a sturdy build, short for a woman, wearing a mustard yellow raincoat over a white shirt"
+    }
+   ]
+  },
+  "layout": null,
+  "loras": [],
+  "summary": "medium shot of the black-haired woman and the auburn-haired woman, slow dancing close together, one hand on the other's waist, a softly lit living room, night",
+  "notes": []
+ },
+ "F16_two_women_dancing|interaction|qwenedit": {
+  "prompt": "Picture 1: a face photo of a woman in her late twenties, dark brown eyes, straight black hair to the shoulders, a slim build. Picture 2: a face photo of a woman in her mid thirties, green eyes, curly auburn hair pinned up, a sturdy build. Photograph of exactly two people. On the left, the black-haired woman from Picture 1, a woman in her late twenties, dark brown eyes, straight black hair to the shoulders, a slim build, of about average height, wearing a dark green wool coat over a cream sweater and black trousers. On the right, the auburn-haired woman from Picture 2, a woman in her mid thirties, green eyes, curly auburn hair pinned up, a sturdy build, short for a woman, wearing a mustard yellow raincoat over a white shirt. Keep each referenced person's face, hair and build the same as in their own picture. Half-body shot. The two people are slow dancing close together, one hand on the other's waist. The auburn-haired woman's eyes are level with the black-haired woman's chin. The setting is a softly lit living room, at night, lamplight.",
+  "negative": " ",
+  "refs": [
+   "invented/mira_face.png",
+   "invented/lysa_face.png"
+  ],
+  "width": 768,
+  "height": 1344,
+  "upsample": null,
+  "boxes": null,
+  "layout": null,
+  "loras": [],
+  "summary": "medium shot of the black-haired woman and the auburn-haired woman, slow dancing close together, one hand on the other's waist, a softly lit living room, night",
+  "notes": []
+ },
+ "F16_two_women_dancing|interaction|hidream": {
+  "prompt": "Photograph of exactly two people. On the left, the black-haired woman, a woman in her late twenties, dark brown eyes, straight black hair to the shoulders, a slim build, of about average height, wearing a dark green wool coat over a cream sweater and black trousers. On the right, the auburn-haired woman, a woman in her mid thirties, green eyes, curly auburn hair pinned up, a sturdy build, short for a woman, wearing a mustard yellow raincoat over a white shirt. Half-body shot. The two people are slow dancing close together, one hand on the other's waist. The auburn-haired woman's eyes are level with the black-haired woman's chin. The setting is a softly lit living room, at night, lamplight.",
+  "negative": "",
+  "refs": [
+   "invented/mira_face.png",
+   "invented/lysa_face.png"
+  ],
+  "width": 1440,
+  "height": 2560,
+  "upsample": null,
+  "boxes": null,
+  "layout": {
+   "form": "hidream_xxyy",
+   "boxes": [
+    [
+     0.06,
+     0.56,
+     0.06,
+     1
+    ],
+    [
+     0.44,
+     0.94,
+     0.117,
+     1
+    ]
+   ]
+  },
+  "loras": [],
+  "summary": "medium shot of the black-haired woman and the auburn-haired woman, slow dancing close together, one hand on the other's waist, a softly lit living room, night",
+  "notes": []
+ },
+ "F16_two_women_dancing|interaction|zimage_turbo": {
+  "prompt": "Photograph of exactly two people. On the left, the black-haired woman: a woman in her late twenties with an oval face, dark brown eyes, straight black hair to the shoulders, a slim build, of about average height, wearing a dark green wool coat over a cream sweater and black trousers. On the right, the auburn-haired woman: a woman in her mid thirties, green eyes, curly auburn hair pinned up, a sturdy build, short for a woman, wearing a mustard yellow raincoat over a white shirt. Half-body shot. The two people are slow dancing close together, one hand on the other's waist. The auburn-haired woman's eyes are level with the black-haired woman's chin. The setting is a softly lit living room, at night, lamplight.",
+  "negative": null,
+  "refs": [],
+  "width": 768,
+  "height": 1344,
+  "upsample": null,
+  "boxes": null,
+  "layout": null,
+  "loras": [],
+  "summary": "medium shot of the black-haired woman and the auburn-haired woman, slow dancing close together, one hand on the other's waist, a softly lit living room, night",
+  "notes": [
+   "Z-Image Turbo takes no reference pictures; known people are drawn from their look lines only."
+  ]
+ },
+ "F17_face_on_body|face_on_body|flux3": {
+  "prompt": "Create a full-color photograph of one person, a woman in her late twenties, dark brown eyes, straight black hair to the shoulders, a slim build, of about average height, wearing a plain fitted grey t-shirt and fitted dark trousers, shown in the first and second images. Take the face, hair and identity from the first image and the build and body shape from the second image. Full-length shot, whole body visible from head to feet. Standing, facing the camera, arms relaxed at the sides. Plain light grey backdrop, soft even light.",
+  "negative": "",
+  "refs": [
+   "invented/mira_face.png",
+   "invented/mira_body.png"
+  ],
+  "width": 1152,
+  "height": 2048,
+  "upsample": "i2i",
+  "boxes": null,
+  "layout": null,
+  "loras": [],
+  "summary": "full-body shot of the woman",
+  "notes": []
+ },
+ "F17_face_on_body|face_on_body|flux3_distilled": {
+  "prompt": "Create a full-color photograph of one person, a woman in her late twenties, dark brown eyes, straight black hair to the shoulders, a slim build, of about average height, wearing a plain fitted grey t-shirt and fitted dark trousers, shown in the first and second images. Take the face, hair and identity from the first image and the build and body shape from the second image. Full-length shot, whole body visible from head to feet. Standing, facing the camera, arms relaxed at the sides. Plain light grey backdrop, soft even light.",
+  "negative": null,
+  "refs": [
+   "invented/mira_face.png",
+   "invented/mira_body.png"
+  ],
+  "width": 1152,
+  "height": 2048,
+  "upsample": "i2i",
+  "boxes": null,
+  "layout": null,
+  "loras": [],
+  "summary": "full-body shot of the woman",
+  "notes": []
+ },
+ "F17_face_on_body|face_on_body|qwenedit": {
+  "prompt": "Picture 1: a face photo of a woman in her late twenties, dark brown eyes, straight black hair to the shoulders, a slim build. Picture 2: a full-length photo of the same person. Photograph of one person. The woman with the face from Picture 1 and the build and body shape from Picture 2, a woman in her late twenties, dark brown eyes, straight black hair to the shoulders, a slim build, of about average height, wearing a plain fitted grey t-shirt and fitted dark trousers. Keep the face, hair and build the same as in the pictures. Full-length shot, whole body visible from head to feet. Standing, facing the camera, arms relaxed at the sides. Plain light grey backdrop, soft even light.",
+  "negative": " ",
+  "refs": [
+   "invented/mira_face.png",
+   "invented/mira_body.png"
+  ],
+  "width": 1152,
+  "height": 2048,
+  "upsample": null,
+  "boxes": null,
+  "layout": null,
+  "loras": [],
+  "summary": "full-body shot of the woman",
+  "notes": []
+ },
+ "F17_face_on_body|face_on_body|hidream": {
+  "prompt": "Photograph of one person, a woman in her late twenties, dark brown eyes, straight black hair to the shoulders, a slim build, of about average height, wearing a plain fitted grey t-shirt and fitted dark trousers. Full-length shot, whole body visible from head to feet. Standing, facing the camera, arms relaxed at the sides. Plain light grey backdrop, soft even light.",
+  "negative": "",
+  "refs": [
+   "invented/mira_face.png",
+   "invented/mira_body.png"
+  ],
+  "width": 1440,
+  "height": 2560,
+  "upsample": null,
+  "boxes": null,
+  "layout": null,
+  "loras": [],
+  "summary": "full-body shot of the woman",
+  "notes": []
+ },
+ "F18_edit_face|edit|flux3": {
+  "prompt": "Change the face and hair of the man <head_1> in <ref_image_0> to the face and hair of the person shown in <ref_image_1>, matching the existing light and head angle. Everything else stays identical to the source. [{\"id\":\"head_1\",\"from\":\"ref_image_0\",\"src_bbox\":[80,300,520,700],\"tgt_bbox\":[80,300,520,700],\"desc\":\"a man in his early forties, grey-blue eyes, short dark brown hair, a close-trimmed beard, a broad build, tall for a man, wearing a navy canvas work jacket over a grey t-shirt and dark jeans\"}]",
+  "negative": "",
+  "refs": [
+   "scene/f18_source.png",
+   "invented/oren_face.png"
+  ],
+  "width": 1344,
+  "height": 1024,
+  "upsample": "i2i_bbox",
+  "boxes": {
+   "form": "flux_bbox",
+   "rows": [
+    {
+     "id": "head_1",
+     "from": "ref_image_0",
+     "src_bbox": [
+      80,
+      300,
+      520,
+      700
+     ],
+     "tgt_bbox": [
+      80,
+      300,
+      520,
+      700
+     ],
+     "desc": "a man in his early forties, grey-blue eyes, short dark brown hair, a close-trimmed beard, a broad build, tall for a man, wearing a navy canvas work jacket over a grey t-shirt and dark jeans"
+    }
+   ]
+  },
+  "layout": null,
+  "loras": [],
+  "summary": "medium shot of the man, a living room",
+  "notes": []
+ },
+ "F18_edit_face|edit|flux3_distilled": {
+  "prompt": "Change the face and hair of the man <head_1> in <ref_image_0> to the face and hair of the person shown in <ref_image_1>, matching the existing light and head angle. Everything else stays identical to the source. [{\"id\":\"head_1\",\"from\":\"ref_image_0\",\"src_bbox\":[80,300,520,700],\"tgt_bbox\":[80,300,520,700],\"desc\":\"a man in his early forties, grey-blue eyes, short dark brown hair, a close-trimmed beard, a broad build, tall for a man, wearing a navy canvas work jacket over a grey t-shirt and dark jeans\"}]",
+  "negative": null,
+  "refs": [
+   "scene/f18_source.png",
+   "invented/oren_face.png"
+  ],
+  "width": 1344,
+  "height": 1024,
+  "upsample": "i2i_bbox",
+  "boxes": {
+   "form": "flux_bbox",
+   "rows": [
+    {
+     "id": "head_1",
+     "from": "ref_image_0",
+     "src_bbox": [
+      80,
+      300,
+      520,
+      700
+     ],
+     "tgt_bbox": [
+      80,
+      300,
+      520,
+      700
+     ],
+     "desc": "a man in his early forties, grey-blue eyes, short dark brown hair, a close-trimmed beard, a broad build, tall for a man, wearing a navy canvas work jacket over a grey t-shirt and dark jeans"
+    }
+   ]
+  },
+  "layout": null,
+  "loras": [],
+  "summary": "medium shot of the man, a living room",
+  "notes": []
+ },
+ "F18_edit_face|edit|qwenedit": {
+  "prompt": "Replace the face and hair of the man in Picture 1 with the face and hair of the person in Picture 2, a man in his early forties, grey-blue eyes, short dark brown hair, a close-trimmed beard, a broad build; keep the poses, clothes, hands, framing and the light in Picture 1 unchanged.",
+  "negative": " ",
+  "refs": [
+   "scene/f18_source.png",
+   "invented/oren_face.png"
+  ],
+  "width": 1344,
+  "height": 1024,
+  "upsample": null,
+  "boxes": null,
+  "layout": null,
+  "loras": [],
+  "summary": "medium shot of the man, a living room",
+  "notes": []
+ },
+ "F19_edit_outfit|edit|flux3": {
+  "prompt": "Change the raincoat of the woman <obj_1> in <ref_image_0> to a long red wool coat. Everything else stays identical to the source. [{\"id\":\"obj_1\",\"from\":\"ref_image_0\",\"src_bbox\":[100,200,1000,800],\"tgt_bbox\":[100,200,1000,800],\"desc\":\"a woman in her mid thirties, green eyes, curly auburn hair pinned up, a sturdy build, short for a woman, wearing a mustard yellow raincoat over a white shirt\"}]",
+  "negative": "",
+  "refs": [
+   "scene/f19_source.png"
+  ],
+  "width": 768,
+  "height": 1344,
+  "upsample": "i2i_bbox",
+  "boxes": {
+   "form": "flux_bbox",
+   "rows": [
+    {
+     "id": "obj_1",
+     "from": "ref_image_0",
+     "src_bbox": [
+      100,
+      200,
+      1000,
+      800
+     ],
+     "tgt_bbox": [
+      100,
+      200,
+      1000,
+      800
+     ],
+     "desc": "a woman in her mid thirties, green eyes, curly auburn hair pinned up, a sturdy build, short for a woman, wearing a mustard yellow raincoat over a white shirt"
+    }
+   ]
+  },
+  "layout": null,
+  "loras": [],
+  "summary": "medium shot of the woman, a street",
+  "notes": []
+ },
+ "F19_edit_outfit|edit|flux3_distilled": {
+  "prompt": "Change the raincoat of the woman <obj_1> in <ref_image_0> to a long red wool coat. Everything else stays identical to the source. [{\"id\":\"obj_1\",\"from\":\"ref_image_0\",\"src_bbox\":[100,200,1000,800],\"tgt_bbox\":[100,200,1000,800],\"desc\":\"a woman in her mid thirties, green eyes, curly auburn hair pinned up, a sturdy build, short for a woman, wearing a mustard yellow raincoat over a white shirt\"}]",
+  "negative": null,
+  "refs": [
+   "scene/f19_source.png"
+  ],
+  "width": 768,
+  "height": 1344,
+  "upsample": "i2i_bbox",
+  "boxes": {
+   "form": "flux_bbox",
+   "rows": [
+    {
+     "id": "obj_1",
+     "from": "ref_image_0",
+     "src_bbox": [
+      100,
+      200,
+      1000,
+      800
+     ],
+     "tgt_bbox": [
+      100,
+      200,
+      1000,
+      800
+     ],
+     "desc": "a woman in her mid thirties, green eyes, curly auburn hair pinned up, a sturdy build, short for a woman, wearing a mustard yellow raincoat over a white shirt"
+    }
+   ]
+  },
+  "layout": null,
+  "loras": [],
+  "summary": "medium shot of the woman, a street",
+  "notes": []
+ },
+ "F19_edit_outfit|edit|qwenedit": {
+  "prompt": "Change the raincoat of the woman in Picture 1 to a long red wool coat; keep the person, face, hair, pose, framing and the light in Picture 1 unchanged.",
+  "negative": " ",
+  "refs": [
+   "scene/f19_source.png"
+  ],
+  "width": 768,
+  "height": 1344,
+  "upsample": null,
+  "boxes": null,
+  "layout": null,
+  "loras": [],
+  "summary": "medium shot of the woman, a street",
+  "notes": []
+ },
+ "F20_messy_capture_text|group|flux3": {
+  "prompt": "Create a full-color photograph of exactly two people. On the left is the woman <person_1>, from <ref_image_1>, with the face from <ref_image_0>: a woman in her late twenties, dark brown eyes, straight black hair to the shoulders, a slim build, of about average height, wearing a dark green wool coat over a cream sweater and black trousers. On the right is the man <person_2>, from <ref_image_3>, with the face from <ref_image_2>: a man in his early forties, grey-blue eyes, short dark brown hair, a close-trimmed beard, a broad build, tall for a man, wearing a navy canvas work jacket over a grey t-shirt and dark jeans. Each referenced person keeps their own identity, face, hair and build. Half-body shot. The two people are sitting close at the bar while rain sounds on the roof. The woman on the left is leaning on the bar, thinking, holding the letter. The man on the right is laughing at the joke, “come here,” he says. The woman's eyes are level with the man's chin. Seen from a low angle. The setting is the tavern, in the evening, low golden evening light. This is a newly generated scene with its own background. [{\"id\":\"person_1\",\"from\":\"ref_image_1\",\"src_bbox\":[0,0,1000,1000],\"tgt_bbox\":[175,70,1000,490],\"desc\":\"a woman in her late twenties, dark brown eyes, straight black hair to the shoulders, a slim build, of about average height, wearing a dark green wool coat over a cream sweater and black trousers\"},{\"id\":\"person_2\",\"from\":\"ref_image_3\",\"src_bbox\":[0,0,1000,1000],\"tgt_bbox\":[60,510,1000,930],\"desc\":\"a man in his early forties, grey-blue eyes, short dark brown hair, a close-trimmed beard, a broad build, tall for a man, wearing a navy canvas work jacket over a grey t-shirt and dark jeans\"}]",
+  "negative": "",
+  "refs": [
+   "invented/mira_face.png",
+   "invented/mira_body.png",
+   "invented/oren_face.png",
+   "invented/oren_body.png"
+  ],
+  "width": 768,
+  "height": 1344,
+  "upsample": "i2i_bbox",
+  "boxes": {
+   "form": "flux_bbox",
+   "rows": [
+    {
+     "id": "person_1",
+     "from": "ref_image_1",
+     "src_bbox": [
+      0,
+      0,
+      1000,
+      1000
+     ],
+     "tgt_bbox": [
+      175,
+      70,
+      1000,
+      490
+     ],
+     "desc": "a woman in her late twenties, dark brown eyes, straight black hair to the shoulders, a slim build, of about average height, wearing a dark green wool coat over a cream sweater and black trousers"
+    },
+    {
+     "id": "person_2",
+     "from": "ref_image_3",
+     "src_bbox": [
+      0,
+      0,
+      1000,
+      1000
+     ],
+     "tgt_bbox": [
+      60,
+      510,
+      1000,
+      930
+     ],
+     "desc": "a man in his early forties, grey-blue eyes, short dark brown hair, a close-trimmed beard, a broad build, tall for a man, wearing a navy canvas work jacket over a grey t-shirt and dark jeans"
+    }
+   ]
+  },
+  "layout": null,
+  "loras": [],
+  "summary": "medium shot of the woman and the man, sitting close at the bar while rain sounds on the roof, the tavern, evening",
+  "notes": []
+ },
+ "F20_messy_capture_text|group|flux3_distilled": {
+  "prompt": "Create a full-color photograph of exactly two people. On the left is the woman <person_1>, from <ref_image_1>, with the face from <ref_image_0>: a woman in her late twenties, dark brown eyes, straight black hair to the shoulders, a slim build, of about average height, wearing a dark green wool coat over a cream sweater and black trousers. On the right is the man <person_2>, from <ref_image_3>, with the face from <ref_image_2>: a man in his early forties, grey-blue eyes, short dark brown hair, a close-trimmed beard, a broad build, tall for a man, wearing a navy canvas work jacket over a grey t-shirt and dark jeans. Each referenced person keeps their own identity, face, hair and build. Half-body shot. The two people are sitting close at the bar while rain sounds on the roof. The woman on the left is leaning on the bar, thinking, holding the letter. The man on the right is laughing at the joke, “come here,” he says. The woman's eyes are level with the man's chin. Seen from a low angle. The setting is the tavern, in the evening, low golden evening light. This is a newly generated scene with its own background. [{\"id\":\"person_1\",\"from\":\"ref_image_1\",\"src_bbox\":[0,0,1000,1000],\"tgt_bbox\":[175,70,1000,490],\"desc\":\"a woman in her late twenties, dark brown eyes, straight black hair to the shoulders, a slim build, of about average height, wearing a dark green wool coat over a cream sweater and black trousers\"},{\"id\":\"person_2\",\"from\":\"ref_image_3\",\"src_bbox\":[0,0,1000,1000],\"tgt_bbox\":[60,510,1000,930],\"desc\":\"a man in his early forties, grey-blue eyes, short dark brown hair, a close-trimmed beard, a broad build, tall for a man, wearing a navy canvas work jacket over a grey t-shirt and dark jeans\"}]",
+  "negative": null,
+  "refs": [
+   "invented/mira_face.png",
+   "invented/mira_body.png",
+   "invented/oren_face.png",
+   "invented/oren_body.png"
+  ],
+  "width": 768,
+  "height": 1344,
+  "upsample": "i2i_bbox",
+  "boxes": {
+   "form": "flux_bbox",
+   "rows": [
+    {
+     "id": "person_1",
+     "from": "ref_image_1",
+     "src_bbox": [
+      0,
+      0,
+      1000,
+      1000
+     ],
+     "tgt_bbox": [
+      175,
+      70,
+      1000,
+      490
+     ],
+     "desc": "a woman in her late twenties, dark brown eyes, straight black hair to the shoulders, a slim build, of about average height, wearing a dark green wool coat over a cream sweater and black trousers"
+    },
+    {
+     "id": "person_2",
+     "from": "ref_image_3",
+     "src_bbox": [
+      0,
+      0,
+      1000,
+      1000
+     ],
+     "tgt_bbox": [
+      60,
+      510,
+      1000,
+      930
+     ],
+     "desc": "a man in his early forties, grey-blue eyes, short dark brown hair, a close-trimmed beard, a broad build, tall for a man, wearing a navy canvas work jacket over a grey t-shirt and dark jeans"
+    }
+   ]
+  },
+  "layout": null,
+  "loras": [],
+  "summary": "medium shot of the woman and the man, sitting close at the bar while rain sounds on the roof, the tavern, evening",
+  "notes": []
+ },
+ "F20_messy_capture_text|group|qwenedit": {
+  "prompt": "Picture 1: a face photo of a woman in her late twenties, dark brown eyes, straight black hair to the shoulders, a slim build. Picture 2: a face photo of a man in his early forties, grey-blue eyes, short dark brown hair, a close-trimmed beard, a broad build. Photograph of exactly two people. On the left, the woman from Picture 1, a woman in her late twenties, dark brown eyes, straight black hair to the shoulders, a slim build, of about average height, wearing a dark green wool coat over a cream sweater and black trousers. On the right, the man from Picture 2, a man in his early forties, grey-blue eyes, short dark brown hair, a close-trimmed beard, a broad build, tall for a man, wearing a navy canvas work jacket over a grey t-shirt and dark jeans. Keep each referenced person's face, hair and build the same as in their own picture. Half-body shot. The two people are sitting close at the bar while rain sounds on the roof. The woman on the left is leaning on the bar, thinking, holding the letter. The man on the right is laughing at the joke, “come here,” he says. The woman's eyes are level with the man's chin. Seen from a low angle. The setting is the tavern, in the evening, low golden evening light.",
+  "negative": " ",
+  "refs": [
+   "invented/mira_face.png",
+   "invented/oren_face.png"
+  ],
+  "width": 768,
+  "height": 1344,
+  "upsample": null,
+  "boxes": null,
+  "layout": null,
+  "loras": [],
+  "summary": "medium shot of the woman and the man, sitting close at the bar while rain sounds on the roof, the tavern, evening",
+  "notes": []
+ },
+ "F20_messy_capture_text|group|hidream": {
+  "prompt": "Photograph of exactly two people. On the left, the woman, a woman in her late twenties, dark brown eyes, straight black hair to the shoulders, a slim build, of about average height, wearing a dark green wool coat over a cream sweater and black trousers. On the right, the man, a man in his early forties, grey-blue eyes, short dark brown hair, a close-trimmed beard, a broad build, tall for a man, wearing a navy canvas work jacket over a grey t-shirt and dark jeans. Half-body shot. The two people are sitting close at the bar while rain sounds on the roof. The woman on the left is leaning on the bar, thinking, holding the letter. The man on the right is laughing at the joke, “come here,” he says. The woman's eyes are level with the man's chin. Seen from a low angle. The setting is the tavern, in the evening, low golden evening light.",
+  "negative": "",
+  "refs": [
+   "invented/mira_face.png",
+   "invented/oren_face.png"
+  ],
+  "width": 1440,
+  "height": 2560,
+  "upsample": null,
+  "boxes": null,
+  "layout": {
+   "form": "hidream_xxyy",
+   "boxes": [
+    [
+     0.07,
+     0.49,
+     0.175,
+     1
+    ],
+    [
+     0.51,
+     0.93,
+     0.06,
+     1
+    ]
+   ]
+  },
+  "loras": [],
+  "summary": "medium shot of the woman and the man, sitting close at the bar while rain sounds on the roof, the tavern, evening",
+  "notes": []
+ },
+ "F20_messy_capture_text|group|zimage_turbo": {
+  "prompt": "Photograph of exactly two people. On the left, the woman: a woman in her late twenties with an oval face, dark brown eyes, straight black hair to the shoulders, a slim build, of about average height, wearing a dark green wool coat over a cream sweater and black trousers. On the right, the man: a man in his early forties with a square jaw, grey-blue eyes, short dark brown hair, a close-trimmed beard, a broad build, tall for a man, wearing a navy canvas work jacket over a grey t-shirt and dark jeans. Half-body shot. The two people are sitting close at the bar while rain sounds on the roof. The woman on the left is leaning on the bar, thinking, holding the letter. The man on the right is laughing at the joke, “come here,” he says. The woman's eyes are level with the man's chin. Seen from a low angle. The setting is the tavern, in the evening, low golden evening light.",
+  "negative": null,
+  "refs": [],
+  "width": 768,
+  "height": 1344,
+  "upsample": null,
+  "boxes": null,
+  "layout": null,
+  "loras": [],
+  "summary": "medium shot of the woman and the man, sitting close at the bar while rain sounds on the roof, the tavern, evening",
+  "notes": [
+   "Z-Image Turbo takes no reference pictures; known people are drawn from their look lines only."
+  ]
+ },
+ "F21_lora_trigger|one_known|flux3": {
+  "prompt": "Create a full-color photograph of one person. The woman, the person shown in the first, second and third images: ohwxw, a woman in her late twenties, dark brown eyes, straight black hair to the shoulders, a slim build, of about average height, wearing a dark green wool coat over a cream sweater and black trousers. The woman keeps their identity, face, hair and build from the first, second and third images. Half-body shot. The woman is standing close together, looking at each other. The woman is watering a fern. The setting is a Victorian conservatory full of ferns, in the afternoon, clear daylight.",
+  "negative": "",
+  "refs": [
+   "invented/mira_face.png",
+   "invented/mira_three_quarter.png",
+   "invented/mira_body.png"
+  ],
+  "width": 768,
+  "height": 1344,
+  "upsample": "i2i",
+  "boxes": null,
+  "layout": null,
+  "loras": [
+   {
+    "person": "the woman",
+    "trigger": "ohwxw",
+    "file": "invented_ohwxw_flux3.safetensors",
+    "strength": 0.9,
+    "id": "invented-mira"
+   }
+  ],
+  "summary": "medium shot of the woman, standing close together, looking at each other, a Victorian conservatory full of ferns, afternoon",
+  "notes": []
+ },
+ "F21_lora_trigger|one_known|flux3_distilled": {
+  "prompt": "Create a full-color photograph of one person. The woman, the person shown in the first, second and third images: ohwxw, a woman in her late twenties, dark brown eyes, straight black hair to the shoulders, a slim build, of about average height, wearing a dark green wool coat over a cream sweater and black trousers. The woman keeps their identity, face, hair and build from the first, second and third images. Half-body shot. The woman is standing close together, looking at each other. The woman is watering a fern. The setting is a Victorian conservatory full of ferns, in the afternoon, clear daylight.",
+  "negative": null,
+  "refs": [
+   "invented/mira_face.png",
+   "invented/mira_three_quarter.png",
+   "invented/mira_body.png"
+  ],
+  "width": 768,
+  "height": 1344,
+  "upsample": "i2i",
+  "boxes": null,
+  "layout": null,
+  "loras": [
+   {
+    "person": "the woman",
+    "trigger": "ohwxw",
+    "file": "invented_ohwxw_flux3.safetensors",
+    "strength": 0.9,
+    "id": "invented-mira"
+   }
+  ],
+  "summary": "medium shot of the woman, standing close together, looking at each other, a Victorian conservatory full of ferns, afternoon",
+  "notes": []
+ },
+ "F21_lora_trigger|one_known|qwenedit": {
+  "prompt": "Picture 1: a face photo of a woman in her late twenties, dark brown eyes, straight black hair to the shoulders, a slim build. Picture 2: a three-quarter view of the same person. Picture 3: a full-length photo of the same person. Photograph of one person. The woman from Picture 1 to Picture 3, a woman in her late twenties, dark brown eyes, straight black hair to the shoulders, a slim build, of about average height, wearing a dark green wool coat over a cream sweater and black trousers. Keep the person's face, hair and build the same as in the pictures. Half-body shot. The woman is standing close together, looking at each other. The woman is watering a fern. The setting is a Victorian conservatory full of ferns, in the afternoon, clear daylight.",
+  "negative": " ",
+  "refs": [
+   "invented/mira_face.png",
+   "invented/mira_three_quarter.png",
+   "invented/mira_body.png"
+  ],
+  "width": 768,
+  "height": 1344,
+  "upsample": null,
+  "boxes": null,
+  "layout": null,
+  "loras": [],
+  "summary": "medium shot of the woman, standing close together, looking at each other, a Victorian conservatory full of ferns, afternoon",
+  "notes": []
+ },
+ "F21_lora_trigger|one_known|hidream": {
+  "prompt": "Photograph of one person. The woman, a woman in her late twenties, dark brown eyes, straight black hair to the shoulders, a slim build, of about average height, wearing a dark green wool coat over a cream sweater and black trousers. Half-body shot. The woman is standing close together, looking at each other. The woman is watering a fern. The setting is a Victorian conservatory full of ferns, in the afternoon, clear daylight.",
+  "negative": "",
+  "refs": [
+   "invented/mira_face.png",
+   "invented/mira_three_quarter.png",
+   "invented/mira_body.png"
+  ],
+  "width": 1440,
+  "height": 2560,
+  "upsample": null,
+  "boxes": null,
+  "layout": null,
+  "loras": [],
+  "summary": "medium shot of the woman, standing close together, looking at each other, a Victorian conservatory full of ferns, afternoon",
+  "notes": []
+ },
+ "F21_lora_trigger|interaction|flux3": {
+  "prompt": "Create a full-color photograph of exactly two people. On the left is the woman <person_1>, from <ref_image_1>, with the face from <ref_image_0>: ohwxw, a woman in her late twenties, dark brown eyes, straight black hair to the shoulders, a slim build, of about average height, wearing a dark green wool coat over a cream sweater and black trousers. On the right is the man <person_2>, from <ref_image_3>, with the face from <ref_image_2>: ohwxo, a man in his early forties, grey-blue eyes, short dark brown hair, a close-trimmed beard, a broad build, tall for a man, wearing a navy canvas work jacket over a grey t-shirt and dark jeans. Each referenced person keeps their own identity, face, hair and build. Half-body shot. The two people are standing close together, looking at each other. The woman on the left is watering a fern. The woman's eyes are level with the man's chin. The setting is a Victorian conservatory full of ferns, in the afternoon, clear daylight. This is a newly generated scene with its own background. [{\"id\":\"person_1\",\"from\":\"ref_image_1\",\"src_bbox\":[0,0,1000,1000],\"tgt_bbox\":[175,60,1000,560],\"desc\":\"ohwxw, a woman in her late twenties, dark brown eyes, straight black hair to the shoulders, a slim build, of about average height, wearing a dark green wool coat over a cream sweater and black trousers\"},{\"id\":\"person_2\",\"from\":\"ref_image_3\",\"src_bbox\":[0,0,1000,1000],\"tgt_bbox\":[60,440,1000,940],\"desc\":\"ohwxo, a man in his early forties, grey-blue eyes, short dark brown hair, a close-trimmed beard, a broad build, tall for a man, wearing a navy canvas work jacket over a grey t-shirt and dark jeans\"}]",
+  "negative": "",
+  "refs": [
+   "invented/mira_face.png",
+   "invented/mira_body.png",
+   "invented/oren_face.png",
+   "invented/oren_body.png"
+  ],
+  "width": 768,
+  "height": 1344,
+  "upsample": "i2i_bbox",
+  "boxes": {
+   "form": "flux_bbox",
+   "rows": [
+    {
+     "id": "person_1",
+     "from": "ref_image_1",
+     "src_bbox": [
+      0,
+      0,
+      1000,
+      1000
+     ],
+     "tgt_bbox": [
+      175,
+      60,
+      1000,
+      560
+     ],
+     "desc": "ohwxw, a woman in her late twenties, dark brown eyes, straight black hair to the shoulders, a slim build, of about average height, wearing a dark green wool coat over a cream sweater and black trousers"
+    },
+    {
+     "id": "person_2",
+     "from": "ref_image_3",
+     "src_bbox": [
+      0,
+      0,
+      1000,
+      1000
+     ],
+     "tgt_bbox": [
+      60,
+      440,
+      1000,
+      940
+     ],
+     "desc": "ohwxo, a man in his early forties, grey-blue eyes, short dark brown hair, a close-trimmed beard, a broad build, tall for a man, wearing a navy canvas work jacket over a grey t-shirt and dark jeans"
+    }
+   ]
+  },
+  "layout": null,
+  "loras": [
+   {
+    "person": "the woman",
+    "trigger": "ohwxw",
+    "file": "invented_ohwxw_flux3.safetensors",
+    "strength": 0.9,
+    "id": "invented-mira"
+   },
+   {
+    "person": "the man",
+    "trigger": "ohwxo",
+    "file": null,
+    "strength": null,
+    "id": null
+   }
+  ],
+  "summary": "medium shot of the woman and the man, standing close together, looking at each other, a Victorian conservatory full of ferns, afternoon",
+  "notes": [
+   "FLUX 3 Image Klein base has no LoRA entry for the man; the trigger word is sent without a LoRA file."
+  ]
+ },
+ "F21_lora_trigger|interaction|flux3_distilled": {
+  "prompt": "Create a full-color photograph of exactly two people. On the left is the woman <person_1>, from <ref_image_1>, with the face from <ref_image_0>: ohwxw, a woman in her late twenties, dark brown eyes, straight black hair to the shoulders, a slim build, of about average height, wearing a dark green wool coat over a cream sweater and black trousers. On the right is the man <person_2>, from <ref_image_3>, with the face from <ref_image_2>: ohwxo, a man in his early forties, grey-blue eyes, short dark brown hair, a close-trimmed beard, a broad build, tall for a man, wearing a navy canvas work jacket over a grey t-shirt and dark jeans. Each referenced person keeps their own identity, face, hair and build. Half-body shot. The two people are standing close together, looking at each other. The woman on the left is watering a fern. The woman's eyes are level with the man's chin. The setting is a Victorian conservatory full of ferns, in the afternoon, clear daylight. This is a newly generated scene with its own background. [{\"id\":\"person_1\",\"from\":\"ref_image_1\",\"src_bbox\":[0,0,1000,1000],\"tgt_bbox\":[175,60,1000,560],\"desc\":\"ohwxw, a woman in her late twenties, dark brown eyes, straight black hair to the shoulders, a slim build, of about average height, wearing a dark green wool coat over a cream sweater and black trousers\"},{\"id\":\"person_2\",\"from\":\"ref_image_3\",\"src_bbox\":[0,0,1000,1000],\"tgt_bbox\":[60,440,1000,940],\"desc\":\"ohwxo, a man in his early forties, grey-blue eyes, short dark brown hair, a close-trimmed beard, a broad build, tall for a man, wearing a navy canvas work jacket over a grey t-shirt and dark jeans\"}]",
+  "negative": null,
+  "refs": [
+   "invented/mira_face.png",
+   "invented/mira_body.png",
+   "invented/oren_face.png",
+   "invented/oren_body.png"
+  ],
+  "width": 768,
+  "height": 1344,
+  "upsample": "i2i_bbox",
+  "boxes": {
+   "form": "flux_bbox",
+   "rows": [
+    {
+     "id": "person_1",
+     "from": "ref_image_1",
+     "src_bbox": [
+      0,
+      0,
+      1000,
+      1000
+     ],
+     "tgt_bbox": [
+      175,
+      60,
+      1000,
+      560
+     ],
+     "desc": "ohwxw, a woman in her late twenties, dark brown eyes, straight black hair to the shoulders, a slim build, of about average height, wearing a dark green wool coat over a cream sweater and black trousers"
+    },
+    {
+     "id": "person_2",
+     "from": "ref_image_3",
+     "src_bbox": [
+      0,
+      0,
+      1000,
+      1000
+     ],
+     "tgt_bbox": [
+      60,
+      440,
+      1000,
+      940
+     ],
+     "desc": "ohwxo, a man in his early forties, grey-blue eyes, short dark brown hair, a close-trimmed beard, a broad build, tall for a man, wearing a navy canvas work jacket over a grey t-shirt and dark jeans"
+    }
+   ]
+  },
+  "layout": null,
+  "loras": [
+   {
+    "person": "the woman",
+    "trigger": "ohwxw",
+    "file": "invented_ohwxw_flux3.safetensors",
+    "strength": 0.9,
+    "id": "invented-mira"
+   },
+   {
+    "person": "the man",
+    "trigger": "ohwxo",
+    "file": null,
+    "strength": null,
+    "id": null
+   }
+  ],
+  "summary": "medium shot of the woman and the man, standing close together, looking at each other, a Victorian conservatory full of ferns, afternoon",
+  "notes": [
+   "FLUX 3 Image Klein distilled (fast) has no LoRA entry for the man; the trigger word is sent without a LoRA file."
+  ]
+ },
+ "F21_lora_trigger|interaction|qwenedit": {
+  "prompt": "Picture 1: a face photo of a woman in her late twenties, dark brown eyes, straight black hair to the shoulders, a slim build. Picture 2: a face photo of a man in his early forties, grey-blue eyes, short dark brown hair, a close-trimmed beard, a broad build. Photograph of exactly two people. On the left, the woman from Picture 1, a woman in her late twenties, dark brown eyes, straight black hair to the shoulders, a slim build, of about average height, wearing a dark green wool coat over a cream sweater and black trousers. On the right, the man from Picture 2, ohwxo, a man in his early forties, grey-blue eyes, short dark brown hair, a close-trimmed beard, a broad build, tall for a man, wearing a navy canvas work jacket over a grey t-shirt and dark jeans. Keep each referenced person's face, hair and build the same as in their own picture. Half-body shot. The two people are standing close together, looking at each other. The woman on the left is watering a fern. The woman's eyes are level with the man's chin. The setting is a Victorian conservatory full of ferns, in the afternoon, clear daylight.",
+  "negative": " ",
+  "refs": [
+   "invented/mira_face.png",
+   "invented/oren_face.png"
+  ],
+  "width": 768,
+  "height": 1344,
+  "upsample": null,
+  "boxes": null,
+  "layout": null,
+  "loras": [
+   {
+    "person": "the man",
+    "trigger": "ohwxo",
+    "file": null,
+    "strength": null,
+    "id": null
+   }
+  ],
+  "summary": "medium shot of the woman and the man, standing close together, looking at each other, a Victorian conservatory full of ferns, afternoon",
+  "notes": [
+   "Qwen-Image-Edit-2511 has no LoRA entry for the man; the trigger word is sent without a LoRA file."
+  ]
+ },
+ "F21_lora_trigger|interaction|hidream": {
+  "prompt": "Photograph of exactly two people. On the left, the woman, a woman in her late twenties, dark brown eyes, straight black hair to the shoulders, a slim build, of about average height, wearing a dark green wool coat over a cream sweater and black trousers. On the right, the man, ohwxo, a man in his early forties, grey-blue eyes, short dark brown hair, a close-trimmed beard, a broad build, tall for a man, wearing a navy canvas work jacket over a grey t-shirt and dark jeans. Half-body shot. The two people are standing close together, looking at each other. The woman on the left is watering a fern. The woman's eyes are level with the man's chin. The setting is a Victorian conservatory full of ferns, in the afternoon, clear daylight.",
+  "negative": "",
+  "refs": [
+   "invented/mira_face.png",
+   "invented/oren_face.png"
+  ],
+  "width": 1440,
+  "height": 2560,
+  "upsample": null,
+  "boxes": null,
+  "layout": {
+   "form": "hidream_xxyy",
+   "boxes": [
+    [
+     0.06,
+     0.56,
+     0.175,
+     1
+    ],
+    [
+     0.44,
+     0.94,
+     0.06,
+     1
+    ]
+   ]
+  },
+  "loras": [
+   {
+    "person": "the man",
+    "trigger": "ohwxo",
+    "file": null,
+    "strength": null,
+    "id": null
+   }
+  ],
+  "summary": "medium shot of the woman and the man, standing close together, looking at each other, a Victorian conservatory full of ferns, afternoon",
+  "notes": [
+   "HiDream-O1-Image (full) has no LoRA entry for the man; the trigger word is sent without a LoRA file."
+  ]
+ },
+ "F21_lora_trigger|interaction|zimage_turbo": {
+  "prompt": "Photograph of exactly two people. On the left, the woman: a woman in her late twenties with an oval face, dark brown eyes, straight black hair to the shoulders, a slim build, of about average height, wearing a dark green wool coat over a cream sweater and black trousers. On the right, the man: ohwxo, a man in his early forties with a square jaw, grey-blue eyes, short dark brown hair, a close-trimmed beard, a broad build, tall for a man, wearing a navy canvas work jacket over a grey t-shirt and dark jeans. Half-body shot. The two people are standing close together, looking at each other. The woman on the left is watering a fern. The woman's eyes are level with the man's chin. The setting is a Victorian conservatory full of ferns, in the afternoon, clear daylight.",
+  "negative": null,
+  "refs": [],
+  "width": 768,
+  "height": 1344,
+  "upsample": null,
+  "boxes": null,
+  "layout": null,
+  "loras": [
+   {
+    "person": "the man",
+    "trigger": "ohwxo",
+    "file": null,
+    "strength": null,
+    "id": null
+   }
+  ],
+  "summary": "medium shot of the woman and the man, standing close together, looking at each other, a Victorian conservatory full of ferns, afternoon",
+  "notes": [
+   "Z-Image Turbo has no LoRA entry for the man; the trigger word is sent without a LoRA file.",
+   "Z-Image Turbo takes no reference pictures; known people are drawn from their look lines only."
+  ]
+ }
+}

@@ -1,0 +1,539 @@
+// IG8: the image prompt builder. Pure code, no model call (AGENTS.md: prefer code paths). It turns the scene fields
+// capture already records (who is present, place, time, weather, each person's outfit, doing and holding) plus a shot
+// (framing, shape, action, camera; IG6's tap call fills it) into the prompt for one model and one job, with that model's
+// settings, size, negative, reference slots and layout boxes from src/image/model-profiles.json.
+//
+// Each model's wording follows its creator's prompting practice (her ruling of 29 November; the practice block of
+// model-profiles.json). Code adds only:
+// - story names stay out of image prompts (her rule): the names and aliases of everyone present and the scene's
+//   properNouns are taken out of every field; a name that reaches a finished prompt through her own template, wildcard
+//   or edit is a warning, never a refusal;
+// - a model's own practice where her ratings call for one: Qwen-Image-Edit and HiDream exaggerate imperfection and
+//   colour words (IG8 item 5, IG2), so on those two a look-line clause with such a word is dropped with a note, or
+//   refused when `strict` is set (practice.exaggeration in model-profiles.json);
+// - one block per person, then the scene line, then the background line;
+// - each person's height as an absolute band, and relative wording with no figures for two or more (ticket item 6).
+// Per-model wording lives in src/image/prompt-templates.js.
+import { TEMPLATES } from './prompt-templates.js';
+import { functionsOf, modelFor, resolveTemplate, workflowFor } from './template-resolve.js';
+import { fillWildcards } from './wildcards.js';
+
+export class ImagePromptError extends Error {
+    constructor(message, details = {}) {
+        super(message);
+        this.name = 'ImagePromptError';
+        this.details = details;
+    }
+}
+
+// ---------- story names and model practice ----------
+
+const FUNCTION_WORDS = new Set(['the', 'a', 'an', 'in', 'on', 'at', 'by', 'near', 'inside', 'outside', 'under', 'behind', 'beside', 'of', 'with',
+    'and', 'his', 'her', 'their', 'its', 'one', 'two', 'three', 'some', 'late', 'early', 'old', 'small', 'large', 'dim', 'bright']);
+
+const wordRe = term => new RegExp(`(^|[^a-z'-])${term.replace(/[-']/g, m => `\\${m}`)}(?=$|[^a-z'-])`, 'i');
+
+/**
+ * The look-line practice of one model: { words, swaps, source }, or null when the model has none.
+ * From practice.exaggeration in model-profiles.json, which names the models it applies to (Qwen-Image-Edit and
+ * HiDream, from her ratings: IG8 item 5, IG2). Every other model follows its creator.
+ */
+export function lookPractice(profiles, model) {
+    const ex = profiles?.practice?.exaggeration;
+    if (!ex || !(ex.models || []).includes(model)) return null;
+    return { words: ex.words || [], swaps: (ex.swaps || []).map(s => [new RegExp(s.pattern, 'gi'), s.to]), source: ex.source };
+}
+
+/** The words of a list that a text uses, in list order. */
+export function wordsIn(text, words = []) {
+    const s = String(text || '');
+    return words.filter(w => wordRe(w).test(s));
+}
+
+/** Fold to plain ASCII: accents dropped, curly quotes and dashes made plain. Used for variation names, the picture token and name matching. */
+export function toAscii(text) {
+    return String(text ?? '').normalize('NFKD').replace(/[̀-ͯ]/g, '')
+        .replace(/[‘’‚′]/g, "'").replace(/[“”„″]/g, '"')
+        .replace(/\s*[‐-―−]\s*/g, ', ').replace(/…/g, '...').replace(/[^\x20-\x7e]/g, ' ')
+        .replace(/\s+/g, ' ').trim();
+}
+
+const escapeRe = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const tidy = s => String(s).replace(/\s+([,.;:])/g, '$1').replace(/([,;])(?:\s*[,;])+/g, '$1').replace(/^[\s,;.]+|[\s,;]+$/g, '').replace(/\s+/g, ' ').trim();
+// A name as written and with its accents folded, so "Zoë" and "Zoe" both match.
+const nameForms = n => [...new Set([String(n).trim(), toAscii(n)])].filter(Boolean);
+const nameRe = (form, flags = 'i') => new RegExp(`(?<![\\p{L}\\p{N}])${escapeRe(form)}(?![\\p{L}\\p{N}])`, `${flags}u`);
+
+/** The story names a text carries, as listed. */
+export function namesIn(text, names = []) {
+    const s = String(text ?? '');
+    return names.filter(n => n && nameForms(n).some(f => nameRe(f).test(s)));
+}
+
+/**
+ * A free-text field with the names and aliases of everyone present and the scene's properNouns taken out (her rule:
+ * story names stay out of image prompts); every other word stays as written.
+ */
+export function plainWords(text, names = []) {
+    let s = String(text ?? '').replace(/\s+/g, ' ').trim();
+    for (const n of [...names].filter(Boolean).sort((a, b) => b.length - a.length)) {
+        for (const f of nameForms(n)) {
+            s = s.replace(new RegExp(`(?<![\\p{L}\\p{N}])${escapeRe(f)}['’]s(?![\\p{L}\\p{N}])`, 'giu'), ' the ').replace(nameRe(f, 'gi'), ' ');
+        }
+    }
+    // A fragment's opening article or preposition is lower-cased so it reads inside a sentence ("The tavern" becomes "the tavern").
+    const words = s.split(/\s+/).filter(Boolean);
+    if (words.length && FUNCTION_WORDS.has(words[0].replace(/[^A-Za-z]/g, '').toLowerCase())) words[0] = words[0].toLowerCase();
+    // Removing a name can strand an article or a preposition ("the tavern in"); drop them.
+    let joined = words.join(' ');
+    for (let i = 0; i < 2; i += 1) joined = joined.replace(/\b(the|a|an|in|of|at|on|near|from|by|to|about|with)\s*(?=[,.;]|$)/gi, '');
+    return tidy(joined.replace(/\b(the|a|an)\s+(the|a|an)\b/gi, '$2'));
+}
+
+/**
+ * A look line for one model: names taken out, then the model's look practice (lookPractice) if it has one: its swaps,
+ * then clauses (split at commas and at "with") that carry one of its words are dropped and reported; strict mode
+ * throws instead.
+ */
+export function cleanLook(look, { names = [], strict = false, who = 'a person', practice = null } = {}) {
+    let s = plainWords(look, names);
+    if (!practice) return { text: s, dropped: [] };
+    for (const [re, to] of practice.swaps) s = s.replace(re, to);
+    const kept = [], dropped = [];
+    for (const part of s.split(/\s*,\s*|\s+with\s+/i).filter(Boolean)) {
+        const words = wordsIn(part, practice.words);
+        if (words.length) dropped.push({ clause: part, words });
+        else kept.push(part);
+    }
+    if (dropped.length && strict) {
+        throw new ImagePromptError(`The look line of ${who} uses ${dropped.flatMap(d => d.words).map(w => `"${w}"`).join(', ')}, `
+            + 'which this model draws exaggerated (her ratings, IG8 item 5).', { dropped });
+    }
+    return { text: tidy(dropped.length ? kept.join(', ') : s), dropped };
+}
+
+const FACE_PARTS = /\b(face|faced|jaw|jawline|nose|cheeks?|cheekbones|lips|mouth|chin|brows?|eyebrows|forehead|ears?)\b/i;
+/** The short face description for reference models: the references show the face, so face-shape clauses go. */
+export function shortLook(text) {
+    const parts = String(text).split(/\s*,\s*|\s+with\s+/i).filter(Boolean);
+    const kept = parts.filter((p, i) => i === 0 ? true : !FACE_PARTS.test(p) || /\b(eyes|hair|beard|moustache|mustache|glasses)\b/i.test(p));
+    return tidy(kept.join(', '));
+}
+
+// ---------- heights (ticket item 6) ----------
+
+// Typical adult height by sex, centimetres (approximate adult averages; the band is relative to these).
+export const TYPICAL_CM = { female: 162, male: 175, unknown: 168 };
+export const BANDS = ['very short', 'short', 'about average', 'tall', 'very tall'];
+const BAND_OFFSET = { 'very short': -16, short: -9, 'about average': 0, tall: 9, 'very tall': 16 };
+const HEIGHT_IN_LOOK = /\b(very tall|tall|towering|petite|very short|short(?=\s+(?:man|woman|person|stature|build|frame)))\b/i;
+
+export function heightBand(cm, sex) {
+    const d = Number(cm) - (TYPICAL_CM[sex] ?? TYPICAL_CM.unknown);
+    return d <= -14 ? 'very short' : d <= -6 ? 'short' : d < 6 ? 'about average' : d < 15 ? 'tall' : 'very tall';
+}
+
+function bandFromLook(look) {
+    const m = String(look).match(HEIGHT_IN_LOOK);
+    if (!m) return null;
+    const w = m[1].toLowerCase();
+    return w === 'towering' ? 'very tall' : w === 'petite' ? 'short' : w;
+}
+
+function personHeight(p) {
+    const sex = ['female', 'male'].includes(p.sex) ? p.sex : 'unknown';
+    if (Number.isFinite(Number(p.heightCm)) && Number(p.heightCm) > 0) return { band: heightBand(p.heightCm, sex), cm: Number(p.heightCm), source: 'number' };
+    const band = BANDS.includes(p.heightBand) ? p.heightBand : bandFromLook(p.look) || 'about average';
+    return { band, cm: (TYPICAL_CM[sex]) + BAND_OFFSET[band], source: p.heightBand ? 'band' : bandFromLook(p.look) ? 'look' : 'default' };
+}
+
+function bandWords(band, sex) {
+    if (band === 'about average') return 'of about average height';
+    return sex === 'female' ? `${band} for a woman` : sex === 'male' ? `${band} for a man` : band;
+}
+
+/** Relative wording for two people by handle, no figures (thresholds from v2.py height_phrase, inches to cm). */
+export function heightPhrase(a, b) {
+    const [short, tall] = a.cm <= b.cm ? [a, b] : [b, a];
+    const d = tall.cm - short.cm;
+    if (d < 10) return `${a.handle} and ${b.handle} are about the same height`;
+    if (d <= 23) return `${short.handle}'s eyes are level with ${tall.handle}'s chin`;
+    if (d <= 33) return `the top of ${short.handle}'s head reaches ${tall.handle}'s chin`;
+    return `the top of ${short.handle}'s head reaches ${tall.handle}'s shoulder`;
+}
+
+// ---------- people ----------
+
+const HAIR_COLOURS = ['black', 'brown', 'dark', 'blond', 'blonde', 'red', 'auburn', 'grey', 'gray', 'white', 'silver', 'burgundy', 'chestnut', 'copper', 'ginger', 'fair', 'light'];
+const nounBase = noun => String(noun || 'the person').replace(/^(the|a|an)\s+/i, '');
+const POSITIONS = {
+    1: ['in the centre'],
+    2: ['on the left', 'on the right'],
+    3: ['on the left', 'in the middle', 'on the right'],
+    4: ['on the far left', 'left of centre', 'right of centre', 'on the far right'],
+};
+
+function outfitText(outfit, names) {
+    if (Array.isArray(outfit)) {
+        return outfit.filter(o => o && (typeof o === 'string' || (o.worn !== false && !o.hidden)))
+            .map(o => plainWords(typeof o === 'string' ? o : o.item, names)).filter(Boolean).join(', ');
+    }
+    return plainWords(outfit, names);
+}
+
+function handles(people) {
+    const counts = {};
+    for (const p of people) counts[p.base] = (counts[p.base] || 0) + 1;
+    const used = new Set();
+    return people.map((p, i) => {
+        let h = `the ${p.base}`;
+        if (counts[p.base] > 1) {
+            const hair = p.look.match(/((?:[a-z]+(?:-[a-z]+)?\s+){1,4})hair\b/i);
+            const colour = hair ? hair[1].toLowerCase().split(/\s+/).find(w => HAIR_COLOURS.includes(w)) || null : null;
+            h = /\bbald\b/i.test(p.look) ? `the bald ${p.base}` : colour ? `the ${colour}-haired ${p.base}` : null;
+            if (!h || used.has(h)) h = `the ${p.base} ${POSITIONS[people.length]?.[i] || `number ${i + 1}`}`;
+        }
+        used.add(h);
+        return h;
+    });
+}
+
+// A LoRA trigger is one plain token (letters, digits, underscore), so it is the one name-like token in the prompt.
+const TRIGGER = /^[A-Za-z][A-Za-z0-9_]{1,31}$/;
+
+/**
+ * The person's LoRA for this model: the trigger from the person record (`loraTrigger`) or from the model profile's
+ * LoRA entry for that character (`profile.loras[person.lora]`), and the LoRA file when the profile has one.
+ */
+function loraFor(p, profile, who, notes) {
+    const entry = p.lora ? profile.loras?.[p.lora] : null;
+    const trigger = p.loraTrigger || entry?.trigger || '';
+    if (!trigger) return null;
+    if (!TRIGGER.test(trigger)) throw new ImagePromptError(`The LoRA trigger of ${who} must be one word of letters, digits or underscores: "${trigger}".`);
+    if (!entry) notes.push(`${profile.label} has no LoRA entry for ${who}; the trigger word is sent without a LoRA file.`);
+    return { trigger, file: entry?.file || null, strength: entry?.strength ?? null, id: p.lora || null };
+}
+
+const plainNoun = noun => String(noun || 'the person').replace(/\s+/g, ' ').trim();
+
+function prepare(people, { names, strict, refModel, profile, practice }) {
+    const notes = [];
+    const prepped = people.map((p, i) => {
+        const who = p.noun ? plainNoun(p.noun) : `person ${i + 1}`;
+        const lora = loraFor(p, profile, who, notes);
+        if (lora && names.some(n => n.toLowerCase() === lora.trigger.toLowerCase())) throw new ImagePromptError(`The LoRA trigger of ${who} is a story name; give the LoRA its own trigger word.`);
+        const { text: lookClean, dropped } = cleanLook(p.look || '', { names, strict, who, practice });
+        for (const d of dropped) notes.push(`Dropped "${d.clause}" from the look line of ${who}: ${profile.label} draws ${d.words.join(', ')} exaggerated (her ratings, IG8 item 5).`);
+        const height = personHeight({ ...p, look: lookClean });
+        const lookHasHeight = HEIGHT_IN_LOOK.test(lookClean);
+        const makeup = p.makeup === 'none' ? 'a bare face' : p.makeup ? plainWords(p.makeup, names) : '';
+        const outfit = outfitText(p.outfit, names), doing = plainWords(p.doing, names), holding = plainWords(p.holding, names);
+        return {
+            index: i, base: nounBase(plainNoun(p.noun)).toLowerCase(), noun: plainNoun(p.noun).toLowerCase(), sex: p.sex,
+            look: lookClean, lookShort: p.lookShort ? cleanLook(p.lookShort, { names, strict, who, practice }).text : shortLook(lookClean),
+            height, bandText: lookHasHeight ? '' : bandWords(height.band, p.sex), makeup, outfit, doing, holding,
+            refs: (p.refs || []).filter(r => r && r.file), known: (p.refs || []).some(r => r && r.file), position: p.position, lora, bareFace: p.makeup === 'none',
+        };
+    });
+    // Order left to right: an explicit position first, then capture's order.
+    const rank = { left: 0, 'far left': 0, middle: 1, centre: 1, center: 1, right: 2, 'far right': 2 };
+    prepped.sort((a, b) => (rank[a.position] ?? 1.5) - (rank[b.position] ?? 1.5) || a.index - b.index);
+    const hs = handles(prepped);
+    prepped.forEach((p, i) => {
+        p.handle = hs[i];
+        p.where = (POSITIONS[prepped.length] || [])[i] || `number ${i + 1} from the left`;
+        const look = refModel && p.known ? p.lookShort : p.look;
+        // Her ruling of 27 November: the LoRA trigger opens the person's block.
+        p.block = tidy([p.lora?.trigger, look, p.makeup, p.bandText, p.outfit ? `wearing ${p.outfit}` : ''].filter(Boolean).join(', '));
+    });
+    return { people: prepped, notes };
+}
+
+// ---------- framing ----------
+
+const SHOT_SHAPE = { close: 'square', medium: 'portrait', wide: 'landscape', full_body: 'portrait', pov: 'landscape' };
+
+/** A shot (close, medium, wide, full_body, pov) and shape (portrait, square, landscape, cinema) in the model's own words and size. */
+export function framing(profile, shot = 'medium', shape, shotShape = SHOT_SHAPE) {
+    const words = profile.shotWords?.[shot];
+    if (!words) throw new ImagePromptError(`Unknown shot "${shot}". Shots: close, medium, wide, full_body, pov.`);
+    const s = shape || shotShape[shot];
+    const table = shot === 'full_body' ? profile.fullBodySizes : profile.sizes;
+    if (!table?.[s]) throw new ImagePromptError(`Unknown shape "${s}". Shapes: portrait, square, landscape, cinema.`);
+    return { shot, shape: s, words, width: table[s][0], height: table[s][1] };
+}
+
+// ---------- scene and background ----------
+
+export function deriveLight(time = '', weather = '', indoors = false) {
+    const t = String(time).toLowerCase(), w = String(weather).toLowerCase();
+    const base = /dawn|sunrise/.test(t) ? 'soft early morning light' : /night|midnight/.test(t) ? (indoors ? 'lamplight' : 'night, lit by street lamps and windows')
+        : /dusk|sunset|evening/.test(t) ? 'low golden evening light' : /afternoon/.test(t) ? 'clear daylight'
+        : /\bnoon|midday/.test(t) ? 'bright midday daylight' : /morning/.test(t) ? 'clear morning daylight' : '';
+    const sky = /storm|thunder/.test(w) ? 'dark stormy sky' : /rain|drizzle|shower/.test(w) ? 'overcast light, rain falling'
+        : /fog|mist/.test(w) ? 'soft diffuse light in fog' : /snow/.test(w) ? 'soft light, snow falling'
+        : /overcast|cloud|grey|gray/.test(w) ? 'soft overcast light' : '';
+    return tidy([base, indoors ? '' : sky].filter(Boolean).join(', '));
+}
+
+const ACTION_ADDS = [[/\bkiss/i, /eyes closed/i, 'eyes closed'], [/\bhug|embrac/i, /faces? visible/i, 'both faces visible to the camera']];
+function enrichAction(action) {
+    let a = action;
+    for (const [when, has, add] of ACTION_ADDS) if (when.test(a) && !has.test(a)) a = `${a}, ${add}`;
+    return a;
+}
+
+function sceneParts(people, shot, frame, names, job) {
+    const action = shot.action ? enrichAction(plainWords(shot.action, names)) : '';
+    const camera = shot.camera ? plainWords(shot.camera, names) : '';
+    const each = people.map(p => {
+        const act = [p.doing, p.holding ? `holding ${p.holding}` : ''].filter(Boolean).join(', ');
+        return act ? (people.length > 1 ? `${p.handle} ${p.where} is ${act}` : `${p.handle} is ${act}`) : '';
+    }).filter(Boolean);
+    const heights = [];
+    if (people.length > 1) {
+        const tallest = people.reduce((m, p) => p.height.cm > m.height.cm ? p : m, people[0]);
+        for (const p of people) if (p !== tallest) heights.push(heightPhrase({ handle: p.handle, cm: p.height.cm }, { handle: tallest.handle, cm: tallest.height.cm }));
+    }
+    const count = people.length === 1 ? '' : people.length === 2 ? 'the two people' : `the ${['', '', 'two', 'three', 'four'][people.length] || 'group of'} people`;
+    const joint = action ? (people.length > 1 ? `${count} are ${action}` : `${people[0]?.handle || 'the person'} is ${action}`) : '';
+    const sentence = [joint, ...each, ...heights].filter(Boolean).map(s => s.charAt(0).toUpperCase() + s.slice(1));
+    return { action, camera, sentences: sentence, job };
+}
+
+export function sceneLine(parts, frame) {
+    return tidy([`${frame.words}.`, parts.sentences.length ? `${parts.sentences.join('. ')}.` : '', parts.camera ? `${parts.camera.charAt(0).toUpperCase()}${parts.camera.slice(1)}.` : ''].filter(Boolean).join(' '));
+}
+
+export function backgroundLine(scene, names) {
+    const place = plainWords(scene.background || scene.place, names);
+    const time = timePhrase(sceneTime(scene.time, names));
+    const light = scene.light ? plainWords(scene.light, names) : deriveLight(scene.time, scene.weather, scene.indoors);
+    if (!place && !time && !light) return '';
+    const where = place ? `The setting is ${place}` : 'The setting';
+    return tidy(`${where}${time ? `, ${time}` : ''}${light ? `, ${light}` : ''}.`);
+}
+
+// Capture's time field ("evening, day 3"): the story's day count is no picture fact.
+const sceneTime = (time, names) => tidy(plainWords(time, names).replace(/,?\s*\bday\s+\d+\b/gi, ''));
+
+/** "in the morning", "at night", "late at night", "at dusk"; anything else as written. */
+export function timePhrase(time) {
+    const t = String(time || '').toLowerCase().trim();
+    if (!t || /^(at|in|on|during|before|after)\b/.test(t)) return t;
+    if (/^(late |early )?(morning|afternoon|evening)$/.test(t)) return `in the ${t}`;
+    if (t === 'night') return 'at night';
+    if (t === 'late night') return 'late at night';
+    if (/^(dawn|dusk|sunset|sunrise|midday|noon|midnight|twilight|daybreak|nightfall)$/.test(t)) return `at ${t}`;
+    return t;
+}
+
+// ---------- assembly ----------
+
+/** FNV-1a over the profile's canonical JSON, so a result row can name the exact settings it used. */
+export function profileHash(value) {
+    const canon = v => Array.isArray(v) ? `[${v.map(canon).join(',')}]` : v && typeof v === 'object'
+        ? `{${Object.keys(v).sort().map(k => `${JSON.stringify(k)}:${canon(v[k])}`).join(',')}}` : JSON.stringify(v);
+    let h = 0x811c9dc5;
+    for (const ch of canon(value)) { h ^= ch.charCodeAt(0); h = Math.imul(h, 0x01000193) >>> 0; }
+    return h.toString(16).padStart(8, '0');
+}
+
+/**
+ * Warnings for a finished prompt, never a refusal: a story name it carries (her rule: names stay out of image prompts;
+ * one that gets here came from her own template, wildcard or edit), and on a model with a look practice, a word her
+ * ratings found that model exaggerates. The layout rows' JSON keys are left out of the search.
+ */
+export function promptWarnings(prompt, names = [], practice = null) {
+    const text = String(prompt).replace(/\[\{.*\}\]\s*$/s, m => m.replace(/"(id|from|src_bbox|tgt_bbox|bbox|desc)"/g, ''));
+    const out = namesIn(text, names).map(n => `The prompt names "${n}", a story name; image prompts leave story names out.`);
+    const words = practice ? wordsIn(text, practice.words) : [];
+    if (words.length) out.push(`The prompt uses ${words.map(w => `"${w}"`).join(', ')}, which her ratings found this model draws exaggerated (IG8 item 5).`);
+    return out;
+}
+
+export const JOB_NAMES = { new_person: 'new person', one_known: 'one known person', group: 'two or more people', interaction: 'people interacting', face_on_body: 'face on body', edit: 'edit or repaint' };
+
+export const loadProfiles =(url = new URL('./model-profiles.json', import.meta.url).href) => fetch(url).then(r => {
+    if (!r.ok) throw new Error(`model-profiles.json: ${r.status}`);
+    return r.json();
+});
+
+/**
+ * Build one image request.
+ * @param {object} a
+ * @param {object} a.profiles   model-profiles.json
+ * @param {string} [a.model]    a key of profiles.models; when left out, the model of the variation chosen for the function,
+ *                              else her ratings' choice for the job (profiles.choice)
+ * @param {string} [a.job]      new_person | one_known | group | interaction | face_on_body | edit (default: the function's job)
+ * @param {string} [a.functionId] the extension function asking (default: the job); picks its chosen variation
+ * @param {object} [a.custom]   her saved templates and variations (template-store.js customState()); none means the shipped default
+ * @param {string} [a.variation] a variation id to use, or 'default' for the shipped default alone
+ * @param {object} a.scene      capture's scene: { place, time, weather, light?, indoors?, background?, properNouns?, style? } (style: LoRA routing's style flags)
+ * @param {object[]} a.people   { name, aliases, noun, sex, look, lookShort?, heightCm?, heightBand?, outfit, doing, holding, makeup?, position?, refs: [{ view, file }] }
+ * @param {object} a.shot       { framing: close|medium|wide|full_body|pov, shape?, action?, camera? }
+ * @param {object} [a.edit]     { source: { file, width, height }, kind: face|change, targets: [{ person, box }], what?, to? }
+ * @param {object} [a.wildcards] wildcard lists { name: [option, ...] } (wildcards.js) for any __name__ in the template
+ * @param {number} [a.seed]     the picture's seed; wildcards pick by it, so the same seed gives the same picks
+ * @param {object} [a.options]  { strict }
+ * @returns the request (prompt, negative, settings, size, references, boxes, LoRAs, summary, notes, warnings) plus what a screen
+ * shows beside the editable prompt: modelLabel, jobLabel, functionId, workflow ({ id, label, model } or null) and template
+ * ({ source: default | override | variation, variation, overridden }). Send an edited prompt through reviseImagePrompt().
+ */
+export function buildImagePrompt({ profiles, model, job, functionId, custom = null, variation = null, wildcards = null, seed = null, scene = {}, people = [], shot = {}, edit = null, options = {} }) {
+    const fn = functionId || job;
+    job ||= functionsOf(profiles).find(f => f.id === fn)?.job;
+    if (!job) throw new ImagePromptError(`Unknown image function "${functionId}".`);
+    model ||= modelFor(profiles, custom, fn);
+    const profile = profiles?.models?.[model];
+    if (!profile) throw new ImagePromptError(`Unknown image model "${model}".`);
+    if (!profile.jobs.includes(job)) throw new ImagePromptError(`${profile.label} has no template for the ${JOB_NAMES[job] || job} job.`);
+    const template = TEMPLATES[profile.family]?.[job];
+    if (!template) throw new ImagePromptError(`No ${profile.family} template for ${job}.`);
+    let wording;
+    try {
+        wording = resolveTemplate(profiles, model, job, custom || {}, { variation, functionId: fn });
+    } catch (error) {
+        throw new ImagePromptError(error.message);
+    }
+    const names = [...new Set([...people.flatMap(p => [p.name, ...(p.aliases || [])]), ...(scene.properNouns || [])].filter(Boolean))];
+    const refModel = (profile.references?.max || 0) > 0;
+    const practice = lookPractice(profiles, model);
+    const { people: ps, notes } = prepare(people, { names, strict: options.strict, refModel, profile, practice });
+    if (!ps.length && job !== 'edit') throw new ImagePromptError('An image prompt needs at least one person; a backdrop has its own builder.');
+    if (job === 'one_known' && !ps[0]?.known) throw new ImagePromptError('The one known person job needs that person\'s reference pictures.');
+    if (job === 'face_on_body' && !(ps[0]?.refs.some(r => r.view === 'face') && ps[0]?.refs.some(r => r.view === 'body'))) {
+        throw new ImagePromptError('Face on body needs one face picture and one body picture.');
+    }
+    if (!refModel && ps.some(p => p.known)) notes.push(`${profile.label} takes no reference pictures; known people are drawn from their look lines only.`);
+    const frame = framing(profile, shot.framing || (job === 'face_on_body' ? 'close' : 'medium'), shot.shape, profiles.shotShape);
+    const sceneParts_ = sceneParts(ps, shot, frame, names, job);
+    const ctx = {
+        profile, job, people: ps, frame, scene: sceneLine(sceneParts_, frame), background: backgroundLine(scene, names), sceneParts: sceneParts_,
+        parts: wording.parts, edit, names, notes,
+    };
+    let out;
+    try {
+        out = template(ctx);
+    } catch (error) {
+        throw error instanceof ImagePromptError ? error : new ImagePromptError(`${profile.label}, ${JOB_NAMES[job]}: ${error.message}`);
+    }
+    const settings = { ...profile.settings, ...(out.refs.length && profile.withReferences ? profile.withReferences : {}), ...wording.settings };
+    const negative = settings.cfg > 1 ? profile.negative : null;
+    let { width, height } = frame;
+    if (job === 'edit' && edit?.source?.width && edit?.source?.height) [width, height] = [edit.source.width, edit.source.height];
+    if (out.refs.length > (profile.references?.max ?? 0)) throw new ImagePromptError(`${profile.label} takes ${profile.references.max} reference pictures; this request has ${out.refs.length}.`);
+    let filled;
+    try {
+        filled = fillWildcards(out.prompt, wildcards || {}, seed);
+    } catch (error) {
+        throw new ImagePromptError(error.message);
+    }
+    const prompt = filled.text.trim();
+    const warnings = promptWarnings(prompt, names, practice);
+    const summary = summarize(ps, frame, sceneParts_, scene, names);
+    const result = {
+        model, job, prompt, negative, settings, width, height, shape: frame.shape, shot: frame.shot,
+        refs: out.refs.map(r => r.file), slots: out.refs, upsample: out.upsample ?? null, boxes: out.boxes ?? null, layout: out.layout ?? null,
+        loras: ps.filter(p => p.lora).map(p => ({ person: p.handle, ...p.lora })),
+        summary, notes, warnings, profileHash: profileHash(profile),
+        modelLabel: profile.label, jobLabel: JOB_NAMES[job], functionId: fn, workflow: workflowFor(profiles, model, job),
+        template: { source: wording.source, variation: wording.variation, overridden: wording.overridden },
+        seed: seed ?? null, wildcards: filled.picks,
+        loraScene: loraScene(ps, frame, sceneParts_, scene, out),
+    };
+    // The story names stay with the result for reviseImagePrompt(), kept out of JSON so they never travel with it.
+    Object.defineProperty(result, 'names', { value: names, enumerable: false });
+    Object.defineProperty(result, 'wildcardLists', { value: wildcards || {}, enumerable: false });
+    Object.defineProperty(result, 'practice', { value: practice, enumerable: false });
+    return result;
+}
+
+/**
+ * Her edit of an assembled prompt, before it draws. Her text is hers: a story name, or a word her ratings found this
+ * model exaggerates, comes back in `warnings` (promptWarnings) and is never refused. What the request needs to work is
+ * checked: reference tokens must match the references sent, and FLUX's layout rows must stay valid JSON naming each
+ * box. Returns a copy of the request with the edited prompt, `edited: true`, the built prompt as `builtPrompt` and
+ * `warnings`; throws ImagePromptError when the request would not work. A __name__ in the edit is filled from the
+ * request's wildcard lists by its seed, and `wildcards` lists the picks.
+ */
+export function reviseImagePrompt(built, text, { names = built?.names || [], wildcards = built?.wildcardLists || {}, seed = built?.seed ?? null, practice = built?.practice ?? null } = {}) {
+    if (!built?.prompt) throw new ImagePromptError('There is no built prompt to edit.');
+    let filled;
+    try {
+        filled = fillWildcards(text, wildcards, seed);
+    } catch (error) {
+        throw new ImagePromptError(error.message);
+    }
+    const prompt = String(filled.text ?? '').trim();
+    if (!prompt) throw new ImagePromptError('The prompt is empty.');
+    const warnings = promptWarnings(prompt, names, practice);
+    const refCount = built.refs?.length || 0;
+    const tokens = [...prompt.matchAll(/<ref_image_(\d+)>/g)].map(m => Number(m[1]));
+    const bad = tokens.filter(i => i >= refCount);
+    if (bad.length) throw new ImagePromptError(`The prompt cites <ref_image_${bad[0]}>, and this request sends ${refCount} reference picture${refCount === 1 ? '' : 's'}.`);
+    if (built.boxes?.rows) {
+        const tail = prompt.match(/(\[\{.*\}\])\s*$/s);
+        let rows = null;
+        try { rows = tail ? JSON.parse(tail[1]) : null; } catch { rows = null; }
+        if (!Array.isArray(rows) || rows.length !== built.boxes.rows.length) throw new ImagePromptError('Keep the layout rows at the end of the prompt as they are; FLUX places each person by them.');
+        for (const row of rows) {
+            if (!prompt.slice(0, tail.index).includes(`<${row.id}>`)) {
+                throw new ImagePromptError(`The prompt no longer names <${row.id}>, which a layout row places.`);
+            }
+        }
+        return keepHidden(built, { ...built, prompt, boxes: { ...built.boxes, rows }, edited: true, builtPrompt: built.prompt, wildcards: filled.picks, warnings });
+    }
+    return keepHidden(built, { ...built, prompt, edited: true, builtPrompt: built.prompt, wildcards: filled.picks, warnings });
+}
+
+// The fields kept off the JSON form (story names, wildcard lists, look practice) stay on an edited copy, so an edited
+// prompt still carries its story names to the desk's final check.
+const HIDDEN = ['names', 'wildcardLists', 'practice'];
+function keepHidden(from, to) {
+    for (const k of HIDDEN) if (from && k in from && !Object.prototype.propertyIsEnumerable.call(from, k)) Object.defineProperty(to, k, { value: from[k], enumerable: false });
+    return to;
+}
+
+/**
+ * The structured scene LoRA routing reads (src/image/lora-routing.js routeLoras): each person by handle with sex, look,
+ * makeup ('none' for a bare face), what they wear, their character LoRA (the profile's id as character, its file as lora)
+ * and their region (place in the row, and their layout box when the model takes boxes); then the shot, the action and
+ * the scene's style flags. Story names are already out of every field.
+ */
+function loraScene(people, frame, parts, scene, out) {
+    const rows = out?.boxes?.rows || [];
+    return {
+        people: people.map((p, i) => ({
+            id: p.handle, character: p.lora?.id || null, lora: p.lora?.file || null, loraTrigger: p.lora?.trigger || null, sex: p.sex || null,
+            look: p.look, makeup: p.bareFace ? 'none' : p.makeup || '', outfit: p.outfit,
+            region: { where: p.where || null, position: p.position || null, box: rows[i]?.bbox || rows[i]?.tgt_bbox || null },
+        })),
+        shot: frame.shot, action: parts.action || '', style: scene.style ?? null,
+    };
+}
+
+function summarize(people, frame, parts, scene, names) {
+    const shotWord = { close: 'close shot', medium: 'medium shot', wide: 'wide shot', full_body: 'full-body shot', pov: 'point of view shot' }[frame.shot];
+    const who = people.map(p => p.handle).join(' and ');
+    const place = plainWords(scene.place, names);
+    const time = sceneTime(scene.time, names);
+    const s = tidy([`${shotWord} of ${who || 'the scene'}`, parts.action, place, time].filter(Boolean).join(', '));
+    return s.length > 160 ? `${s.slice(0, 157).replace(/\s+\S*$/, '')}...` : s;
+}
+
+/**
+ * The short text token a shown picture sends in later requests (DECISIONS 27 November): its prompt summary, so the
+ * reply model can refer to what was drawn while the request stays small.
+ */
+export function pictureToken(record = {}) {
+    let summary = toAscii(record.summary || '');
+    if (!summary && record.prompt) {
+        summary = toAscii(record.prompt).replace(/\s*\[\{.*\}\]\s*$/s, '').replace(/<[^>]+>/g, '').replace(/\bPicture \d+:[^.]*\.\s*/g, '')
+            .split(/\s+/).slice(0, 24).join(' ');
+    }
+    summary = tidy(summary || 'a picture');
+    if (summary.length > 160) summary = `${summary.slice(0, 157).replace(/\s+\S*$/, '')}...`;
+    const id = record.id != null ? ` ${toAscii(String(record.id)).replace(/[\]\[]/g, '')}` : '';
+    return `[Picture${id}: ${summary}]`;
+}

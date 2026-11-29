@@ -23,6 +23,7 @@ import { startDice } from './src/dice-judge.js';
 import './src/ui/stat-sheet.js';
 import './src/voice/ui.js';
 import { startLegacyRetirement } from './src/legacy-retire.js';
+import './src/image/desk-client.js';
 
 (function start() {
     try {

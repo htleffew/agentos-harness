@@ -365,6 +365,15 @@
    "help": "Each background job, the routes it tries in order and its last successful run, with Test per route, the OpenRouter key for jev-1.13, the on-phone model and the desktop guide."
   },
   {
+   "id": "image-desk",
+   "label": "Image desk",
+   "top": "Setup",
+   "nested": "Connections",
+   "sub": false,
+   "lead": false,
+   "help": "The address of the image desk on the PC, with Test."
+  },
+  {
    "id": "look",
    "label": "Look",
    "top": "Setup",
@@ -2095,6 +2104,7 @@
     "label": "How it works"
    }
   ],
+  "image-desk": [],
   "look": [],
   "display": [
    {

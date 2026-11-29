@@ -35,6 +35,7 @@ These scripts drive a local SillyTavern with headless Chrome and a mock model, o
 | `t_capture.js` | node | MB3 |
 | `t_carry_over.js` | node | MB9 |
 | `t_catchup_host.js` | browser (`RI_WIDTH` and `RI_HEIGHT`, default 390 x 780; sets the mock's `delay.txt` while it runs) | MB9, B68, B71 (Resume sits in its own row, at least 8 px above Catch up this chat) |
+| `t_desk_client.js` | node (`node --test`; a fake desk on a free port and an invented profile): the address field's normalising, RI's request against its model profile (settings, size, negative, references, profile hash), the waiting note while another session holds the card, the receipt and picture address, an unreachable desk's plain message, a refused prompt's own words; the story names each job sends (an edited prompt keeps them) and the structured scene it sends, which LoRA routing's `routeLoras` reads as it is | IG3, IG3d |
 | `t_dialogue_claims.js` | node | MB18 |
 | `t_diagnostics_log.js` | browser | B47 |
 | `t_chapter.js` | browser | MB6 |
@@ -68,6 +69,10 @@ These scripts drive a local SillyTavern with headless Chrome and a mock model, o
 | `t_guided_quick_acceptance.js` | browser | legacy |
 | `t_guided_quick_turns.js` | browser | legacy |
 | `t_home_links.js` | browser | B28 |
+| `t_image_routing.js` | node (`src/image/lora-routing.js` with invented LoRA cards and made-up file names: her 29 November example of two people hugging, cinematic and photoreal on the whole picture, each person's character and hair LoRA, the makeup LoRA left out for a look with no makeup; one person, a missing card, a LoRA of another family refused, a one-person LoRA refused on the whole picture with two people, a variation override, leave rules, outfit, shot and action conditions, the rule check and plain sentences for the desk) | IG8 |
+| `t_image_prompts.js` | node (twenty fixture scenes pinned in `tests/fixtures/image-prompts.pinned.json`; `RI_IG8_PIN=1` rewrites the pins after a deliberate wording change; every model and LoRA has its creator practice with a source per line; story names stay out of built prompts; the exaggeration list acts on Qwen-Image-Edit and HiDream only; a finished prompt gets warnings and is never refused for its words) | IG8, IG8 item 10 |
+| `t_image_templates.js` | node (editable template defaults and named variations in `src/image/template-store.js` (refused only when a template would not work, warnings for her own wording), the edited-prompt check, the workflows block of `model-profiles.json` (and that the file says workflow, keeping only ComfyUI's own output\recipes folder name); reads nothing under `C:\image-bench`, whose `tools\workflows\check_profiles.py` checks the saved recipe workflows on the desktop) | IG8 |
+| `t_image_wildcards.js` | node (`__name__` wildcards in a template or an edited prompt, filled by seed from lists written in the test, the picks returned, warnings on the filled prompt, a wildcard file saved with a warning for a story name, and the folder loader on a temporary folder) | IG8, IG8 item 10 |
 | `t_import.js` | browser | legacy |
 | `t_inline_direction.js` | node | B42 |
 | `t_labels.js` | node | B7 |

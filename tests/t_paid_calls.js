@@ -50,6 +50,7 @@ const HOW = {
 };
 
 const INVENTORY = {
+    'src/image/desk-client.js': { counts: { fetchImpl: 1 }, how: ['noModel'], note: 'Image desk jobs and Test over the tailnet; no model call' },
     'src/ai.js': { counts: { askFull: 1, runOperationChain: 1, runAdditional: 1 }, how: ['meter', 'chain'],
         note: 'request(): the chain path (Automatic, or Fixed with fallback) and the direct path (Fixed alone), metered' },
     'src/banks.js': { counts: { runJob: 1 }, how: ['chain'], note: 'Smooth the rolled parts, a tap on the capture chain' },
