@@ -101,6 +101,48 @@ test('idle-window grouping: three jobs for a second model cost one swap out and 
     assert.equal(q.stats().swaps, 4);
 });
 
+// B71: on her desktop app (no desktop route there) a catch-up part named NanoGPT's model, which the queue read as a desktop
+// model, so the part waited for the 10-minute idle window: "waits to run on the desktop ... 1 min 4 s waiting".
+test('B71: with no desktop route on this device, a job naming another model runs at once and walks its chain', async () => {
+    const clock = fakeClock();
+    const ran = [];
+    let desktop = false;
+    const q = createQueue({ clock: clock.now, timers: false, desktopHere: () => desktop, handlers: { catchUp: recorder(ran, { route: 'nanogpt' }), tidyScreen: recorder(ran) } });
+    q.activity();
+    await q.enqueue({ chatId: 'c', kind: 'catchUp', subject: 'part1', model: 'deepseek/deepseek-v4.1-flash', sources: { p: '1' } });
+    await q.pump();
+    assert.deepEqual(ran, ['c|catchUp|part1'], 'runs during play, with no idle window');
+    assert.equal(q.stats().swaps, 0, 'no model swap is counted for a device with no desktop');
+    // With a desktop route here, a job for a second desktop model still waits for the idle window.
+    desktop = true;
+    await q.enqueue({ chatId: 'c', kind: 'tidyScreen', subject: 'pair1', model: 'd3:4b', sources: { pair: '1' } });
+    q.activity();
+    await q.pump();
+    assert.equal(ran.length, 1, 'the desktop job waits while play is on');
+    // A job queued again names the model it runs with now: a saved part with the old model no longer waits.
+    await q.enqueue({ chatId: 'c', kind: 'tidyScreen', subject: 'pair1', model: '', sources: { pair: '1' } });
+    await q.pump();
+    assert.equal(ran.at(-1), 'c|tidyScreen|pair1');
+});
+
+test('B71: a catch-up part names a model only when it runs on the desktop', async () => {
+    const CU = await import('../src/memory/catchup.js');
+    const queued = [];
+    const meta = {};
+    const runner = CU.createCatchUp({ chat: () => [], meta: () => meta, chatId: () => 'c', names: () => ({ char: 'A', user: 'B' }), key: KEY,
+        store: { marks() {}, view: () => ({ current: [], byId: new Map() }) }, save: async () => {}, runChain: async () => ({ ok: false, attempts: [] }),
+        chainFor: () => [{ route: 'desktop', model: 'gemma4:12b' }, { route: 'nanogpt', model: 'deepseek/deepseek-v4.1-flash' }],
+        enqueue: async job => { queued.push(job); }, pump: () => {}, now: () => 1, memorySettings: () => ({}), facts: async () => ({}), askRoute: () => ({ route: '' }) });
+    meta.ri_memory = { catchup: { id: 'cu1', kind: 'catch-up', state: 'running', stage: 'map', route: 'nanogpt', model: 'deepseek/deepseek-v4.1-flash', chatId: 'c', done: 0, total: 1 } };
+    await runner.evaluate({ probe: false }).catch(() => {});
+    const onNano = queued.at(-1);
+    meta.ri_memory.catchup = { ...meta.ri_memory.catchup, route: 'desktop', model: 'gemma4:12b' };
+    await runner.evaluate({ probe: false }).catch(() => {});
+    const onDesktop = queued.at(-1);
+    assert.equal(onNano?.model, '', 'a NanoGPT part names no desktop model');
+    assert.equal(onDesktop?.model, 'gemma4:12b');
+});
+
 test('play resuming during a group stops it after the running job and loads the resident model again', async () => {
     const clock = fakeClock();
     const ran = [];
@@ -447,4 +489,86 @@ test('a cold start loads the phone model from the cache with no network, and ans
         assert.match(runtime.created[0].model, /^blob:/, 'the engine reads the cached file');
     } finally { globalThis.fetch = realFetch; }
     routing.registerPhoneModel(null);
+});
+
+// B70: a failed queued job backs off 30 s, 60 s, 2 min and 5 min, then waits for the next reply or a tap; its chains
+// write one log entry per cycle with a count of retries.
+test('a failed job backs off 30 s, 60 s, 2 min, 5 min, then waits for the next reply or a tap, with one log entry', async () => {
+    const clock = fakeClock();
+    const { logEntries, clearLog } = await import('../src/log.js');
+    clearLog();
+    let runs = 0;
+    const chain = [{ route: 'override', profileId: 'p-or' }];
+    const q = createQueue({ clock: clock.now, timers: false, handlers: { capture: {
+        run: async () => {
+            runs++;
+            const run = routing.runChain(chain, { job: 'capture', user: 'x', clock: clock.now });
+            await new Promise(resolve => setTimeout(resolve, 5));
+            for (const call of pending.splice(0)) call.reject(new Error('Network request failed'));
+            return run;
+        },
+        commit: async () => {},
+    } } });
+    routing.resetRouteHealth();
+    await q.enqueue({ chatId: 'c', kind: 'capture', subject: 'm9', order: 9, sources: { m9: 'r9' } });
+    const waits = [];
+    for (let i = 0; i < 5; i++) {
+        routing.resetRouteHealth();
+        await q.pump();
+        const job = q.jobs()[0];
+        waits.push(job.state === 'held' ? 'held' : (job.notBefore - clock.now()) / 1000);
+        if (job.state === 'queued') clock.advance(job.notBefore - clock.now());
+    }
+    assert.deepEqual(waits, [30, 60, 120, 300, 'held']);
+    assert.equal(runs, 5);
+    clock.advance(60 * MIN);
+    await q.pump();
+    assert.equal(runs, 5, 'a held job sends nothing while nothing new happens in the chat');
+    const entries = logEntries().filter(entry => /^Capture \(background\)/.test(entry.what));
+    assert.equal(entries.length, 1, 'one log entry for the cycle');
+    assert.equal(entries[0].what, 'Capture (background), 4 retries');
+    assert.equal(entries[0].retries, 4);
+    assert.equal(entries[0].details.filter(line => /^Retry \d at /.test(line)).length, 4);
+    assert.match(q.jobs()[0].why, /Tried 5 times; it waits for the next reply or Retry\./);
+    // The next reply wakes it for a new cycle, with a new entry.
+    assert.equal(q.wakeHeld(), 1);
+    routing.resetRouteHealth();
+    await q.pump();
+    assert.equal(runs, 6);
+    assert.equal((q.jobs()[0].notBefore - clock.now()) / 1000, 30, 'a new cycle starts at 30 s');
+    assert.equal(logEntries().filter(entry => /^Capture \(background\)/.test(entry.what)).length, 2);
+    // A tap on Retry runs a held job at once.
+    for (let i = 0; i < 4; i++) { clock.advance(q.jobs()[0].notBefore - clock.now()); routing.resetRouteHealth(); await q.pump(); }
+    assert.equal(q.jobs()[0].state, 'held');
+    assert.equal(q.retry(q.jobs()[0].key), true);
+    await new Promise(resolve => setTimeout(resolve, 30));
+    assert.equal(runs, 11);
+});
+
+// B71: "Capture, replies 1 to 3 RUNNING" from 1:23 PM stayed open for hours, and a reload kept it open.
+test('B71: a log entry left Running closes after a reload, after 30 minutes with no word, and when its chain stops on an error', async () => {
+    const log = await import('../src/log.js');
+    log.clearLog();
+    const open = log.addLog({ what: 'Capture, replies 1 to 3', sent: 'prompt' });
+    const done = log.addLog({ what: 'Capture, reply 4', sent: 'prompt' });
+    log.updateLog(done, { ok: true, result: 'Answered on attempt 1 of 1.' });
+    assert.equal(log.logStatus(open), 'Running');
+    const reloaded = log.reloadLog();
+    const again = reloaded.find(e => e.what === 'Capture, replies 1 to 3');
+    assert.equal(log.logStatus(again), 'Stopped');
+    assert.equal(again.result, log.STOPPED_RELOAD);
+    assert.equal(log.logStatus(reloaded.find(e => e.what === 'Capture, reply 4')), 'Worked', 'a finished entry stays as it was');
+    // While the page runs: an open entry with no word for 30 minutes closes; a fresh one stays open.
+    const stale = log.addLog({ what: 'Chapter close', sent: 'prompt' });
+    const fresh = log.addLog({ what: 'Capture, reply 5', sent: 'prompt' });
+    stale.time = stale.updated = Date.now() - log.STALE_MS - 1000;
+    assert.equal(log.closeStaleLog(), 1);
+    assert.equal(log.logStatus(stale), 'Stopped');
+    assert.equal(log.logStatus(fresh), 'Running');
+    // A chain that stops on an unexpected error closes its entry before the error goes on.
+    const throwing = [{ get route() { throw new Error('chain entry unreadable'); } }];
+    await assert.rejects(routing.runChain(throwing, { job: 'capture', user: 'x', label: 'Capture, broken chain' }), /chain entry unreadable/);
+    const broken = log.logEntries().find(e => e.what === 'Capture, broken chain');
+    assert.equal(log.logStatus(broken), 'Failed');
+    assert.match(broken.result, /^Stopped on an error: chain entry unreadable/);
 });

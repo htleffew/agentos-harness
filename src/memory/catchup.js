@@ -48,6 +48,47 @@ const PAID = new Set(['openrouter', 'main']);
 const WORDS = Object.freeze({ desktop: 'the desktop', nanogpt: 'NanoGPT', phone: 'the phone', googleFree: 'Google AI Studio', openrouterFree: 'OpenRouter', openrouter: 'OpenRouter', main: 'the Main API' });
 const LABELS = Object.freeze({ desktop: 'Desktop', nanogpt: 'NanoGPT', phone: 'The on-phone model', googleFree: 'Google AI Studio free tier', openrouterFree: 'OpenRouter free model', openrouter: 'OpenRouter', main: 'The Main API' });
 export const routeWord = route => WORDS[route] || route;
+export const routeLabel = route => LABELS[route] || route;
+
+/** The time limit one map call gets on a route: the chain's own limit, at least 4 minutes (20 on the phone). */
+export const mapLimitMs = entry => Math.max(entry?.timeoutMs || 0, entry?.route === 'phone' ? 20 * 60 * 1000 : 4 * 60 * 1000);
+
+/** A span in plain words: "45 s", "4 min", "1 min 12 s". */
+export function spanWords(ms) {
+    const s = Math.max(0, Math.round(Number(ms) / 1000) || 0);
+    const m = Math.floor(s / 60), rest = s % 60;
+    if (!m) return `${rest} s`;
+    return rest ? `${m} min ${rest} s` : `${m} min`;
+}
+
+/**
+ * Why one route gave no usable answer, in plain words, from an attempt of runChain ({ outcome, reason }). The reasons runChain
+ * writes are kept close to their own words: an answer with no JSON, an answer that does not match the schema, an empty answer,
+ * a time limit, a rate limit, a skip.
+ */
+export function plainReason(attempt = {}, limitMs = 0) {
+    const reason = clean(attempt.reason).replace(/\.$/, '');
+    // "The answer..." reads "the answer..." mid-sentence; "HTTP 429" keeps its capitals.
+    const lower = /^[A-Z][a-z]/.test(reason) ? reason.charAt(0).toLowerCase() + reason.slice(1) : reason;
+    switch (attempt.outcome) {
+        case 'skipped': return `skipped, ${lower || 'not available'}`;
+        case 'timeout': return limitMs ? `no answer within the ${spanWords(limitMs)} limit` : 'no answer within the time limit';
+        case 'rate-limit': return /\d/.test(reason) ? `rate limited (${lower})` : 'rate limited';
+        case 'down': return reason ? `did not answer (${lower})` : 'did not answer';
+        case 'refusal':
+            if (/empty/i.test(reason)) return 'the answer was empty';
+            if (/thinking|reasoning/i.test(reason)) return 'the model spent its budget reasoning and returned no answer';
+            return `the provider withheld the answer${reason && !/withheld/i.test(reason) ? ` (${lower})` : ''}`;
+        case 'invalid':
+            // B66: runChain puts the provider's finish reason on the attempt; 'length' is an answer cut off at the token limit.
+            if (attempt.finish === 'length' || /cut off at the token limit/i.test(reason)) return 'the answer was cut off at the token limit';
+            if (/held no JSON/i.test(reason)) return 'the answer held no complete JSON (cut off, or not JSON)';
+            if (/does not match the schema/i.test(reason)) return `the answer did not match the schema (${reason.replace(/^.*does not match the schema:\s*/i, '')})`;
+            return `the answer could not be used (${lower || 'no reason given'})`;
+        case 'cancelled': return 'cancelled';
+        default: return reason ? `failed (${lower})` : 'failed';
+    }
+}
 
 const clean = text => String(text ?? '').replace(/\s+/g, ' ').trim();
 const list = value => (Array.isArray(value) ? value : []).map(clean).filter(Boolean);
@@ -411,7 +452,8 @@ const newId = now => `cu${Number(now).toString(36)}`;
  *   chat(), meta(), chatId(), names() { char, user }, key (the extension's key on a message), store (src/memory/store.js), save(),
  *   runChain(chain, options), chainFor(job), enqueue(job), pump(), now(), memorySettings() { catchUpFree, speeds },
  *   facts({ probe }) async -> { [route]: { found, reachable, model, proven, context, weekly }, charging },
- *   askRoute() -> { route, price }, stages: { cleanup(plan), condensed(plan), index(plan) }, saveSettings(), measure(route, ms).
+ *   askRoute() -> { route, price }, stages: { cleanup(plan), condensed(plan), index(plan) }, saveSettings(), measure(route, ms),
+ *   isDown(route) (optional: true while runChain skips the route, so the part is sized for the route after it).
  */
 export function createCatchUp(deps) {
     const d = deps;
@@ -425,16 +467,20 @@ export function createCatchUp(deps) {
     function status() {
         const plan = planOf();
         if (!plan) return null;
-        return { ...describe(plan), plan: structuredClone(plan) };
+        return { ...describe(plan, d.now(), { nextRoute: nextPartRoute(plan, d.chainFor, route => !!d.isDown?.(route), route => (d.isHere ? !!d.isHere(route) : true)) }), plan: structuredClone(plan) };
     }
 
     const jobFor = (plan, stage, cursorMark = '') => ({
         chatId: plan.chatId, kind: 'catchUp', subject: `${plan.id}:${plan.epoch || 0}:${stage}:${cursorMark}`, order: 0,
-        sources: { plan: plan.id, stage, cursor: cursorMark, epoch: String(plan.epoch || 0) }, model: plan.model || '', payload: { plan: plan.id, stage },
+        sources: { plan: plan.id, stage, cursor: cursorMark, epoch: String(plan.epoch || 0) },
+        // B71: the queue reads a job's model as a desktop model; a part on another route names none, so it never waits for
+        // the desktop's idle window (NanoGPT's deepseek model held a part there over a minute on her desktop app).
+        model: plan.route === 'desktop' ? plan.model || '' : '', payload: { plan: plan.id, stage },
     });
 
     async function queueNext(plan) {
         plan.updated = d.now();
+        plan.queuedAt = plan.updated;
         const job = jobFor(plan, plan.stage, plan.stage === 'map' ? plan.cursorMark || '' : '');
         await d.enqueue(job);
     }
@@ -463,6 +509,7 @@ export function createCatchUp(deps) {
         const firstNew = items.find(ex => ex.status === 'new');
         const at = firstNew ? items.indexOf(firstNew) : 0;
         plan.cursorMark = (items[Math.max(0, at - 2)] || firstNew || {}).mark || '';
+        plan.nextAt = firstNew ? firstNew.start : 0;
         return plan;
     }
 
@@ -538,6 +585,7 @@ export function createCatchUp(deps) {
         if (!plan || plan.state !== 'running') return false;
         plan.state = 'cancelled';
         plan.note = 'Cancelled. What was filed stays.';
+        plan.current = null;
         plan.updated = d.now();
         controller?.abort(new Error('Cancelled.'));
         await d.save();
@@ -548,9 +596,14 @@ export function createCatchUp(deps) {
     async function resume() {
         const plan = planOf();
         if (!plan || !['paused', 'cancelled'].includes(plan.state)) return false;
+        // The plan keeps its cursor and counts; a new epoch is a new queue key, so the tries start again, and every part
+        // starts on the plan's first route.
         plan.state = 'running';
         plan.epoch = (plan.epoch || 0) + 1;
         plan.note = '';
+        plan.failed = [];
+        plan.current = null;
+        plan.resumedAt = plan.nextAt || 0;
         await d.save();
         await queueNext(plan);
         d.pump();
@@ -592,11 +645,17 @@ export function createCatchUp(deps) {
 
     // ------------------------------------------------------------ one part
 
-    const entryFor = plan => {
-        const entry = { ...(d.chainFor(plan.mode === 'now' ? 'catchUpNow' : 'catchUp').find(e => e.route === plan.route) || { route: plan.route }) };
-        entry.timeoutMs = Math.max(entry.timeoutMs || 0, plan.route === 'phone' ? 20 * 60 * 1000 : 4 * 60 * 1000);
-        return entry;
+    const jobOf = plan => (plan.mode === 'now' ? 'catchUpNow' : 'catchUp');
+    /** The routes one part may run on: the plan's route first, then the rest of the job's chain in order, each with its map limit. */
+    const routeOrder = plan => {
+        const chain = d.chainFor(jobOf(plan)) || [];
+        const first = chain.find(e => e.route === plan.route) || { route: plan.route };
+        return [first, ...chain.filter(e => e.route !== plan.route)].map(e => ({ ...e, timeoutMs: mapLimitMs(e) }));
     };
+    const classOf = entry => CLASS_OF[entry.route] || 'mid';
+    // B71: a route this device has no connection for counts as down here, so the part is sized for a route it can use.
+    const isDown = route => { try { return !!d.isDown?.(route) || (d.isHere ? !d.isHere(route) : false); } catch { return false; } };
+    const ATTEMPTS_KEPT = 24;
 
     const indexOfMark = (chat, mark) => (mark ? chat.findIndex(m => storedMark(m) === mark) : -1);
 
@@ -608,22 +667,73 @@ export function createCatchUp(deps) {
         const filedAt = indexOfMark(chat, plan.filedMark);
         const items = withBoundaries(chat, exchangeList(chat, { result, rebuild: rebuildMode, filedIndex: Math.max(0, filedAt), key: d.key }), d.key);
         const cursorAt = Math.max(1, indexOfMark(chat, plan.cursorMark));
-        const target = CHUNK[plan.class] || CHUNK.local;
-        const chunk = pickChunk(items, { cursorIndex: cursorAt, target, key: d.key, chat });
-        if (!chunk.newCount) return advance(plan, 'cleanup');
         const names = d.names();
         const cast = castOf(result, names);
-        const request = mapRequest({ chunk, result, scene: plan.scene, cast, routeClass: plan.class, final: chunk.final, closeLast: !chunk.final && !!items.find(ex => ex.index === chunk.exchanges.at(-1).index)?.boundary });
         const remaining = items.filter(ex => ex.status === 'new').reduce((sum, ex) => sum + ex.tokens, 0);
-        plan.total = plan.done + Math.max(1, Math.ceil(remaining * 1.05 / target));
-        const started = d.now();
-        const res = await d.runChain([entryFor(plan)], {
-            job: plan.mode === 'now' ? 'catchUpNow' : 'catchUp', system: request.system, user: request.user, schema: { name: MAP_SCHEMA.name, value: request.schema, read: request.read },
-            tokens: OUT_TOKENS + 900, signal, background: true, label: `Catch-up, part ${plan.done + 1} of ${plan.total}`,
-        });
-        if (!res.ok) return { ok: false, waiting: res.waiting, reason: res.reason };
-        d.measure?.(plan.route, d.now() - started);
+        // B68: the part walks the job's chain, the plan's route first. The chunk is sized for the first route that is not down;
+        // the routes after it that take a chunk that size share one runChain call (so a fallback there is one chain, with its
+        // bar note), and a route that takes a smaller chunk gets the part picked again from the cursor at its own size.
+        const order = routeOrder(plan);
+        const failed = [];
+        let waiting = false, i = 0, res = null, chunk = null, routeClass = plan.class, started = d.now();
+        while (i < order.length) {
+            if (signal?.aborted) return { ok: false, reason: 'Cancelled.' };
+            const sizing = order.slice(i).find(e => !isDown(e.route)) || order[i];
+            routeClass = classOf(sizing);
+            const target = CHUNK[routeClass] || CHUNK.local;
+            chunk = pickChunk(items, { cursorIndex: cursorAt, target, key: d.key, chat });
+            if (!chunk.newCount) return advance(plan, 'cleanup');
+            let j = i;
+            while (j < order.length && ((CHUNK[classOf(order[j])] || 0) >= target || isDown(order[j].route))) j += 1;
+            if (j === i) j = i + 1;
+            const segment = order.slice(i, j);
+            const request = mapRequest({ chunk, result, scene: plan.scene, cast, routeClass, final: chunk.final, closeLast: !chunk.final && !!items.find(ex => ex.index === chunk.exchanges.at(-1).index)?.boundary });
+            plan.total = plan.done + Math.max(1, Math.ceil(remaining * 1.05 / target));
+            const onRoute = entry => { started = d.now(); plan.current = { route: entry.route, model: entry.model || '', started, limitMs: entry.timeoutMs, part: plan.done + 1, fellFrom: failed.map(f => ({ label: f.label, words: f.words })) }; tell(); };
+            // Each attempt that gave no usable answer goes into the plan's attempt log once, with its route, model and reason.
+            const heard = new Set();
+            const hear = a => {
+                if (heard.has(a) || a.outcome === 'completed' || a.outcome === 'cancelled') return;
+                heard.add(a);
+                const entry = segment[(a.n || 1) - 1] || { route: a.route };
+                const route = a.route || entry.route, model = a.model || entry.model || '';
+                const words = plainReason(a, entry.timeoutMs);
+                failed.push({ route, label: routeLabel(route), model, outcome: a.outcome, words });
+                plan.attempts = [...(plan.attempts || []), { part: plan.done + 1, route, model, outcome: a.outcome, reason: clean(a.reason).slice(0, 600), words, at: d.now() }].slice(-ATTEMPTS_KEPT);
+            };
+            onRoute(segment[0]);
+            res = await d.runChain(segment, {
+                job: jobOf(plan), system: request.system, user: request.user, schema: { name: MAP_SCHEMA.name, value: request.schema, read: request.read },
+                tokens: OUT_TOKENS + 900, signal, background: true, label: `Catch-up, part ${plan.done + 1} of ${plan.total}`,
+                onAttempt: attempt => { hear(attempt); if (attempt.outcome !== 'completed' && segment[attempt.n]) onRoute(segment[attempt.n]); },
+            });
+            const attempts = (res.attempts || []).filter(a => a.outcome !== 'completed');
+            attempts.forEach(hear);
+            if (res.ok) break;
+            // A chain that reports no attempts says nothing about the routes; the queue tries the part again later.
+            if (!attempts.length) { plan.current = null; return { ok: false, waiting: res.waiting, reason: res.reason }; }
+            if (signal?.aborted || attempts.some(a => a.outcome === 'cancelled')) { plan.current = null; return { ok: false, reason: 'Cancelled.' }; }
+            waiting = waiting || !!res.waiting;
+            i = j;
+        }
+        plan.current = null;
+        if (!res?.ok) {
+            plan.updated = d.now();
+            if (waiting) { await d.save(); tell(); return { ok: false, waiting: true, reason: res?.reason || 'Waiting for a route inside the ceiling.' }; }
+            // Every route in the chain failed this part: the plan pauses and names each route and its reason.
+            plan.state = 'paused';
+            plan.failed = failed.map(({ route, label, words }) => ({ route, label, words }));
+            plan.note = failed.map(f => `${f.label}: ${f.words}`).join('; ');
+            await d.save();
+            tell();
+            return { ok: true, value: { paused: true } };
+        }
+        const fellBack = res.route !== order[0].route;
+        d.measure?.(res.route, d.now() - started);
         if (d.chatId() !== plan.chatId || planOf()?.id !== plan.id || planOf()?.state !== 'running') return { ok: true, value: { stale: true } };
+        plan.lastRoute = res.route;
+        plan.lastModel = res.model || '';
+        plan.fallback = fellBack ? { route: res.route, from: failed.map(({ route, label, words }) => ({ route, label, words })) } : null;
 
         // The chat may have moved while the model worked: an exchange whose reply no longer shows what was read is left for the next pass.
         const live = chunk.exchanges.filter(ex => ex.status === 'new').filter(ex => { const m = chat[ex.index]; return m && storedMark(m) === ex.mark && revisionOf(m).hash === ex.hash; });
@@ -665,7 +775,10 @@ export function createCatchUp(deps) {
             const keep = shown[Math.max(0, shown.length - 4)];
             plan.cursorMark = storedMark(chat[keep.index]);
         }
-        if (lastLive) plan.filedMark = storedMark(chat[lastLive.index]);
+        if (lastLive) {
+            plan.filedMark = storedMark(chat[lastLive.index]);
+            plan.nextAt = items.find(ex => ex.index > lastLive.index && ex.status === 'new')?.start || 0;
+        }
         if (checked.scene) plan.scene = checked.scene;
         plan.done += 1;
         plan.calls += 1;
@@ -718,7 +831,10 @@ export function createCatchUp(deps) {
         try {
             if (job.tries >= 4) {
                 plan.state = 'paused';
-                plan.note = 'The route gave no usable answer four times. Resume tries again.';
+                // Four tries that never reached a route's answer (the chat changed, a save failed, a chain with no route in it).
+                plan.failed = [];
+                plan.current = null;
+                plan.note = `Part ${plan.done + 1} was tried four times without filing${job.why ? ` (last: ${clean(job.why).replace(/\.$/, '')})` : ''}`;
                 await d.save();
                 tell();
                 return { ok: true, value: { paused: true } };
@@ -743,16 +859,54 @@ export function createCatchUp(deps) {
 
 // ---------------------------------------------------------------- the status line
 
+/**
+ * B70: the route the next part runs on: the plan's route, else the first route after it in the job's chain that is not
+ * down, as the part itself walks them. chainFor(job) and isDown(route) come from routing.
+ */
+export function nextPartRoute(plan, chainFor, isDown, isHere = () => true) {
+    if (!plan) return '';
+    let chain = [];
+    try { chain = chainFor(plan.mode === 'now' ? 'catchUpNow' : 'catchUp') || []; } catch { /* the plan's route stands */ }
+    const order = [plan.route, ...chain.map(entry => entry.route).filter(route => route !== plan.route)];
+    // B71: a route this device has no connection for is skipped too, as runChain skips it.
+    const usable = route => { try { return !isDown(route) && !!isHere(route); } catch { return true; } };
+    return order.find(usable) || plan.route;
+}
+
 /** The words of the status line and the ask card for a saved plan. */
-export function describe(plan) {
-    const where = routeWord(plan.route);
+export function describe(plan, now = Date.now(), { nextRoute = '' } = {}) {
+    const current = plan.state === 'running' && plan.stage === 'map' ? plan.current : null;
+    // B70: a part that waits in the job queue names the route it will run on (the first of its chain that is not down).
+    const queued = plan.state === 'running' && plan.stage === 'map' && !current;
+    const where = routeWord(current?.route || (queued && nextRoute) || plan.route);
     const verb = plan.kind === 'rebuild' ? 'Rebuilding' : 'Catching up';
+    const noun = plan.kind === 'rebuild' ? 'Rebuild' : 'Catch-up';
+    const filed = `${group(plan.filed || 0)} of ${group(plan.exchanges || 0)} exchanges filed`;
+    const restart = plan.nextAt ? `message ${plan.nextAt}` : '';
+    const reasons = list => list.map(f => `${f.label}: ${f.words}`).join('; ');
+    // A rebuild reads from the first message by design, and that reads like starting over; the line says so.
+    const byDesign = plan.kind === 'rebuild' ? ' A rebuild reads from the first message by design; it retired the records a model made first, and Undo rebuild brings them back.' : '';
     if (plan.state === 'running') {
         const part = { map: `part ${Math.min(plan.done + 1, plan.total)} of ${plan.total}`, cleanup: 'tidying records', condensed: 'writing the condensed account', index: 'updating the search index' }[plan.stage] || '';
-        return { state: 'running', text: `${verb} on ${where}: ${part}`, cancel: true };
+        // clock: the time on the part in hand against the route's limit, so a long part reads as running and a stall shows.
+        // B70: a part that waits in the queue counts its wait the same way, so a part that has not started never reads as running.
+        const since = plan.queuedAt || plan.updated || plan.started;
+        const clock = current?.started ? `${spanWords(now - current.started)} on this part, limit ${spanWords(current.limitMs)}`
+            : queued && since ? `${spanWords(Math.max(0, now - since))} waiting for its turn in the job queue` : '';
+        const head = queued ? `${verb}: ${part} waits to run on ${where}, ${filed}` : `${verb} on ${where}: ${part}${plan.stage === 'map' ? `, ${filed}` : ''}`;
+        let tail = '';
+        if (current?.fellFrom?.length) tail += ` Fallback after ${reasons(current.fellFrom)}.`;
+        if (plan.stage === 'map' && plan.lastRoute && plan.done) tail += ` Part ${plan.done} ran on ${routeWord(plan.lastRoute)}${plan.fallback ? `, a fallback after ${reasons(plan.fallback.from)}` : ''}.`;
+        if (plan.resumedAt) tail += ` Resumed at message ${plan.resumedAt}.`;
+        tail += byDesign;
+        return { state: 'running', text: `${head}${clock ? `; ${clock}` : ''}.${tail}`, steady: `${head}.${tail}`, clock, cancel: true };
     }
-    if (plan.state === 'paused') return { state: 'paused', text: `${verb} paused: ${plan.note || 'the route did not answer'}`, resume: true };
-    if (plan.state === 'cancelled') return { state: 'cancelled', text: `${verb} cancelled after ${plan.filed || 0} of ${plan.exchanges || 0} exchanges. What was filed stays.`, resume: true, undo: plan.kind === 'rebuild' };
+    if (plan.state === 'paused') {
+        const at = plan.stage === 'map' ? `at part ${plan.done + 1} of ${plan.total}${plan.done ? ` (${plan.done} done)` : ''}` : `while ${({ cleanup: 'tidying records', condensed: 'writing the condensed account', index: 'updating the search index' })[plan.stage] || plan.stage}`;
+        const why = plan.failed?.length ? ` ${reasons(plan.failed)}.` : plan.note ? ` ${plan.note.replace(/\.$/, '')}.` : '';
+        return { state: 'paused', text: `${noun} paused ${at}, ${filed}; Resume restarts${restart ? ` at ${restart}` : ''} on ${routeWord(plan.route)}.${why}${byDesign}`, resume: true };
+    }
+    if (plan.state === 'cancelled') return { state: 'cancelled', text: `${verb} cancelled after ${plan.filed || 0} of ${plan.exchanges || 0} exchanges. What was filed stays${restart ? `; Resume restarts at ${restart}` : ''}.`, resume: true, undo: plan.kind === 'rebuild' };
     if (plan.state === 'done') return { state: 'done', text: `${plan.kind === 'rebuild' ? 'Rebuilt' : 'Caught up'}: ${plan.filed} exchanges read, ${plan.records} records and ${plan.chapters} chapters filed${plan.dropped ? `, ${plan.dropped} dropped by the checks` : ''}.`, undo: plan.kind === 'rebuild' };
     if (plan.state === 'undone') return { state: 'undone', text: plan.note };
     if (plan.state === 'asking') return { state: 'asking', text: `${plan.ask.count} exchanges are not in memory yet. It did not start by itself: ${plan.ask.failed.map(f => f.text).join('; ')}.`, ask: plan.ask };
@@ -818,7 +972,9 @@ export function hostCatchUp(P) {
         chat: () => c().chat || [], meta: () => c().chatMetadata || {}, chatId: () => String(c().getCurrentChatId?.() || ''),
         names: () => P.st.names(), key: P.st.KEY, store: P.memStore.memoryStore(), save: async () => { await (c().saveChat?.() ?? c().saveMetadata?.()); },
         runChain: (chain, options) => P.routing.runChain(chain, options), chainFor: job => P.routing.chainFor(job),
-        enqueue: job => queue.enqueue({ ...job, model: job.model || P.queue.desktopModelFor('catchUp') }), pump: () => { queue.pump(); }, now: () => Date.now(),
+        isDown: route => Object.entries(P.routing.routeHealth()).some(([k, v]) => (k === route || k.startsWith(`${route}:`)) && v.down),
+        isHere: route => !!P.routing.resolveRoute({ route }),
+        enqueue: job => queue.enqueue(job), pump: () => { queue.pump(); }, now: () => Date.now(),
         memorySettings: () => (P.settings().memory ||= {}),
         facts: ({ probe } = {}) => hostFacts({ probe, parts: P }),
         askRoute: facts => askRouteOf(P, facts),

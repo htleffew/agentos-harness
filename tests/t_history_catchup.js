@@ -333,7 +333,7 @@ test('opening a chat with 20 or more exchanges starts catch-up by itself on a fr
     const out = await auto.runner.evaluate({ probe: false });
     assert.equal(out.started, true);
     assert.equal(auto.runner.plan().route, 'desktop');
-    assert.equal(auto.runner.status().text.startsWith('Catching up on the desktop: part 1 of'), true);
+    assert.match(auto.runner.status().text, /^Catching up: part 1 of \d+ waits to run on the desktop, 0 of \d+ exchanges filed; 0 s waiting for its turn in the job queue\./, 'a queued part says it waits, with its clock (B70)');
     const few = setup({ chat: build(19) });
     assert.equal((await few.runner.evaluate({})).skipped, 'few');
     assert.equal(few.runner.plan(), null);
@@ -494,4 +494,212 @@ test('a scene left open at the end of every part still finishes with a bounded n
     assert.ok(calls.length <= 32, `${calls.length} map calls with every last scene left open`);
     const result = F.fold(t.state.chat, t.state.meta, { cache: false });
     assert.equal(result.current.filter(r => r.kind === 'fact').length, 60);
+});
+
+// ---------------------------------------------------------------- B68: the fallback chain, its reasons and Resume
+
+const FAILURES = {
+    invalid: { outcome: 'invalid', reason: 'The JSON does not match the schema: answer.ops is missing.' },
+    nojson: { outcome: 'invalid', reason: 'The answer held no JSON.' },
+    empty: { outcome: 'refusal', reason: 'The answer was empty.' },
+    rate: { outcome: 'rate-limit', reason: 'HTTP 429: rate limited, retry in 40 s' },
+    timeout: { outcome: 'timeout', reason: 'The route ran past its time limit.' },
+    unset: { outcome: 'skipped', reason: 'no connection here carries this route' },
+};
+/**
+ * A chain as runChain walks it: each entry answers as `behave[route]()` says ('ok' or a key of FAILURES), onAttempt hears
+ * each attempt, and an 'ok' entry answers with the scripted model. calls gets one row per runChain call with its routes.
+ */
+function chainScript({ behave, calls = [], answers = [] }) {
+    const answer = model({ calls: answers });
+    return async (chain, options) => {
+        calls.push({ routes: chain.map(e => e.route), limits: chain.map(e => e.timeoutMs), user: options.user, label: options.label });
+        const attempts = [];
+        for (const [index, entry] of chain.entries()) {
+            const how = (behave[entry.route] || (() => 'unset'))();
+            if (how === 'ok') {
+                const res = await answer([entry], options);
+                attempts.push({ n: index + 1, of: chain.length, route: entry.route, model: entry.model || '', outcome: 'completed', reason: '' });
+                options.onAttempt?.(attempts.at(-1));
+                return { ...res, attempts };
+            }
+            attempts.push({ n: index + 1, of: chain.length, route: entry.route, model: entry.model || '', ...FAILURES[how] });
+            options.onAttempt?.(attempts.at(-1));
+        }
+        return { ok: false, value: null, route: '', model: '', attempts, waiting: false, reason: 'No route in the chain answered.' };
+    };
+}
+const newCount = user => [...String(user).matchAll(/Exchange \d+ \[new\]/g)].length;
+const firstNewMark = user => (String(user).match(/Exchange \d+ \[new\]\n\[([^\]]+)\]/) || [])[1];
+const always = how => () => how;
+
+test('B68: a part whose first route returns unusable answers moves to the next route in the chain and files', async () => {
+    const calls = [];
+    const t = setup({ chat: build(60), script: chainScript({ calls, behave: { desktop: always('invalid'), nanogpt: always('ok') } }) });
+    const seen = await t.runner.assess({});
+    await t.runner.start({ mode: 'auto', route: 'desktop', tokens: seen.tokens, count: seen.count, est: seen.decision.est });
+    const lines = [];
+    t.runner.onChange(s => lines.push(s?.text || ''));
+    await t.queue.pump();
+    const plan = t.runner.plan();
+    assert.equal(plan.state, 'done');
+    assert.equal(t.queue.failures, 0, 'no part waited for a retry');
+    assert.deepEqual(calls[0].routes, ['desktop', 'nanogpt', 'phone'], 'the part ran on the job\'s whole chain, the plan\'s route first');
+    assert.ok(calls[0].limits.every(ms => ms >= 4 * 60 * 1000), 'each route keeps the map limit of at least 4 minutes');
+    const result = F.fold(t.state.chat, t.state.meta, { cache: false });
+    assert.equal(result.current.filter(r => /^shipment-/.test(r.id)).length, 12, 'every exchange filed through the fallback');
+    assert.equal(new Set(ids(result)).size, ids(result).length);
+    assert.equal(plan.lastRoute, 'nanogpt');
+    assert.equal(plan.fallback.route, 'nanogpt');
+    assert.match(plan.fallback.from[0].words, /did not match the schema \(answer\.ops is missing\.?\)/);
+    // the attempt log of the plan keeps each unusable answer with its route, model and reason
+    const logged = plan.attempts.filter(a => a.route === 'desktop');
+    assert.equal(logged.length, plan.done, 'one unusable answer per part, each logged');
+    assert.ok(logged.every(a => a.outcome === 'invalid' && a.model === 'gemma4:12b' && /does not match the schema/.test(a.reason)));
+    // the status line named the route each part ran on and showed the switch as a fallback
+    assert.ok(lines.some(l => /^Catching up on NanoGPT: part 1 of \d+, 0 of 60 exchanges filed; \d+ s on this part, limit 4 min\. Fallback after Desktop: the answer did not match the schema/.test(l)), lines.join('\n'));
+    assert.ok(lines.some(l => /Part 1 ran on NanoGPT, a fallback after Desktop: the answer did not match the schema/.test(l)));
+});
+
+test('B68: a part re-sized for a smaller route is picked again from the cursor and files once', async () => {
+    const calls = [];
+    const t = setup({ chat: build(120), script: chainScript({ calls, behave: { nanogpt: always('rate'), desktop: always('ok') } }) });
+    const tokens = CU.pending(t.state.chat, { key: KEY }).tokens;
+    await t.runner.start({ mode: 'auto', route: 'nanogpt', tokens, count: 120, est: CU.estimateRun({ tokens, route: 'nanogpt' }) });
+    await t.queue.pump();
+    assert.equal(t.runner.plan().state, 'done');
+    // part 1: NanoGPT alone with a mid-sized chunk, then the desktop and the phone with the chunk picked again at local size
+    assert.deepEqual(calls[0].routes, ['nanogpt']);
+    assert.deepEqual(calls[1].routes, ['desktop', 'phone']);
+    assert.ok(newCount(calls[1].user) < newCount(calls[0].user), `re-sized: ${newCount(calls[0].user)} new exchanges for NanoGPT, ${newCount(calls[1].user)} for the desktop`);
+    assert.equal(firstNewMark(calls[1].user), firstNewMark(calls[0].user), 'the smaller part starts at the same cursor');
+    const result = F.fold(t.state.chat, t.state.meta, { cache: false });
+    assert.equal(new Set(ids(result)).size, ids(result).length, 'nothing filed twice');
+    assert.equal(result.current.filter(r => /^shipment-/.test(r.id)).length, 24, 'every exchange filed once');
+    assert.equal(CU.pending(t.state.chat, { result, key: KEY }).count, 0);
+    assert.ok(t.runner.plan().attempts.every(a => a.route === 'nanogpt' && a.outcome === 'rate-limit' && /retry in 40 s/.test(a.reason)));
+});
+
+test('B68: a part every route fails pauses with each route\'s reason, and Resume starts on the first route', async () => {
+    const calls = [];
+    let nano = 'rate';
+    const t = setup({ chat: build(30), script: chainScript({ calls, behave: { desktop: always('nojson'), nanogpt: () => nano, phone: always('unset') } }) });
+    await t.runner.rebuild();
+    await t.queue.pump();
+    const plan = t.runner.plan();
+    assert.equal(plan.state, 'paused');
+    assert.equal(calls.length, 1, 'one pass over the chain, no retries of a part every route failed');
+    assert.equal(t.queue.failures, 0);
+    const text = t.runner.status().text;
+    assert.match(text, /^Rebuild paused at part 1 of \d+, 0 of 30 exchanges filed; Resume restarts at message 1 on the desktop\./);
+    assert.match(text, /Desktop: the answer held no complete JSON \(cut off, or not JSON\); NanoGPT: rate limited \(HTTP 429: rate limited, retry in 40 s\); The on-phone model: skipped, no connection here carries this route\./);
+    assert.match(text, /A rebuild reads from the first message by design/);
+    assert.deepEqual(plan.attempts.map(a => a.route), ['desktop', 'nanogpt', 'phone'], 'each failed attempt is in the plan\'s log');
+    // Resume: the first route again, at the saved cursor
+    nano = 'ok';
+    assert.equal(await t.runner.resume(), true);
+    await t.queue.pump();
+    assert.equal(calls[1].routes[0], 'desktop', 'Resume starts on the plan\'s first route');
+    assert.equal(t.runner.plan().state, 'done');
+    assert.equal(t.runner.plan().filed, 30);
+});
+
+test('B68: a plan paused after several parts resumes at its cursor with its counts kept', async () => {
+    const calls = [];
+    let up = true;
+    const t = setup({ chat: build(120), script: chainScript({ calls, behave: { desktop: () => (up ? 'ok' : 'timeout'), nanogpt: () => (up ? 'ok' : 'empty'), phone: always('unset') } }) });
+    const seen = await t.runner.assess({});
+    await t.runner.start({ mode: 'auto', route: 'desktop', tokens: seen.tokens, count: seen.count, est: seen.decision.est });
+    t.queue.limit = 3;
+    await t.queue.pump();
+    up = false;
+    t.queue.limit = Infinity;
+    await t.queue.pump();
+    const paused = structuredClone(t.runner.plan());
+    assert.equal(paused.state, 'paused');
+    assert.equal(paused.done, 3);
+    assert.ok(paused.filed > 0 && paused.filed < 120);
+    assert.ok(paused.nextAt > 1, 'the restart point is past the first message');
+    const text = t.runner.status().text;
+    assert.match(text, new RegExp(`^Catch-up paused at part 4 of \\d+ \\(3 done\\), ${paused.filed} of 120 exchanges filed; Resume restarts at message ${paused.nextAt} on the desktop\\.`));
+    assert.match(text, /Desktop: no answer within the 4 min limit; NanoGPT: the answer was empty/);
+    up = true;
+    const before = calls.length;
+    await t.runner.resume();
+    const resumed = t.runner.plan();
+    assert.equal(resumed.done, 3, 'parts done are kept');
+    assert.equal(resumed.filed, paused.filed, 'exchanges filed are kept');
+    assert.equal(resumed.cursorMark, paused.cursorMark, 'the cursor is kept');
+    assert.match(t.runner.status().text, new RegExp(`^Catching up: part 4 of \\d+ waits to run on the desktop, ${paused.filed} of 120 exchanges filed; .* Resumed at message ${paused.nextAt}\\.`));
+    await t.queue.pump();
+    assert.equal(firstNewMark(calls[before].user), F.storedMark(t.state.chat[paused.nextAt]), 'the first new exchange after Resume is the one the line named');
+    assert.equal(t.runner.plan().state, 'done');
+    assert.equal(t.runner.plan().filed, 120);
+    const result = F.fold(t.state.chat, t.state.meta, { cache: false });
+    assert.equal(new Set(ids(result)).size, ids(result).length);
+    assert.equal(result.current.filter(r => /^shipment-/.test(r.id)).length, 24);
+});
+
+test('B68: the status line shows the time on the current part against the route\'s limit, and reasons read in plain words', () => {
+    const base = { id: 'cu1', kind: 'catch-up', state: 'running', stage: 'map', route: 'desktop', done: 0, total: 10, filed: 0, exchanges: 412 };
+    const at = Date.parse('2026-11-28T12:00:00Z');
+    const view = CU.describe({ ...base, current: { route: 'desktop', started: at - 72000, limitMs: 4 * 60 * 1000 } }, at);
+    assert.equal(view.text, 'Catching up on the desktop: part 1 of 10, 0 of 412 exchanges filed; 1 min 12 s on this part, limit 4 min.');
+    assert.equal(CU.describe({ ...base, current: { route: 'phone', started: at, limitMs: 20 * 60 * 1000 } }, at).text, 'Catching up on the phone: part 1 of 10, 0 of 412 exchanges filed; 0 s on this part, limit 20 min.');
+    assert.equal(CU.plainReason(FAILURES.timeout, 240000), 'no answer within the 4 min limit');
+    assert.equal(CU.plainReason(FAILURES.empty), 'the answer was empty');
+    assert.equal(CU.plainReason({ outcome: 'refusal', reason: 'The model spent its budget reasoning: 1524 output tokens went to reasoning and no answer came back.' }), 'the model spent its budget reasoning and returned no answer');
+    assert.equal(CU.plainReason(FAILURES.nojson), 'the answer held no complete JSON (cut off, or not JSON)');
+    assert.equal(CU.plainReason({ outcome: 'rate-limit', reason: 'Too many requests' }), 'rate limited');
+    assert.equal(CU.plainReason({ outcome: 'skipped', reason: 'down until 3:40:00 PM' }), 'skipped, down until 3:40:00 PM');
+    assert.equal(CU.mapLimitMs({ route: 'desktop', timeoutMs: 60000 }), 240000);
+    assert.equal(CU.mapLimitMs({ route: 'phone' }), 1200000);
+});
+
+// B70: in the live pass the line read "Catching up on NanoGPT: part 1 of 1, 0 of 7 exchanges filed." for 40 s with no clock
+// while the part waited in the queue, and named NanoGPT while NanoGPT was down.
+test('B70: a queued part says it waits, counts its wait, and names the route it will run on after a down route', () => {
+    const plan = { kind: 'catch-up', state: 'running', stage: 'map', mode: 'background', route: 'nanogpt', done: 0, total: 1, filed: 0, exchanges: 7, queuedAt: 1_000_000, current: null };
+    const down = new Set(['nanogpt']);
+    const next = CU.nextPartRoute(plan, chainFor, route => down.has(route));
+    assert.equal(next, 'desktop', 'the first route of the chain that is not down');
+    const view = CU.describe(plan, 1_042_000, { nextRoute: next });
+    assert.match(view.text, /^Catching up: part 1 of 1 waits to run on the desktop, 0 of 7 exchanges filed; 42 s waiting for its turn in the job queue\.$/);
+    assert.equal(view.clock, '42 s waiting for its turn in the job queue', 'the clock line shows while it waits');
+    assert.doesNotMatch(view.text, /NanoGPT/);
+    // Once the part runs, the line names the route in hand and its time against the limit.
+    const running = CU.describe({ ...plan, current: { route: 'desktop', started: 1_050_000, limitMs: 240000 } }, 1_055_000, { nextRoute: next });
+    assert.match(running.text, /^Catching up on the desktop: part 1 of 1, 0 of 7 exchanges filed; 5 s on this part, limit 4 min\./);
+    // With nothing down, the plan's own route.
+    assert.equal(CU.nextPartRoute(plan, chainFor, () => false), 'nanogpt');
+});
+
+// B71: her desktop app has no desktop route; with NanoGPT resting the line named the desktop anyway.
+test('B71: the queued line skips a route this device has no connection for and names the route the part falls back to', () => {
+    const plan = { kind: 'catch-up', state: 'running', stage: 'map', mode: 'background', route: 'nanogpt', done: 0, total: 1, filed: 0, exchanges: 7, queuedAt: 1_000_000, current: null };
+    const chain = () => [{ route: 'desktop' }, { route: 'nanogpt' }, { route: 'googleFree' }, { route: 'main' }];
+    const here = new Set(['nanogpt', 'googleFree', 'main']);
+    const next = CU.nextPartRoute(plan, chain, route => route === 'nanogpt', route => here.has(route));
+    assert.equal(next, 'googleFree');
+    assert.doesNotMatch(CU.describe(plan, 1_005_000, { nextRoute: next }).text, /desktop/);
+});
+
+test('B71: a part on a route this device lacks falls back along the chain at once, sized for the route it runs on', async () => {
+    const calls = [];
+    const t = setup({ chat: build(20), calls });
+    const segments = [];
+    const script = t.deps.runChain;
+    // runChain skips a route no connection carries; the scripted chain does the same and answers on the next route.
+    t.deps.runChain = async (chain, options) => { segments.push(chain.map(e => e.route)); return script(chain.filter(e => e.route !== 'desktop'), options); };
+    t.deps.isHere = route => route !== 'desktop';
+    const runner = CU.createCatchUp(t.deps);
+    t.queue.run = (job, options) => runner.run(job, options);
+    await runner.start({ kind: 'catch-up', mode: 'auto', route: 'desktop', tokens: 4000, count: 20, est: { calls: 1 } });
+    assert.equal(t.queue.jobs[0].model, 'gemma4:12b', 'a plan on the desktop route names its model');
+    assert.match(runner.status().text, /waits to run on NanoGPT/, 'the line names the route the part will run on');
+    await t.queue.pump();
+    assert.equal(t.queue.failures, 0, 'the part did not wait or fail');
+    assert.equal(segments[0][0], 'desktop', 'the chain starts at the plan route');
+    assert.ok(segments[0].includes('nanogpt'), 'and walks on to NanoGPT in the same call');
+    assert.ok(calls.length >= 1);
 });

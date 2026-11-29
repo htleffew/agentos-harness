@@ -46,8 +46,9 @@ function answer(body) {
     const all = msgs.map(m => typeof m.content === 'string' ? m.content : JSON.stringify(m.content)).join(NL);
     const m = mode();
     // B58: the help assistant. mode.help maps a question to its answer. Otherwise the answer is read from the guide pages
-    // the request carries: when at least three in four of the question's words appear there, it quotes the sentence that
-    // holds the most of them; else it says the guide does not cover the question. A scripted stand-in for a model.
+    // the request carries: when at least three in four of the question's words appear there and one sentence holds at
+    // least half of them, it quotes the sentence that holds the most; else it says the guide does not cover the question.
+    // A scripted stand-in for a model.
     if (/You are the help assistant inside Roleplay Instructions/.test(all)) {
         const user = String(msgs.filter(x => x.role === 'user').map(x => typeof x.content === 'string' ? x.content : JSON.stringify(x.content)).pop() || '');
         const question = (/^Question: (.+)$/m.exec(user) || [])[1] || '';
@@ -58,6 +59,10 @@ function answer(body) {
         const found = words.filter(word => guide.toLowerCase().includes(stem(word)));
         if (!words.length || found.length / words.length < 0.75) return 'The guide does not cover this. The closest page may say more.';
         const best = guide.split(/(?<=\.)\s+/).map(s => ({ s, n: found.filter(word => s.toLowerCase().includes(stem(word))).length })).sort((a, b) => b.n - a.n)[0];
+        // B70: words spread over unrelated sentences do not answer a question, the way a model reads it: the best sentence
+        // holds at least half of the question's words ("Can the extension order groceries for delivery?" found
+        // "extension", "order" and "delivery" in different sentences and read as covered).
+        if (!best || best.n < Math.ceil(words.length / 2)) return 'The guide does not cover this. The closest page may say more.';
         const title = (/^Guide pages:\s+(.+?) \(/m.exec(user) || [])[1] || 'the first page';
         return `From the guide: ${best.s.replace(/\s+/g, ' ').trim()} See ${title}.`;
     }
@@ -151,6 +156,29 @@ function delayMs() {
     if (file > 0) return file;
     return Number(mode().delayMs) || 0;
 }
+// B64: an Ollama desktop, steered by mode.ollama = { models: [...], loaded: [...], pullMs, pullFails }. Models pulled
+// through /api/pull join the list until mode.ollama changes. Without mode.ollama the mock lists its one model as before.
+const pulled = new Set();
+let ollamaSeen = '';
+function ollamaState() {
+    const config = mode().ollama;
+    const seen = JSON.stringify(config || null);
+    if (seen !== ollamaSeen) { ollamaSeen = seen; pulled.clear(); }
+    if (!config || typeof config !== 'object') return null;
+    const models = Array.isArray(config.models) ? config.models.map(String) : [];
+    return { ...config, listed: [...new Set([...models, ...pulled])], loaded: Array.isArray(config.loaded) ? config.loaded.map(String) : [] };
+}
+// B67: mode.rateLimit's count of refused requests, kept until mode.rateLimit changes.
+let rateSeen = '', rateUsed = 0;
+function rateLimitLeft(model) {
+    const config = mode().rateLimit;
+    const seen = JSON.stringify(config || null);
+    if (seen !== rateSeen) { rateSeen = seen; rateUsed = 0; }
+    if (!config || typeof config !== 'object' || (config.model && config.model !== model)) return null;
+    if (rateUsed >= (Number(config.times) || 0)) return null;
+    rateUsed += 1;
+    return config;
+}
 http.createServer((req, res) => {
     let data = '';
     req.on('data', c => data += c);
@@ -159,9 +187,53 @@ http.createServer((req, res) => {
         res.setHeader('Access-Control-Allow-Headers', '*');
         if (req.method === 'OPTIONS') { res.end(); return; }
         if (req.url === '/mock/source') { res.end(SOURCE); return; }
-        if (req.url.includes('/models')) { res.setHeader('Content-Type', 'application/json'); res.end(JSON.stringify({ object: 'list', data: [{ id: process.env.RI_MOCK_MODEL || 'mock-model', object: 'model' }] })); return; }
+        // B65: a Google AI Studio request that SillyTavern sends to this mock as its reverse proxy
+        // (POST <proxy>/v1beta/models/<model>:generateContent). The row keeps the body Gemini would receive; the answer is
+        // mode.gemini, else the ordinary answer, in Gemini's candidates shape.
+        if (/:generateContent\b/.test(req.url)) {
+            let gemini = {};
+            try { gemini = JSON.parse(data || '{}'); } catch { }
+            const turns = [...(gemini.systemInstruction?.parts ? [{ role: 'system', parts: gemini.systemInstruction.parts }] : []), ...(gemini.contents || [])];
+            const messages = turns.map(t => ({ role: t.role, content: (t.parts || []).map(p => p.text || '').join(NL) }));
+            const text = mode().gemini ?? answer({ messages });
+            fs.appendFileSync(LOG, JSON.stringify({ t: Date.now(), at: Date.now(), url: req.url, kind: kindOf(messages.map(m => m.content).join(NL)), stream: false, gemini: true, messages, answer: text, body: data }) + NL);
+            res.setHeader('Content-Type', 'application/json');
+            // mode.error { status, message }: Google's error body at that status.
+            const failure = mode().error;
+            if (failure) {
+                res.statusCode = Number(failure.status) || 400;
+                res.end(JSON.stringify({ error: { code: res.statusCode, message: String(failure.message || 'Fixture error'), status: 'INVALID_ARGUMENT' } }));
+                return;
+            }
+            res.end(JSON.stringify({ candidates: [{ content: { role: 'model', parts: [{ text }] }, finishReason: 'STOP' }], usageMetadata: { promptTokenCount: 1, candidatesTokenCount: 1, totalTokenCount: 2 } }));
+            return;
+        }
+        const ollama = ollamaState();
+        if (req.url.includes('/models')) {
+            res.setHeader('Content-Type', 'application/json');
+            const ids = ollama ? ollama.listed : [process.env.RI_MOCK_MODEL || 'mock-model'];
+            res.end(JSON.stringify({ object: 'list', data: ids.map(id => ({ id, object: 'model' })) }));
+            return;
+        }
         let body = {};
         try { body = JSON.parse(data || '{}'); } catch { }
+        // B64: Ollama's own routes beside /v1. /api/pull is logged (kind "pull") so a suite can count downloads.
+        if (req.url.startsWith('/api/')) {
+            res.setHeader('Content-Type', 'application/json');
+            const named = list => list.map(name => ({ name, model: name }));
+            if (req.url.startsWith('/api/tags')) { res.end(JSON.stringify({ models: named(ollama ? ollama.listed : []) })); return; }
+            if (req.url.startsWith('/api/ps')) { res.end(JSON.stringify({ models: named(ollama ? ollama.loaded : []) })); return; }
+            if (req.url.startsWith('/api/pull')) {
+                fs.appendFileSync(LOG, JSON.stringify({ t: Date.now(), at: Date.now(), url: req.url, kind: 'pull', model: String(body.name || body.model || ''), body: data }) + NL);
+                if (ollama?.pullFails) { res.writeHead(500); res.end(JSON.stringify({ error: 'pull failed' })); return; }
+                pulled.add(String(body.name || body.model || ''));
+                setTimeout(() => res.end(JSON.stringify({ status: 'success' })), Number(ollama?.pullMs) || 0);
+                return;
+            }
+            res.writeHead(404);
+            res.end(JSON.stringify({ error: 'not found' }));
+            return;
+        }
         if (req.url.endsWith('/v1/internal/encode')) {
             res.setHeader('Content-Type', 'application/json');
             res.end(JSON.stringify({ length: Math.ceil(String(body.text || '').length / 4), tokens: [] }));
@@ -172,9 +244,52 @@ http.createServer((req, res) => {
         const text = answer({ ...body, messages });
         const model = process.env.RI_MOCK_MODEL ? { model: body.model } : {};
         fs.appendFileSync(LOG, JSON.stringify({ t: Date.now(), at: Date.now(), url: req.url, kind: kindOf(messages.map(m => typeof m.content === 'string' ? m.content : JSON.stringify(m.content)).join(NL)), stream: !!body.stream, max_tokens: body.max_tokens || body.max_completion_tokens, ...model, messages, answer: text, body: data }) + NL);
+        // mode.rejectSchema (B65): a relay that refuses a schema with 400. 'additionalProperties' refuses a response_format
+        // whose schema holds that key, 'any' refuses every response_format; a request with no response_format is answered.
+        const reject = mode().rejectSchema;
+        if (reject && body.response_format && (reject === 'any' || JSON.stringify(body.response_format).includes(reject))) {
+            res.writeHead(400, { 'Content-Type': 'application/json' });
+            res.end(JSON.stringify({ error: { message: `Invalid schema for response_format: ${reject} is not permitted.`, type: 'invalid_request_error' } }));
+            return;
+        }
+        // mode.rateLimit { times, retryAfter, message, model } (B67): the first `times` chat requests (for `model` only, when
+        // given) after the mode is set answer 429 with the message, and with a Retry-After header of retryAfter seconds when
+        // it is given; later requests answer as usual. The count starts again whenever mode.rateLimit changes.
+        const limit = rateLimitLeft(body.model);
+        if (limit) {
+            res.writeHead(429, { 'Content-Type': 'application/json', ...(limit.retryAfter !== undefined ? { 'Retry-After': String(limit.retryAfter) } : {}) });
+            res.end(JSON.stringify({ error: { message: String(limit.message || 'Rate limit exceeded.'), type: 'rate_limit_error', code: 429 } }));
+            return;
+        }
+        // mode.failModels { [model]: { status, message } } (B66): only requests for that model fail, so one chain can hold
+        // routes that fail and a route that answers.
+        const failing = mode().failModels?.[body.model];
+        if (failing) {
+            res.writeHead(Number(failing.status) || 400, { 'Content-Type': 'application/json' });
+            res.end(JSON.stringify({ error: { message: String(failing.message || 'Fixture error'), type: 'invalid_request_error' } }));
+            return;
+        }
+        // mode.error { status, message } (B65): an OpenAI-compatible error body at that status.
+        if (mode().error) {
+            res.writeHead(Number(mode().error.status) || 400, { 'Content-Type': 'application/json' });
+            res.end(JSON.stringify({ error: { message: String(mode().error.message || 'Fixture error'), type: 'invalid_request_error' } }));
+            return;
+        }
         if (mode().fail) {
             res.writeHead(503, { 'Content-Type': 'application/json' });
             res.end(JSON.stringify({ error: { message: 'Fixture provider unavailable' } }));
+            return;
+        }
+        // mode.reasoning { [kind or '*']: tokens } (B71): a reasoning model that spends that many output tokens reasoning before
+        // it answers, unless the request turns reasoning off (reasoning_effort "none", which SillyTavern's Custom source
+        // forwards from Additional Parameters). When max_tokens leaves no room for the answer, the answer comes back empty
+        // with the reasoning beside it and finish_reason "length", as OpenRouter's deepseek did.
+        const thinking = mode().reasoning;
+        const spends = thinking && body.reasoning_effort !== 'none' ? Number(thinking[kindOf(messages.map(m => (typeof m.content === 'string' ? m.content : '')).join(NL))] ?? thinking['*'] ?? 0) : 0;
+        if (spends && !body.stream && !textCompletion && Number(body.max_tokens || body.max_completion_tokens || 0) <= spends) {
+            res.setHeader('Content-Type', 'application/json');
+            res.end(JSON.stringify({ id: 'x', object: 'chat.completion', choices: [{ index: 0, message: { role: 'assistant', content: '', reasoning_content: 'Weighing the chapter before writing it.' }, finish_reason: 'length' }],
+                usage: { prompt_tokens: 1, completion_tokens: Number(body.max_tokens) || 0, total_tokens: 1 + (Number(body.max_tokens) || 0) } }));
             return;
         }
         const delay = delayMs();

@@ -25,6 +25,7 @@ import { bookMarkerOf } from '../memory/book-writer.js';
 import { isGeneratedName, hostGeneratedBooks, STORY_WORLD_PREFIX, TRACKER_PREFIX } from '../memory/story-world-book.js';
 import { chatBooks } from '../chat-books.js';
 import { ctx, worldNames, loadBook, inputBox } from '../st.js';
+import { lastRunLine, trackJob } from '../job-activity.js';
 
 const go = (app, route) => { app.wroute = route; app.resetScroll = true; app.render(); app.root?.scrollIntoView?.({ block: 'start' }); };
 
@@ -107,6 +108,7 @@ function summarySection(app, id) {
         otherSummaryOn() && components.chapters && h('p', { class: 'ri-note ri-note-warn' },
             'SillyTavern’s own Summarize is also adding a summary to the prompt in this chat. Choose which summary source to use.'),
         h('p', { class: 'ri-help' }, 'Chapters and the condensed account of this story. Chapter schedules and history windows are set in Setup, Memory.'),
+        lastRunLine('chapter') ? h('p', { class: 'ri-help', 'data-ri-last-run': 'chapter' }, lastRunLine('chapter')) : null,
         homeLink(app, 'catch-up', 'Catch up and rebuild a chat in Setup, Memory.'),
         id ? components.chapters && writeChapterControl(() => app.render())
             : h('div', { class: 'ri-muted' }, 'Choose or create a Story World to store chapters.'),
@@ -520,9 +522,13 @@ function behaviorTools(app, books) {
         if (ui.busy) return;
         ui.busy = true; ui.error = ''; app.render();
         try {
-            const res = await draftEntries(ui.description, { kind: ui.kind });
-            if (!res.ok) ui.error = res.reason || 'No draft came back.';
-            else { ui.result = res; ui.keep = res.items.map(() => true); }
+            // B66: the bar shows the drafts while they are written and says when they are ready to review.
+            const res = await trackJob('behaviorDrafts', async () => {
+                const out = await draftEntries(ui.description, { kind: ui.kind });
+                if (!out.ok) throw new Error(out.reason || 'No draft came back.');
+                return out;
+            }, { text: out => `Drafts ready: ${out.items.length} ${out.items.length === 1 ? 'entry' : 'entries'} to review` });
+            ui.result = res; ui.keep = res.items.map(() => true);
         } catch (error) { ui.error = error.message; }
         ui.busy = false; app.render();
     }, { kind: 'primary', disabled: ui.busy || !target }), '1 model call');

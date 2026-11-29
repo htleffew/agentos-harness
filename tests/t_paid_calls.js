@@ -46,6 +46,7 @@ const HOW = {
     local: 'the desktop route only, which is local and never paid',
     reply: 'SillyTavern\'s own reply request (Swipe, Continue, Impersonate, Regenerate), outside the ceiling like every chat reply',
     noModel: 'no model call: a file download or a local embedding',
+    unpaid: 'sent only on a plan or free route, never a paid one (B66 Test: one output token)',
 };
 
 const INVENTORY = {
@@ -78,6 +79,7 @@ const INVENTORY = {
     'src/story-style.js': { counts: { runChain: 1 }, how: ['chain'], note: 'Suggest with a model in the story style picker (B61, tapped, capture chain)' },
     'src/story-outline.js': { counts: { runChain: 1 }, how: ['chain'], note: 'Story outline (free routes only)' },
     'src/ui/cards/choices.js': { counts: { runChain: 1 }, how: ['chain'], note: 'The Choices card' },
+    'src/ui/background-jobs.js': { counts: { askFull: 1 }, how: ['unpaid'], note: 'Test on a plan or free route (B66)' },
     'src/v10.js': { counts: { aiRequest: 1 }, how: ['ai'], note: 'Draft or read an opening' },
     'src/world.js': { counts: { aiRequest: 1 }, how: ['ai'], note: 'Draft a Story World entry' },
     'src/writer.js': { counts: { aiRequest: 4 }, how: ['ai'], note: 'Writer versions, items, rewrite, goal' },
@@ -135,6 +137,8 @@ test('each check the inventory names is in the code', () => {
     // The two local-only direct calls resolve the desktop route, which is never paid.
     assert.match(decide, /async function askDesktop[\s\S]*?route === 'desktop'[\s\S]*?askFull\(/);
     assert.match(source('src/memory/queue.js'), /resolveRoute\(\{ route: 'desktop' \}\)[\s\S]*?askFull\(/);
+    // B66: Test sends its one-token request only on a plan or free route.
+    assert.match(source('src/ui/background-jobs.js'), /\(cost === 'plan' \|\| cost === 'free'\)\) return testCompletion\(/);
     // No caller asks runChain to skip the meter: background only changes words and notes now.
     for (const file of Object.keys(INVENTORY)) assert.doesNotMatch(source(file), /background\s*&&\s*cost|paid\s*&&\s*background/, file);
 });

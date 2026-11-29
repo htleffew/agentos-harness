@@ -8,6 +8,7 @@ A quick action is a saved tap. The quick action bar above the message box holds 
 
 - **Options** writes a set of options for your next move and shows them in a sheet; it is 1 model call, extra request, and its icon carries the amber dot ([how model calls work](help:model-calls)).
 - **Swipe**, **Continue** and **Impersonate** run SillyTavern's reply request with the saved Direction inside it. A tap opens the Generate sheet first, where you can add words for this one run.
+- When a **Swipe** run from the Generate sheet saves its new version, the version it replaced is removed from the reply, so it stays out of the chat file and cannot be swiped back to by accident. **Old version removed** shows in the bar for about a minute; its **Undo** puts the old version back as an earlier swipe. The reply's receipt in [Review, What was sent](page:sent) says when the old version was removed. **Continue** adds to the reply and removes nothing.
 - **Direction** adds its saved words to the next reply and runs in code.
 - **Action check** rolls a die for an attempt and runs in code. It leaves the bar while the Dice feature is off in [Setup, Features](page:v10).
 - **Review** opens what was sent with the newest reply and runs in code.

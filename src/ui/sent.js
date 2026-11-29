@@ -30,6 +30,7 @@ import { guidedTarget } from '../guided-context.js';
 import { executionScope } from '../execution.js';
 import { rollRecordView, itemSetData } from './roll-record.js';
 import { diagnosticsRow, diagnosticsStamp } from '../diagnostics-log.js';
+import { removedNote } from '../replaced-version.js';
 
 /** The directions that went with a reply (visible OOC or private), with the evidence for required ones. */
 export function deliveredDirections(receipt) {
@@ -197,6 +198,8 @@ function recordBody(id, rec, isLast, withButtons) {
                 entry.confirmed ? 'Confirmed in prompt' : 'Delivery unconfirmed', entry.delivery, entry.timing,
             ].filter(Boolean).join(' · '), ' ', loreEntryButton(entry,true))))) : null,
         rec.guided ? h('div', { class: 'ri-note' }, `Swipe: ${rec.guided.direction} (${rec.guided.repeatOrders ? 'previous orders repeated' : 'previous orders left out'})`) : null,
+        // B70: the removal line shows on the card itself, since the receipt that also says it sits folded under How it ran.
+        removedNote(rec) ? h('div', { class: 'ri-note', 'data-ri-removed-version': '' }, removedNote(rec)) : null,
         rec.agency ? h('div', { class: 'ri-note ri-note-warn' }, `The reply wrote for you: "${rec.agency.quote}"`) : null,
         rec.note ? h('div', { class: 'ri-note' }, rec.note) : null,
         paceNote(rec),
@@ -333,7 +336,7 @@ function trayCardsFor(id, msg, rec, view) {
     const names = strip?.present?.length ? strip.present : people.map(person=>person.name);
     const warnings = [rec.v10Invalid && 'Some structured changes could not be applied.',
         rec.stateOutdated && 'This reply was edited. Its previous state is out of date.',...(rec.cardIssues || [])].filter(Boolean);
-    const sentShown = rec.quickActions || rec.guided?.execution || diagnosticsStamp(msg) > 0
+    const sentShown = rec.quickActions || rec.guided?.execution || rec.replacedVersion || diagnosticsStamp(msg) > 0
         || settings().showUnder==='display' && (rec.items?.length || rec.v10Lore?.length || rec.v10Request || rec.v10Check || rec.v10Offer);
     const extras = {
         lore: lore.length ? {first:`${lore.length} ${lore.length===1 ? 'entry' : 'entries'}: ${lore.map(entry=>entry.title).join(', ')}`,body:()=>replyLoreRows(lore)} : null,

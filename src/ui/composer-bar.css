@@ -175,7 +175,10 @@
     gap: 6px;
     height: 100%;
     max-width: 100%;
-    padding: 0 8px;
+    min-width: 0;
+    flex: 0 1 auto;
+    /* B66: even space on both sides. The label's letter spacing trails its last letter, so the right side gives that back. */
+    padding: 0 calc(10px - var(--ri-track-label)) 0 10px;
     border: 1px solid var(--ri-status-ink, var(--ri-line));
     border-radius: var(--ri-radius);
     background: var(--ri-surface);
@@ -192,7 +195,35 @@
 .ri-bar-status-button[data-tone="reply"] { --ri-status-ink: var(--ri-reply); }
 .ri-bar-status-button[data-tone="problem"] { --ri-status-ink: var(--ri-problem); }
 .ri-bar-status-button[data-tone="ready"] { --ri-status-ink: var(--ri-direction); }
+/* B66, her ruling of 28 November: a route that is down is greyed out (muted text and edge, no alarm colour); a route that
+   is up is green. The icon shape (a minus or a check) and the words in the popover carry the state without colour. */
+.ri-bar-status-button[data-tone="down"] { --ri-status-ink: var(--ri-text-muted); border-color: var(--ri-line); }
+.ri-bar-status-button[data-tone="up"] { --ri-status-ink: var(--ri-story); }
 .ri-bar-status-button .ri-bar-elapsed { font-variant-numeric: tabular-nums; }
+.ri-bar-status-button > i { flex: 0 0 auto; }
+/* The label ends in an ellipsis inside the padding rather than being cut at the chip's edge. */
+.ri-bar-chip-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* B66: the job activity chip beside the pins. Running is plain muted ink with a static gear; done is green with a check;
+   failed is the problem ink with a warning shape. Nothing spins or pulses. */
+.ri-bar-activity {
+    /* It keeps its width; the pins give up theirs (layoutPins counts it), so the short name is never cut. */
+    flex: 0 0 auto;
+    height: var(--ri-hit-size);
+    max-width: calc(var(--ri-hit-size) + 96px);
+    --ri-status-ink: var(--ri-text-muted);
+}
+.ri-bar-activity[data-compact="true"] { width: var(--ri-hit-size); padding: 0; justify-content: center; }
+.ri-bar-activity[data-compact="true"] .ri-bar-chip-label { display: none; }
+.ri-bar-activity[data-state="done"] { --ri-status-ink: var(--ri-story); }
+.ri-bar-activity[data-state="failed"] { --ri-status-ink: var(--ri-problem); }
+.ri-bar-jobs { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.ri-bar-job { display: flex; flex-direction: column; gap: 2px; padding: 4px 0; border-bottom: 1px solid var(--ri-line-faint); }
+.ri-bar-job-name { display: flex; align-items: center; gap: 6px; font-size: var(--ri-type-body); color: var(--ri-text); }
+.ri-bar-job-name i { color: var(--ri-text-muted); }
+.ri-bar-job[data-state="done"] .ri-bar-job-name i { color: var(--ri-story); }
+.ri-bar-job[data-state="failed"] .ri-bar-job-name i { color: var(--ri-problem); }
+.ri-bar-job-meta { font-size: var(--ri-type-help); color: var(--ri-text-muted); overflow-wrap: anywhere; }
 
 .ri-bar-more { --ri-ink: var(--ri-text-muted); }
 
@@ -393,4 +424,5 @@
 @media (forced-colors: active) {
     .ri-bar-dot { forced-color-adjust: none; background: Mark; border: 1px solid CanvasText; }
     .ri-bar-icon[data-running="true"] { border-color: Highlight; }
+    .ri-bar-status-button { border-color: CanvasText; }
 }

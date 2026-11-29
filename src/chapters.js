@@ -30,6 +30,7 @@ import { memoryStore as chatMemoryStore } from './memory/store.js';
 import { MEMORY, fold, forgetFold, revisionOf, storedMark } from './memory/fold.js';
 import * as SF from './memory/story-so-far.js';
 import { desktopQueue } from './memory/queue.js';
+import { trackJob } from './job-activity.js';
 import { storyWorld } from './memory/story-world-book.js';
 import { remainderForChapter, chapterWithCapture } from './memory/capture.js';
 
@@ -293,7 +294,7 @@ export async function writeChapterNow() {
     const to = filedThrough();
     const from = coveredUpTo(listWorld(data, wid)) + 1;
     if (to < from) throw new Error('No uncovered filed replies are ready for a chapter.');
-    return writeChapter(from, to, 'you asked for it');
+    return trackJob('chapter', () => writeChapter(from, to, 'you asked for it'), { text: name => (name ? `Chapter filed: ${name}` : '') });
 }
 
 /** When a chat has more chapters than the setting allows, the older ones are combined into one. One AI request. */
@@ -955,12 +956,18 @@ export async function closeChapterHere(index = -1) {
     const span = SF.manualSpan(state.chat, state.chapters, index);
     if (!span) throw new Error('No reply is open after the last chapter.');
     busy = true;
-    try {
+    // B66: the bar shows the chapter while it is written and says when it is filed. Every tap path (Story World, the
+    // message menu, Write a chapter now in a memory chat) comes through here.
+    const write = async () => {
         const res = await writeChapterJob(span, { why: 'you asked for it', manual: true });
         if (!res.ok) throw new Error(res.reason || 'No route in the Writer chain answered.');
         const filed = await fileChapterResult({ chatId: chatId() }, res.value);
         if (res.value.failed) throw new Error(`The chapter stays open: ${res.value.failed.problems.join(' ')}`);
         return filed ? res.value.inputs[0].record.title : '';
+    };
+    try {
+        return await trackJob('chapter', write, { text: title => (title ? `Chapter filed: ${title}` : ''),
+            retry: () => { closeChapterHere(index).catch(() => {}); } });
     } finally { busy = false; }
 }
 

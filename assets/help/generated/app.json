@@ -353,7 +353,7 @@
    "nested": "Connections",
    "sub": false,
    "lead": false,
-   "help": "This month's paid spend per route against your monthly ceiling, every paid call counted, tapped or in the background, the health of each route, and the count, tokens and frequency of every request per day and per job."
+   "help": "This month's paid spend per route against your monthly ceiling, every paid call counted, tapped or in the background, the health of each route, how fallbacks reach you (Fallback notices), the route log of every attempt, and the count, tokens and frequency of every request per day and per job."
   },
   {
    "id": "background-jobs",
@@ -362,7 +362,7 @@
    "nested": "Connections",
    "sub": false,
    "lead": false,
-   "help": "Each background job and the routes it tries in order, with Test per route, the OpenRouter key for jev-1.13, the on-phone model and the desktop guide."
+   "help": "Each background job, the routes it tries in order and its last successful run, with Test per route, the OpenRouter key for jev-1.13, the on-phone model and the desktop guide."
   },
   {
    "id": "look",
@@ -2023,6 +2023,12 @@
     "kind": "setting",
     "label": "Connection",
     "value": "Main API"
+   },
+   {
+    "kind": "setting",
+    "label": "When the connection is busy",
+    "help": "Recommended: wait 5 s behind your chat reply or an earlier tap, then use the next route; time in line never counts toward the limit. With one connection only, it waits in its queue.",
+    "value": "Wait 5 s, then next route"
    },
    {
     "kind": "setting",

@@ -20,6 +20,7 @@ import { memoryActive } from '../memory/import.js';
 import { gateModelButtons } from './memory-settings.js';
 import { catchUpStatusLine } from './context-dashboard.js';
 import { RECORD_KINDS, canAddRecord, editableRecord, readRecordById } from '../records.js';
+import { lastRunLine } from '../job-activity.js';
 
 // ---------------------------------------------------------------- filters (pure)
 
@@ -210,6 +211,10 @@ function recordCard(app, r, ctxt) {
         historyFold(app, r, chat, meta, result));
 }
 
+/** B66: the last successful run of each job whose result this page holds, for example "Last chapter filed yesterday 22:10". */
+const lastRunLines = jobs => jobs.map(job => [job, lastRunLine(job)]).filter(([, text]) => text)
+    .map(([job, text]) => h('p', { class: 'ri-help', 'data-ri-last-run': job }, text));
+
 function storySoFar(app, result, chapterControl) {
     const chapters = result.current.filter(r => r.kind === 'chapter');
     const condensed = result.byId.get('condensed');
@@ -223,6 +228,7 @@ function storySoFar(app, result, chapterControl) {
     }), { kind: '', disabled: !replies.length }), '1 model call');
     const node = section('The story so far',
         h('p', { class: 'ri-help' }, 'Chapters in order and the condensed account of everything before the newest ones.'),
+        ...lastRunLines(['chapter', 'storySoFar']),
         chapters.length ? h('ol', { class: 'ri-chat-books', 'data-ri-chapter-list': '' }, chapters.map(ch => h('li', {}, h('details', { class: 'ri-card ri-tight' }, h('summary', {}, ch.subject || ch.id, ch.stale ? chip('Waits for a rebuild', 'ri-chip-warn') : null), h('div', { class: 'ri-world-line' }, ch.text)))))
             : h('p', { class: 'ri-muted' }, 'No chapter has closed yet.'),
         h('div', { class: 'ri-field' }, h('div', { class: 'ri-label' }, 'Condensed account'),
@@ -318,7 +324,7 @@ export function renderStoryWorld(body, app, { chapterControl = null, reviewView 
         list.length > 60 && !app.worldAll ? button(`Show all ${list.length}`, () => { app.worldAll = true; app.render(); }, { kind: 'ghost' }) : null);
     records.id = 'ri-world-records';
     body.append(h('p', { class: 'ri-help' }, 'The records of this story, kept in the chat. A swipe or a deleted reply takes back what it filed.'),
-        catchUpStatusLine(), chips, h('div', { class: 'ri-field' }, search), records, changeLog(app, chat, meta, result),
+        catchUpStatusLine(), ...lastRunLines(['rebuild', 'catchUp']), chips, h('div', { class: 'ri-field' }, search), records, changeLog(app, chat, meta, result),
         storySoFar(app, result, chapterControl), bookActions(app));
 }
 

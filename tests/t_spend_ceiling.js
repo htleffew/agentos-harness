@@ -275,7 +275,7 @@ test('a fallback shows one note per outage, checks the route only when a job nee
     let notes = view.activeNotes();
     assert.equal(notes.length, 1);
     assert.equal(notes[0].kind, 'fallback');
-    assert.equal(notes[0].text, 'Desktop unreachable; background jobs on NanoGPT');
+    assert.match(notes[0].text, /^Local: desktop down since \d\d:\d\d, jobs on NanoGPT$/);
     assert.equal(notes[0].paid, false);
     // The same outage shows nothing more, and the desktop is not probed again inside 10 minutes.
     t += 3 * MIN;
@@ -298,7 +298,7 @@ test('a fallback shows one note per outage, checks the route only when a job nee
     notes = view.activeNotes();
     assert.equal(notes.length, 1);
     assert.equal(notes[0].kind, 'back');
-    assert.equal(notes[0].text, 'Desktop back; background jobs on the desktop again');
+    assert.match(notes[0].text, /^Local: desktop up since \d\d:\d\d, jobs on the desktop again$/);
     await run();
     assert.equal(view.activeNotes().length, 1, 'the back note shows once');
     assert.equal(view.dismissNote(notes[0].id), true);
@@ -326,10 +326,54 @@ test('a fallback to a paid route says so', async () => {
         replies.set('deepseek/deepseek-v4.1-flash', { content: '{"facts":[]}' });
         const run = await runChain(chainOf(), { job: 'capture', user: 'x', schema });
         assert.equal(run.route, 'openrouter');
-        const [note] = view.activeNotes();
+        const note = view.activeNotes().find(n => n.route === 'desktop');
         assert.equal(note.kind, 'fallback');
         assert.equal(note.paid, true);
-        assert.equal(note.text, 'Desktop unreachable; background jobs on OpenRouter (paid, within your US$5.00 monthly ceiling)');
+        assert.match(note.text, /^Local: desktop down since \d\d:\d\d, jobs on OpenRouter \(paid, within your US\$5\.00 monthly ceiling\)$/);
+        // B66: the free route that was rate limited and passed over has its own note, once.
+        const free = view.activeNotes().find(n => n.route === 'openrouterFree');
+        // B71: a rate limit with no quota words reads as busy.
+        assert.match(free.text, /^Free tier: OpenRouter free model was busy at \d\d:\d\d, jobs on OpenRouter \(paid/);
+    } finally { restoreNano(nano); }
+});
+
+test('B71: the bar note names what happened by failure kind, and a route resting after a quota keeps those words', async () => {
+    const { failureWords, fallbackText } = await import('../src/ui/connections-spend.js');
+    const quota = 'Too many requests: NanoGPT endpoint failed with status 429: Weekly included input token limit exceeded. Enable "Use balance after limits" in your subscription settings.';
+    assert.equal(failureWords('rate-limit', quota), 'hit its usage limit');
+    assert.equal(failureWords('rate-limit', '429 Too Many Requests'), 'was busy');
+    assert.equal(failureWords('rate-limit', 'You exceeded your current quota, please check your plan and billing details.'), 'hit its usage limit');
+    assert.equal(failureWords('timeout', 'The route ran past its time limit.'), 'did not answer in time');
+    assert.equal(failureWords('down', 'fetch failed'), 'did not answer');
+    assert.equal(failureWords('skipped', 'down until 5:40 PM', { outcome: 'rate-limit', reason: quota }), 'hit its usage limit');
+    assert.equal(failureWords('skipped', 'down until 5:40 PM', { outcome: 'down', reason: 'fetch failed' }), 'did not answer');
+    assert.match(fallbackText('nanogpt', 'main', { outcome: 'rate-limit', reason: quota }), /^NanoGPT: .*hit its usage limit at \d\d:\d\d, jobs on /);
+    // B72: the note and the chain share one test of the words (routing.js isUsageLimit), so a 429 the note calls a usage
+    // limit is the one the chain sets aside at once. A limit per minute is a busy route even when it says "exceeded".
+    const { isUsageLimit } = await import('../src/routing.js');
+    const samples = [quota, '429 Too Many Requests', 'You exceeded your current quota, please check your plan and billing details.',
+        'Rate limit exceeded: free-models-per-min.', 'Rate limit exceeded: free-models-per-day. Add 10 credits to unlock 1000 free model requests per day',
+        'Rate limit exceeded.', 'Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_requests, quotaId: GenerateRequestsPerMinutePerProjectPerModel-FreeTier',
+        'Quota exceeded for quotaId: GenerateRequestsPerDayPerProjectPerModel-FreeTier', 'Insufficient balance'];
+    assert.deepEqual(samples.map(isUsageLimit), [true, false, true, false, true, false, false, true, true]);
+    for (const text of samples) assert.equal(failureWords('rate-limit', text), isUsageLimit(text) ? 'hit its usage limit' : 'was busy', text);
+
+    // Through a chain: the quota 429 marks the free route down; the next job skips it, and its note still says usage limit.
+    reset();
+    probeUp = false;
+    const nano = noNano();
+    try {
+        replies.set('inclusionai/ling-3.2-flash:free', { status: 429, message: 'Rate limit exceeded: free-models-per-day. Daily limit reached.' });
+        replies.set('deepseek/deepseek-v4.1-flash', { content: '{"facts":[]}' });
+        const first = await runChain(chainOf(), { job: 'capture', user: 'x', schema });
+        assert.equal(first.ok, true);
+        const note = view.activeNotes().find(n => n.route === 'openrouterFree');
+        assert.match(note.text, /hit its usage limit at/);
+        const again = await runChain(chainOf(), { job: 'capture', user: 'y', schema });
+        const skipped = again.attempts.find(a => a.route === 'openrouterFree');
+        assert.equal(skipped.outcome, 'skipped');
+        assert.equal(skipped.cause.outcome, 'rate-limit', 'the skip carries the failure that set the route aside');
+        assert.match(failureWords(skipped.outcome, skipped.reason, skipped.cause), /usage limit/);
     } finally { restoreNano(nano); }
 });
 
@@ -354,6 +398,8 @@ test('Spend lists each route\'s last answer, last failure with its reason, and t
     assert.ok(rows.desktop.lastFailure > 0);
     assert.match(rows.desktop.failureReason, /no answer to the 4 s probe/);
     assert.ok(rows.desktop.downUntil > Date.now(), 'skipped until a time');
+    // B70: the Spend row and the Background jobs badge read one source, so their times agree.
+    assert.equal(rows.desktop.downUntil, routing.routeDownUntil('desktop'));
     assert.equal(rows.desktop.inUse, false);
     assert.equal(rows.nanogpt.inUse, true);
     assert.ok(rows.nanogpt.lastAnswered > 0);
@@ -367,7 +413,7 @@ test('the judgment route reports a desktop that did not answer, and the on-phone
     assert.equal(run.route, 'phone');
     const [note] = view.activeNotes();
     assert.equal(note.kind, 'fallback');
-    assert.equal(note.text, 'Desktop unreachable; background jobs on the on-phone model');
+    assert.match(note.text, /^Local: desktop down since \d\d:\d\d, jobs on the on-phone model$/);
     void answer;
 });
 

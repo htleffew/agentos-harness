@@ -1,6 +1,8 @@
 // The only module that talks to SillyTavern. Everything goes through SillyTavern.getContext(),
 // so the same code runs in desktop SillyTavern and in TauriTavern.
 
+import { geminiSchema, geminiSource, geminiModel, schemaRejected } from './gemini-schema.js';
+
 export const KEY = 'roleplay_instructions';
 export const LOG = '[Roleplay Instructions]';
 
@@ -174,24 +176,39 @@ export function includeBodyWith(text, key, value) {
  * response_format), 'tool' forces one tool whose parameters are the schema. effort: none, low or high.
  * includeBody: the profile's Additional Parameters, which a Custom source needs for its reasoning effort.
  */
-export function overridePayloadFor(source, { schema, mode = 'schema', effort = '', toolName = '', includeBody = '', model = '' } = {}) {
+export function overridePayloadFor(source, { schema, mode = 'schema', effort = '', toolName = '', includeBody = '', model = '', form = '' } = {}) {
     const payload = {};
+    // A saved profile may name Google AI Studio 'google' or 'makersuite'; Vertex AI is 'vertexai'. All three reach Gemini.
+    const gemini = geminiSource(source);
+    // The schema form (B65): 'native' as written, 'gemini' the Gemini-safe subset (a Gemini model behind NanoGPT,
+    // OpenRouter or a Custom relay may be handed the schema unconverted), 'prompt' no schema field at all (askFull states
+    // the schema in the system text). A Gemini source always gets the converted responseSchema.
+    const shape = form || (gemini || geminiModel(model, source) ? 'gemini' : 'native');
+    const safe = shape === 'gemini';
     if (model) payload.model = String(model);
-    if (schema?.value && mode === 'schema') {
-        payload.json_schema = { name: String(schema.name || 'answer'), strict: true, value: schema.value,
+    if (schema?.value && mode === 'schema' && shape !== 'prompt') {
+        // OpenAI's strict mode needs additionalProperties: false on every object, which the Gemini-safe subset leaves
+        // out, so that form goes with strict off.
+        payload.json_schema = { name: String(schema.name || 'answer'), strict: !(safe && !gemini), value: safe && !gemini ? geminiSchema(schema.value) : schema.value,
             ...(schema.description ? { description: String(schema.description) } : {}) };
+        // SillyTavern sends responseSchema to Gemini in place of json_schema.value when the request carries one, and
+        // still sets the JSON mime type from json_schema (B65).
+        if (gemini) payload.responseSchema = geminiSchema(schema.value);
     }
-    if (schema?.value && mode === 'tool') {
+    if (schema?.value && mode === 'tool' && shape !== 'prompt') {
         const name = String(toolName || schema.name || 'answer');
-        payload.tools = [{ type: 'function', function: { name, description: String(schema.description || 'Record the answer.'), parameters: schema.value } }];
+        const parameters = gemini || safe ? geminiSchema(schema.value) : schema.value;
+        payload.tools = [{ type: 'function', function: { name, description: String(schema.description || 'Record the answer.'), parameters } }];
         payload.tool_choice = { type: 'function', function: { name } };
     }
     if (effort) {
         // A Custom source forwards reasoning_effort only for OpenAI's own models, so it travels in Additional Parameters.
         if (source === 'custom') payload.custom_include_body = includeBodyWith(includeBody, 'reasoning_effort', effort);
         else if (source === 'nanogpt') payload.reasoning_effort = NANOGPT_EFFORT[effort] || effort;
-        else if (source !== 'makersuite') payload.reasoning_effort = effort;
-        if (source === 'openrouter') payload.include_reasoning = false;
+        else if (gemini !== 'makersuite') payload.reasoning_effort = effort;
+        // B70: reasoning off also turns off SillyTavern's "Request model reasoning" a saved preset may carry, which the
+        // server reads as thinking on for Claude, Gemini, Moonshot and Z.AI.
+        if (source === 'openrouter' || effort === 'none') payload.include_reasoning = false;
     }
     return payload;
 }
@@ -215,21 +232,210 @@ export function readCompletion(json) {
  * The server makes the call, so the phone's WebView needs no access to the address itself.
  */
 export async function probeCustomUrl(url, { timeoutMs = 4000, signal } = {}) {
+    return (await probeStatus({ chat_completion_source: 'custom', custom_url: String(url) }, { timeoutMs, signal })).ok;
+}
+
+// B64: TauriTavern (2.4.0 and later) turns a failed status command into a red "Backend Error" toast from its Rust side,
+// whoever asked: the command logs a user-visible error, the bridge (backend-error-bridge.js) calls
+// `window.dispatchEvent(new CustomEvent('tauritavern:backend-error'))`, and the listener script.js added at startup calls
+// toastr. A listener of RI's cannot stop it: on window, listeners run in the order they were added, capture or not
+// (checked in Chrome), and script.js adds its own first. So RI wraps window.dispatchEvent once and drops one matching
+// event per quiet ticket; every other event passes through untouched. Each probe that fails holds one ticket, which
+// lasts until the host's own command can have ended (two minutes after a probe RI timed out, five seconds after the host
+// answered with an error); a probe that answers holds none, so her own status checks still toast.
+const HOST_ERROR_EVENT = 'tauritavern:backend-error';
+const STATUS_ERROR = /status/i;
+// B66: the toast a failed model request raises ("Failed to generate chat completion: ...", her phone, 28 November).
+const REQUEST_ERROR = /chat completion|generat|request/i;
+const quietTickets = [];
+let quietWrapped = false;
+let hostDispatch = null;
+
+// B66: while one of RI's own model requests is in flight, a host error toast is held back for HELD_MS. A request of RI's
+// that fails claims one held toast and drops it; a toast nobody claims is shown when its time is up, so an error of her
+// own (a reply that failed while a capture ran) still reaches her, a moment late. TauriTavern raises the toast just
+// before the error reaches RI, and a ticket (below) catches one that comes just after.
+export const HELD_MS = 3000;
+const heldErrors = [];
+let requestsInFlight = 0;
+
+function holdHostError(event) {
+    const item = { event };
+    item.timer = setTimeout(() => {
+        const at = heldErrors.indexOf(item);
+        if (at < 0) return;
+        heldErrors.splice(at, 1);
+        hostDispatch?.call(globalThis, event);
+    }, HELD_MS);
+    heldErrors.push(item);
+}
+
+function claimHostError() {
+    const item = heldErrors.shift();
+    if (!item) return false;
+    clearTimeout(item.timer);
+    return true;
+}
+
+function takeTicket(event) {
+    const detail = event?.detail;
+    const message = String(typeof detail === 'string' ? detail : detail?.message || '');
+    const now = Date.now();
+    for (let i = quietTickets.length - 1; i >= 0; i--) if (quietTickets[i].until < now) quietTickets.splice(i, 1);
+    const index = quietTickets.findIndex(ticket => ticket.pattern.test(message));
+    if (index < 0) return false;
+    quietTickets.splice(index, 1);
+    return true;
+}
+
+function wrapHostErrors() {
+    if (quietWrapped || typeof globalThis.dispatchEvent !== 'function') return;
+    quietWrapped = true;
+    const dispatch = globalThis.dispatchEvent;
+    hostDispatch = dispatch;
+    globalThis.dispatchEvent = function riDispatchEvent(event) {
+        if (event?.type === HOST_ERROR_EVENT) {
+            if (takeTicket(event)) return true;
+            if (requestsInFlight > 0) { holdHostError(event); return true; }
+        }
+        return dispatch.call(globalThis, event);
+    };
+}
+
+/**
+ * Send one of RI's own model requests without the host's error toast (B66). The background jobs, route tests and the
+ * taps she waits on all send through here, so a chain of failed routes raises no stack of "Backend Error" toasts; a tap
+ * that fails shows its one error from RI, on the page that started it. A request RI stopped (its time limit or her Stop)
+ * holds a two-minute ticket, since the host's command can still end later with an error.
+ */
+export async function quietRequest(send, { signal } = {}) {
+    wrapHostErrors();
+    requestsInFlight += 1;
+    let failed = false;
+    try { return await send(); } catch (error) { failed = true; throw error; } finally {
+        requestsInFlight = Math.max(0, requestsInFlight - 1);
+        if (failed && !claimHostError()) quietHostError(REQUEST_ERROR, signal?.aborted ? 120000 : 5000);
+    }
+}
+
+/** Test hook: forget held toasts, tickets and requests in flight. */
+export function resetQuietHost() {
+    for (const item of heldErrors.splice(0)) clearTimeout(item.timer);
+    quietTickets.splice(0);
+    requestsInFlight = 0;
+}
+
+/** Hold one host error toast that matches pattern for ms. Returns a function that gives the ticket back unused. */
+export function quietHostError(pattern = STATUS_ERROR, ms = 120000) {
+    wrapHostErrors();
+    const ticket = { pattern, until: Date.now() + ms };
+    quietTickets.push(ticket);
+    return () => { const at = quietTickets.indexOf(ticket); if (at >= 0) quietTickets.splice(at, 1); };
+}
+
+// What a failed probe tells about the far end. 'silent': no answer in time, or the host could not reach the address
+// (a tailnet address with Tailscale off on the phone looks like this). 'refused': the address answered with an error or
+// refused the connection, so the machine is up and the server on it is not.
+const SILENT_TEXT = /timed? ?out|timeout|unreachable|no route|resolve|could not connect|could not establish|network|cancel/i;
+
+/**
+ * Ask SillyTavern's status endpoint about one source (body as the endpoint reads it) within a time limit.
+ * Returns { ok, kind, models, message, ms }: kind is 'ok', 'silent' or 'refused'; models are the ids the source lists.
+ * The request is one status call, which lists models and sends no prompt. A failure holds its host toast (above).
+ */
+export async function probeStatus(body, { timeoutMs = 4000, signal, clock = Date.now } = {}) {
     const host = ctx();
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(new Error('The probe timed out.')), timeoutMs);
+    let timedOut = false;
+    const timer = setTimeout(() => { timedOut = true; controller.abort(new Error('The probe timed out.')); }, timeoutMs);
     const stop = () => controller.abort(signal?.reason);
     signal?.addEventListener?.('abort', stop, { once: true });
+    const quiet = quietHostError(STATUS_ERROR, 120000);
+    const started = clock();
+    // The host answered: its command has ended, so a toast for it comes now or never. Only a probe RI timed out keeps
+    // its two-minute ticket, since the host's command is still running.
+    const done = (kind, extra = {}, answered = true) => {
+        if (answered) { quiet(); if (kind !== 'ok') quietHostError(STATUS_ERROR, 5000); }
+        return { ok: kind === 'ok', kind, models: [], message: '', ms: clock() - started, ...extra };
+    };
+    // B72: a hard limit. TauriTavern 2.4.0's status command for a Custom address waits, with no time limit, for an answer
+    // in its own "Allow custom endpoint?" window, and a host fetch need not end when its signal aborts; so the probe
+    // stops waiting at its limit whatever the host does.
+    let expire;
+    const expired = new Promise((_, reject) => { expire = reject; });
+    expired.catch(() => {});
+    controller.signal.addEventListener('abort', () => expire(controller.signal.reason || new Error('The probe was stopped.')), { once: true });
+    const settle = promise => Promise.race([promise, expired]);
     try {
         const headers = typeof host.getRequestHeaders === 'function' ? host.getRequestHeaders() : { 'Content-Type': 'application/json' };
-        const response = await globalThis.fetch('/api/backends/chat-completions/status', {
-            method: 'POST', headers, body: JSON.stringify({ chat_completion_source: 'custom', custom_url: String(url) }), signal: controller.signal,
-        });
-        if (!response.ok) return false;
-        const data = await response.json().catch(() => null);
-        return !!data && !data.error && !data.bypass;
-    } catch { return false; }
+        const response = await settle(globalThis.fetch('/api/backends/chat-completions/status', { method: 'POST', headers, body: JSON.stringify(body), signal: controller.signal }));
+        if (!response.ok) return done('refused', { message: `status ${response.status}` });
+        const data = await settle(Promise.resolve(response.json()).catch(() => null));
+        if (!data || data.bypass) return done('refused', { message: 'no answer body' });
+        if (data.error || data.cancelled) {
+            const message = String(data.message || data.category || data.code || '');
+            // TauriTavern answers { cancelled: true } when its command was cancelled, its "Allow custom endpoint?"
+            // window answered Cancel included.
+            return done(data.cancelled || SILENT_TEXT.test(message) ? 'silent' : 'refused', { message, ...(data.cancelled ? { cancelled: true } : {}) });
+        }
+        const list = Array.isArray(data.data) ? data.data : Array.isArray(data.models) ? data.models : Array.isArray(data) ? data : [];
+        return done('ok', { models: list.map(item => String(item?.id ?? item?.name ?? item ?? '')).filter(Boolean) });
+    } catch (error) {
+        return done('silent', { message: timedOut ? 'timed out' : String(error?.message || error).slice(0, 160) }, !timedOut && !signal?.aborted);
+    }
     finally { clearTimeout(timer); signal?.removeEventListener?.('abort', stop); }
+}
+
+/** Whether a model id is in a listed set; Ollama lists "name:tag" and reads a bare name as "name:latest". */
+export function hasModel(models, model) {
+    const norm = id => { const text = String(id || '').trim().toLowerCase(); return text.includes(':') ? text : `${text}:latest`; };
+    const want = norm(model);
+    return (models || []).some(id => norm(id) === want);
+}
+
+/** The server root of an OpenAI-compatible address: Ollama's own /api routes sit beside /v1. */
+export const serverRoot = url => String(url || '').trim().replace(/\/+$/, '').replace(/\/v1$/i, '');
+
+/**
+ * Whether Ollama holds the model in memory now, from /api/ps asked directly from this device (no host route exists).
+ * true or false when the server answered, null when it could not be reached this way (CORS or the address).
+ */
+export async function ollamaLoaded(url, model, { timeoutMs = 2500 } = {}) {
+    const controller = new AbortController();
+    let expire;
+    const expired = new Promise((_, reject) => { expire = reject; });
+    expired.catch(() => {});
+    // B72: a hard limit, as for probeStatus: the look ends at its limit even when the host's fetch ignores the abort.
+    const timer = setTimeout(() => { controller.abort(); expire(new Error('timed out')); }, timeoutMs);
+    try {
+        const response = await Promise.race([globalThis.fetch(`${serverRoot(url)}/api/ps`, { signal: controller.signal }), expired]);
+        if (!response.ok) return null;
+        const data = await Promise.race([Promise.resolve(response.json()).catch(() => null), expired]);
+        if (!Array.isArray(data?.models)) return null;
+        return hasModel(data.models.map(item => item?.name || item?.model), model);
+    } catch { return null; }
+    finally { clearTimeout(timer); }
+}
+
+/**
+ * Ask the desktop's Ollama to download a model through SillyTavern's own route (POST
+ * /api/backends/text-completions/ollama/download, which pulls with stream off and answers when the pull ends).
+ * Returns { ok, missing, message }: missing is true when this SillyTavern has no such route.
+ */
+export async function downloadOllamaModel(url, name, { signal } = {}) {
+    const host = ctx();
+    const headers = typeof host.getRequestHeaders === 'function' ? host.getRequestHeaders() : { 'Content-Type': 'application/json' };
+    try {
+        const response = await globalThis.fetch('/api/backends/text-completions/ollama/download', {
+            method: 'POST', headers, body: JSON.stringify({ name: String(name), api_server: serverRoot(url) }), signal,
+        });
+        const data = await response.json().catch(() => null);
+        if (response.ok && data?.ok) return { ok: true, missing: false, message: '' };
+        if (response.status === 404 || response.status === 405 || (response.ok && !data)) return { ok: false, missing: true, message: `status ${response.status}` };
+        return { ok: false, missing: false, message: String(data?.message || `status ${response.status}`) };
+    } catch (error) {
+        return { ok: false, missing: false, message: String(error?.message || error).slice(0, 160) };
+    }
 }
 
 export function canUseProfiles() {
@@ -243,12 +449,151 @@ function stripThinking(text) {
     return String(text ?? '').replace(/<\s*(think|thinking|reasoning)\s*>[\s\S]*?<\s*\/\s*\1\s*>/gi, '').replace(/<\s*(think|thinking|reasoning)\s*>[\s\S]*$/i, '').trim();
 }
 
+// The status line SillyTavern passes on for an OpenAI-compatible source, read back to its code.
+const HTTP_STATUS = Object.freeze({ 'Bad Request': 400, Unauthorized: 401, 'Payment Required': 402, Forbidden: 403, 'Not Found': 404,
+    'Request Timeout': 408, Conflict: 409, 'Payload Too Large': 413, 'Unprocessable Entity': 422, 'Too Many Requests': 429,
+    'Internal Server Error': 500, 'Bad Gateway': 502, 'Service Unavailable': 503, 'Gateway Timeout': 504 });
+
+/**
+ * B71: a provider's sentence kept whole. Text up to max characters stays as it is; a longer text ends at the last sentence
+ * end before max (a period, question or exclamation mark followed by a space), else at the last word with an ellipsis.
+ * NanoGPT's quota message lost its tail mid-sentence ("... at nano-gpt.com/subscription to .") at a fixed 200 characters.
+ */
+export function wholeSentences(text, max = 600) {
+    const s = String(text ?? '').replace(/\s+/g, ' ').trim();
+    if (s.length <= max) return s;
+    const head = s.slice(0, max);
+    const ends = [...head.matchAll(/[.!?](?=\s)/g)].map(m => m.index + 1);
+    const end = ends.at(-1);
+    if (end && end >= max / 3) return head.slice(0, end);
+    const space = head.lastIndexOf(' ');
+    return `${head.slice(0, space > max / 2 ? space : max).replace(/[\s,;:]+$/, '')}…`;
+}
+
+/**
+ * The provider's own words from an error SillyTavern's request services threw, kept whole to 600 characters (B65, B71).
+ * ConnectionManagerRequestService.sendRequest throws "API request failed" with the real error as its cause;
+ * ChatCompletionService.sendRequest throws json.error.message: Google's own message for makersuite and vertexai, and only
+ * the HTTP status text ("Bad Request") for OpenAI-compatible sources, whose body SillyTavern 1.19 logs on its server only.
+ */
+export function providerError(error) {
+    let inner = error;
+    for (let depth = 0; depth < 5 && inner?.cause && /^API request failed\.?$/i.test(String(inner.message || '').trim()); depth++) inner = inner.cause;
+    let text = String(inner?.message ?? inner ?? '').replace(/\s+/g, ' ').trim();
+    if (!text) text = String(error?.message ?? error ?? '').replace(/\s+/g, ' ').trim();
+    const status = Number(inner?.status ?? inner?.code);
+    if (HTTP_STATUS[text]) text = `${HTTP_STATUS[text]} ${text}`;
+    else if (Number.isInteger(status) && status >= 400 && status < 600 && !text.startsWith(String(status))) text = `${status} ${text}`;
+    return wholeSentences(text, 600);
+}
+
+/** Send through SillyTavern and throw any failure with the provider's own message. A stop or a time limit stays as it was. */
+async function withProviderError(send, signal) {
+    try { return await send(); } catch (error) {
+        if (signal?.aborted || error?.name === 'AbortError' || error?.cause?.name === 'AbortError') throw error;
+        const message = providerError(error);
+        if (!message || message === String(error?.message || '')) throw error;
+        throw new Error(message, { cause: error });
+    }
+}
+
+// ---------------------------------------------------------------- the schema form ladder (B65)
+
+/** The schema forms in the order a refusal steps through them. */
+export const SCHEMA_FORMS = Object.freeze(['native', 'gemini', 'prompt']);
+export const FORM_TEXT = Object.freeze({ native: 'the schema as written', gemini: 'the Gemini-safe schema', prompt: 'the schema in the prompt' });
+const FORMS_KEPT = 40;
+
+/** The wording the Main API route uses (routing.js schemaInstruction), for the prompt form. */
+const schemaInPrompt = schema => `Answer with one JSON value and nothing else. It matches this JSON schema:\n${JSON.stringify(schema.value)}`;
+
+/** The key a remembered form is kept under: the profile id or source, and the model. */
+const formKey = (route, model) => `${String(route || '')}|${String(model || '')}`;
+
+/** The form that last worked for a route and model, or ''. */
+export function schemaFormFor(key) {
+    const form = ctx().extensionSettings?.[KEY]?.schemaForms?.[key]?.form;
+    return SCHEMA_FORMS.includes(form) ? form : '';
+}
+
+function rememberSchemaForm(key, form) {
+    const host = ctx();
+    const store = host.extensionSettings[KEY] ||= {};
+    const forms = store.schemaForms && typeof store.schemaForms === 'object' ? store.schemaForms : {};
+    forms[key] = { form, at: Date.now() };
+    // A small record: the newest 40 route and model pairs.
+    store.schemaForms = Object.fromEntries(Object.entries(forms).sort((a, b) => (b[1]?.at || 0) - (a[1]?.at || 0)).slice(0, FORMS_KEPT));
+    host.saveSettingsDebounced?.();
+}
+
+/**
+ * Send a structured request in its schema form, and when the provider refuses the schema, once more with the
+ * Gemini-safe schema and then once with the schema in the prompt. The form that answers is kept for the route and model
+ * and tried first next time. Each refused request is logged and counted in the request stats under schemaRetry.
+ * Returns { json, form, retries: [{ form, reason }] }; a last failure carries every step's reason in its message.
+ */
+async function withSchemaLadder(send, { key, start = 'native', signal }) {
+    const remembered = schemaFormFor(key);
+    let form = SCHEMA_FORMS.indexOf(remembered) > SCHEMA_FORMS.indexOf(start) ? remembered : start;
+    const retries = [];
+    for (;;) {
+        try {
+            const json = await send(form);
+            if (form !== start && form !== remembered) rememberSchemaForm(key, form);
+            return { json, form, retries };
+        } catch (error) {
+            const next = SCHEMA_FORMS[SCHEMA_FORMS.indexOf(form) + 1];
+            const reason = String(error?.message || error);
+            if (!next || signal?.aborted || error?.name === 'AbortError' || !schemaRejected(reason)) {
+                if (!retries.length) throw error;
+                const steps = [...retries.map((r, i) => i ? `retried with ${FORM_TEXT[r.form]}: ${r.reason}` : r.reason), `retried with ${FORM_TEXT[form]}: ${reason}`];
+                // B66: each refused form is its own attempt line in the route log.
+                throw Object.assign(new Error(steps.join('; '), { cause: error }), { retries: [...retries] });
+            }
+            retries.push({ form, reason: reason.slice(0, 200) });
+            console.info(LOG, `The provider refused ${FORM_TEXT[form]} on ${key} (${reason.slice(0, 200)}). Retrying once with ${FORM_TEXT[next]}.`);
+            try { (await import('./request-stats.js')).recordRequest({ job: 'schemaRetry', route: key.split('|')[0], model: key.split('|').slice(1).join('|'), ok: false }); }
+            catch { /* the stats are a record only */ }
+            form = next;
+        }
+    }
+}
+
+/**
+ * B71: the Main API sends through generateRaw, which builds its request from her chat preset, "Request model reasoning"
+ * and reasoning effort included. Through OpenRouter an effort gives the model a share of max_tokens for reasoning, so a
+ * Writer job (a chapter close with the capture of 16 messages) came back empty ("No message generated") where a short
+ * capture on the same model answered. SillyTavern hands each Chat Completion request to CHAT_COMPLETION_SETTINGS_READY
+ * before it sends it; while one of RI's own Main API requests is in flight, this listener sets the effort on that request
+ * only (the one whose messages hold RI's own text and whose type is quiet), with the same fields a routed step sends
+ * (overridePayloadFor). Her own replies and her saved preset are untouched. Returns a function that removes the listener.
+ */
+export function mainEffortHook(c, effort, mark) {
+    const type = c?.eventTypes?.CHAT_COMPLETION_SETTINGS_READY || c?.event_types?.CHAT_COMPLETION_SETTINGS_READY;
+    const source = c?.eventSource;
+    if (!type || typeof source?.on !== 'function') return () => {};
+    const ours = data => data && data.type === 'quiet' && Array.isArray(data.messages)
+        && data.messages.some(m => typeof m?.content === 'string' && m.content === mark);
+    let used = false;
+    const listener = data => {
+        if (used || !ours(data)) return;
+        used = true;
+        const { reasoning_effort: effortField, include_reasoning: include, custom_include_body: body } = overridePayloadFor(String(data.chat_completion_source || ''),
+            { effort, includeBody: data.custom_include_body ?? '' });
+        if (effortField !== undefined) data.reasoning_effort = effortField;
+        if (include !== undefined) data.include_reasoning = include;
+        if (body !== undefined) data.custom_include_body = body;
+    };
+    source.on(type, listener);
+    return () => { (source.removeListener || source.off)?.call(source, type, listener); };
+}
+
 /**
  * Send one background request and return the text of the answer.
  * With a connection profile: ConnectionManagerRequestService. Otherwise generateRaw on the chat's own connection.
  */
 export async function askFull({ system = '', user = '', tokens = 600, profileId = '', signal, useProfilePreset = true,
-    source = '', model = '', schema = null, mode = 'schema', effort = '', toolName = '' }) {
+    source = '', model = '', schema = null, mode = 'schema', effort = '', toolName = '', customUrl = '' }) {
     const c = ctx();
     const messages = [{ role: 'user', content: String(user) }];
     const msgs = [...(system ? [{ role: 'system', content: String(system) }] : []), ...messages];
@@ -267,38 +612,48 @@ export async function askFull({ system = '', user = '', tokens = 600, profileId 
         }
         const api = profile ? profile.api : String(source);
         let includeBody = '';
-        if (api === 'custom' && effort && profile && useProfilePreset) {
+        if (api === 'custom' && effort && profile?.preset && useProfilePreset) {
             try {
                 const preset = c.getPresetManager?.('openai')?.getCompletionPresetByName?.(profile.preset);
                 if (preset) includeBody = preset.custom_include_body ?? c.chatCompletionSettings?.custom_include_body ?? '';
             } catch { /* The preset is read for its Additional Parameters only. */ }
         }
-        const override = overridePayloadFor(api, { schema, mode, effort, toolName, includeBody, model });
-        const json = profile
-            ? await c.ConnectionManagerRequestService.sendRequest(String(profileId), msgs, tokens, {
-                stream: false, extractData: false, includePreset: useProfilePreset, includeInstruct: true, signal,
-            }, override)
-            : await c.ChatCompletionService.processRequest({ stream: false, messages: msgs, max_tokens: tokens, chat_completion_source: api, ...override }, {}, false, signal);
+        const send = form => {
+            const override = overridePayloadFor(api, { schema, mode, effort, toolName, includeBody, model, form });
+            // The prompt form states the schema in the system text, as the Main API route does.
+            const sent = form === 'prompt' ? [{ role: 'system', content: [system, schemaInPrompt(schema)].filter(Boolean).join('\n\n') }, ...messages] : msgs;
+            return withProviderError(() => quietRequest(() => profile
+                ? c.ConnectionManagerRequestService.sendRequest(String(profileId), sent, tokens, {
+                    stream: false, extractData: false, includePreset: useProfilePreset, includeInstruct: true, signal,
+                }, override)
+                : c.ChatCompletionService.processRequest({ stream: false, messages: sent, max_tokens: tokens, chat_completion_source: api, ...(customUrl ? { custom_url: String(customUrl) } : {}), ...override }, {}, false, signal), { signal }), signal);
+        };
+        const { json, form, retries } = schema?.value
+            ? await withSchemaLadder(send, { key: formKey(profile ? profile.id : api, model || profile?.model), start: geminiSource(api) || geminiModel(model || profile?.model, api) ? 'gemini' : 'native', signal })
+            : { json: await send('native'), form: '', retries: [] };
         const read = readCompletion(json);
         raw = mode === 'tool' && read.toolArguments != null && !read.text.trim()
             ? (typeof read.toolArguments === 'string' ? read.toolArguments : JSON.stringify(read.toolArguments)) : read.text;
         reasoning = read.reasoning;
         const text = stripThinking(raw);
         return { text, raw: reasoning ? `[thinking]\n${reasoning}\n[answer]\n${raw}` : raw, thinking: reasoning.length,
-            usage: read.usage, cost: read.cost, finish: read.finish, source: api };
+            usage: read.usage, cost: read.cost, finish: read.finish, source: api, ...(form ? { schemaForm: form, retries } : {}) };
     }
     if (profileId) {
         if (!canUseProfiles() || !listProfiles().some(p => p.id === String(profileId))) {
             throw new Error('The saved connection profile is unavailable in this SillyTavern. Choose an available connection in Execution settings.');
         }
-        const r = await c.ConnectionManagerRequestService.sendRequest(String(profileId), msgs, tokens, {
+        const r = await withProviderError(() => quietRequest(() => c.ConnectionManagerRequestService.sendRequest(String(profileId), msgs, tokens, {
             stream: false, extractData: true, includePreset: useProfilePreset, includeInstruct: true, signal,
-        });
+        }), { signal }), signal);
         raw = String(typeof r === 'string' ? r : (r?.content ?? ''));
         reasoning = String((r && typeof r === 'object' && r.reasoning) || '');
     } else {
         if (typeof c.generateRaw !== 'function') throw new Error('SillyTavern does not expose direct generation on Main API.');
-        raw = String(await c.generateRaw({ prompt: messages, systemPrompt: String(system), responseLength: tokens, trimNames: false }) ?? '');
+        const unhook = effort ? mainEffortHook(c, effort, String(user)) : () => {};
+        try {
+            raw = String(await quietRequest(() => c.generateRaw({ prompt: messages, systemPrompt: String(system), responseLength: tokens, trimNames: false }), { signal }) ?? '');
+        } finally { unhook(); }
     }
     const text = stripThinking(raw);
     // How many characters were the model thinking: a reasoning field, or thinking tags inside the answer.

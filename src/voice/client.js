@@ -5,7 +5,7 @@
 // direct call first and keeps whichever answers; the answer is saved per device for the session. No model call: the
 // voice server renders audio, and RI's text routes are untouched.
 import { settings, saveSettings } from '../store.js';
-import { noteVoiceHealth, voiceRoute } from '../routing.js';
+import { diagnoseLocal, noteVoiceHealth, voiceRoute } from '../routing.js';
 import { pcm16ToFloat } from './audio.js';
 
 export const PROBE_MS = 4000;
@@ -63,14 +63,18 @@ export async function probe({ fetcher = globalThis.fetch, signal, ms = PROBE_MS 
     const route = voiceRoute();
     if (!route.ok) return { ok: false, mode: '', status: null, reason: route.problem };
     const reasons = [];
+    // B64: an HTTP answer on the direct call means the desktop is reachable and its voice server is not working; no
+    // answer at all reads as Tailscale off on the phone or the desktop asleep (diagnoseLocal). The proxy's own errors
+    // come from SillyTavern, so they say nothing about the desktop.
+    let answered = false;
     for (const mode of ['direct', 'proxy']) {
         try {
             const status = await call(route, '/status', { mode, ms, signal, fetcher });
-            if (!status.ok) { reasons.push(`${mode}: status ${status.status}`); continue; }
+            if (!status.ok) { reasons.push(`${mode}: status ${status.status}`); if (mode === 'direct') answered = true; continue; }
             const body = await status.json();
             const keyed = await call(route, '/v1/models', { mode, ms, signal, fetcher });
             if (keyed.status === 401) return { ok: false, mode, status: body, reason: 'The desktop voice refused the key. Copy the key from the .key file beside its server.' };
-            if (!keyed.ok) { reasons.push(`${mode}: models ${keyed.status}`); continue; }
+            if (!keyed.ok) { reasons.push(`${mode}: models ${keyed.status}`); answered = true; continue; }
             reach = { url: route.url, mode };
             noteVoiceHealth(true);
             return { ok: true, mode, status: body, reason: '' };
@@ -80,9 +84,10 @@ export async function probe({ fetcher = globalThis.fetch, signal, ms = PROBE_MS 
         }
     }
     reach = { url: '', mode: '' };
-    noteVoiceHealth(false, 'probe');
-    return { ok: false, mode: '', status: null, detail: reasons.join('; '),
-        reason: 'The desktop voice is unavailable: the desktop is off, asleep or off the tailnet. Wake it and check Tailscale, then try again.' };
+    const diagnosis = diagnoseLocal(answered ? 'refused' : 'silent', route.url, { server: 'voice server' });
+    const reason = `The desktop voice is unavailable. ${diagnosis}`;
+    noteVoiceHealth(false, 'probe', Date.now, diagnosis);
+    return { ok: false, mode: '', status: null, detail: reasons.join('; '), reason };
 }
 
 /** Reach the server, probing first when this device has not reached it at this address yet. */

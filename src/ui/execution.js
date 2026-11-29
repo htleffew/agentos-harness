@@ -2,7 +2,9 @@ import { h, field, select } from './dom.js';
 import { listProfiles } from '../st.js';
 import { EXECUTION_OPERATIONS, EXECUTION_STAGES, chainSummary, executionPreview, executionSetting, firstStep, resolveChain, setExecutionSetting } from '../execution.js';
 
-const detailsRow = (label,value) => value === undefined || value === '' ? null : [h('dt',{},label),h('dd',{},String(value))];
+const BUSY_HELP = 'Recommended: wait 5 s behind your chat reply or an earlier tap, then use the next route; time in line never counts toward the limit. With one connection only, it waits in its queue.';
+
+const detailsRow =(label,value) => value === undefined || value === '' ? null : [h('dt',{},label),h('dd',{},String(value))];
 
 function callBudget(item) {
     if (item.stage==='code') return '0 model calls';
@@ -90,12 +92,16 @@ export function executionSettings({ operation, receipt, onChange = () => {}, can
             const connection = !def.mainOnly && h('div',{},field('Mode','',
                 select([{value:'auto',label:'Automatic'},{value:'fixed',label:'Fixed'}],setting.mode,value=>onSetting({mode:value}),
                     {'aria-label':`${def.label} mode`,style:{minHeight:'44px'}})),route,fixed);
+            // B67: what a tap does when its connection is busy with another request.
+            const busy = !def.mainOnly && field('When the connection is busy',BUSY_HELP,
+                select([{value:'tap',label:'Wait 5 s, then next route'},{value:'wait',label:'Wait in its queue'},{value:'next',label:'Next route at once'}],
+                    setting.busy,value=>onSetting({busy:value}),{'aria-label':`${def.label}: when the connection is busy`,style:{minHeight:'44px'}}));
             const automatic = def.automatic && field('Automatic requests',`${def.automatic} Budget is one request per trigger.`,
                 select([{value:'off',label:'Off'},{value:'on',label:'On'}],setting.automatic ? 'on' : 'off',value=>onSetting({automatic:value==='on'}),
                     {'aria-label':`${def.label} automatic requests`,style:{minHeight:'44px'}}));
             refresh(receipt);
             return h('details',{id:`ri-operation-${id}`,class:'ri-card ri-tight','data-ri-operation':id,open:!!operation},
                 h('summary',{style:{minHeight:'44px',alignContent:'center'}},def.label),
-                def.mainOnly && h('p',{class:'ri-help'},'SillyTavern starts this generation through Main API.'),connection,disclosure,automatic);
+                def.mainOnly && h('p',{class:'ri-help'},'SillyTavern starts this generation through Main API.'),connection,busy,disclosure,automatic);
         }));
 }

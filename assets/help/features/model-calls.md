@@ -18,7 +18,9 @@ A route is a way to reach a model.
 
 - A tapped extra request uses the connection set for it in [Setup, Connections](page:settings): a fixed connection such as the Main API (your chat connection) or a saved Connection Profile, or Automatic, which follows a route list.
 - Work no tap starts tries a list of routes in order, shown and reordered in [Setup, Background jobs](page:background-jobs). A list is drawn from the desktop model over Tailscale (your own computer, reached from the phone through Tailscale), the NanoGPT plan, free tiers, paid routes within the ceiling and the Main API, in that order; short yes or no judgment calls and catch-up can also use the on-phone model.
-- A route that does not answer, times out or is rate limited passes the work to the next one and is skipped for 10 minutes. A note says which route took over, once per outage, and another says when the first route is back.
+- Each connection sends one request at a time and keeps the rest in line, with your chat reply first, then tapped requests, judgment calls, capture, then longer jobs. A tapped request waits 5 seconds for a busy connection, then uses its next route; background jobs wait their turn; judgment calls use the next route at once. Each can be changed, and the time in line never counts toward a request's time limit.
+- A rate limit rests its connection for the wait the provider states, else 30 seconds, then 60, and the request is sent again; a third rate limit in a row skips the route for 10 minutes. A rate limit that names a usage limit, such as a weekly plan quota, skips the route for 10 minutes at once, and the work goes to the next route.
+- A route that does not answer or times out passes the work to the next one and is skipped for 10 minutes. The Main API, your own chat connection, is never rested for one failure: the next job tries it again, and after three failures in a row it rests for 60 seconds. A note says which route took over, once per outage, and another says when the first route is back.
 
 ### The monthly ceiling
 

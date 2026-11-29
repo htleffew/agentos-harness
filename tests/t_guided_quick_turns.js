@@ -150,6 +150,15 @@ const h = require('./lib.js');
             const actions = await import(`${base}/src/guided-turns.js`);
             return actions.selectGuidedVersion(actions.guidedTarget(2), swipe);
         }, { base: h.BASE, swipe });
+        // B69: keeping the replacement removed the version it replaced; Undo puts it back as an earlier swipe.
+        const versions = () => page.evaluate(async base => {
+            const actions = await import(`${base}/src/guided-turns.js`);
+            return actions.guidedVersions(actions.guidedTarget(2)).map(version => version.text);
+        }, h.BASE);
+        assert.deepEqual(await versions(), ['The captain gives away the time.']);
+        assert.match(historical.receipt.result, /The earlier version of this reply was removed at /);
+        await page.evaluate(async base => (await import(`${base}/src/replaced-version.js`)).undoReplacedVersion(), h.BASE);
+        assert.deepEqual(await versions(), [before, 'The captain gives away the time.']);
         const original = await choose(0);
         const replacement = await choose(1);
         assert.equal(original.text, before);

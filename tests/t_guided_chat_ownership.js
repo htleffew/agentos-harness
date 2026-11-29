@@ -142,12 +142,16 @@ const h = require('./lib.js');
 
         h.resetLog();
         h.mode({ reply: 'The keeper sets the red key on the railing.' });
+        const unswiped = await selected();
         await open('Swipe');
         await tap('Swipe');
         await sheet.getByText('Reply updated.', { exact: true }).waitFor();
         await close();
         const baseline = await selected();
-        assert(baseline.versions.length >= 2);
+        // B69: the kept swipe replaces the selected version, which is removed; the count of versions stays the same.
+        assert.equal(baseline.versions.length, unswiped.versions.length);
+        assert(!baseline.versions.includes(unswiped.text));
+        assert.equal(baseline.text, 'The keeper sets the red key on the railing.');
         h.resetLog();
         h.mode({ reply: 'He steps back from the railing.' });
         await open('Continue');

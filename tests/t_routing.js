@@ -26,7 +26,7 @@ const server = http.createServer((req, res) => {
             }
             res.writeHead(200, { 'Content-Type': 'application/json' });
             const message = plan.tool ? { role: 'assistant', content: '', tool_calls: [{ type: 'function', function: { name: 'commit_memory_ops', arguments: plan.tool } }] }
-                : { role: 'assistant', content: plan.content ?? '{"facts":["The gate is open."]}' };
+                : { role: 'assistant', content: plan.content ?? '{"facts":["The gate is open."]}', ...(plan.reasoning ? { reasoning: plan.reasoning } : {}) };
             res.end(JSON.stringify({ choices: [{ index: 0, message, finish_reason: plan.finish || 'stop' }],
                 usage: { prompt_tokens: 1000, completion_tokens: 100, ...(plan.cost !== undefined ? { cost: plan.cost } : {}) } }));
         };
@@ -81,6 +81,9 @@ let rawAnswers = [];
 const toasts = [];
 let probeUp = true;
 let probeHang = false;
+// B72: TauriTavern 2.4.0's status command for a Custom address waiting on its trust window: the call never ends and
+// takes no notice of the abort.
+let probeDeaf = false;
 const host = {
     extensionSettings: { [KEY]: {}, connectionManager: { profiles }, disabledExtensions: [] },
     saveSettingsDebounced() {}, getCurrentChatId: () => 'chat-1', chat: [], characters: [], name1: 'Mira', name2: 'Captain',
@@ -103,8 +106,11 @@ const host = {
 globalThis.SillyTavern = { getContext: () => host };
 globalThis.toastr = { warning: text => toasts.push(text), info() {}, error() {} };
 const realFetch = globalThis.fetch;
+const statusBodies = [];
 globalThis.fetch = async (url, init) => {
     if (String(url) === '/api/backends/chat-completions/status') {
+        statusBodies.push(JSON.parse(init.body || '{}'));
+        if (probeDeaf) return new Promise(() => {});
         if (probeHang) return new Promise((_, reject) => init.signal.addEventListener('abort', () => reject(init.signal.reason)));
         return probeUp ? new Response(JSON.stringify({ data: [{ id: 'gemma4:12b' }] })) : new Response(JSON.stringify({ error: true }));
     }
@@ -116,6 +122,7 @@ const routing = await import('../src/routing.js');
 const spend = await import('../src/spend.js');
 const { resolveChain, setExecutionSetting } = await import('../src/execution.js');
 const { runChain, runJob, chainFor, RECOMMENDED_CHAINS, ROUTES, resetRouteHealth, registerPhoneModel, setRouteBinding, DOWN_MS, PROBE_MS } = routing;
+const queues = await import('../src/connection-queue.js');
 
 const schema = { name: 'capture', value: { type: 'object', required: ['facts'], properties: { facts: { type: 'array', items: { type: 'string' } } } } };
 const last = () => requests.at(-1).body;
@@ -127,7 +134,9 @@ function reset() {
     toasts.length = 0;
     probeUp = true;
     probeHang = false;
+    probeDeaf = false;
     resetRouteHealth();
+    queues.resetConnectionQueues();
     spend.resetSpendReservations();
     host.extensionSettings[KEY] = {};
     host.chatCompletionSettings = { chat_completion_source: 'openrouter', custom_include_body: '' };
@@ -224,23 +233,25 @@ test('a dead desktop passes the job on within 4 s and stays skipped for 10 minut
 test('a timed-out or failed route passes the job on; refusal and rate limit pass it on too', async () => {
     reset();
     replies.set('slow', { delayMs: 3000 });
-    replies.set('limited', { status: 429, message: 'Rate limit exceeded: free-models-per-day' });
+    replies.set('limited', { status: 429, message: 'Rate limit exceeded: free-models-per-min' });
     replies.set('refusing', { content: '', finish: 'content_filter' });
     const chain = [
         { route: 'openrouterFree', model: 'slow', timeoutMs: 300 },
         { route: 'openrouterFree', model: 'limited', profileId: 'p-alt' },
-        { route: 'googleFree', model: 'refusing', profileId: 'p-alt' },
+        { route: 'googleFree', model: 'refusing', profileId: 'p-or' },
         { route: 'nanogpt', model: 'deepseek/deepseek-v4.1-flash' },
     ];
-    const run = await runChain(chain, { job: 'capture', user: 'x', schema });
+    // B67: set to use the next route, the job moves on from a rate limit at once (waiting is tested below).
+    const run = await runChain(chain, { job: 'capture', user: 'x', schema, busy: 'next' });
     assert.deepEqual(run.attempts.map(a => a.outcome), ['timeout', 'rate-limit', 'refusal', 'completed']);
     assert.ok(run.attempts[0].ms < 1500);
     assert.equal(run.route, 'nanogpt');
-    assert.ok(run.attempts.every((a, i) => a.receipt.startsWith(`Attempt ${i + 1} of 4`)));
+    assert.match(run.attempts[1].receipt, /no wait was stated, so saved profile Alternate \(limited\) rests 30 s while this job moves on/);
     const health = routing.routeHealth();
-    assert.equal(health['openrouterFree:p-alt'].down, true, 'a rate-limited free tier is skipped for 10 minutes');
+    assert.equal(health['openrouterFree:p-alt'].down, false, 'B67: one rate limit rests the connection and leaves the route up');
+    assert.ok(queues.connectionQueues()['profile:p-alt|limited'].pausedUntil > Date.now() + 25000, 'the connection rests 30 s');
     assert.equal(health['openrouterFree:p-or'].down, true, 'a timed-out route is skipped for 10 minutes');
-    assert.equal(health['googleFree:p-alt']?.down ?? false, false, 'a refusal leaves the route up');
+    assert.equal(health['googleFree:p-or']?.down ?? false, false, 'a refusal leaves the route up');
 });
 
 test('paid spend is metered: a warning at US$4 once, and paid entries skipped at US$5 while jobs wait', async () => {
@@ -325,7 +336,7 @@ test('with the desktop down and the ceiling reached, capture ends on a free rout
     probeUp = false;
     replies.set('deepseek/deepseek-v4.1-flash', { status: 503 });
     replies.set('inclusionai/ling-3.2-flash:free', { status: 429 });
-    const waits = await runChain(chainFor('capture'), { job: 'capture', user: 'x', schema });
+    const waits = await runChain(chainFor('capture'), { job: 'capture', user: 'x', schema, busy: 'next' });
     assert.equal(waits.ok, false);
     assert.equal(waits.waiting, true);
     assert.match(waits.reason, /Paused, monthly ceiling reached/);
@@ -412,14 +423,14 @@ test('a paid entry runs only when no free route answered, and within the ceiling
     replies.set('inclusionai/ling-3.2-flash:free', { status: 429 });
     const nano = profiles.splice(profiles.findIndex(p => p.id === 'p-nano'), 1);
     try {
-        const paid = await runJob('capture', { user: 'x', schema });
+        const paid = await runJob('capture', { user: 'x', schema, busy: 'next' });
         assert.equal(paid.route, 'openrouter');
         assert.ok(spend.spendState().total > 0, 'the paid call is metered');
         reset();
         replies.set('gemma4:12b', { status: 503 });
         replies.set('inclusionai/ling-3.2-flash:free', { status: 429 });
         spend.setSpendLimits({ ceiling: 0 });
-        const stopped = await runJob('capture', { user: 'x', schema });
+        const stopped = await runJob('capture', { user: 'x', schema, busy: 'next' });
         assert.ok(!requests.some(r => r.body.model === 'deepseek/deepseek-v4.1-flash'), 'no paid request past the ceiling');
         assert.ok(stopped.attempts.some(a => /ceiling/.test(a.receipt)));
     } finally { profiles.splice(1, 0, ...nano); }
@@ -432,10 +443,285 @@ test('route bindings: a saved key with no profile becomes a direct route', async
         assert.equal(routing.resolveRoute({ route: 'nanogpt' }), null);
         setRouteBinding('nanogpt', { direct: true });
         assert.deepEqual(routing.resolveRoute({ route: 'nanogpt' }), { kind: 'direct', source: 'nanogpt' });
-        const run = await runChain([{ route: 'nanogpt', model: 'deepseek/deepseek-v4.1-flash' }], { job: 'tidy', user: 'x', schema });
+        const run = await runChain([{ route: 'nanogpt', model: 'deepseek/deepseek-v4.1-flash' }], { job: 'tidy', user: 'x', schema, background: false });
         assert.equal(run.ok, true);
-        assert.equal(last().reasoning.effort, 'high', 'the Cleanup tier asks for high effort');
+        assert.equal(last().reasoning.effort, 'high', 'a tapped Cleanup call asks for high effort');
+        await runChain([{ route: 'nanogpt', model: 'deepseek/deepseek-v4.1-flash' }], { job: 'tidy', user: 'x', schema });
+        assert.equal(last().reasoning.effort, 'none', 'a background job asks for reasoning off (min, which NanoGPT reads as none)');
     } finally { profiles.splice(1, 0, ...saved); }
+});
+
+// B70: the Main API is her own chat connection. One failure moves the job on and the next job tries it again; three
+// failures in a row pause it for 60 s at most. Other routes keep their 10 minutes.
+test('the Main API is never set aside by one failure, and three in a row pause it for 60 s', async () => {
+    reset();
+    const realRaw = host.generateRaw;
+    let now = 5_000_000;
+    const clock = () => now;
+    host.generateRaw = async args => { rawCalls.push(structuredClone(args)); throw new Error('Network request failed'); };
+    try {
+        const chain = [{ route: 'main' }, { route: 'nanogpt', model: 'deepseek/deepseek-v4.1-flash' }];
+        const first = await runChain(chain, { job: 'capture', user: 'x', schema, clock });
+        assert.equal(first.ok, true);
+        assert.equal(first.route, 'nanogpt', 'the job moved on');
+        assert.match(first.attempts[0].receipt, /Network request failed; the next job tries it again/);
+        assert.equal(routing.routeDownUntil('main', now), 0, 'one failure does not mark the Main API down');
+        now += 1000;
+        const second = await runChain(chain, { job: 'capture', user: 'x', schema, clock });
+        assert.equal(second.attempts[0].outcome !== 'skipped', true, 'the next job tries the Main API again');
+        assert.equal(rawCalls.length, 2, 'two jobs, one Main API request each');
+        now += 1000;
+        const third = await runChain(chain, { job: 'capture', user: 'x', schema, clock });
+        assert.match(third.attempts[0].receipt, /3 failures in a row, so it pauses until/);
+        assert.equal(routing.routeDownUntil('main', now), now + routing.MAIN_PAUSE_MS, 'paused for 60 s, not 10 minutes');
+        const paused = await runChain(chain, { job: 'capture', user: 'x', schema, clock });
+        assert.equal(paused.attempts[0].outcome, 'skipped');
+        now += routing.MAIN_PAUSE_MS + 1;
+        host.generateRaw = realRaw;
+        rawAnswers = ['{"facts":["The gate is open."]}'];
+        const back = await runChain(chain, { job: 'capture', user: 'x', schema, clock });
+        assert.equal(back.route, 'main', 'after the pause the Main API answers again');
+        // A failure then an answer starts the count again.
+        host.generateRaw = async () => { throw new Error('No message generated'); };
+        await runChain(chain, { job: 'capture', user: 'x', schema, clock });
+        await runChain(chain, { job: 'capture', user: 'x', schema, clock });
+        assert.equal(routing.routeDownUntil('main', now), 0, 'two failures after an answer do not pause it');
+    } finally { host.generateRaw = realRaw; }
+    // Another route keeps its 10 minutes.
+    reset();
+    replies.set('deepseek/deepseek-v4.1-flash', { status: 503 });
+    await runChain([{ route: 'nanogpt', model: 'deepseek/deepseek-v4.1-flash' }], { job: 'capture', user: 'x', schema, clock });
+    assert.equal(routing.routeDownUntil('nanogpt', now), now + DOWN_MS);
+});
+
+// B70: with "Request model reasoning" on and a 500-token limit, a reasoning model answered a background job with nothing.
+test('a background job asks for reasoning off, leaves room for reasoning, and says when reasoning took the budget', async () => {
+    reset();
+    replies.set('deepseek/deepseek-v4.1-flash', { content: '', reasoning: 'Let me think about the gate. '.repeat(40), finish: 'length' });
+    const { logEntries } = await import('../src/log.js');
+    const run = await runChain([{ route: 'nanogpt', model: 'deepseek/deepseek-v4.1-flash' }], { job: 'statSheets', user: 'x', schema, tokens: 500 });
+    assert.equal(run.ok, false);
+    assert.equal(last().max_tokens, routing.outputBudget(500), 'the answer\'s 500 tokens plus room for reasoning');
+    assert.equal(routing.outputBudget(500), 1524);
+    assert.equal(routing.outputBudget(3000), 7096, 'the reasoning room stops at 4,096');
+    assert.equal(last().reasoning.effort, 'none', 'reasoning off, NanoGPT\'s lowest step');
+    assert.match(run.attempts[0].reason, /^The model spent its budget reasoning: 1524 output tokens/);
+    const entry = logEntries().find(item => /Stat sheets/.test(item.what));
+    assert.match(entry.details.join('\n'), /: The model spent its budget reasoning: 1524 output tokens/, 'the log says so');
+    reset();
+    replies.set('alt-model', { content: '{"facts":["The gate is open."]}' });
+    await runChain([{ route: 'openrouterFree', model: 'alt-model' }], { job: 'capture', user: 'x', schema, tokens: 800 });
+    assert.equal(last().reasoning.exclude, true, 'OpenRouter is asked to leave reasoning out');
+    assert.equal(last().max_tokens, 2400);
+});
+
+// B70: her desktop TauriTavern had no saved desktop connection while Ollama answered on 127.0.0.1:11434 beside it.
+test('a desktop host with no saved desktop connection finds Ollama on this computer, and asks no other address', async () => {
+    reset();
+    statusBodies.length = 0;
+    const saved = profiles.splice(0, 1);
+    try {
+        assert.equal(routing.desktopHost({ navigator: { userAgent: 'Mozilla/5.0 (Windows NT 10.0)' }, __TAURITAVERN__: {} }), true, 'TauriTavern on a computer');
+        assert.equal(routing.desktopHost({ navigator: { userAgent: 'Mozilla/5.0 (Linux; Android 16; Pixel 10 Pro Fold) Mobile' }, __TAURITAVERN__: {} }), false, 'not on the phone');
+        assert.equal(routing.desktopHost({ navigator: { userAgent: 'Mozilla/5.0 (Windows NT 10.0)' } }), false, 'not stock SillyTavern in a browser');
+        assert.equal(routing.resolveRoute({ route: 'desktop' }), null, 'off a desktop host nothing is looked for');
+        assert.equal(statusBodies.length, 0, 'and nothing was asked');
+        assert.throws(() => routing.useLocalOllama({ url: 'http://100.97.15.107:11434/v1', host: true }), /this computer only/);
+        assert.throws(() => routing.useLocalOllama({ url: 'http://192.168.1.5:11434/v1', host: true }), /this computer only/);
+        // The test's own server stands in for Ollama at a loopback address.
+        routing.useLocalOllama({ url: base, host: true, trusted: true });
+        routing.detectRoutes();
+        await routing.detectLocalOllama();
+        assert.deepEqual(statusBodies.map(body => body.custom_url), [base], 'one status request, to this computer only');
+        const target = routing.resolveRoute({ route: 'desktop' });
+        assert.deepEqual(target, { kind: 'direct', source: 'custom', url: base, local: true, name: 'Ollama on this computer' });
+        assert.deepEqual(routing.localOllama().models, ['gemma4:12b']);
+        const run = await runChain([{ route: 'desktop', model: 'gemma4:12b' }], { job: 'capture', user: 'x', schema });
+        assert.equal(run.ok, true);
+        assert.equal(run.route, 'desktop');
+        assert.equal(requests.at(-1).url, '/v1/chat/completions', 'the job reached the local server');
+        assert.equal(last().model, 'gemma4:12b');
+        // Within 10 minutes nothing is asked again; a forced check (Test) asks once more.
+        routing.detectRoutes();
+        await routing.detectLocalOllama();
+        assert.equal(statusBodies.length, 2, 'the chain\'s own probe of the local step is the second status request');
+        await routing.detectLocalOllama({ force: true });
+        assert.equal(statusBodies.length, 3);
+        assert.ok(statusBodies.every(body => body.custom_url === base), 'every status request went to this computer');
+    } finally {
+        profiles.splice(0, 0, ...saved);
+        routing.useLocalOllama({ host: null });
+        statusBodies.length = 0;
+    }
+});
+
+// B71: TauriTavern states its platform; and each look for Ollama on this computer keeps what it found, for the rows.
+test('B71: the desktop app is read from its own platform word, and each look for its Ollama is kept for the page', async () => {
+    reset();
+    assert.equal(routing.desktopHost({ navigator: { userAgent: 'Mozilla/5.0 (Windows NT 10.0)' }, __TAURITAVERN_HOST__: { platform: 'windows', kind: 'desktop' } }), true);
+    assert.equal(routing.desktopHost({ navigator: { userAgent: 'Mozilla/5.0 (Windows NT 10.0)' }, __TAURITAVERN__: {}, __TAURITAVERN_HOST__: { platform: 'android', kind: 'mobile' } }), false, 'the app on the phone');
+    assert.equal(routing.desktopHost({ navigator: { userAgent: 'Mozilla/5.0 (Linux; Android 16) Mobile' }, __TAURITAVERN_HOST__: { kind: 'desktop' } }), true, 'its own word wins over the user agent');
+    statusBodies.length = 0;
+    const saved = profiles.splice(0, 1);
+    const heard = [];
+    const stop = routing.onLocalOllama(probe => heard.push(probe));
+    try {
+        routing.useLocalOllama({ url: base, host: true, trusted: true });
+        probeUp = false;
+        assert.equal(routing.localOllamaProbe(), null, 'nothing before the first look');
+        await routing.detectLocalOllama({ force: true });
+        assert.equal(routing.localOllamaProbe().ok, false);
+        assert.equal(routing.localOllamaProbe().url, base);
+        assert.equal(routing.resolveRoute({ route: 'desktop' }), null);
+        probeUp = true;
+        await routing.detectLocalOllama({ force: true });
+        assert.equal(routing.localOllamaProbe().ok, true);
+        assert.equal(heard.length, 2, 'each finished look is heard');
+        assert.equal(routing.resolveRoute({ route: 'desktop' })?.local, true);
+    } finally {
+        stop();
+        profiles.splice(0, 0, ...saved);
+        routing.useLocalOllama({ host: null });
+        statusBodies.length = 0;
+    }
+});
+
+// B72: on her desktop TauriTavern 2.4.0 the look at 127.0.0.1:11434 stayed open 10 minutes and never reached Ollama: the
+// host's command waits, with no time limit, for her answer in its "Allow custom endpoint?" window. The stand-in below
+// is a status call that never ends and ignores the abort.
+test('B72: a look at this computer\'s Ollama has a hard limit, waits for her trust before it runs on its own, and never holds a job', async () => {
+    reset();
+    statusBodies.length = 0;
+    const saved = profiles.splice(0, 1);
+    const S = await import('../src/st.js');
+    try {
+        // probeStatus ends at its limit even when the host's call never returns.
+        probeDeaf = true;
+        let t0 = Date.now();
+        const probe = await S.probeStatus({ chat_completion_source: 'custom', custom_url: base }, { timeoutMs: 300 });
+        assert.ok(Date.now() - t0 < 1000, `the probe ended at its limit (${Date.now() - t0} ms)`);
+        assert.equal(probe.ok, false);
+        assert.equal(probe.message, 'timed out');
+
+        // Before a look has answered on this device, nothing looks on its own: no window opens unasked, and no job waits.
+        routing.useLocalOllama({ url: base, host: true });
+        assert.equal(routing.localOllamaTrusted(), false);
+        routing.detectRoutes();
+        await routing.detectLocalOllama();
+        assert.equal(statusBodies.length, 1, 'only the direct probe above; the page and the jobs asked nothing');
+        assert.equal(routing.localOllamaProbe().kind, 'untrusted');
+        replies.set('deepseek/deepseek-v4.1-flash', { content: '{"facts":[]}' });
+        t0 = Date.now();
+        const run = await runChain([{ route: 'desktop', model: 'gemma4:12b' }, { route: 'nanogpt', model: 'deepseek/deepseek-v4.1-flash' }], { job: 'capture', user: 'x', schema });
+        assert.equal(run.route, 'nanogpt');
+        assert.match(run.attempts[0].receipt, /skipped, no connection here carries this route/);
+        assert.ok(Date.now() - t0 < 1500, 'the job moved on at once');
+
+        // Test looks with time to answer the window; the hung call still ends at that limit.
+        t0 = Date.now();
+        await routing.detectLocalOllama({ force: true, timeoutMs: 300, trustMs: 400 });
+        assert.ok(Date.now() - t0 < 1500, `Test's look ended at its limit (${Date.now() - t0} ms)`);
+        assert.equal(routing.localOllamaProbe().trusted, false);
+        assert.equal(routing.localOllamaProbe().message, 'timed out');
+        assert.equal(routing.resolveRoute({ route: 'desktop' }), null);
+
+        // She answers Trust & Connect: the look answers, and the device remembers it.
+        probeDeaf = false;
+        await routing.detectLocalOllama({ force: true, timeoutMs: 300, trustMs: 400 });
+        assert.equal(routing.resolveRoute({ route: 'desktop' })?.local, true);
+        assert.equal(host.extensionSettings[KEY].routing.localOllama.url, base, 'saved for this device');
+        routing.useLocalOllama({ url: base, host: true });
+        assert.equal(routing.localOllamaTrusted(), true, 'read back from the saved record');
+        const before = statusBodies.length;
+        await routing.detectLocalOllama();
+        assert.equal(statusBodies.length, before + 1, 'now the page looks on its own again');
+
+        // A trusted address whose call hangs later: the job's own probe ends at its limit and the job moves on.
+        probeDeaf = true;
+        resetRouteHealth();
+        t0 = Date.now();
+        const later = await runChain([{ route: 'desktop', model: 'gemma4:12b' }, { route: 'nanogpt', model: 'deepseek/deepseek-v4.1-flash' }], { job: 'capture', user: 'x', schema, probeMs: 300 });
+        assert.equal(later.route, 'nanogpt');
+        assert.equal(later.attempts[0].outcome, 'down');
+        assert.ok(Date.now() - t0 < 1500, `the hung probe held the job ${Date.now() - t0} ms`);
+    } finally {
+        probeDeaf = false;
+        profiles.splice(0, 0, ...saved);
+        routing.useLocalOllama({ host: null });
+        statusBodies.length = 0;
+    }
+});
+
+// B71: chapter close on the Main API (deepseek-v4.1-flash through OpenRouter, "Request model reasoning" on) came back
+// "No message generated" while capture on the same model answered. The stand-in below follows SillyTavern 1.19's
+// generateRaw: it builds the request from the chat preset (OpenRouter, reasoning effort high), hands it to
+// CHAT_COMPLETION_SETTINGS_READY, and a reasoning model spends 80 percent of max_tokens reasoning at effort high (OpenRouter's
+// share) before it answers; an answer that does not fit comes back empty, and generateRaw throws.
+test('B71: a Writer job on the Main API asks for reasoning off on its own request and answers', async () => {
+    reset();
+    const listeners = new Map();
+    const realRaw = host.generateRaw;
+    const sent = [];
+    const ANSWER_TOKENS = 1900;
+    host.eventTypes = { CHAT_COMPLETION_SETTINGS_READY: 'chat_completion_settings_ready' };
+    host.eventSource = {
+        on: (type, fn) => { listeners.set(type, [...(listeners.get(type) || []), fn]); },
+        removeListener: (type, fn) => { listeners.set(type, (listeners.get(type) || []).filter(f => f !== fn)); },
+        emit: async (type, data) => { for (const fn of listeners.get(type) || []) await fn(data); },
+    };
+    host.generateRaw = async ({ prompt, systemPrompt, responseLength }) => {
+        const data = { type: 'quiet', messages: [{ role: 'system', content: systemPrompt }, ...prompt], chat_completion_source: 'openrouter',
+            model: 'deepseek/deepseek-v4.1-flash', max_tokens: responseLength, reasoning_effort: 'high', include_reasoning: false };
+        await host.eventSource.emit('chat_completion_settings_ready', data);
+        sent.push(structuredClone(data));
+        const reasoning = data.reasoning_effort === 'none' ? 0 : Math.round(data.max_tokens * 0.8);
+        if (data.max_tokens - reasoning < ANSWER_TOKENS) throw new Error('No message generated');
+        return '{"facts":["The chapter closed at the harbour ramp."]}';
+    };
+    try {
+        // Her own reply on the same connection is untouched: no listener is left when no RI request is in flight.
+        const before = { type: 'normal', messages: [{ role: 'user', content: 'her reply' }], reasoning_effort: 'high', chat_completion_source: 'openrouter' };
+        await host.eventSource.emit('chat_completion_settings_ready', before);
+        assert.equal(before.reasoning_effort, 'high');
+        const run = await runChain([{ route: 'main' }], { job: 'chapter', system: 'Close the chapter.', user: 'chapter input', schema, tokens: 1800 });
+        assert.equal(run.ok, true, 'the Writer job answers on the Main API');
+        assert.equal(sent[0].reasoning_effort, 'none', 'reasoning off on this request');
+        assert.equal(sent[0].include_reasoning, false);
+        assert.equal(sent[0].max_tokens, routing.outputBudget(1800), 'the budget is unchanged');
+        assert.equal((listeners.get('chat_completion_settings_ready') || []).length, 0, 'the listener left with the request');
+        // Before B71 the same request kept her preset's effort and came back empty; the receipt now says why.
+        sent.length = 0;
+        const tapped = await runChain([{ route: 'main' }], { job: 'chapter', system: 'Close the chapter.', user: 'chapter input', schema, tokens: 1800, background: false });
+        assert.equal(tapped.ok, false, 'a tapped call keeps her preset, as before');
+        assert.equal(sent[0].reasoning_effort, 'high');
+        assert.match(tapped.attempts[0].reason, /^No message generated: the answer came back empty, as it does when a reasoning model spends its whole output limit reasoning/);
+        // A Custom main sends the effort in its Additional Parameters, where SillyTavern forwards it.
+        const custom = { type: 'quiet', messages: [{ role: 'user', content: 'mark' }], chat_completion_source: 'custom', custom_include_body: 'temperature: 0.2' };
+        const unhook = (await import('../src/st.js')).mainEffortHook(host, 'none', 'mark');
+        await host.eventSource.emit('chat_completion_settings_ready', custom);
+        unhook();
+        assert.equal(custom.custom_include_body, 'temperature: 0.2\nreasoning_effort: none');
+    } finally {
+        host.generateRaw = realRaw;
+        delete host.eventSource;
+        delete host.eventTypes;
+    }
+});
+
+test('one down-until time per route, and a Test that answered brings the route back', async () => {
+    reset();
+    replies.set('deepseek/deepseek-v4.1-flash', { status: 503 });
+    const now = Date.now();
+    await runChain([{ route: 'nanogpt', model: 'deepseek/deepseek-v4.1-flash' }], { job: 'capture', user: 'x', schema });
+    const until = routing.routeDownUntil('nanogpt');
+    assert.ok(until >= now + DOWN_MS - 5);
+    assert.equal(routing.routeHealth()['nanogpt:p-nano'].downUntil, until, 'the route id covers the profile that carries it');
+    const skipped = await runChain([{ route: 'nanogpt', model: 'deepseek/deepseek-v4.1-flash' }], { job: 'capture', user: 'x', schema });
+    assert.equal(skipped.attempts[0].reason, `down until ${routing.untilText(until)}`, 'the receipt names the same time');
+    routing.noteRouteTested({ route: 'nanogpt' }, false);
+    assert.equal(routing.routeDownUntil('nanogpt'), until, 'a failed Test changes nothing');
+    routing.noteRouteTested({ route: 'nanogpt' }, true);
+    assert.equal(routing.routeDownUntil('nanogpt'), 0, 'a Test that answered clears Skipped until');
 });
 
 test('the extension stores and logs no key values', async () => {

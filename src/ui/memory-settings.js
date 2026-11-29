@@ -24,6 +24,7 @@ import { desktopQueue } from '../memory/queue.js';
 import { recallRuntime } from '../recall.js';
 import { THRESHOLDS } from '../memory/similarity.js';
 import { EVERY } from '../memory/upkeep.js';
+import { lastRunLine, whenText } from '../job-activity.js';
 import { memorySize } from '../context-budget.js';
 import { reviewList, resolveFlag, ACTION_LABELS, FLAG_KINDS } from '../memory/flags.js';
 import { resolveSeed } from '../memory/event-seeds.js';
@@ -258,8 +259,22 @@ function chaptersSection(app) {
         ]);
 }
 
+/**
+ * B66: "Last tidied 14:02 today, 3 merged." The bar's record of the run has the counts; Tidy's own last run in chat data
+ * (upkeep.js, state.last) covers runs from before it, read without writing anything into the chat.
+ */
+export function lastTidyLine(now = Date.now()) {
+    if (!isChatOpen()) return '';
+    const own = ctx().chatMetadata?.ri_memory?.upkeep?.last;
+    const line = lastRunLine('tidy', { now });
+    if (line || !own?.at) return line;
+    const found = Number(own.found) || 0;
+    return `Last tidied ${whenText(own.at, now)}, ${found} ${found === 1 ? 'change' : 'changes'}.`;
+}
+
 function upkeepSection(app, legacy) {
     const m = memorySettings();
+    const last = lastTidyLine();
     const tidy = executionAction(button('Tidy now', async () => {
         tidy.disabled = true;
         try { const { afterReply } = await import('../memory/upkeep.js'); const out = await afterReply({ force: true }); toast('success', out?.due ? 'Tidy is queued.' : 'Nothing to tidy.'); }
@@ -273,6 +288,7 @@ function upkeepSection(app, legacy) {
                 select([{ value: 'reply', label: 'After each reply' }, { value: 'five', label: 'Every five replies while the state cards are off' }], m.capture === 'five' ? 'five' : 'reply',
                     v => { m.capture = v; saveSettings(); }, { 'aria-label': 'Capture' })),
             h('div', { class: 'ri-row' }, gateModelButtons(tidy)),
+            last ? h('p', { class: 'ri-help', 'data-ri-last-run': 'tidy' }, last) : null,
             more('More upkeep settings', legacy.upkeep),
             more('How it works', h('div', { 'data-ri-thresholds': '' },
                 h('p', { class: 'ri-help' }, `Tidy compares records within one subject, starting every ${EVERY.start} replies and adapting between ${EVERY.min} and ${EVERY.max}. It halves the wait after six changes or more, doubles it after one or none, and merges only identical records in code.`),

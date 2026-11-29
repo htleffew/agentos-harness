@@ -3,9 +3,21 @@
 const STORE = 'roleplay_instructions_log';
 const MAX = 120;      // entries kept
 const CLIP = 6000;    // characters kept of each prompt and answer
+// B64: what came back can hold each unusable answer of a route chain (up to 4,000 characters each, routing.js), so the
+// cause of "could not be used" can be read; it keeps more than the prompt.
+const GOT_CLIP = 16000;
 
 let entries = null;
 const listeners = new Set();
+
+// B71: an entry still open ("Running") whose request cannot still be in flight is closed: after a reload every saved open
+// entry (its page is gone, and with it the request), and while the page runs any entry with no word for STALE_MS, which is
+// longer than any route's time limit. "Capture, replies 1 to 3 RUNNING" from 1:23 PM stayed open for hours before.
+export const STALE_MS = 30 * 60 * 1000;
+export const STOPPED_RELOAD = 'Stopped: the page closed or reloaded before this request finished.';
+export const STOPPED_STALE = 'Stopped: no word from this request for 30 minutes.';
+const isOpen = entry => entry && entry.ok === null && !entry.status && !(entry.result && !entry.sent);
+const close = (entry, result) => Object.assign(entry, { ok: false, status: 'Stopped', result });
 
 function load() {
     if (entries) return entries;
@@ -13,8 +25,22 @@ function load() {
         const saved = JSON.parse(globalThis.localStorage?.getItem(STORE) || '[]');
         entries = Array.isArray(saved) ? saved : [];
     } catch { entries = []; }
+    let closed = 0;
+    for (const entry of entries) if (isOpen(entry)) { close(entry, STOPPED_RELOAD); closed += 1; }
+    if (closed) { try { globalThis.localStorage?.setItem(STORE, JSON.stringify(entries)); } catch { /* kept in memory */ } }
     return entries;
 }
+
+/** Close the open entries with no word for STALE_MS. Returns how many it closed. */
+export function closeStaleLog(now = Date.now()) {
+    let closed = 0;
+    for (const entry of load()) if (isOpen(entry) && now - (entry.updated || entry.time || 0) > STALE_MS) { close(entry, STOPPED_STALE); closed += 1; }
+    if (closed) save();
+    return closed;
+}
+
+/** Test hook: read the log from storage again, as a reload does. */
+export function reloadLog() { entries = null; return load(); }
 
 function save() {
     try { globalThis.localStorage?.setItem(STORE, JSON.stringify(entries)); }
@@ -26,9 +52,9 @@ function save() {
     for (const fn of listeners) { try { fn(); } catch { /* a listener must not break logging */ } }
 }
 
-const clip = (s) => {
+const clip = (s, max = CLIP) => {
     const t = String(s ?? '');
-    return t.length > CLIP ? `${t.slice(0, CLIP)}\n[${t.length - CLIP} more characters are left out of the log]` : t;
+    return t.length > max ? `${t.slice(0, max)}\n[${t.length - max} more characters are left out of the log]` : t;
 };
 
 /**
@@ -37,7 +63,7 @@ const clip = (s) => {
  */
 export function addLog({ what, ok = null, status = '', result = '', details = [], sent = '', got = '', reply }) {
     load();
-    const entry = { time: Date.now(), what: String(what), ok, status, result: String(result), details: details.map(String), sent: clip(sent), got: clip(got),
+    const entry = { time: Date.now(), what: String(what), ok, status, result: String(result), details: details.map(String), sent: clip(sent), got: clip(got, GOT_CLIP),
         ...(reply && {reply}) };
     entries.push(entry);
     if (entries.length > MAX) entries.splice(0, entries.length - MAX);
@@ -48,14 +74,15 @@ export function addLog({ what, ok = null, status = '', result = '', details = []
 /** Save changes made to an entry returned by addLog. */
 export function updateLog(entry, patch = {}) {
     if (!entry) return;
-    if ('got' in patch) patch.got = clip(patch.got);
+    if ('got' in patch) patch.got = clip(patch.got, GOT_CLIP);
     if (patch.details) entry.details.push(...patch.details.map(String));
     for (const [k, v] of Object.entries(patch)) { if (k !== 'details') entry[k] = v; }
+    entry.updated = Date.now();
     save();
 }
 
-/** Newest first. */
-export function logEntries() { return [...load()].reverse(); }
+/** Newest first. An open entry with no word for 30 minutes reads as stopped. */
+export function logEntries() { closeStaleLog(); return [...load()].reverse(); }
 
 export function clearLog() { entries = []; save(); }
 

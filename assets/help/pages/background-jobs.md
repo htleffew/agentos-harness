@@ -1,6 +1,6 @@
 # Background jobs
 
-Background jobs lists each job the extension runs without a tap, with the routes it tries in order. A route is one place a model call can go, such as your desktop over Tailscale, the on-phone model, a free tier or a paid provider ([how model calls work](help:model-calls)). You can reorder a job's routes, put them back in the recommended order and test a route. The page also holds the OpenRouter key for judgment calls, the on-phone model and a link to the desktop setup guide.
+Background jobs lists each job the extension runs without a tap, with the routes it tries in order. A route is one place a model call can go, such as your desktop over Tailscale, the on-phone model, a free tier or a paid provider ([how model calls work](help:model-calls)). You can add, remove and reorder a job's routes, put them back in the recommended order and test a route. The page also holds the OpenRouter key for judgment calls, the on-phone model and a link to the desktop setup guide.
 
 Open it when a job keeps falling back, when a paid route sits ahead of a free one, or to check that the desktop answers.
 
@@ -26,13 +26,34 @@ Each card names its tier: Quick jobs need a short answer fast, Writer jobs write
 - **Behavior book drafts** (Writer), drafting World Info book entries and other writing helpers: Continue in a new chat's routes.
 - **Story outline** (Writer), a long-range outline of possible next chapters: Chapter close's routes with every paid route dropped.
 
-Each card lists its routes numbered in the order they are tried. Each route shows its kind (Local, Plan, Free or Paid), the model it asks for, and Skipped until a time while it rests.
+Under its name each card shows the job's last successful run on this device, for example "Last answered 14:02 today on NanoGPT plan (deepseek/deepseek-v4.1-flash), chat Seraphina - 2026-11-28@14h02m", or "No successful run on this device yet." The line updates while the page is open. Every attempt, failures included, is in the route log on [Setup, Connections, Spend](page:spend), where Fallback notices also sets how a fallback reaches you.
+
+Each card lists its routes numbered in the order they are tried. Each route shows its kind (Local, Plan, Free or Paid), the model it asks for, and Skipped until a time while it rests, with the likely reason when the desktop did not answer.
 
 - **Up** and **Down** move a route one place; your order is saved for that job.
-- **Test** asks the route to list its models, which costs nothing, and shows "Answered in ... Healthy" or "No answer in ... Unhealthy". A route with no connection on this device says so.
-- **Reset to recommended** appears once you change a job's order and puts the recommended routes back.
+- **Test** on a paid route, or on the Main API when your chat runs on a paid source, asks the route to list its models, which costs nothing, and shows "Answered in ... Healthy" or "No answer in ... Unhealthy". A route with no connection on this device says so.
+- **Test on a plan or free route** (NanoGPT plan, an OpenRouter free model, the Google AI Studio free tier, or a saved profile on one of them) sends one request of one output token, since a model list says nothing of quota. The Main API does the same when your chat runs on NanoGPT, an OpenRouter model whose name ends in ":free", or Google AI Studio, so a used-up quota shows there too. An account out of quota or rate limited shows the provider's own words, such as "A one-token request failed after 410 ms: Insufficient balance. Unhealthy." The request costs nothing on a plan or free tier and counts under Route test in the request stats on [Spend](page:spend).
+- **Test on the on-phone model** on a device that has none says the model runs only inside the app on your phone, after Gemma 4 E2B downloads there.
+- A card warns when a paid route comes before a free, local or plan route. The Main API, always the last resort, is left out of that check, and the recommended order never warns; the warning follows every Add, Remove, move and Reset.
+- **Test on the desktop route** also checks that the job's model is on the desktop and says whether it is loaded now. When the model is missing, **Download** (for example Download gemma4:12b) asks the desktop's Ollama to fetch it through SillyTavern, shows how long it has waited, and tests again when it finishes. A SillyTavern with no download route says so and gives the command to run on the desktop.
+- **In the desktop app with no saved desktop connection**, the desktop route uses the Ollama on that computer (127.0.0.1:11434) when it answers there. Each desktop route names the address it found as the page opens, or says why the look failed, and Test looks again. The extension looks only at that computer's own address, at most every 10 minutes, and never on the phone.
+- **The first time in the desktop app**, TauriTavern sends nothing to a local address until you trust it once in its own Allow custom endpoint window. The desktop route says so: tap **Test**, then choose **Trust & Connect** in that window. Test waits up to 2 minutes for your answer. After one look has answered, the extension looks on its own again; if the window was cancelled or never seen, the route says so (the window may sit behind the app, on the taskbar).
+- When the desktop does not answer, the line says why as far as the extension can tell: Tailscale may be off on this phone or the desktop asleep, the phone is offline, or the desktop answered and its server is down. The same line shows on the route, in the fallback note in the bar and in the job's receipt.
+- **Remove** takes a route out of the job. A job keeps at least one route, so removing the last one is refused.
+- **Add a route** lists every route not already in the job: Desktop over Tailscale, NanoGPT plan, OpenRouter free model, Google AI Studio free tier, OpenRouter (paid), Main API, each saved connection profile by name, and the on-phone model for the judgment call. A route that needs a model shows the recommended model filled in, and the models the route lists to pick from; a saved profile uses its own model. **Add** puts it last.
+- **Reset to recommended** appears while a job's routes differ from the recommended ones and puts the recommended routes back.
 
-A job that uses another job's routes says so and has no Up and Down; change the routes on that job. A note warns when your order puts a paid route ahead of a free one.
+- **When the connection is busy** on each card sets what the job does while its connection is sending another request: **Wait in its queue** (recommended for every job but the judgment call) or **Use the next route**. The judgment call uses the next route by default, since it has a 1 s limit. A job with only one route left always waits. Time in line never counts toward a request's time limit.
+
+A job that uses another job's routes says so and has no Up, Down, Remove or Add; change the routes on that job, or tap **Use its own routes** to give it a copy you can change. Reset makes it follow again. A note warns when your order puts a paid route ahead of a free one, and another when every route left is paid, since jobs then wait at the ceiling.
+
+### Connections and their queues
+
+Each connection the jobs use is listed: the Main API, each saved profile, each model on a plan or free tier, and a model server by its address, such as your desktop. A connection sends one request at a time and keeps the rest in line, in this order: your chat reply (nothing else goes to its connection while it is written), then tapped actions, judgment calls, capture and stat sheets, then the longer jobs. **Requests at once** raises how many go together, up to 4; 1 is recommended, since a desktop answers one at a time and a free tier can refuse a burst. While a job in the Quick action bar waits, its row in the job list says so, for example "Waiting for the model server at 100.97.15.107:11434, 2nd in line", and its log entry says how long it waited.
+
+A rate limit rests its connection. When the provider says how long to wait, the connection rests that long and sends again; with no wait stated it rests 30 seconds, then 60, and a third rate limit in a row skips the route for 10 minutes. A job set to use the next route moves on while the connection rests.
+
+A rate limit whose words name a usage limit, such as NanoGPT's "Weekly included input token limit exceeded" or a free tier's daily allowance, skips the route for 10 minutes at once (the Main API for 60 seconds), and the job goes on to its next route in the same run. Its receipt and log say the route "hit its usage limit". A limit per minute is an ordinary rate limit and rests as above.
 
 ### Decision model
 
@@ -48,11 +69,12 @@ A row shows whether the on-phone model (Gemma 4 E2B, a 2.0 GB download) is on th
 
 ## Model calls and cost
 
-Test makes one request that lists a route's models and calls no model. The jobs listed here are where the extension's background model calls run, each 1 model call per run, and they are metered: a paid route's cost, judgment calls with the key included, counts toward the monthly ceiling in Setup, Connections, Spend. Story outline never uses a paid route. Changing the order runs in code.
+Test on a paid route, the Main API on a paid source or the desktop makes one request that lists a route's models and calls no model; on the desktop route it may also ask the desktop directly which models are loaded. Test on a plan or free route, or on the Main API on a plan or free source, is 1 model call of one output token, at no cost. Download is one request to the desktop's Ollama and calls no model. The jobs listed here are where the extension's background model calls run, each 1 model call per run, and they are metered: a paid route's cost, judgment calls with the key included, counts toward the monthly ceiling in Setup, Connections, Spend. Story outline never uses a paid route. Changing, adding or removing routes runs in code.
 
 ## Why it works this way
 
 - The recommended order applies from the start, and this page shows and adjusts it.
 - Paid routes run only when no free route answers, within the ceiling.
-- A route is checked only when a job needs it, and one that does not answer rests for 10 minutes.
+- One request at a time on each connection keeps a judgment call or capture from running past its limit while the desktop serves something else, and keeps a burst from tripping a free tier's rate limit.
+- A route is checked only when a job needs it, and one that does not answer rests for 10 minutes. The Main API, your own chat connection, is never rested for one failure: the next job tries it again, and after three failures in a row it rests for 60 seconds. A Test that answers brings the route back at once.
 - The on-phone model stays on the phone once downloaded, so judgment calls still answer when the desktop is off.

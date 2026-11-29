@@ -61,6 +61,23 @@ const fixture = { prompt_order: [{ character_id: 100000, order: ['late', 'depth'
         const s = bank.stackFor(b, V.activePreset());
         return bank.storedStack(s.key).cards.find(entry => entry.name === value) || null;
     }, name);
+    // A reply's capture runs about a second after the reply lands and redraws the open page when it ends (memory DESIGN 7.2),
+    // and L.send returns at about that time. A tap whose button that redraw replaces fails in Playwright with "Element is not
+    // attached to the DOM" (fix59). After each reply the test waits as the other browser suites do: capture done and the
+    // queue empty, then 400 ms with no redraw of the menu.
+    const settle = () => page.evaluate(async ({ B }) => {
+        const C = await import(`${B}/src/memory/capture.js`), Q = await import(`${B}/src/memory/queue.js`);
+        const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
+        const busy = () => { const s = Q.desktopQueue().stats(); return C.uncaptured(SillyTavern.getContext().chat).length > 0 || s.waiting > 0 || !!s.running; };
+        for (const end = Date.now() + 20000; busy() && Date.now() < end;) await pause(100);
+        let last = Date.now();
+        const watch = new MutationObserver(() => { last = Date.now(); });
+        const root = document.getElementById('ri_root');
+        if (root) watch.observe(root, { childList: true, subtree: true });
+        for (const end = Date.now() + 10000; Date.now() - last < 400 && Date.now() < end;) await pause(50);
+        watch.disconnect();
+        return busy();
+    }, { B });
     let turn = 0;
     // One reply, and the logged request: { text, messages, reply }.
     const send = async (label, how = 'send') => {
@@ -69,6 +86,7 @@ const fixture = { prompt_order: [{ character_id: 100000, order: ['late', 'depth'
         if (how === 'swipe') await L.swipe(page);
         else if (how === 'continue') { await L.slash(page, '/continue'); await L.idle(page); }
         else await L.send(page, `B56 turn ${++turn}.`);
+        if (await settle()) console.log(`${label}: capture still busy after 20 s`);
         const rows = L.requests('reply');
         assert.ok(rows.length >= 1, `${label}: a reply request was logged`);
         const row = rows.at(-1);

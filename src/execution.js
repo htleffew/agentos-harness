@@ -39,6 +39,9 @@ export const EXECUTION_STAGES = Object.freeze({
     additional: { label:'Additional model call', icon:'▲' },
 });
 
+/** B67: the choices for a tapped function when its connection is busy; 'tap' (wait 5 s, then the next route) is the default. */
+export const BUSY_SETTINGS = Object.freeze(['tap','wait','next']);
+
 const recent = new Map();
 let serial = 0;
 const activeChat = () => String(ctx().getCurrentChatId?.() ?? '');
@@ -67,7 +70,10 @@ export function executionSetting(operation) {
     const mode = def?.mainOnly ? 'fixed' : value?.mode==='auto' || value?.mode==='fixed' ? value.mode
         : isJobBacked(operation) && !profileId ? 'auto' : 'fixed';
     const automatic = !!def?.automatic && (typeof value?.automatic === 'boolean' ? value.automatic : def.automaticDefault === true);
-    return { mode, profileId:mode==='fixed' ? profileId : '', fallback:mode==='fixed' && !def?.mainOnly && value?.fallback === true, automatic };
+    // B67: when its connection is busy, a tapped function waits 5 s, then uses the next route ('tap', the default), waits in
+    // the connection's queue ('wait'), or uses the next route at once ('next').
+    const busy = BUSY_SETTINGS.includes(value?.busy) ? value.busy : 'tap';
+    return { mode, profileId:mode==='fixed' ? profileId : '', fallback:mode==='fixed' && !def?.mainOnly && value?.fallback === true, automatic, busy };
 }
 
 export function setExecutionSetting(operation, change) {
@@ -86,6 +92,10 @@ export function setExecutionSetting(operation, change) {
         if (entry.mode==='auto') { entry.profileId = ''; entry.fallback = false; }
     }
     if (change.automatic !== undefined && def.automatic) entry.automatic = change.automatic === true;
+    if (change.busy !== undefined) {
+        if (!BUSY_SETTINGS.includes(change.busy)) throw new Error('Unknown choice for a busy connection.');
+        if (change.busy==='tap') delete entry.busy; else entry.busy = change.busy;
+    }
     functions[operation] = entry;
     saveSettings();
 }
@@ -150,9 +160,11 @@ export function chainSummary(chain) {
  * ten-minute skip, the spend ceiling and the fallback notices of runChain; Fixed sends only to her pick, and continues
  * down the chain only with "Fall back if this fails" on. The receipt, when given, records the route that answered.
  */
-export async function runOperationChain(operation, { receipt, ...options } = {}) {
+export async function runOperationChain(operation, { receipt, tap = false, ...options } = {}) {
     const chain = resolveChain(operation);
-    const result = await runChain(chain, { job:chainJob(operation), background:true, ...options });
+    // B67: a tapped function stands in line as a tap and follows its own choice for a busy connection; one an automatic
+    // trigger sent follows its job's choice.
+    const result = await runChain(chain, { job:chainJob(operation), background:true, ...(tap ? { tap:true, busy:executionSetting(operation).busy } : {}), ...options });
     if (receipt) {
         const sent = result.attempts.filter(item=>item.outcome!=='skipped').length;
         receipt.attempts = Math.max(1,sent);

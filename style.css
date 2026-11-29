@@ -349,6 +349,23 @@ button.ri-glance-card:hover { border-color: var(--ri-style-accent); }
 .ri-job-result { font-size: var(--ri-type-help, 13px); color: var(--ri-text-muted); }
 .ri-job-warn { color: var(--ri-problem); }
 .ri-job-reset { justify-self: start; }
+/* B64: Add a route, Remove, Use its own routes and Download; every control 44 px and inside 360 px. */
+.ri-spend .ri-job-own, .ri-spend .ri-job-download, .ri-spend .ri-job-add .ri-btn { min-height: 44px; min-width: 44px; }
+.ri-job-own { justify-self: start; }
+.ri-job-diag { font-size: var(--ri-type-help, 13px); color: var(--ri-problem); }
+.ri-job-result { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; overflow-wrap: anywhere; }
+.ri-job-add { display: grid; gap: 6px; min-width: 0; padding-top: 4px; }
+.ri-job-add-field { display: grid; gap: 2px; min-width: 0; }
+.ri-job-add-name { font-size: var(--ri-type-help, 13px); color: var(--ri-text-muted); }
+#ri-background-jobs .ri-job-add-route, #ri-background-jobs .ri-job-add-model { min-height: 44px; width: 100%; max-width: 100%; box-sizing: border-box; min-width: 0; flex: none; }
+.ri-job-msg { color: var(--ri-text-muted); }
+/* B67: When the connection is busy, and the connections with Requests at once; 44 px controls inside 360 px. */
+#ri-background-jobs .ri-job-busy, #ri-background-jobs .ri-conn-limit { min-height: 44px; width: 100%; max-width: 100%; box-sizing: border-box; min-width: 0; flex: none; }
+.ri-job-busy-box { display: grid; gap: 2px; min-width: 0; }
+.ri-job-busy-note { margin: 0; }
+.ri-conns { display: grid; gap: 6px; min-width: 0; margin-top: 12px; }
+.ri-conn-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.ri-conn { display: grid; gap: 4px; min-width: 0; padding: 8px; border: 1px solid var(--ri-line); border-radius: var(--ri-radius); overflow-wrap: anywhere; }
 .ri-bar-notice-text { margin: 0 0 6px; font-size: var(--ri-type-body, 14px); overflow-wrap: anywhere; }
 .ri-bar-notice-actions { display: flex; flex-wrap: wrap; gap: 6px; }
 .ri-bar-status-button.ri-bar-notice { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
@@ -497,8 +514,13 @@ button.ri-glance-card:hover { border-color: var(--ri-style-accent); }
 .ri-tray-panel .ri-c-person[data-absent="true"] .ri-c-person-head strong, .ri-tray-panel .ri-c-person[data-absent="true"] .ri-c-doing { color: var(--ri-style-muted); }
 .ri-tray-panel .ri-c-absent { margin-left: 0; }
 .ri-spend-notices { display: grid; gap: 4px; margin: 2px 0; }
-.ri-spend-notice { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 8px; padding: 6px; border: 1px solid var(--ri-line); background: var(--ri-problem-tint); border-radius: var(--ri-radius); overflow-wrap: anywhere; }
-.ri-spend-notice[data-kind="back"] { background: transparent; }
+.ri-spend-notice { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 8px; padding: 6px; border: 1px solid var(--ri-line); background: transparent; border-radius: var(--ri-radius); overflow-wrap: anywhere; }
+/* B66: the tone the bar chip carries. A route down is muted with no alarm colour, a route up is green, and a paid
+   fallback, the warning and the ceiling keep the problem tint. */
+.ri-spend-notice[data-tone="down"] { border-color: var(--ri-line); color: var(--ri-text-muted); }
+.ri-spend-notice[data-tone="down"] strong { color: var(--ri-text); }
+.ri-spend-notice[data-tone="up"] { border-color: var(--ri-story-line); }
+.ri-spend-notice[data-tone="problem"] { border-color: var(--ri-problem-line); background: var(--ri-problem-tint); }
 .ri-spend-notice-text { flex: 1 1 14em; min-width: 0; }
 .ri-spend-dismiss { min-height: var(--ri-hit-min); border-radius: var(--ri-radius); }
 
@@ -532,3 +554,37 @@ button.ri-glance-card:hover { border-color: var(--ri-style-accent); }
 .ri-import-row .ri-vbody { overflow-wrap: anywhere; }
 @media (prefers-reduced-motion: reduce) { .ri-pool-sheet { animation: none; } }
 .ri-pool-sheet { --ri-fam: var(--ri-direction); --ri-fam-tint: var(--ri-direction-tint); --ri-fam-line: var(--ri-direction-line); }
+
+/* ---------------------------------------------------------------- B66 part 2: fallback notices, route log, reply marker */
+.ri-notice-levels { margin: 6px 0 2px; padding: 0; border: 0; display: grid; gap: 0; min-width: 0; }
+.ri-notice-levels > legend { padding: 0; }
+.ri-notice-row { display: flex; align-items: flex-start; gap: 8px; min-height: var(--ri-hit-size, 32px); padding: 6px 0; border-top: 1px solid var(--ri-line-faint); cursor: pointer; }
+.ri-notice-radio { flex: 0 0 auto; width: 20px; height: 20px; margin: 2px 0 0; accent-color: var(--ri-select); }
+.ri-notice-words { display: grid; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
+.ri-notice-name { font-weight: 700; color: var(--ri-text); }
+.ri-notice-default { font-weight: 500; color: var(--ri-text-muted); }
+.ri-notice-help { font-size: var(--ri-type-help, 13px); color: var(--ri-text-muted); }
+.ri-notice-row:focus-within { outline: 2px solid var(--ri-focus); outline-offset: 2px; }
+.ri-log-tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 8px; }
+.ri-log-tools .ri-spend-head { margin-bottom: 0; }
+.ri-log-filter[aria-pressed="true"] { border-color: var(--ri-select-line); color: var(--ri-select); }
+.ri-log-attempt[data-outcome="completed"] .ri-log-words { color: var(--ri-story); }
+.ri-job-last { color: var(--ri-text-muted); }
+
+/* The mark under a reply: a small chip inside a 44 px tap area, readable at 360 px. */
+.ri-route-mark-row { display: flex; justify-content: flex-end; margin: 0; }
+.ri-route-mark { all: unset; box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; padding: 0 2px; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.ri-route-mark-face { display: inline-flex; align-items: center; gap: 5px; max-width: 12em; min-height: 24px; padding: 0 8px; border: 1px solid var(--ri-line); border-radius: var(--ri-radius);
+    background: var(--ri-raised); color: var(--ri-text); font: 600 var(--ri-type-label, 12px) / 1.2 var(--ri-font, monospace); letter-spacing: 0.02em; white-space: nowrap; }
+.ri-route-mark-face i { font-size: 12px; color: var(--ri-text-muted); }
+.ri-route-mark-label { overflow: hidden; text-overflow: ellipsis; }
+.ri-route-mark:focus-visible .ri-route-mark-face { outline: 2px solid var(--ri-focus); outline-offset: 2px; }
+.ri-route-pop { z-index: 3012; width: min(360px, calc(100vw - 16px)); }
+.ri-route-pop-answer { margin: 0 0 4px; font-size: var(--ri-type-help, 13px); color: var(--ri-text); }
+.ri-route-pop-lines { margin: 0 0 6px; padding: 0 0 0 18px; display: grid; gap: 4px; font-size: var(--ri-type-help, 13px); }
+.ri-route-pop-line { overflow-wrap: anywhere; }
+.ri-route-pop-route { display: block; font-weight: 700; color: var(--ri-text); }
+.ri-route-pop-words { display: block; color: var(--ri-text-muted); }
+.ri-route-pop-line[data-outcome="completed"] .ri-route-pop-words { color: var(--ri-story); }
+/* Close stays in reach at the foot of a long list of attempts. */
+.ri-route-pop .ri-bar-pop-actions { position: sticky; bottom: calc(-1 * var(--ri-pad)); margin: 0 calc(-1 * var(--ri-pad)) calc(-1 * var(--ri-pad)); padding: 6px var(--ri-pad); background: var(--ri-raised); border-top: 1px solid var(--ri-line-faint); }

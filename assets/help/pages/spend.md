@@ -19,7 +19,29 @@ Tapped calls count the same way, among them the functions in [Setup, Connections
 
 ### Notices
 
-Each note waiting for you shows with its own Dismiss. When your desktop or the on-phone model does not answer and a job runs elsewhere, one note shows for that outage and says whether the fallback is paid. When the route answers again, that note clears and one "back" note shows. The Quick action bar shows the same notes, and dismissing in either place clears both.
+Each note waiting for you shows with its own Dismiss. When any route fails and a job runs on a later one, one note shows for that outage with the reason in plain words, such as "did not answer" (no answer in time, or no connection), "was busy" (a rate limit), "hit its usage limit" (a quota or plan limit) or "sent an answer that could not be used", and says whether the fallback is paid. When the route answers again, that note clears. Your desktop and the on-phone model then show one "back" note. The Quick action bar shows the same notes, and dismissing in either place clears both.
+
+On the bar the note is a small chip with one word: **Local** for your desktop and the on-phone model, or the route's short name, such as NanoGPT. Its colour and icon carry the state. Down is greyed out with a minus sign, up is green with a check, and a fallback to a paid route or the spend ceiling keeps the warning colour with a warning sign. Tap the chip for the words, for example "Local: desktop down since 14:02, jobs on NanoGPT"; a screen reader hears the same words. The notes on this page keep the same tones; a route that is down shows in grey text with no red.
+
+A saved profile in a job's chain counts as its own route, named by the profile, such as "Saved profile: Relay A".
+
+### Fallback notices
+
+Fallback notices sets how a fallback reaches you. A fallback is a background job that ran on a later route because an earlier one failed.
+
+- **Invisible**: fallbacks show only on this page, in the route log and on [Background jobs](page:background-jobs). The bar shows no route note and no reply carries a marker.
+- **Small marker** (the default): a reply whose background jobs fell back carries a small route mark under its text, with the short name of the route that answered, such as NanoGPT. Tap it to see that reply's attempts, each with its route, what happened, the reason and the time. The bar shows one short note per outage.
+- **Fully visible**: the marker and the bar note, plus one pop-up per outage naming the route that failed, the reason and the route that answered.
+
+A reply whose jobs answered on their first route carries no marker. At Invisible a finished longer job leaves no note in the bar either; its last run still shows on its page.
+
+SillyTavern's red Backend Error pop-up stays away for the extension's own requests at every level. On TauriTavern a failed request raises that pop-up; the extension holds it while its request runs and drops it when the request was one of its own, so a chain of failed routes raises none. A failure of your own reply still shows its pop-up, a few seconds late. A button you tap and wait on shows its one error from the extension, on the page you tapped it.
+
+### Route log
+
+**Last answer per job** lists each job with the route that answered it most recently, the model, the time and the chat.
+
+**Recent attempts** lists the newest 30 attempts, newest first, each with its route, job, time, model and what happened, such as "answered in 640 ms", "did not answer: 503 Service Unavailable" or "sent an answer that could not be used". An answer the model ran out of room for says "cut off at the token limit". When a provider refused a job's schema and the extension sent it again in another form, each refused form is its own line. **Failures only** leaves out the answers; tap it again to show every attempt. The log keeps the newest 120 attempts on this device and always holds everything, whatever Fallback notices is set to.
 
 ### Limits
 
@@ -37,7 +59,7 @@ One row per route: Desktop, On-phone model, NanoGPT plan, OpenRouter free model,
 - when it last answered, and when and why it last failed
 - Skipped until a time, while it rests after not answering
 
-Each job tries the desktop first, then the NanoGPT plan, then free tiers, then paid routes within the ceiling, then the Main API, which counts toward the ceiling when your chat connection is a paid provider. A route that does not answer is skipped for 10 minutes and checked again only when a job needs it.
+Each job tries the desktop first, then the NanoGPT plan, then free tiers, then paid routes within the ceiling, then the Main API, which counts toward the ceiling when your chat connection is a paid provider. A route that does not answer is skipped for 10 minutes and checked again only when a job needs it. The Main API, your own chat connection, is never rested for one failure: the next job tries it again, and after three failures in a row it rests for 60 seconds.
 
 ### Requests by day
 
@@ -59,7 +81,7 @@ A fold, with the count in its name, lists the last 20 paid calls, newest first, 
 
 ## Model calls and cost
 
-Nothing on this page calls a model; it reads the meter and the request stats. The order of routes per job is set in [Setup, Background jobs](page:background-jobs), and the connection for each tapped job in Setup, Connections.
+Nothing on this page calls a model; it reads the meter, the request stats and the route log. The order of routes per job is set in [Setup, Background jobs](page:background-jobs), and the connection for each tapped job in Setup, Connections.
 
 ## Why it works this way
 
@@ -67,4 +89,5 @@ Nothing on this page calls a model; it reads the meter and the request stats. Th
 - At the ceiling only paid calls pause; free and local routes carry on, so memory keeps working.
 - Every paid call counts, whether you tapped a button or it ran in the background, so one meter shows all of the extension's spend.
 - One note per outage, a back note when the route returns, and calls and cost per route show where each call went.
+- How loudly a fallback shows is your choice; the route log keeps every attempt at every level, so Invisible hides nothing for good.
 - The request stats show how many calls go out, how large and how often, free and local ones included, per day and per job, so a busy job shows even when it costs nothing. They keep 31 days, so the settings file stays small.

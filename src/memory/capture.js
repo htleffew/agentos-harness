@@ -137,7 +137,9 @@ const opSchema = loose => ({
 
 /** The schema of one capture answer. */
 // The story time a reply's events took (lead decision, 24 November): minutes, with the reply's own words that state it.
-const TIME_SCHEMA = { type: 'object', required: ['elapsed', 'cue'], properties: { elapsed: { type: 'integer' }, cue: { type: 'string' } } };
+// B71: cue is optional, as the prompt asks for null when the reply states no time. Listed as required it reached the
+// providers as a string that takes no null, and the read refused `answer.time[0].cue: null` on Gemini 2.5 Flash Lite.
+const TIME_SCHEMA = { type: 'object', required: ['elapsed'], properties: { elapsed: { type: 'integer' }, cue: { type: 'string' } } };
 
 /** The schema of one capture answer, in the strict form of strictSchema, which providers receive. */
 export const captureSchema = (fields, options) => strictSchema(plainCapture(fields, options));
@@ -150,7 +152,7 @@ function plainCapture(fields, { batch = false, suspects = false, loose = false }
     const OP_SCHEMA = opSchema(loose);
     const props = {
         decisions: { type: 'object', required: ['durable_change', 'scene_ended', 'out_of_character'], properties: { durable_change: { type: 'boolean' }, scene_ended: { type: 'boolean' }, out_of_character: { type: 'boolean' } } },
-        time: batch ? { type: 'array', items: { type: 'object', required: ['exchange', 'elapsed', 'cue'], properties: { exchange: { type: 'integer' }, ...TIME_SCHEMA.properties } } } : TIME_SCHEMA,
+        time: batch ? { type: 'array', items: { type: 'object', required: ['exchange', 'elapsed'], properties: { exchange: { type: 'integer' }, ...TIME_SCHEMA.properties } } } : TIME_SCHEMA,
         ops: { type: 'array', items: batch ? { ...OP_SCHEMA, required: [...OP_SCHEMA.required, 'exchange'] } : OP_SCHEMA },
     };
     if (fields.length) props.state = batch ? { type: 'array', items: { type: 'object', properties: { exchange: { type: 'integer' }, ...stateSchema(fields, loose).properties }, required: ['exchange'] } } : stateSchema(fields, loose);
@@ -703,7 +705,7 @@ export async function runCapture(indices, { signal, chain, runChainFn, context, 
     for (const i of live) tell({ index: i, phase: 'capturing' });
     const exchanges = call.exchanges.map(x => ({ ...x, chatId }));
     const run = runChainFn || ((options) => H.routing.runChain(chain || H.routing.chainFor('capture'), { job: 'capture', ...options }));
-    const res = await run({ system: call.system, user: call.user, schema: { name: 'capture', value: call.schema, read: call.read }, tokens: Math.min(2400, 500 + 120 * fields.length + 200 * live.length), signal, label: live.length > 1 ? `Capture, replies ${exchanges[0].reply} to ${exchanges.at(-1).reply}` : `Capture, reply ${exchanges[0].reply}` });
+    const res = await run({ system: call.system, user: call.user, schema: { name: 'capture', value: call.schema, read: call.read }, tokens: Math.min(2400, 500 + 120 * fields.length + 200 * live.length), signal, replies: live, label: live.length > 1 ? `Capture, replies ${exchanges[0].reply} to ${exchanges.at(-1).reply}` : `Capture, reply ${exchanges[0].reply}` });
     if (!res.ok) { for (const i of live) tell({ index: i, phase: res.waiting ? 'waiting' : 'failed' }); return { ok: false, waiting: res.waiting, reason: res.reason, route: '', model: '', commits: [] }; }
     const commits = [];
     for (const part of splitAnswer(res.value, exchanges)) {

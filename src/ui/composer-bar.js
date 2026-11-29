@@ -119,8 +119,10 @@ export function setBarNotice(notice, slot = 'main') {
 }
 
 function closePopover() {
+    const onClose = state.popover?.riOnClose;
     state.popover?.remove();
     state.popover = null;
+    if (onClose) setTimeout(onClose, 0);
     document.removeEventListener('pointerdown', outsidePopover, true);
     document.removeEventListener('keydown', popoverKeys, true);
 }
@@ -289,8 +291,9 @@ function wrapButton(wrap) {
 
 function noticeButton(notice) {
     const full = notice.count > 1 ? `${notice.text} (${notice.count} notes)` : notice.text;
+    // B66: the label sits in its own span so a long one ends in an ellipsis inside the chip's padding, never cut at its edge.
     const control = h('button', { type: 'button', class: 'ri-bar-status-button ri-bar-notice', 'data-tone': notice.tone || 'problem',
-        'aria-label': full, 'aria-haspopup': 'dialog', title: full }, icon('fa-circle-info'), notice.label);
+        'aria-label': full, 'aria-haspopup': 'dialog', title: full }, icon(notice.icon || 'fa-circle-info'), h('span', { class: 'ri-bar-chip-label' }, notice.label));
     control.addEventListener('click', () => {
         if (state.popover?.riAnchor === control) { closePopover(); return; }
         const done = () => closePopover();
@@ -298,6 +301,80 @@ function noticeButton(notice) {
             onclick: () => { done(); action.run?.(); } }, action.label));
         const dismiss = h('button', { type: 'button', class: 'ri-bar-btn', onclick: () => { done(); notice.onDismiss?.(); } }, 'Dismiss');
         openPopover(control, [h('p', { class: 'ri-bar-notice-text' }, full), h('div', { class: 'ri-bar-notice-actions' }, actions, dismiss)], notice.label);
+    });
+    return control;
+}
+
+// ---------- Background job activity (B66) ----------
+
+/**
+ * The longer background jobs, as src/job-activity.js reports them. activity: null, or { running: [...], recent: [...],
+ * notice, level, onOpen(job), onSeen(), onRetry(item) }. It draws as its own small chip beside the pins, so it never takes
+ * the status slot from a tapped request she is waiting on.
+ */
+export function setBarActivity(activity) {
+    const before = state.activity;
+    state.activity = activity;
+    const said = activityWords(activity);
+    if (said && said !== activityWords(before)) announce(said);
+    if (!activity && state.popover?.riAnchor?.classList?.contains('ri-bar-activity')) closePopover();
+    renderBar();
+}
+
+export const barActivity = () => state.activity;
+
+function activityState(activity) {
+    if (activity?.notice) return activity.notice.ok ? 'done' : 'failed';
+    return activity?.running?.length ? 'running' : '';
+}
+
+/** What a screen reader hears once when the activity changes. */
+function activityWords(activity) {
+    const kind = activityState(activity);
+    if (kind === 'running') return `${activity.running[0].name} running in the background.`;
+    if (kind) return `${activity.notice.text.replace(/\.$/, '')}.`;
+    return '';
+}
+
+const ACTIVITY_ICONS = { running: 'fa-gear', done: 'fa-check', failed: 'fa-triangle-exclamation' };
+const timeOf = time => new Date(time).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false });
+
+function activityList(activity) {
+    const row = (item, words) => h('li', { class: 'ri-bar-job', 'data-job': item.job, 'data-state': words.state },
+        h('span', { class: 'ri-bar-job-name' }, icon(ACTIVITY_ICONS[words.state]), item.name),
+        h('span', { class: 'ri-bar-job-meta' }, words.meta));
+    const running = activity.running.map(item => row(item, { state: 'running',
+        meta: `Running since ${timeOf(item.startedAt)}${item.waiting ? `. ${item.waiting}` : item.route ? `, on ${activity.routeName?.(item.route) || item.route}` : ''}` }));
+    const recent = activity.recent.slice(0, 6).map(item => row(item, { state: item.ok ? 'done' : 'failed',
+        meta: `${item.ok ? 'Done' : 'Failed'} ${timeOf(item.at)}${item.route ? `, on ${activity.routeName?.(item.route) || item.route}` : ''}. ${item.text}` }));
+    return [
+        running.length ? [h('p', { class: 'ri-bar-pop-group' }, 'Running'), h('ul', { class: 'ri-bar-jobs' }, running)] : null,
+        recent.length ? [h('p', { class: 'ri-bar-pop-group' }, 'Finished'), h('ul', { class: 'ri-bar-jobs' }, recent)] : null,
+        h('p', { class: 'ri-bar-pop-meta' }, 'Capture and judgment calls run after every reply and stay off this list. Setup, Connections, Spend counts each of them under Requests by day.'),
+    ];
+}
+
+function activityButton(activity) {
+    const kind = activityState(activity);
+    const first = kind === 'running' ? activity.running[0] : activity.notice;
+    const more = kind === 'running' && activity.running.length > 1 ? ` +${activity.running.length - 1}` : '';
+    const label = (kind === 'running' ? `${first.name} ${first.waiting ? first.waiting.charAt(0).toLowerCase() + first.waiting.slice(1) : 'running in the background'}${more ? `, and ${activity.running.length - 1} more` : ''}` : first.text).replace(/\.$/, '');
+    const control = h('button', { type: 'button', class: 'ri-bar-status-button ri-bar-activity', 'data-state': kind, 'data-job': first.job,
+        'aria-label': `${label}. Open the job list`, 'aria-haspopup': 'dialog', title: label },
+    icon(ACTIVITY_ICONS[kind]), h('span', { class: 'ri-bar-chip-label' }, `${first.short}${more}`));
+    control.addEventListener('click', () => {
+        if (state.popover?.riAnchor === control) { closePopover(); return; }
+        const notice = activity.notice;
+        const seen = () => { if (notice) activity.onSeen?.(); };
+        const act = (text, run) => h('button', { type: 'button', class: 'ri-bar-btn', onclick: () => { closePopover(); run(); } }, text);
+        const head = notice ? [h('p', { class: 'ri-bar-notice-text', role: notice.ok ? 'status' : 'alert' }, `${notice.text.replace(/\.$/, '')}.`),
+            h('div', { class: 'ri-bar-notice-actions' },
+                !notice.ok && notice.retry ? act('Retry', () => activity.onRetry?.(notice)) : null,
+                act(notice.ok ? 'Open' : 'Open the page', () => { seen(); activity.onOpen?.(notice.job); }),
+                act('Dismiss', seen))] : [];
+        const pop = openPopover(control, [h('p', { class: 'ri-bar-pop-title' }, 'Background jobs'), head, activityList(activity)], 'Background jobs');
+        // A done note clears once she has seen it; a failed one waits for Retry or Dismiss.
+        if (notice?.ok) pop.riOnClose = seen;
     });
     return control;
 }
@@ -352,11 +429,24 @@ function layoutPins(row, pins, more) {
     const styles = getComputedStyle(row);
     const gap = parseFloat(styles.columnGap) || 0;
     const padding = parseFloat(styles.paddingLeft) + parseFloat(styles.paddingRight);
-    const queue = row.querySelector('.ri-bar-queue:not([hidden])')?.offsetWidth || 0;
+    // The queue chip and the job activity chip (B66) each take their width and one gap before the pins get theirs.
+    const activity = row.querySelector(':scope > .ri-bar-activity');
     const wraps = row.querySelector(':scope > .ri-bar-wraps');
-    const { shown } = fitPins({ width: row.clientWidth - padding, hit: controls[0].offsetWidth, gap,
-        status: row.querySelector('.ri-bar-status').offsetWidth, more: more.offsetWidth + (wraps ? wraps.offsetWidth + gap : 0), queue, count: controls.length });
-    controls.forEach((control, index) => { control.hidden = index >= shown; });
+    const fitted = () => {
+        const queue = (row.querySelector('.ri-bar-queue:not([hidden])')?.offsetWidth || 0) + (activity ? activity.offsetWidth + gap : 0);
+        const { shown } = fitPins({ width: row.clientWidth - padding, hit: controls[0].offsetWidth, gap,
+            status: row.querySelector('.ri-bar-status').offsetWidth, more: more.offsetWidth + (wraps ? wraps.offsetWidth + gap : 0), queue, count: controls.length });
+        controls.forEach((control, index) => { control.hidden = index >= shown; });
+        return shown;
+    };
+    if (activity) delete activity.dataset.compact;
+    let shown = fitted();
+    // With a request running and the wrap buttons beside the pins, a narrow bar has no room for the job's name: the chip
+    // keeps its icon, its state and its accessible name, and the row never scrolls sideways.
+    if (activity && row.scrollWidth > row.clientWidth + 1) {
+        activity.dataset.compact = 'true';
+        shown = fitted();
+    }
     return pins.slice(shown);
 }
 
@@ -456,7 +546,7 @@ export function renderBar() {
     const disabled = busy();
     const active = root.contains(document.activeElement) ? document.activeElement : null;
     const focused = active && (active.dataset.actionId ? `[data-action-id="${CSS.escape(active.dataset.actionId)}"]`
-        : ['ri-bar-fold', 'ri-bar-more', 'ri-bar-queue', 'ri-bar-status-button'].map(name => `.${name}`).find(name => active.matches(name)));
+        : ['.ri-bar-fold', '.ri-bar-more', '.ri-bar-queue', '.ri-bar-activity', '.ri-bar-status .ri-bar-status-button'].find(name => active.matches(name)));
     const fold = h('button', { type: 'button', class: 'ri-bar-fold', 'aria-expanded': String(!folded),
         'aria-controls': 'ri_composer_bar_row', 'aria-label': folded ? 'Open quick actions' : 'Fold quick actions',
         onclick: () => { setBarFolded(!composerBar().folded); saveSettingsNow(); renderBar(); root.querySelector('.ri-bar-fold')?.focus({ preventScroll: true }); } },
@@ -478,9 +568,10 @@ export function renderBar() {
     const status = statusSlot(wrapGroup);
     const more = h('button', { type: 'button', class: 'ri-bar-icon ri-bar-more', 'aria-label': 'More quick actions',
         'aria-haspopup': 'dialog', title: 'More quick actions' }, icon('fa-ellipsis'));
+    const activity = activityState(state.activity) ? activityButton(state.activity) : null;
     const row = h('div', { class: 'ri-bar-row', id: 'ri_composer_bar_row', role: 'toolbar', 'aria-label': 'Quick actions' },
         queue, h('div', { class: 'ri-bar-pins' }, controls), wrapGroup && !status.contains(wrapGroup) ? wrapGroup : null,
-        status, more);
+        activity, status, more);
     root.replaceChildren(h('div', { class: 'ri-bar-handle-row' }, context.enabled && fold), row,
         h('div', { class: 'ri-bar-strip', 'aria-hidden': 'true' }), state.live);
     let overflow = [];

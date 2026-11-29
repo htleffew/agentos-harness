@@ -35,6 +35,7 @@ const host = {
 globalThis.SillyTavern = { getContext: () => host };
 const { cancelGuidedTurn, guidedPreview, guidedTarget, guidedVersions, parsePlayerChoices, runGuidedTurn, selectGuidedVersion, undoGuidedContinuation } = await import('../../src/guided-turns.js');
 const { preserveContinuationPrefix, projectGuidedRequest } = await import('../../src/guided-context.js');
+const { undoReplacedVersion } = await import('../../src/replaced-version.js');
 
 test('salvages closed choices from an interrupted JSON batch and rejects inert placeholders', () => {
     const partial = parsePlayerChoices('[{"text":"I let the Captain pass."},{"text":"Raise tension"},{"text":"I wait."},{"text":"I ask');
@@ -104,6 +105,17 @@ test('historical helper limits its request to the target timeline and rejects an
     const response = await runGuidedTurn('swipe', { target, freshStart: true, direction: 'Bring the lantern down.' });
     assert(response.ok);
     assert.equal(response.receipt.attempts, 1);
+    // B69: the kept replacement removes the version it replaced; Undo puts it back as the earlier swipe.
+    assert.deepEqual(chat[2].swipes, [result]);
+    assert.equal(chat[2].swipe_info.length, 1);
+    assert.equal(chat[2].swipe_id, 0);
+    assert.match(response.receipt.result, /The earlier version of this reply was removed at /);
+    assert.equal(chat[2].extra[key].replacedVersion.kind, 'guided');
+    await undoReplacedVersion();
+    assert.deepEqual(chat[2].swipes, [target.text, result]);
+    assert.equal(chat[2].swipe_id, 1);
+    assert.equal(chat[2].extra[key].replacedVersion, undefined);
+    await assert.rejects(undoReplacedVersion(), /time to undo has passed/);
     assert.equal(chat[2].swipes[0], target.text);
     assert.equal(chat[2].mes, result);
     assert.deepEqual(chat.slice(3), later);

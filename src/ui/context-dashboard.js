@@ -4,8 +4,10 @@ import { h, button, field, section, select, toggle, howItWorks } from './dom.js'
 import { settings, saveSettings } from '../store.js';
 import { isChatOpen, hasEvent, toast, ctx, KEY } from '../st.js';
 import { applyHistoryWindow, otherSummaryOn } from '../chapters.js';
-import { catchUp as catchUpRunner, describe, pending, tapPlan, routeWord } from '../memory/catchup.js';
+import { catchUp as catchUpRunner, describe, nextPartRoute, pending, tapPlan, routeWord } from '../memory/catchup.js';
+import { chainFor, routeDownUntil } from '../routing.js';
 import { hostCarryOver } from '../memory/carry-over.js';
+import { trackJob } from '../job-activity.js';
 import { memoryActive } from '../memory/import.js';
 import { fold as foldMemory } from '../memory/fold.js';
 import { gateModelButtons } from './memory-settings.js';
@@ -24,7 +26,27 @@ const approx = n => `~${number(n)} tokens`;
 const row = (name, value, help = '') => h('div', { class: 'ri-context-metric' }, h('div', { class: 'ri-context-metric-label' }, name), h('strong', {}, value), help ? h('div', { class: 'ri-help' }, help) : null);
 
 const catchUpPlan = () => { try { return ctx().chatMetadata?.ri_memory?.catchup || null; } catch { return null; } };
+// B70: a part waiting in the queue names the route it will run on, read from the same down-until time as Spend.
+const describePlan = plan => describe(plan, Date.now(), { nextRoute: nextPartRoute(plan, chainFor, route => routeDownUntil(route) > 0) });
 const catchUpWaiting = () => { try { const c = ctx(); return pending(c.chat || [], { result: foldMemory(c.chat || [], c.chatMetadata || {}), key: KEY }).count; } catch { return 0; } };
+
+/**
+ * The words of a catch-up plan for the page (B68): the line in a polite live region, and while a part runs, its time against
+ * the route's limit in a line of its own beside it that counts up each second. Only that line's text changes on the tick, so
+ * nothing redraws under a tap and a screen reader is not read the clock every second.
+ */
+function catchUpLines(view, attrs = {}) {
+    const line = h('p', { class: 'ri-note', role: 'status', 'aria-live': 'polite', ...attrs }, view.steady || view.text);
+    if (!view.clock) return [line];
+    const clock = h('p', { class: 'ri-help', 'data-ri-catchup-clock': '' }, view.clock);
+    const timer = setInterval(() => {
+        const plan = catchUpPlan();
+        const now = plan ? describePlan(plan) : null;
+        if (!clock.isConnected || !now?.clock) { clearInterval(timer); if (clock.isConnected && !now?.clock) clock.textContent = ''; return; }
+        if (clock.textContent !== now.clock) clock.textContent = now.clock;
+    }, 1000);
+    return [line, clock];
+}
 
 /**
  * The catch-up status line ("Catching up on the desktop: part 3 of 9" with Cancel, or the ask card). It repaints itself when the
@@ -35,9 +57,9 @@ export function catchUpStatusLine() {
     let off = null;
     const draw = () => {
         const plan = catchUpPlan();
-        const view = plan ? describe(plan) : null;
-        holder.replaceChildren(...(view?.text && view.state !== 'declined' ? [h('p', { class: 'ri-note', role: 'status', 'aria-live': 'polite' }, view.text),
-            view.cancel ? button('Cancel', async () => { try { await (await catchUpRunner()).cancel(); } catch (error) { toast('error', error.message); } }, { kind: 'ghost' }) : null] : []));
+        const view = plan ? describePlan(plan) : null;
+        holder.replaceChildren(...(view?.text && view.state !== 'declined' ? [...catchUpLines(view),
+            view.cancel ? button('Cancel', async () => { try { await (await catchUpRunner()).cancel(); } catch (error) { toast('error', error.message); } }, { kind: 'ghost' }) : null].filter(Boolean) : []));
     };
     draw();
     catchUpRunner().then(runner => { off = runner.onChange(() => { if (!holder.isConnected) off?.(); else draw(); }); draw(); }).catch(() => {});
@@ -68,7 +90,7 @@ function historyTools(app, components) {
         const wish = h('textarea', { class: 'ri-input', rows: 3, placeholder: 'Optional: what the new chat should open on', 'aria-label': 'What the new chat should open on' });
         const opening = h('input', { type: 'checkbox', 'aria-label': 'Write an opening message too' });
         const secrets = h('input', { type: 'checkbox', 'aria-label': 'Leave secrets out of the book' });
-        const go = executionAction(button('Write the synopsis and start', () => run(async () => (await hostCarryOver()).start({ opening: opening.checked, wish: wish.value, leaveSecretsOut: secrets.checked }),
+        const go = executionAction(button('Write the synopsis and start', () => run(async () => trackJob('carryOver', async () => (await hostCarryOver()).start({ opening: opening.checked, wish: wish.value, leaveSecretsOut: secrets.checked }), { text: out => (out?.book ? 'New chat open' : '') }),
             out => `The new chat is open. The carry-over book "${out.book}" is bound to it, and the old chat is unchanged.`), { kind: 'primary', disabled: !on }), '1 model call (the Writer)');
         return h('details', { class: 'ri-card ri-tight', 'data-ri-continue': '' }, h('summary', {}, 'Continue in a new chat'),
             h('p', { class: 'ri-help' }, ['Starts a fresh chat with the same character. The story’s canon and current state go into a carry-over book bound to the new chat, and the old chat is not changed.', howItWorks('The old chat’s habits stay behind: no message text and no example replies. This is one Writer call.')]),
@@ -81,12 +103,12 @@ function historyTools(app, components) {
 
     function paint() {
         const plan = catchUpPlan();
-        const view = plan ? describe(plan) : null;
+        const view = plan ? describePlan(plan) : null;
         const count = on ? catchUpWaiting() : 0;
         const running = view?.state === 'running';
         const parts = [];
         if (!on) parts.push(h('p', { class: 'ri-muted' }, isChatOpen() ? 'This chat has not moved its memory into chat data yet.' : 'Open a chat.'));
-        if (view?.text && view.state !== 'declined') parts.push(h('p', { class: 'ri-note', role: 'status', 'aria-live': 'polite', 'data-ri-catchup-line': '' }, view.text));
+        if (view?.text && view.state !== 'declined') parts.push(...catchUpLines(view, { 'data-ri-catchup-line': '' }));
         if (view?.ask) {
             const ask = view.ask;
             parts.push(h('div', { class: 'ri-card ri-tight', 'data-ri-catchup-ask': '' },
@@ -96,9 +118,14 @@ function historyTools(app, components) {
                     view.state === 'asking' ? button('Wait for the desktop', () => run(async () => (await runner()).waitForDesktop()), { kind: 'ghost' }) : null,
                     button('Not now', () => run(async () => (await runner()).notNow()), { kind: 'ghost' }))));
         }
-        if (running) parts.push(button('Cancel', () => run(async () => (await runner()).cancel(), () => 'Catch-up cancelled. What was filed stays.'), { kind: 'ghost' }));
-        if (view?.resume) parts.push(executionAction(button('Resume', () => run(async () => (await runner()).resume()), { kind: 'primary' }), 'The remaining map calls'));
-        if (view?.undo) parts.push(button('Undo rebuild', () => run(async () => (await runner()).undoRebuild(), out => (out.undone ? `Rebuild undone: ${out.restored} earlier records are back.` : out.reason)), { kind: 'ghost' }));
+        // B71: the plan's own controls share one row with the page's spacing; Resume sat loose above Catch up this chat and
+        // touched it on her desktop and phone.
+        const planControls = [
+            running ? button('Cancel', () => run(async () => (await runner()).cancel(), () => 'Catch-up cancelled. What was filed stays.'), { kind: 'ghost' }) : null,
+            view?.resume ? executionAction(button('Resume', () => run(async () => (await runner()).resume()), { kind: 'primary' }), 'The remaining map calls') : null,
+            view?.undo ? button('Undo rebuild', () => run(async () => (await runner()).undoRebuild(), out => (out.undone ? `Rebuild undone: ${out.restored} earlier records are back.` : out.reason)), { kind: 'ghost' }) : null,
+        ].filter(Boolean);
+        if (planControls.length) parts.push(h('div', { class: 'ri-row ri-catchup-actions', 'data-ri-catchup-actions': '' }, ...planControls));
         if (!running) {
             catchUpButton.disabled = !on || count === 0;
             rebuildButton.disabled = !on || !(ctx().chat || []).some((m, i) => i > 0 && m && !m.is_user && !m.is_system);

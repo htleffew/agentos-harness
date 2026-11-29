@@ -9,7 +9,7 @@
 //   4. code's default.
 // B22 writes the dice judge's wording (src/dice-judge.js) and MB14 stores the roll; this file routes the call.
 import { askFull, parseJson } from '../st.js';
-import { chainFor, reportChainResult, resolveRoute, routeHealth, runChain, schemaProblem } from '../routing.js';
+import { chainFor, diagnoseLocal, reportChainResult, resolveRoute, routeHealth, runChain, schemaAnswerProblem } from '../routing.js';
 import { saveSettings, settings } from '../store.js';
 import { catalogCost, recordSpend, releaseSpend, reserveSpend } from '../spend.js';
 import { askOneWord, phoneModelReady } from './phone-model.js';
@@ -211,10 +211,12 @@ const desktopDown = now => now < desktopMissUntil || Object.entries(routeHealth(
 async function askDesktop({ system, user, schema, signal }) {
     const entry = chainFor('judgment').find(item => item.route === 'desktop') || { route: 'desktop', model: 'gemma4:12b' };
     const target = resolveRoute(entry);
-    if (!target || target.kind !== 'profile') return { skipped: 'no desktop connection on this host' };
+    if (!target || target.kind !== 'profile' && !target.local) return { skipped: 'no desktop connection on this host' };
+    // B70: the Ollama found on this computer goes through SillyTavern's Custom source at its loopback address.
+    const via = target.local ? { source: 'custom', customUrl: target.url } : { profileId: target.profileId };
     let res = null;
     // B62: the request is one entry in the request stats, answered or not.
-    try { res = await askFull({ system, user, tokens: 120, profileId: target.profileId, model: entry.model, schema, mode: 'schema', effort: 'none', signal }); }
+    try { res = await askFull({ system, user, tokens: 120, ...via, model: entry.model, schema, mode: 'schema', effort: 'none', signal }); }
     finally { recordRequest({ job: 'judgment', route: 'desktop', model: entry.model, usage: res?.usage || null, inChars: String(system).length + String(user).length, outChars: String(res?.raw ?? '').length, ok: !!res }); }
     return { ...res, model: entry.model };
 }
@@ -311,7 +313,7 @@ export async function judge(def, input = {}, deps = {}) {
 function reportJudgment(result) {
     const pooled = { desktop: 'desktop', phone: 'phone', jev: 'openrouter' };
     const attempts = result.attempts.filter(item => pooled[item.route])
-        .map(item => ({ route: pooled[item.route], outcome: item.outcome === 'answered' ? 'completed' : item.outcome, reason: item.reason || '' }));
+        .map(item => ({ route: pooled[item.route], outcome: item.outcome === 'answered' ? 'completed' : item.outcome, reason: item.reason || '', ...(item.diagnosis ? { diagnosis: item.diagnosis } : {}) }));
     reportChainResult({ job: 'judgment', background: true, ok: result.route !== 'code', route: pooled[result.route] || '', model: result.model || '', waiting: false, attempts });
 }
 
@@ -344,7 +346,7 @@ async function runJudgment(def, input, deps) {
                 attempts.push({ route: 'desktop', outcome: 'skipped', reason: res.skipped });
             } else {
                 const raw = res?.value ?? parseJson(res?.text, { object: true });
-                const problem = raw ? schemaProblem(raw, def.schema.value) : 'no JSON';
+                const problem = raw ? schemaAnswerProblem(raw, def.schema.value) : 'no JSON';
                 const value = problem ? null : def.normalize(raw);
                 if (value) {
                     attempts.push({ route: 'desktop', outcome: 'answered', ms: d.clock() - t0 });
@@ -355,7 +357,14 @@ async function runJudgment(def, input, deps) {
         } catch (error) {
             // A desktop that does not answer at all is skipped by later judgment calls for a minute.
             if (!controller.signal.aborted) desktopMissUntil = d.clock() + MISS_MS;
-            attempts.push({ route: 'desktop', outcome: 'failed', reason: String(error?.message || error).slice(0, 200), ms: d.clock() - t0 });
+            const reason = String(error?.message || error).slice(0, 200);
+            // B64: why, as far as RI can tell, for the fallback note (Tailscale off on the phone, the desktop asleep, its server down).
+            let diagnosis = '';
+            try {
+                const url = resolveRoute(chainFor('judgment').find(item => item.route === 'desktop') || { route: 'desktop' })?.url || '';
+                if (url && !controller.signal.aborted) diagnosis = diagnoseLocal(/\b5\d\d\b|refused|status/i.test(reason) ? 'refused' : 'silent', url);
+            } catch { /* the line is a courtesy; the fallback goes on without it */ }
+            attempts.push({ route: 'desktop', outcome: 'failed', reason, ms: d.clock() - t0, ...(diagnosis ? { diagnosis } : {}) });
         } finally {
             clearTimeout(timer);
         }

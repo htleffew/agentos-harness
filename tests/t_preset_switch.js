@@ -276,9 +276,19 @@ test('a dry run or a background prompt that lands while a reply is being built l
     wb.onGenerationStarted('normal', true);
     assert.equal(JSON.stringify(host.chatCompletionSettings), during, 'the dry run reapplied the stack under the reply');
     // The dry run builds its prompt first: the reply is still building, so its blocks stay in the live arrays.
-    wb.onPromptBuilt();
+    wb.onPromptBuilt({}, true);
     assert.equal(JSON.stringify(host.chatCompletionSettings), during, 'the dry run took the stack away from the reply');
-    wb.onPromptBuilt();
+    wb.onPromptBuilt({}, false);
+    assert.equal(JSON.stringify(host.chatCompletionSettings), live, 'the live arrays stayed changed after the reply built its prompt');
+    // A dry run that started before the reply and builds its prompt after the reply started leaves the stack applied for
+    // the reply (a loadout's first reply sent its gated blocks when the dry run's build restored the copy).
+    wb.onGenerationStarted('normal', true);
+    assert.ok(applied(), 'the dry run did not apply the stack');
+    wb.onGenerationStarted('normal', false);
+    const forReply = JSON.stringify(host.chatCompletionSettings);
+    wb.onPromptBuilt({}, true);
+    assert.equal(JSON.stringify(host.chatCompletionSettings), forReply, 'the earlier dry run took the stack away from the reply');
+    wb.onPromptBuilt({}, false);
     assert.equal(JSON.stringify(host.chatCompletionSettings), live, 'the live arrays stayed changed after the reply built its prompt');
     // A stopped reply restores at once, and the count starts again from nothing.
     wb.onGenerationStarted('normal', false);
@@ -287,13 +297,13 @@ test('a dry run or a background prompt that lands while a reply is being built l
     assert.equal(JSON.stringify(host.chatCompletionSettings), live);
     wb.onGenerationStarted('normal', false);
     assert.ok(applied());
-    wb.onPromptBuilt();
+    wb.onPromptBuilt({}, false);
     assert.equal(JSON.stringify(host.chatCompletionSettings), live);
     assert.equal(storage.size, 0, 'the crash journal outlived the generation');
     // A start that returned early (a slash command) never builds a prompt; the next real reply still restores after its build.
     wb.onGenerationStarted('normal', false);
     wb.onGenerationStarted('normal', false);
-    wb.onPromptBuilt();
+    wb.onPromptBuilt({}, false);
     assert.equal(JSON.stringify(host.chatCompletionSettings), live, 'a start that returned early kept the stack applied after the next reply');
     // A generateRaw prompt (a background scene or state job) fires CHAT_COMPLETION_PROMPT_READY without GENERATION_STARTED
     // or GENERATE_AFTER_DATA; the page restores only on GENERATE_AFTER_DATA, GENERATION_ENDED and GENERATION_STOPPED.

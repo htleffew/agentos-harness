@@ -13,6 +13,7 @@ import { afterReply, liftBlock, syncWorld, undoContinuationEffects } from './wor
 import { changesFromProfiles, sceneAt, sceneUpdate, storyMinuteAt } from './state.js';
 import { defaultWritingGuidance, effectiveModules, enabledV10, prefs, recordMap, sceneCheckPrompt, replyExtras } from './v10.js';
 import { rememberStoryTimeline } from './story-refresh.js';
+import { removeReplacedVersion, withRemovedNote } from './replaced-version.js';
 
 const modelFunctions = { draft: 'playerDraft', choices: 'playerChoices', expand: 'playerExpansion' };
 const modes = { swipe: 'Guide a swipe', continue: 'Continue', draft: 'Write my next message', choices: 'Give me choices', expand: 'Draft from this choice' };
@@ -439,6 +440,15 @@ async function applyHistorical(family, target, output, context, modules, { owner
     }
 }
 
+/** Remove the version an earlier-reply swipe replaced; returns the new version's record. */
+function replaceOlderVersion(index, before) {
+    const message = ctx().chat?.[index], swipe = Number(before?.swipe_id ?? 0);
+    const rec = message?.extra?.[KEY] || null;
+    removeReplacedVersion({ index, swipe, texts: [before?.mes, before?.swipes?.[swipe]].filter(text => typeof text === 'string'),
+        rec, kind: 'guided', save: true });
+    return rec;
+}
+
 async function runHistorical(family, preview, context, { target, direction, freshStart, onReceipt, owner, roll, signal, cues }) {
     const modules = { ...effectiveModules(), roast: false, roastFeedback: false };
     const additionalSources = selectedSourceLabels(cues);
@@ -455,8 +465,10 @@ async function runHistorical(family, preview, context, { target, direction, fres
         if (!ownsChat(owner)) throw new DOMException('The chat changed during generation.', 'AbortError');
         const before = await applyHistorical(family, target, result.text, context, modules,
             { owner, roll, direction, history: preview.history, additionalSources });
+        // B69: a kept replacement of an earlier reply removes the version it replaced, with Undo in the bar.
+        const rec = family === 'swipe' && ownsChat(owner) ? replaceOlderVersion(target.index, before) : null;
         amendExecutionReceipt(result.receipt, { route: preview.route, history: { mode: preview.history, observed: true },
-            additionalSources, result: 'Saved on the selected reply.' }, onReceipt);
+            additionalSources, result: withRemovedNote('Saved on the selected reply.', rec) }, onReceipt);
         return { ok: true, receipt: result.receipt, before };
     } catch (error) {
         const receipt = result?.receipt || error.receipt;
@@ -482,7 +494,8 @@ async function runNativeStory(family, preview, context, { target, direction, fre
         if (!result.accepted) signal.throwIfAborted();
         if (!result.accepted) throw new Error('No generated version was accepted. Retry on the same reply or choose a new target.');
         receipt.outcome = 'completed';
-        receipt.result = 'Saved on the selected reply.';
+        receipt.result = family === 'swipe' ? withRemovedNote('Saved on the selected reply.', ctx().chat?.[target.index]?.extra?.[KEY])
+            : 'Saved on the selected reply.';
         onReceipt?.(receipt);
         return { ok: true, receipt, before: result.before };
     } catch (error) {

@@ -86,3 +86,10 @@ t_recording_prompts_host
 t_story_style_model_host
 t_request_stats_host
 t_redraw_tap
+t_route_edit_ui
+t_gemini_schema_host
+t_job_activity_host
+t_replaced_version
+t_route_marker_host
+t_main_reasoning_host
+t_connection_queue_host

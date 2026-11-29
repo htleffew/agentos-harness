@@ -603,22 +603,34 @@ export function restoreWorkingCopy() {
 // scene and state jobs among them) fires CHAT_COMPLETION_PROMPT_READY with no GENERATION_STARTED. Restoring on either
 // took the stack's inserted blocks out of the live arrays before the reply read them, so a block went unsent. The copy
 // now stays applied until every Generate in flight has built its prompt (GENERATE_AFTER_DATA, which only Generate fires).
-let building = 0;
+// The real reply and the dry runs are counted apart, read from the dryRun flag both events carry: a token count that
+// started just before her reply and built its prompt after the reply started used to take the count to zero and restore
+// the copy under the reply, so a loadout's first reply sent the blocks gated to a later reply.
+let replyBuilding = false, dryBuilding = 0;
 /** GENERATION_STARTED: apply the stack, unless this is a dry run while a request is still being built on the copy. */
 export function onGenerationStarted(type = 'normal', dryRun = false) {
-    if (!(dryRun && building)) applyWorkingCopy(type);
+    if (dryRun) {
+        if (!replyBuilding && !dryBuilding) applyWorkingCopy(type);
+        dryBuilding += 1;
+        return;
+    }
+    applyWorkingCopy(type);
     // SillyTavern builds one real reply at a time, and a start that returned early (a slash command, no chat) never fires
-    // GENERATE_AFTER_DATA; a new real start clears any such leftover count so the copy still goes back after this reply.
-    building = dryRun ? building + 1 : 1;
+    // GENERATE_AFTER_DATA; a new real start clears any such leftover count so the copy still goes back after this reply. A
+    // dry run still building then lowers no count of the reply's.
+    replyBuilding = true;
+    dryBuilding = 0;
 }
 /** GENERATE_AFTER_DATA: one Generate has built its prompt; the live arrays go back once none is still building. */
-export function onPromptBuilt() {
-    if (building > 0) building--;
-    if (!building) restoreWorkingCopy();
+export function onPromptBuilt(_data, dryRun = false) {
+    if (dryRun) dryBuilding = Math.max(0, dryBuilding - 1);
+    else replyBuilding = false;
+    if (!replyBuilding && !dryBuilding) restoreWorkingCopy();
 }
 /** GENERATION_ENDED or GENERATION_STOPPED, or a failed apply: nothing is building any more. */
 export function onGenerationDone() {
-    building = 0;
+    replyBuilding = false;
+    dryBuilding = 0;
     restoreWorkingCopy();
 }
 

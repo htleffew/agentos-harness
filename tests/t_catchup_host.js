@@ -106,7 +106,13 @@ const records = page => page.evaluate(async B => {
         if (delayFile) fs.writeFileSync(delayFile, '1500');
         await tapGenerate(page, 'Catch up this chat');
         await page.waitForFunction(() => /Catching up on the Main API: part \d+ of \d+/.test(document.querySelector('#ri_panel_page [data-ri-catchup-line]')?.textContent || ''), null, { timeout: 30000 });
-        assert.match(await lineText(page), /Catching up on the Main API: part \d+ of \d+/);
+        assert.match(await lineText(page), /Catching up on the Main API: part \d+ of \d+, \d+ of \d+ exchanges filed/);
+        // B68: while a part runs, its time against the route's limit shows on a line of its own
+        await page.waitForFunction(() => /^\d+ s on this part, limit 4 min$/.test(document.querySelector('#ri_panel_page [data-ri-catchup-clock]')?.textContent || ''), null, { timeout: 30000 });
+        out.checks.clock = await page.locator('#ri_panel_page [data-ri-catchup-clock]').first().innerText();
+        // B70: the bar shows the catch-up's activity chip beside its status line.
+        await page.waitForSelector('.ri-bar-activity[data-job="catchUp"]', { timeout: 15000 });
+        out.checks.chip = true;
         await page.locator('#ri_panel_page [data-ri-catchup-line]').first().scrollIntoViewIfNeeded();
         await shot(page, 'status-line');
         await page.waitForFunction(() => (SillyTavern.getContext().chatMetadata?.ri_memory?.catchup?.filed || 0) > 0, null, { timeout: 60000 });
@@ -115,8 +121,22 @@ const records = page => page.evaluate(async B => {
         await page.waitForTimeout(2500);
         const cancelled = await plan(page);
         assert.ok(cancelled.filed > 0 && cancelled.filed < cancelled.exchanges, `cancelled part way: ${cancelled.filed} of ${cancelled.exchanges} filed`);
-        assert.match(await lineText(page), /cancelled after \d+ of \d+ exchanges/);
+        assert.match(await lineText(page), /cancelled after \d+ of \d+ exchanges\. What was filed stays; Resume restarts at message \d+\./);
+        assert.ok(cancelled.nextAt > 1, `the restart point is past the first message (${cancelled.nextAt})`);
         await shot(page, 'cancelled');
+        // B71: Resume and Catch up this chat each keep their own box, with the page's spacing between them (pass 4, shot 16).
+        const boxes = await page.evaluate(() => {
+            const root = document.querySelector('#ri_panel_page [data-ri-catchup]');
+            const find = name => [...root.querySelectorAll('button')].find(b => b.childNodes[0]?.textContent?.trim() === name || b.textContent.trim().startsWith(name));
+            const box = el => { const r = el.getBoundingClientRect(); return { top: r.top, bottom: r.bottom, left: r.left, right: r.right }; };
+            return { resume: box(find('Resume')), catchUp: box(find('Catch up this chat')), width: document.documentElement.clientWidth,
+                row: !!find('Resume').closest('[data-ri-catchup-actions]') };
+        });
+        assert.ok(boxes.row, 'Resume sits in the plan controls row');
+        const apart = boxes.catchUp.top - boxes.resume.bottom;
+        assert.ok(apart >= 8, `Resume and Catch up this chat are ${apart} px apart; at least 8 px at ${boxes.width} px`);
+        assert.ok(boxes.resume.right <= boxes.width && boxes.catchUp.right <= boxes.width, 'both stay inside the screen');
+        out.checks.resumeGap = apart;
         const filedAtCancel = cancelled.filed;
         await page.waitForTimeout(3500);
         assert.equal((await plan(page)).filed, filedAtCancel, 'nothing more is read after Cancel');

@@ -25,7 +25,8 @@ Inside each fold:
 - **Mode** is Automatic or Fixed. Automatic tries a list of routes in order (a route is one place a call can go, such as your desktop over Tailscale or a paid provider) and shows the list and which route runs first today. Fixed sends to one pick only.
 - **Connection** is Main API or one of your saved Connection Profiles. Fixed only.
 - **Fall back if this fails** continues down the Automatic list after your pick; turned off, a failed call stops with the reason. Fixed only. Starts off.
-- **Automatic requests** appears for the jobs that can start without a tap and says when each fires. Write a chapter summary, Combine older chapters and Check whether directions happened start on; Automatically replace a missed reply starts off. Each automatic start makes at most one call.
+- **When the connection is busy** sets what a tap does while its connection is sending another request, such as your chat reply: **Wait 5 s, then next route** (recommended), **Wait in its queue**, or **Next route at once**. A call with only one route, such as Fixed with fallback off, always waits. Time in line never counts toward its time limit. An automatic start follows its job's choice in [Background jobs](page:background-jobs).
+- **Automatic requests** appears for the jobs that can start without a tap and says when each fires. Write a chapter summary, Combine older chapters and Check whether directions happened start on; Automatically replace a missed reply starts off. Each automatic start makes at most one call. Automatically replace a missed reply removes the reply it replaced, as a Swipe from the Generate sheet does, since both fix a reply that went wrong; **Undo** under **Old version removed** in the bar puts it back for about a minute.
 
 The Automatic list of each job is the one shown in [Setup, Background jobs](page:background-jobs):
 

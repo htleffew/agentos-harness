@@ -1,5 +1,6 @@
 import { freshGuidance, freshHistoryCapability, guidedContext, preserveContinuationPrefix, projectGuidedRequest, validateGuidedTarget } from './guided-context.js';
 import { checkBrokenReply, installBrokenReply } from './broken-reply.js';
+import { installReplacedVersion, removeReplacedVersion, withRemovedNote } from './replaced-version.js';
 import { bindInlineNotes, bindReplayedNotes, takeInlineNotes } from './inline-direction.js';
 import { takeSceneMarkers } from './scene-markers.js';
 import { activeQuickPlan, applyQuickPrompt, applyQuickText, bindQuickReply, failQuickReply, finishQuickReply, hasQuickEvidence, observeQuickTextAnchor, reconcileQuickDelivery, splitQuickEvidence, startQuickReply, stripStoredQuickDirections, stripStoredQuickText } from './quick-action-chat.js';
@@ -67,6 +68,7 @@ let scanTurn = null;
 let pending = null;        // what was sent for the reply being written: { items, type }
 let guided = null;         // one in-flight guided swipe, never a standing prompt
 let guidedPreparing = false;
+let autoReplacing = null;  // the reply an automatic replacement is replacing: { chat, message, swipe, texts, receipt }
 let pickAgain = false;     // set by "Pick again": the next swipe rolls fresh instead of repeating
 let rerollCat = null;      // set by "Pick again" on one picked item: { key, catId } to re-pick on the next swipe
 let checkPromise = null;
@@ -1070,8 +1072,21 @@ function onMessageReceived(id, type) {
                     if (change.anchor===previousAnchor && guidedAttempt.correction.sources.some(source=>source.kind==='world' && source.uid===change.uid)) change.anchor=anchor;
                 }
                 reanchorRemovedCorrections();
-                acceptGuidedSwipe(guidedAttempt.tx);
             }
+            // B69: keeping a guided replacement removes the version it replaced, with Undo in the bar. The world changes of
+            // that version were undone before the swipe, so its log entry goes with it.
+            if ((guidedAttempt.operation || 'swipe') === 'swipe') {
+                if (guidedAttempt.tx) acceptGuidedSwipe(guidedAttempt.tx);
+                const original = guidedAttempt.originalMessage, swipe = Number(original?.swipe_id ?? 0);
+                removeReplacedVersion({ index:id, swipe, texts:[original?.mes, original?.swipes?.[swipe]].filter(text=>typeof text==='string'),
+                    rec, receipt:guidedAttempt.receipt, kind:guidedAttempt.correction ? 'correction' : 'guided' });
+            }
+        }
+        if (autoReplacing && autoReplacing.message === m && ctx().chat === autoReplacing.chat && m.swipe_id !== autoReplacing.swipe) {
+            // B69: an automatic replacement of a missed reply removes the reply it replaced the same way.
+            const replacing = autoReplacing;
+            autoReplacing = null;
+            removeReplacedVersion({ index:id, swipe:replacing.swipe, texts:replacing.texts, rec, receipt:replacing.receipt, kind:'automatic' });
         }
         if (rewrittenDialogue) {
             try { ctx().updateMessageBlock?.(id,m); } catch { /* drawn on the next redraw */ }
@@ -1251,7 +1266,8 @@ async function autoRegenerate({ id, rec, chatId, missed }) {
     const saveReceipt=value=>{
         if (ctx().chat!==chat || chat[id]!==message) return;
         rec.automaticSwipeExecution=value;
-        const archived=message.swipe_info?.[swipe]?.extra?.[KEY];
+        // Once the replaced reply is removed (B69), its slot holds another swipe, so only the new reply gets the receipt.
+        const archived=message.extra?.[KEY]?.replacedVersion ? null : message.swipe_info?.[swipe]?.extra?.[KEY];
         const current=message.extra?.[KEY];
         if (archived) archived.automaticSwipeExecution=value;
         if (current) current.automaticSwipeExecution=value;
@@ -1263,10 +1279,13 @@ async function autoRegenerate({ id, rec, chatId, missed }) {
             throw new Error('SillyTavern does not expose an automatic swipe that waits for the reply.');
         }
         receipt.route='SillyTavern swipe';
-        await withSingleHostRequest(()=>triggerSwipe({append:true}));
+        autoReplacing={chat,message,swipe,texts:[message.mes,message.swipes?.[swipe]].filter(text=>typeof text==='string'),receipt};
+        try { await withSingleHostRequest(()=>triggerSwipe({append:true})); }
+        finally { if (autoReplacing?.message===message) autoReplacing=null; }
         if (ctx().chat!==chat || chat[id]!==message) throw new DOMException('The chat changed during the automatic swipe.','AbortError');
-        if (message.swipe_id===swipe || !message.extra?.[KEY]) throw new Error('SillyTavern did not accept an automatic replacement.');
-        receipt.result='SillyTavern accepted a replacement swipe.';
+        const accepted=message.extra?.[KEY]?.replacedVersion || message.swipe_id!==swipe && message.extra?.[KEY];
+        if (!accepted) throw new Error('SillyTavern did not accept an automatic replacement.');
+        receipt.result=withRemovedNote('SillyTavern accepted a replacement swipe.',message.extra[KEY]);
     });
 }
 
@@ -1659,6 +1678,7 @@ export function init() {
     startCapture({ modules: () => effectiveModules() }).catch(error => console.warn(LOG, 'capture', error));
     on('MESSAGE_RECEIVED', onMessageReceived);
     installBrokenReply(); on('MESSAGE_RECEIVED', checkBrokenReply);
+    installReplacedVersion();
     on('MESSAGE_RECEIVED', rememberStoryTimeline);
     on('STREAM_TOKEN_RECEIVED', text => {
         const progress = replyProgress();

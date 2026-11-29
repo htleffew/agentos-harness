@@ -117,7 +117,7 @@ export async function runChoices(index, { force = false, run } = {}) {
         if (run) res = await run({ system, user });
         else {
             const { chainFor, runChain } = await import('../../routing.js');
-            res = await runChain(chainFor('choices'), { job: 'choices', label: `Choices, reply ${reply}`, system, user, tokens: 700, background: true });
+            res = await runChain(chainFor('choices'), { job: 'choices', replies: [index], label: `Choices, reply ${reply}`, system, user, tokens: 700, background: true });
         }
         const items = res?.ok ? parseChoices(res.text ?? res.value) : [];
         const result = { hash, reply, items, route: res?.route || '', model: res?.model || '', attempts: res?.attempts?.length || 0, at: Date.now(),

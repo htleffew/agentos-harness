@@ -238,6 +238,11 @@ const chatRequests = () => L.requests().filter(request=>!/You keep the records o
         for (const part of ['12:00 AM','Dock','Light rain']) assert((await stripScene()).includes(part),part);
         assert.match(L.text(chatRequests().at(-1)),/Time: 11:58 PM\nDate: Day 1/);
         assert.equal(chatRequests().length,5);
+        // B69: keeping the guided swipe removed the snow version; Undo puts it back as an earlier swipe, and swiping
+        // back to it files its world changes again.
+        assert.deepEqual(await page.evaluate(()=>SillyTavern.getContext().chat.at(-1).swipes.length),1);
+        await story(page,async({B})=>(await import(`${B}/src/replaced-version.js`)).undoReplacedVersion());
+        assert.deepEqual(await page.evaluate(()=>{const m=SillyTavern.getContext().chat.at(-1);return [m.swipes.length,m.swipe_id];}),[2,1]);
         await page.evaluate(()=>SillyTavern.getContext().swipe.left());
         await page.waitForFunction(()=>SillyTavern.getContext().chat.at(-1)?.mes?.includes('The snow falls'));
         await idle();
