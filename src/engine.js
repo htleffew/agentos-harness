@@ -11,6 +11,7 @@ import { correctedLoreEntry, characterCorrectionFields, replaceUnique, storyCorr
 import { rememberStoryTimeline, refreshAfterReplyEdit, refreshAfterDeletion, flushStoryDeletion, refreshAfterChatOpen } from './story-refresh.js';
 import { beginBookTriggers, bookTriggerSource, scopedBookEntry, scopedTriggerTexts } from './book-triggers.js';
 import { noteScan } from './diagnostics-log.js';
+import { keepCheck } from './dice.js';
 import { streamUpdate } from './stream-update.js';
 import { filterExcludedBooks, observeHostBooks } from './chat-books.js';
 import { memoryComponents } from './components.js';
@@ -333,8 +334,8 @@ async function onEntriesLoaded(lore) {
         if (native && !quiet && !isOocTurn() && Array.isArray(lore.chatLore)) {
             v10Rows = await rowsForWorld(kind).catch(() => []);
             if (!isCurrent()) return;
-            const old = gen?.guided?.prior || (kind === 'swipe' || kind === 'continue' ? lastRecord() : null);
-            const check = modules.dice ? (gen?.check ?? old?.v10Check ?? null) : null;
+            // B73: a swipe and a continue roll the action check afresh; nothing earlier is stored to reuse.
+            const check = modules.dice ? (gen?.check ?? null) : null;
             v10Turn = prepareTurn(v10Rows,{where:activeScene.location,present:activeScene.present},kind,modules,check,{schedule,recallFacts:memoryComponents().world});
             if (schedule && !v10Turn.offer && !flow?.order) {
                 v10Turn.offer = {id:'world-event',text:promptText('autonomousEvent')};
@@ -941,7 +942,7 @@ function onMessageReceived(id, type) {
         if (turn) {
             rec.v10 = true;
             if (parsed.plan || earlier?.v10Plan) rec.v10Plan = parsed.plan || earlier.v10Plan;
-            rec.v10Check = turn.check || null;
+            keepCheck(rec, turn.check);
             rec.v10Offer = pending.offer;
             rec.v10Plot = turn.plotAudit?.filter(row=>row.recalled || row.eligible || row.id===pending.offer).slice(0,40);
             if (pending.offer && !rec.v10Plot?.some(row=>row.id===pending.offer)) (rec.v10Plot ||= []).push({id:pending.offer,eligible:true,recalled:false});
@@ -1657,7 +1658,7 @@ export function init() {
         bindReplayedNotes(gen).catch(error => console.warn(LOG, 'bind inline notes', error));
         if (!gen.skip) {
             pending = null;
-            if (enabledV10()) gen.check = gen.guided?.check ?? (['swipe','regenerate','continue'].includes(gen.type) ? lastRecord()?.v10Check : null);
+            if (enabledV10()) gen.check = gen.guided?.check ?? null;
         }
         return takeSceneMarkers(gen, type, opts);
     });

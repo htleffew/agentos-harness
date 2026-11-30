@@ -83,28 +83,6 @@
    }
   },
   {
-   "id": "distance.hw.authored-narrator",
-   "label": "Authored Narrator",
-   "text": "The narrator knows everything and has a personality. They comment on events, offer opinions, hint at the future, withhold information for dramatic effect. The narrator is reliable but opinionated — a voice with character who never participates in events. Think Lemony Snicket, Terry Pratchett, Douglas Adams.",
-   "source": {
-    "author": "HawThorne author",
-    "work": "HawThorne V3, loadout General",
-    "file": "hawthorne-v3-loadout-general.json",
-    "block": "Authored Narrator"
-   }
-  },
-  {
-   "id": "distance.hw.objective",
-   "label": "Objective",
-   "text": "Camera-only narration. Actions, dialogue, physical descriptions — nothing else. No internal thoughts, no emotional states, no interpretation. If a character clenches their fist, the prose reports the clench. Whether they're angry or stretching is for {{user}} to determine. Hemingway mode.",
-   "source": {
-    "author": "HawThorne author",
-    "work": "HawThorne V3, loadout General",
-    "file": "hawthorne-v3-loadout-general.json",
-    "block": "Objective"
-   }
-  },
-  {
    "id": "distance.hw.deep-pov",
    "label": "Deep POV",
    "text": "The narrator dissolves into the POV character's consciousness. No 'he thought' or 'she felt' — the character's perceptions ARE the prose. 'The room was too bright and too loud and why was everyone looking at him' reads as narration but IS internal experience. Maximum intimacy. Locked to one head at a time.",

@@ -6,18 +6,22 @@ const L = require('./lib.js');
 const assert = require('node:assert/strict');
 
 const ev = (page, fn, value) => page.evaluate(fn, { B: L.BASE, value });
-const state = page => ev(page, async ({ B }) => {
-    const { diceOf } = await import(`${B}/src/dice.js`);
+// Per-swipe data stands in for anything a swipe carries (rolls used to; B73 stopped storing them): a marker in the extension's record, kept the way
+// SillyTavern keeps swipe data, in the showing swipe's extra and in its swipe_info slot.
+const state = page => ev(page, async () => {
     const m = SillyTavern.getContext().chat.at(-1);
+    const markOf = swipe => (swipe === m.swipe_id ? m.extra : m.swipe_info?.[swipe]?.extra)?.roleplay_instructions?.ri_test_mark || null;
     return { swipes: [...(m.swipes || [])], id: m.swipe_id, mes: m.mes, infos: (m.swipe_info || []).length,
-        dice: (m.swipes || []).map((_, swipe) => { const d = diceOf(m, swipe); return d ? { swipe: d.swipe, text: d.rolls[0]?.text } : null; }),
+        dice: (m.swipes || []).map((_, swipe) => markOf(swipe)),
         replaced: m.extra?.roleplay_instructions?.replacedVersion || null,
         auto: m.extra?.roleplay_instructions?.automaticSwipeExecution?.result || '' };
 });
 const undoOpen = page => ev(page, async ({ B }) => (await import(`${B}/src/replaced-version.js`)).replacedVersionUndo());
-const roll = (page, text) => ev(page, async ({ B, value }) => {
-    const { storeRolls } = await import(`${B}/src/dice.js`);
-    storeRolls(SillyTavern.getContext().chat.at(-1), [{ text: value }]);
+const roll = (page, text) => ev(page, async ({ value }) => {
+    const m = SillyTavern.getContext().chat.at(-1);
+    const mark = { swipe: m.swipe_id, text: value };
+    ((m.extra ||= {}).roleplay_instructions ||= {}).ri_test_mark = mark;
+    if (m.swipe_info?.[m.swipe_id]) ((m.swipe_info[m.swipe_id].extra ||= {}).roleplay_instructions ||= {}).ri_test_mark = structuredClone(mark);
     await SillyTavern.getContext().saveChat();
 }, text);
 const guide = (page, direction) => ev(page, async ({ B, value }) => {
@@ -36,7 +40,7 @@ const notice = page => page.locator('.ri-bar-notice').filter({ hasText: 'Old ver
         await L.setSettings(page, { check: { mode: 'off', regenOnMiss: false, agency: 'off' } });
         await L.openChat(page);
 
-        // Two versions of the latest reply, each with its own roll.
+        // Two versions of the latest reply, each with its own swipe data.
         L.mode({ reply: 'FIRST_VERSION_PROSE The lamp flickers.' });
         await L.send(page, 'I light the lamp.');
         await roll(page, 'ROLL_FIRST');
@@ -62,16 +66,16 @@ const notice = page => page.locator('.ri-bar-notice').filter({ hasText: 'Old ver
         assert.equal(s.id, 1);
         assert.equal(s.mes, 'GUIDED_VERSION_PROSE The lamp burns steady.');
         assert.equal(s.infos, 2, 'swipe_info stays in step with swipes');
-        assert.deepEqual(s.dice[0], { swipe: 0, text: 'ROLL_FIRST' }, 'the other swipe keeps its roll at its place');
-        assert.equal(s.dice[1], null, 'the removed version leaves no roll on the new one');
+        assert.deepEqual(s.dice[0], { swipe: 0, text: 'ROLL_FIRST' }, 'the other swipe keeps its data at its place');
+        assert.equal(s.dice[1], null, 'the removed version leaves no data on the new one');
         assert.equal(s.replaced?.kind, 'guided');
         assert.match(receipt, /Saved on the selected reply\. The earlier version of this reply was removed at /);
         assert(await undoOpen(page), 'Undo is open');
         const deleted = await page.evaluate(() => globalThis.__riSwipeDeleted.map(({ swipeId, newSwipeId }) => ({ swipeId, newSwipeId })));
         assert.deepEqual(deleted, [{ swipeId: 1, newSwipeId: 1 }], 'one deletion, announced the way SillyTavern announces its own');
-        console.log('PASS guided swipe kept: replaced version removed, new one selected, swipe 1 and its roll untouched, receipt line');
+        console.log('PASS guided swipe kept: replaced version removed, new one selected, swipe 1 and its data untouched, receipt line');
 
-        // Undo from the bar: the removed version is back at its place with its roll; the new version stays selected.
+        // Undo from the bar: the removed version is back at its place with its data; the new version stays selected.
         await notice(page).waitFor({ state: 'visible', timeout: 5000 });
         await notice(page).tap();
         await page.locator('.ri-bar-pop').getByRole('button', { name: 'Undo', exact: true }).tap();
@@ -84,7 +88,7 @@ const notice = page => page.locator('.ri-bar-notice').filter({ hasText: 'Old ver
         assert.equal(s.replaced, null, 'the receipt line goes with the undo');
         assert.equal(await undoOpen(page), null);
         assert.equal(await notice(page).count(), 0, 'the bar note closes');
-        console.log('PASS Undo in the bar restored the version at its place with its roll');
+        console.log('PASS Undo in the bar restored the version at its place with its data');
 
         // After the window the deletion stands.
         await ev(page, async ({ B }) => (await import(`${B}/src/replaced-version.js`)).setReplacedUndoWindow(800));

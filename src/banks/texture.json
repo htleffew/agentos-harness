@@ -37,17 +37,6 @@
     "file": "d0e016f1-Writers_Block_Unlimited_Version_2_1.json",
     "block": "Verbatim"
    }
-  },
-  {
-   "id": "texture.ours.halting",
-   "label": "Halting",
-   "text": "halting speech: people restart sentences, trail off and talk over each other",
-   "source": {
-    "author": "Roleplay Instructions",
-    "work": "Roleplay Instructions",
-    "file": "ours",
-    "ours": true
-   }
   }
  ]
 }

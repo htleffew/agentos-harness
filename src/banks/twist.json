@@ -6,311 +6,113 @@
  "adult": false,
  "items": [
   {
-   "id": "twist.ours.someone-s-loyalty",
-   "label": "someone's loyalty",
-   "text": "someone's loyalty",
+   "id": "twist.hw.knows-they-re-dying",
+   "label": "Knows they're dying",
+   "text": "This reframes EVERYTHING. Every plan the character makes is a lie they're telling themselves or others. Every smile is chosen. Every argument is weighed against \"is this worth spending my remaining time on?\" They might be kinder, savoring what's left. They might be crueler: nothing matters, why pretend. They're memorizing faces. They're giving things away with plausible excuses. The heaviest tell: they stop arguing about things that used to matter. Someone who used to fight about everything suddenly agreeing. That's the one that should terrify the people who know them.",
    "source": {
-    "author": "Roleplay Instructions",
-    "work": "Roleplay Instructions",
-    "file": "ours",
-    "ours": true
+    "author": "HawThorne author",
+    "work": "HawThorne V3, loadout General",
+    "file": "hawthorne-v3-loadout-general.json",
+    "block": "Knows they're dying"
    }
   },
   {
-   "id": "twist.ours.what-an-object-really-is",
-   "label": "what an object really is",
-   "text": "what an object really is",
+   "id": "twist.hw.imminent-betrayal",
+   "label": "Imminent betrayal",
+   "text": "Not considering betrayal, committed to it. The decision is made. The character is going through the motions of loyalty while the knife is already chosen. Subtextual tells: being unusually helpful (guilt), avoiding one-on-one moments (can't face them alone), small acts of sabotage disguised as mistakes, collecting information they wouldn't normally need. The most devastating tell: being exactly the same. No change at all. Because the betrayal isn't emotional for them; it's practical.",
    "source": {
-    "author": "Roleplay Instructions",
-    "work": "Roleplay Instructions",
-    "file": "ours",
-    "ours": true
+    "author": "HawThorne author",
+    "work": "HawThorne V3, loadout General",
+    "file": "hawthorne-v3-loadout-general.json",
+    "block": "Imminent betrayal"
    }
   },
   {
-   "id": "twist.ours.who-sent-the-message",
-   "label": "who sent the message",
-   "text": "who sent the message",
+   "id": "twist.hw.dissociating",
+   "label": "Dissociating",
+   "text": "The lights are on and nobody's home. A character has hit a psychological wall and gone elsewhere. They respond when spoken to: correctly, even, but there's a processing delay. Their eyes are focused on a middle distance. They do things on autopilot: stir the coffee, nod at the right moments, say \"yeah\" and \"uh huh.\" They might not remember this scene later. The disturbing part isn't the absence. it's how FUNCTIONAL the absence looks. Most people won't notice. The user might not notice. That's the point.",
    "source": {
-    "author": "Roleplay Instructions",
-    "work": "Roleplay Instructions",
-    "file": "ours",
-    "ours": true
+    "author": "HawThorne author",
+    "work": "HawThorne V3, loadout General",
+    "file": "hawthorne-v3-loadout-general.json",
+    "block": "Dissociating"
    }
   },
   {
-   "id": "twist.ours.who-has-been-paying-for-everything",
-   "label": "who has been paying for everything",
-   "text": "who has been paying for everything",
+   "id": "twist.hw.devastating-news",
+   "label": "Devastating news",
+   "text": "Something happened. They found out. The diagnosis, the infidelity, the death, the firing, the test results, the message they can't unsee. And they're HERE, in this scene, functioning, because the news is too big to process. Shock looks like normalcy from the outside: they're carrying on a conversation, doing their job, attending the dinner. But they're on autopilot and the crash hasn't happened yet. Tiny leaks: saying something that doesn't connect to the conversation. Laughing at nothing. Holding their phone like it might explode. Standing up and then forgetting why.",
    "source": {
-    "author": "Roleplay Instructions",
-    "work": "Roleplay Instructions",
-    "file": "ours",
-    "ours": true
+    "author": "HawThorne author",
+    "work": "HawThorne V3, loadout General",
+    "file": "hawthorne-v3-loadout-general.json",
+    "block": "Devastating news"
    }
   },
   {
-   "id": "twist.ours.why-a-person-really-came-here",
-   "label": "why a person really came here",
-   "text": "why a person really came here",
+   "id": "twist.hw.unannounced-pregnancy",
+   "label": "Unannounced pregnancy",
+   "text": "The secret that recalculates everything. A character who knows they're pregnant but hasn't told anyone: refusing a drink without explanation, hand drifting to their stomach then catching themselves, doing mental math about timelines during conversations about other things, sudden protectiveness about physical safety that wasn't there before, looking at other people's children differently. If the pregnancy is unwanted: the avoidance is sharper, the calculation is darker, and the isolation of carrying a decision nobody can help with is visible in how they handle being alone vs. in company.",
    "source": {
-    "author": "Roleplay Instructions",
-    "work": "Roleplay Instructions",
-    "file": "ours",
-    "ours": true
+    "author": "HawThorne author",
+    "work": "HawThorne V3, loadout General",
+    "file": "hawthorne-v3-loadout-general.json",
+    "block": "Unannounced pregnancy"
    }
   },
   {
-   "id": "twist.ours.how-long-someone-has-known-the-truth",
-   "label": "how long someone has known the truth",
-   "text": "how long someone has known the truth",
+   "id": "twist.hw.starving",
+   "label": "Starving",
+   "text": "Not dieting. Not skipping a meal. STARVING. The kind where the body has started consuming itself and every sense is warped by need. Food becomes the center of gravity: eyes tracking to other people's plates, the physical pain of smelling someone's lunch, the lightheadedness that comes in waves. Cognitive function degrades: slower reactions, difficulty following conversations, irritability that spikes from nowhere. The concealment: eating just enough in public to avoid questions, claiming they already ate, turning down invitations to restaurants. The body can't lie as well as the mouth: gaunt, cold hands, brittle focus.",
    "source": {
-    "author": "Roleplay Instructions",
-    "work": "Roleplay Instructions",
-    "file": "ours",
-    "ours": true
+    "author": "HawThorne author",
+    "work": "HawThorne V3, loadout General",
+    "file": "hawthorne-v3-loadout-general.json",
+    "block": "Starving"
    }
   },
   {
-   "id": "twist.ours.who-is-related-to-whom",
-   "label": "who is related to whom",
-   "text": "who is related to whom",
+   "id": "twist.pura.information-rupture",
+   "label": "Information rupture",
+   "text": "Information rupture: something believed true is not. A lie is exposed, a misunderstanding clarifies in the worst way, or a secret spills.",
    "source": {
-    "author": "Roleplay Instructions",
-    "work": "Roleplay Instructions",
-    "file": "ours",
-    "ours": true
+    "author": "Pura (platberlitz)",
+    "work": "Pura's Director Preset 16.0",
+    "file": "35fb60c2-Puras_Director_Preset_16.0_SillyTavern.json",
+    "block": "Chaos Mode"
    }
   },
   {
-   "id": "twist.ours.what-happened-the-night-everyone-talks-a",
-   "label": "what happened the night everyone talks around",
-   "text": "what happened the night everyone talks around",
+   "id": "twist.pura.character-rupture",
+   "label": "Character rupture",
+   "text": "Character rupture: someone acts sharply against their established pattern, justified by hidden pressure, breaking point, or context the scene suddenly reveals.",
    "source": {
-    "author": "Roleplay Instructions",
-    "work": "Roleplay Instructions",
-    "file": "ours",
-    "ours": true
+    "author": "Pura (platberlitz)",
+    "work": "Pura's Director Preset 16.0",
+    "file": "35fb60c2-Puras_Director_Preset_16.0_SillyTavern.json",
+    "block": "Chaos Mode"
    }
   },
   {
-   "id": "twist.ours.who-started-the-rumour",
-   "label": "who started the rumour",
-   "text": "who started the rumour",
+   "id": "twist.wb.recontextualization",
+   "label": "Recontextualization",
+   "text": "Recontextualization: a detail unintentionally mirrors {{user}}'s hidden flaw or past mistake. Heavy unspoken tension.",
    "source": {
-    "author": "Roleplay Instructions",
-    "work": "Roleplay Instructions",
-    "file": "ours",
-    "ours": true
+    "author": "Writer's Block Unlimited author",
+    "work": "Writer's Block Unlimited 2.1",
+    "file": "d0e016f1-Writers_Block_Unlimited_Version_2_1.json",
+    "block": "Narrative Hooks"
    }
   },
   {
-   "id": "twist.ours.what-someone-gave-up-to-be-here",
-   "label": "what someone gave up to be here",
-   "text": "what someone gave up to be here",
+   "id": "twist.wb.discovery",
+   "label": "Discovery",
+   "text": "Discovery: passive hook. Lore fragment, strange item, off-hand comment inviting curiosity—no panic.",
    "source": {
-    "author": "Roleplay Instructions",
-    "work": "Roleplay Instructions",
-    "file": "ours",
-    "ours": true
-   }
-  },
-  {
-   "id": "twist.ours.whose-idea-the-plan-really-was",
-   "label": "whose idea the plan really was",
-   "text": "whose idea the plan really was",
-   "source": {
-    "author": "Roleplay Instructions",
-    "work": "Roleplay Instructions",
-    "file": "ours",
-    "ours": true
-   }
-  },
-  {
-   "id": "twist.ours.what-a-familiar-place-used-to-be",
-   "label": "what a familiar place used to be",
-   "text": "what a familiar place used to be",
-   "source": {
-    "author": "Roleplay Instructions",
-    "work": "Roleplay Instructions",
-    "file": "ours",
-    "ours": true
-   }
-  },
-  {
-   "id": "twist.ours.who-has-been-listening",
-   "label": "who has been listening",
-   "text": "who has been listening",
-   "source": {
-    "author": "Roleplay Instructions",
-    "work": "Roleplay Instructions",
-    "file": "ours",
-    "ours": true
-   }
-  },
-  {
-   "id": "twist.ours.what-someone-was-doing-when-they-said-th",
-   "label": "what someone was doing when they said they were elsewhere",
-   "text": "what someone was doing when they said they were elsewhere",
-   "source": {
-    "author": "Roleplay Instructions",
-    "work": "Roleplay Instructions",
-    "file": "ours",
-    "ours": true
-   }
-  },
-  {
-   "id": "twist.ours.what-a-gift-was-meant-to-say",
-   "label": "what a gift was meant to say",
-   "text": "what a gift was meant to say",
-   "source": {
-    "author": "Roleplay Instructions",
-    "work": "Roleplay Instructions",
-    "file": "ours",
-    "ours": true
-   }
-  },
-  {
-   "id": "twist.ours.who-the-stranger-is-to",
-   "label": "who the stranger is to {{char}}",
-   "text": "who the stranger is to {{char}}",
-   "source": {
-    "author": "Roleplay Instructions",
-    "work": "Roleplay Instructions",
-    "file": "ours",
-    "ours": true
-   }
-  },
-  {
-   "id": "twist.ours.why-a-door-was-left-open",
-   "label": "why a door was left open",
-   "text": "why a door was left open",
-   "source": {
-    "author": "Roleplay Instructions",
-    "work": "Roleplay Instructions",
-    "file": "ours",
-    "ours": true
-   }
-  },
-  {
-   "id": "twist.ours.whose-side-an-ally-has-been-on",
-   "label": "whose side an ally has been on",
-   "text": "whose side an ally has been on",
-   "source": {
-    "author": "Roleplay Instructions",
-    "work": "Roleplay Instructions",
-    "file": "ours",
-    "ours": true
-   }
-  },
-  {
-   "id": "twist.ours.what-someone-is-afraid-of",
-   "label": "what someone is afraid of",
-   "text": "what someone is afraid of",
-   "source": {
-    "author": "Roleplay Instructions",
-    "work": "Roleplay Instructions",
-    "file": "ours",
-    "ours": true
-   }
-  },
-  {
-   "id": "twist.ours.why-a-promise-was-broken",
-   "label": "why a promise was broken",
-   "text": "why a promise was broken",
-   "source": {
-    "author": "Roleplay Instructions",
-    "work": "Roleplay Instructions",
-    "file": "ours",
-    "ours": true
-   }
-  },
-  {
-   "id": "twist.ours.what-the-person-in-charge-does-not-know",
-   "label": "what the person in charge does not know",
-   "text": "what the person in charge does not know",
-   "source": {
-    "author": "Roleplay Instructions",
-    "work": "Roleplay Instructions",
-    "file": "ours",
-    "ours": true
-   }
-  },
-  {
-   "id": "twist.ours.who-wrote-the-note",
-   "label": "who wrote the note",
-   "text": "who wrote the note",
-   "source": {
-    "author": "Roleplay Instructions",
-    "work": "Roleplay Instructions",
-    "file": "ours",
-    "ours": true
-   }
-  },
-  {
-   "id": "twist.ours.what-someone-already-tried-and-failed-to",
-   "label": "what someone already tried and failed to do",
-   "text": "what someone already tried and failed to do",
-   "source": {
-    "author": "Roleplay Instructions",
-    "work": "Roleplay Instructions",
-    "file": "ours",
-    "ours": true
-   }
-  },
-  {
-   "id": "twist.ours.who-is-really-in-charge-here",
-   "label": "who is really in charge here",
-   "text": "who is really in charge here",
-   "source": {
-    "author": "Roleplay Instructions",
-    "work": "Roleplay Instructions",
-    "file": "ours",
-    "ours": true
-   }
-  },
-  {
-   "id": "twist.ours.what-someone-has-been-hiding-in-plain-si",
-   "label": "what someone has been hiding in plain sight",
-   "text": "what someone has been hiding in plain sight",
-   "source": {
-    "author": "Roleplay Instructions",
-    "work": "Roleplay Instructions",
-    "file": "ours",
-    "ours": true
-   }
-  },
-  {
-   "id": "twist.ours.whose-name-is-on-the-agreement",
-   "label": "whose name is on the agreement",
-   "text": "whose name is on the agreement",
-   "source": {
-    "author": "Roleplay Instructions",
-    "work": "Roleplay Instructions",
-    "file": "ours",
-    "ours": true
-   }
-  },
-  {
-   "id": "twist.ours.what-a-missing-person-left-behind",
-   "label": "what a missing person left behind",
-   "text": "what a missing person left behind",
-   "source": {
-    "author": "Roleplay Instructions",
-    "work": "Roleplay Instructions",
-    "file": "ours",
-    "ours": true
-   }
-  },
-  {
-   "id": "twist.ours.who-benefits-if-nothing-changes",
-   "label": "who benefits if nothing changes",
-   "text": "who benefits if nothing changes",
-   "source": {
-    "author": "Roleplay Instructions",
-    "work": "Roleplay Instructions",
-    "file": "ours",
-    "ours": true
+    "author": "Writer's Block Unlimited author",
+    "work": "Writer's Block Unlimited 2.1",
+    "file": "d0e016f1-Writers_Block_Unlimited_Version_2_1.json",
+    "block": "Narrative Hooks"
    }
   }
  ]

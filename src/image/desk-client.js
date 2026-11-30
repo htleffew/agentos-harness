@@ -126,13 +126,25 @@ export async function testDesk(address, { fetchImpl, timeoutMs = 8000 } = {}) {
 }
 
 /**
- * Send one job and follow it to its picture. onNote(words) hears each change of the waiting note; the result carries the
- * receipt and the picture's address on the desk. A desk that is down fails at once with a plain message.
+ * Send one job and follow it to its picture. onNote(words, view) hears each change of the waiting note, the first time
+ * with the job's id in view.id; the result carries the receipt and the picture's address on the desk. A desk that is
+ * down fails at once with a plain message.
  */
 export async function drawOnDesk(address, body, { fetchImpl, onNote, pollMs = 2000, timeoutMs = 45 * 60000, signal } = {}) {
     const base = deskAddress(address);
     if (!base) throw new Error('Set the image desk\'s address in Setup, Connections, Image desk.');
-    let view = await call(base, '/api/desk/jobs', { fetchImpl, method: 'POST', body, signal });
+    const view = await call(base, '/api/desk/jobs', { fetchImpl, method: 'POST', body, signal });
+    return followOnDesk(address, view.id, { fetchImpl, onNote, pollMs, timeoutMs, signal, view });
+}
+
+/**
+ * Follow a job the desk already has to its picture, by its id (IG9: a backdrop sent before the chat reloaded picks up
+ * the same job, so the desk draws it once). Same result and errors as drawOnDesk.
+ */
+export async function followOnDesk(address, id, { fetchImpl, onNote, pollMs = 2000, timeoutMs = 45 * 60000, signal, view = null } = {}) {
+    const base = deskAddress(address);
+    if (!base) throw new Error('Set the image desk\'s address in Setup, Connections, Image desk.');
+    view ||= await call(base, `/api/desk/jobs/${encodeURIComponent(id)}`, { fetchImpl, signal });
     let last = '';
     const tell = v => { const w = waitingNote(v); if (w !== last) { last = w; try { onNote?.(w, v); } catch { /* a listener must not stop the job */ } } };
     tell(view);

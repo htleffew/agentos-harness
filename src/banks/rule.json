@@ -6,64 +6,6 @@
  "adult": false,
  "items": [
   {
-   "id": "rule.ours.the-reply-is-all-action-and-description-",
-   "label": "the reply is all action and description, with nothing spoken aloud",
-   "text": "the reply is all action and description, with nothing spoken aloud",
-   "source": {
-    "author": "Roleplay Instructions",
-    "work": "Roleplay Instructions",
-    "file": "ours",
-    "ours": true
-   },
-   "tags": "rule:no-dialogue"
-  },
-  {
-   "id": "rule.ours.the-reply-is-mostly-spoken-lines",
-   "label": "the reply is mostly spoken lines",
-   "text": "the reply is mostly spoken lines",
-   "source": {
-    "author": "Roleplay Instructions",
-    "work": "Roleplay Instructions",
-    "file": "ours",
-    "ours": true
-   },
-   "tags": "rule:mostly-dialogue"
-  },
-  {
-   "id": "rule.ours.the-reply-stays-inside-one-continuous-mi",
-   "label": "the reply stays inside one continuous minute",
-   "text": "the reply stays inside one continuous minute",
-   "source": {
-    "author": "Roleplay Instructions",
-    "work": "Roleplay Instructions",
-    "file": "ours",
-    "ours": true
-   }
-  },
-  {
-   "id": "rule.ours.every-paragraph-is-two-sentences-or-fewe",
-   "label": "every paragraph is two sentences or fewer",
-   "text": "every paragraph is two sentences or fewer",
-   "source": {
-    "author": "Roleplay Instructions",
-    "work": "Roleplay Instructions",
-    "file": "ours",
-    "ours": true
-   },
-   "tags": "rule:max-sentences-2"
-  },
-  {
-   "id": "rule.ours.the-reply-uses-one-sense-only",
-   "label": "the reply uses one sense only",
-   "text": "the reply uses one sense only",
-   "source": {
-    "author": "Roleplay Instructions",
-    "work": "Roleplay Instructions",
-    "file": "ours",
-    "ours": true
-   }
-  },
-  {
    "id": "rule.hw.no-dialogue",
    "label": "No Dialogue",
    "text": "THIS TURN: No character speaks. Not one word in quotation marks. The scene must communicate everything through action, body language, environment, and internal thought. Characters can TRY to speak and be interrupted by circumstance. They can mouth words. They can gesture. But no dialogue. This forces the scene to find non-verbal ways to convey information and emotion, which are often more powerful than speech.",
@@ -230,17 +172,6 @@
     "block": "Wrong Genre"
    },
    "tags": "rule:wrong-genre"
-  },
-  {
-   "id": "rule.ours.the-reply-is-told-through-notes-letters-",
-   "label": "the reply is told through notes, letters and messages only",
-   "text": "the reply is told through notes, letters and messages only",
-   "source": {
-    "author": "Roleplay Instructions",
-    "work": "Roleplay Instructions",
-    "file": "ours",
-    "ours": true
-   }
   }
  ]
 }

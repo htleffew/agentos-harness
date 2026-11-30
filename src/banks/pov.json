@@ -48,50 +48,6 @@
     "file": "d0e016f1-Writers_Block_Unlimited_Version_2_1.json",
     "block": "Shifting 3rd POV"
    }
-  },
-  {
-   "id": "pov.ours.third-person-past-tense",
-   "label": "third person, past tense",
-   "text": "third person, past tense",
-   "source": {
-    "author": "Roleplay Instructions",
-    "work": "Roleplay Instructions",
-    "file": "ours",
-    "ours": true
-   }
-  },
-  {
-   "id": "pov.ours.third-person-present-tense",
-   "label": "third person, present tense",
-   "text": "third person, present tense",
-   "source": {
-    "author": "Roleplay Instructions",
-    "work": "Roleplay Instructions",
-    "file": "ours",
-    "ours": true
-   }
-  },
-  {
-   "id": "pov.ours.first-person-past-tense",
-   "label": "first person, past tense",
-   "text": "first person, past tense",
-   "source": {
-    "author": "Roleplay Instructions",
-    "work": "Roleplay Instructions",
-    "file": "ours",
-    "ours": true
-   }
-  },
-  {
-   "id": "pov.ours.first-person-present-tense",
-   "label": "first person, present tense",
-   "text": "first person, present tense",
-   "source": {
-    "author": "Roleplay Instructions",
-    "work": "Roleplay Instructions",
-    "file": "ours",
-    "ours": true
-   }
   }
  ]
 }

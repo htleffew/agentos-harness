@@ -188,7 +188,7 @@ test('the die button queues a named roll whose stat and difficulty replace detec
 
 // ---------------------------------------------------------------- the turn, swipes, branches and Dice off
 
-test('the reply stores its rolls with its swipe; a swipe judges and rolls again; a continue keeps; a branch copies', async () => {
+test('B73: the reply keeps its rolls in memory only; a swipe and a continue judge and roll again; a branch copies none', async () => {
     reset();
     host.chat = [user('I try to climb the wall.')];
     judgeAnswer = () => ({ attempts: [{ actor: 'user', attempt: 'climb the wall', stat: 'Agility', difficulty: 'Hard', stance: 'neutral' }] });
@@ -199,8 +199,9 @@ test('the reply stores its rolls with its swipe; a swipe judges and rolls again;
     await emit('GENERATION_ENDED');
     assert.equal(prompts.get(dice.DICE_PROMPT_KEY).value, '', 'the verdict leaves once the reply is done');
     const first = dice.diceOf(host.chat[1]);
-    assert.equal(first.rolls.length, 1);
-    assert.equal(host.chat[1].swipe_info[0].extra[KEY].dice.rolls[0].die, first.rolls[0].die, 'kept in the swipe slot too');
+    assert.equal(first.rolls.length, 1, 'the live turn holds its roll');
+    assert.equal(host.chat[1].extra[KEY]?.dice, undefined, 'nothing in the reply\'s extra');
+    assert.equal(host.chat[1].swipe_info[0].extra[KEY]?.dice, undefined, 'nothing in the swipe slot');
     assert.equal(first.judge.words, '1 model call · extra request', 'the Sent receipt carries the extension-added call words');
     // a swipe: SillyTavern adds the new swipe (with empty extra), then generates; judgment and roll run again
     const m = host.chat[1];
@@ -213,24 +214,22 @@ test('the reply stores its rolls with its swipe; a swipe judges and rolls again;
     assert.equal(judgeMod.pendingTurn().rolls[0].stat, 'Strength', 'the swipe is told its own roll'); assert.equal(prompts.get(dice.DICE_PROMPT_KEY).value, dice.verdictText(judgeMod.pendingTurn().rolls));
     m.mes = 'She climbs again.'; m.swipes[1] = m.mes;
     await emit('MESSAGE_RECEIVED', 1);
-    const second = dice.diceOf(m, 1);
-    assert.equal(second.rolls[0].stat, 'Strength', 'the new swipe holds its own roll');
-    assert.equal(second.swipe, 1);
-    assert.equal(dice.diceOf(m, 0).rolls[0].stat, 'Agility', 'the first swipe keeps its own roll');
-    assert.equal(dice.diceOf(m, 0).rolls[0].die, first.rolls[0].die);
-    // going back to the first swipe: SillyTavern restores that swipe's extra
+    assert.equal(dice.diceOf(m).rolls[0].stat, 'Strength', 'the new swipe shows its own roll while live');
+    assert.equal(dice.diceOf(m, 0), null, 'the first swipe keeps no roll');
+    // going back to the first swipe: SillyTavern restores that swipe's extra, which holds no roll
     m.swipe_id = 0; m.mes = m.swipes[0]; m.extra = structuredClone(m.swipe_info[0].extra);
-    assert.equal(dice.rollsOf(m)[0].stat, 'Agility', 'swiping back shows the earlier swipe\'s roll');
-    // a continue keeps the continued swipe's roll and sends no judgment call
+    assert.deepEqual(dice.rollsOf(m), [], 'swiping back shows no roll');
+    // a continue judges and rolls again (her answer of 30 November)
     judged.length = 0;
+    judgeAnswer = () => ({ attempts: [{ actor: 'user', attempt: 'climb the wall', stat: 'Wits', difficulty: 'Fair', stance: 'neutral' }] });
     await emit('GENERATION_AFTER_COMMANDS', 'continue', {}, false);
-    assert.equal(judged.length, 0, 'a continue sends no judgment call');
+    assert.equal(judged.length, 1, 'a continue sends its own judgment call');
     await emit('MESSAGE_RECEIVED', 1);
-    assert.equal(dice.diceOf(m).rolls[0].die, first.rolls[0].die, 'the continue keeps the continued swipe\'s roll unchanged');
-    // a branch is a copy of the messages with their data
+    assert.equal(dice.diceOf(m).rolls[0].stat, 'Wits', 'the continue shows its fresh roll');
+    // a branch is a copy of the messages with their data, and no roll
     const branch = structuredClone(host.chat);
-    assert.deepEqual(dice.rollsOf(branch[1]), dice.rollsOf(m), 'a branch copies its rolls');
-    assert.deepEqual(dice.diceOf(branch[1], 1)?.rolls, second.rolls, 'a branch copies the other swipe\'s roll too');
+    assert.deepEqual(dice.rollsOf(branch[1]), [], 'a branch copies no roll');
+    assert.doesNotMatch(JSON.stringify(host.chat), /"dice"|"v10Check"/, 'the saved chat holds no roll');
 });
 
 test('a queued die-button roll applies to the swipe it was queued for, then clears', async () => {

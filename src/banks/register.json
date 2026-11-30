@@ -147,61 +147,6 @@
     "file": "hawthorne-v3-loadout-general.json",
     "block": "Standard Prose"
    }
-  },
-  {
-   "id": "register.ours.short-sentences-and-concrete-nouns",
-   "label": "short sentences and concrete nouns",
-   "text": "short sentences and concrete nouns",
-   "source": {
-    "author": "Roleplay Instructions",
-    "work": "Roleplay Instructions",
-    "file": "ours",
-    "ours": true
-   }
-  },
-  {
-   "id": "register.ours.long-flowing-sentences-with-few-adjectiv",
-   "label": "long, flowing sentences with few adjectives",
-   "text": "long, flowing sentences with few adjectives",
-   "source": {
-    "author": "Roleplay Instructions",
-    "work": "Roleplay Instructions",
-    "file": "ours",
-    "ours": true
-   }
-  },
-  {
-   "id": "register.ours.plain-words-and-brisk-rhythm",
-   "label": "plain words and brisk rhythm",
-   "text": "plain words and brisk rhythm",
-   "source": {
-    "author": "Roleplay Instructions",
-    "work": "Roleplay Instructions",
-    "file": "ours",
-    "ours": true
-   }
-  },
-  {
-   "id": "register.ours.close-attention-to-small-physical-action",
-   "label": "close attention to small physical actions",
-   "text": "close attention to small physical actions",
-   "source": {
-    "author": "Roleplay Instructions",
-    "work": "Roleplay Instructions",
-    "file": "ours",
-    "ours": true
-   }
-  },
-  {
-   "id": "register.ours.spare-description-and-plenty-of-spoken-l",
-   "label": "spare description and plenty of spoken lines",
-   "text": "spare description and plenty of spoken lines",
-   "source": {
-    "author": "Roleplay Instructions",
-    "work": "Roleplay Instructions",
-    "file": "ours",
-    "ours": true
-   }
   }
  ]
 }

@@ -74,7 +74,7 @@
   {
    "id": "habits.wb.better-side-characters",
    "label": "Better Side Characters",
-   "text": "# Side Character Variation\n- Each new side character: a distinct archetype. Vary temperament\n- Pair each with a defining flaw or quirk (tic, prejudice, vice, verbal habit, mannerism) that shapes the first interaction.\n- Vary social posture: some initiate, some withhold; some respect, some dismiss them; some transactional, some emotional.\n- Voice (dialect, cadence, vocabulary) must differ audibly from the previous side character—cross-reference '' and ''.\n- Each enters mid-activity, mid-mood, or mid-distraction. The protagonist is interrupting something.",
+   "text": "# Side Character Variation\n- Each new side character: a distinct archetype. Vary temperament\n- Pair each with a defining flaw or quirk (tic, prejudice, vice, verbal habit, mannerism) that shapes the first interaction.\n- Vary social posture: some initiate, some withhold; some respect, some dismiss them; some transactional, some emotional.\n- Voice (dialect, cadence, vocabulary) must differ audibly from the previous side character—cross-reference '<dialogue>' and '<dialect>'.\n- Each enters mid-activity, mid-mood, or mid-distraction. The protagonist is interrupting something.",
    "source": {
     "author": "Writer's Block Unlimited author",
     "work": "Writer's Block Unlimited 2.1",
@@ -108,17 +108,6 @@
    "id": "habits.bell.whose-eyes-are-these",
    "label": "Whose Eyes Are These?",
    "text": "WHOSE EYES ARE THESE? (focalization, free indirect discourse) Describe only what the perceiving character would notice, in their vocabulary and mood. The choice of detail IS characterization. No omniscient catalogues.",
-   "source": {
-    "author": "bell333",
-    "work": "From AI anti-slop to a classic writer (LoreBary plugin)",
-    "file": "b5c95b2c-From_AI_anti-slop_to_a_classic_writer_Finetune.json",
-    "block": "The language of a professional writer"
-   }
-  },
-  {
-   "id": "habits.bell.what-stays-under-the-water",
-   "label": "What Stays Under The Water?",
-   "text": "WHAT STAYS UNDER THE WATER? (Hemingway, iceberg) State the surface, imply the depth. Carry emotion through objects, actions, omissions. Never explain a gesture after showing it.",
    "source": {
     "author": "bell333",
     "work": "From AI anti-slop to a classic writer (LoreBary plugin)",
@@ -289,61 +278,6 @@
     "work": "HawThorne V3, loadout General",
     "file": "hawthorne-v3-loadout-general.json",
     "block": "Cultural Texture"
-   }
-  },
-  {
-   "id": "habits.ours.dry-humour-in-plain-words",
-   "label": "dry humour in plain words",
-   "text": "dry humour in plain words",
-   "source": {
-    "author": "Roleplay Instructions",
-    "work": "Roleplay Instructions",
-    "file": "ours",
-    "ours": true
-   }
-  },
-  {
-   "id": "habits.ours.one-line-paragraphs-at-tense-moments",
-   "label": "one-line paragraphs at tense moments",
-   "text": "one-line paragraphs at tense moments",
-   "source": {
-    "author": "Roleplay Instructions",
-    "work": "Roleplay Instructions",
-    "file": "ours",
-    "ours": true
-   }
-  },
-  {
-   "id": "habits.ours.people-say-plainly-what-they-mean",
-   "label": "people say plainly what they mean",
-   "text": "people say plainly what they mean",
-   "source": {
-    "author": "Roleplay Instructions",
-    "work": "Roleplay Instructions",
-    "file": "ours",
-    "ours": true
-   }
-  },
-  {
-   "id": "habits.ours.each-paragraph-ends-on-a-concrete-image",
-   "label": "each paragraph ends on a concrete image",
-   "text": "each paragraph ends on a concrete image",
-   "source": {
-    "author": "Roleplay Instructions",
-    "work": "Roleplay Instructions",
-    "file": "ours",
-    "ours": true
-   }
-  },
-  {
-   "id": "habits.ours.humour-that-comes-from-what-people-do",
-   "label": "humour that comes from what people do",
-   "text": "humour that comes from what people do",
-   "source": {
-    "author": "Roleplay Instructions",
-    "work": "Roleplay Instructions",
-    "file": "ours",
-    "ours": true
    }
   }
  ]

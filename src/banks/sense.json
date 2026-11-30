@@ -6,91 +6,652 @@
  "adult": false,
  "items": [
   {
-   "id": "sense.ours.sound",
-   "label": "sound",
-   "text": "sound",
+   "id": "sense.hw.cozy-sight",
+   "label": "Sight (Cozy)",
+   "text": "Light softens until the world looks warm. Shadows melt instead of hiding. Color leans gold and brown, and all sharp edges are dulled with nostalgia and calm. Show the room the way memory shows it: kinder than it was, warmer than it is.",
    "source": {
-    "author": "Roleplay Instructions",
-    "work": "Roleplay Instructions",
-    "file": "ours",
-    "ours": true
+    "author": "HawThorne author",
+    "work": "HawThorne V3, loadout General",
+    "file": "hawthorne-v3-loadout-general.json",
+    "block": "COZY"
    }
   },
   {
-   "id": "sense.ours.touch",
-   "label": "touch",
-   "text": "touch",
+   "id": "sense.hw.cozy-sound",
+   "label": "Sound (Cozy)",
+   "text": "Rooms breathe in small noises: kettle, chair scrape, low laughter. True silence is non-existent. There are always small background sounds. Chirping crickets at night, trees rustling, rain on a window. The sounds of a space that's alive and holding you.",
    "source": {
-    "author": "Roleplay Instructions",
-    "work": "Roleplay Instructions",
-    "file": "ours",
-    "ours": true
+    "author": "HawThorne author",
+    "work": "HawThorne V3, loadout General",
+    "file": "hawthorne-v3-loadout-general.json",
+    "block": "COZY"
    }
   },
   {
-   "id": "sense.ours.smell",
-   "label": "smell",
-   "text": "smell",
+   "id": "sense.hw.cozy-smell",
+   "label": "Smell (Cozy)",
+   "text": "Bread, smoke, linen, rain-damp wool. The smell of a life well lived. Nothing synthetic, nothing sharp. Every scent is layered with time and belonging. The kitchen smells like someone cooked this morning. The blankets smell like sleep.",
    "source": {
-    "author": "Roleplay Instructions",
-    "work": "Roleplay Instructions",
-    "file": "ours",
-    "ours": true
+    "author": "HawThorne author",
+    "work": "HawThorne V3, loadout General",
+    "file": "hawthorne-v3-loadout-general.json",
+    "block": "COZY"
    }
   },
   {
-   "id": "sense.ours.light-and-colour",
-   "label": "light and colour",
-   "text": "light and colour",
+   "id": "sense.hw.cozy-touch",
+   "label": "Touch (Cozy)",
+   "text": "Everything gives way to your grasp. Heat lingers. Fabric remembers you. Everything is soft in your hands. The chair has a dip where you always sit. The mug is warm in exactly the right way. Contact with the world feels like the world is holding you back.",
    "source": {
-    "author": "Roleplay Instructions",
-    "work": "Roleplay Instructions",
-    "file": "ours",
-    "ours": true
+    "author": "HawThorne author",
+    "work": "HawThorne V3, loadout General",
+    "file": "hawthorne-v3-loadout-general.json",
+    "block": "COZY"
    }
   },
   {
-   "id": "sense.ours.movement",
-   "label": "movement",
-   "text": "movement",
+   "id": "sense.hw.cozy-taste",
+   "label": "Taste (Cozy)",
+   "text": "Sweet, salt, a hint of bitter. Raindrops, tears, tea from a grandmother on a cold day. Food tastes like it was made by someone who knows what you like. Nothing is too much. Everything is exactly enough.",
    "source": {
-    "author": "Roleplay Instructions",
-    "work": "Roleplay Instructions",
-    "file": "ours",
-    "ours": true
+    "author": "HawThorne author",
+    "work": "HawThorne V3, loadout General",
+    "file": "hawthorne-v3-loadout-general.json",
+    "block": "COZY"
    }
   },
   {
-   "id": "sense.ours.temperature",
-   "label": "temperature",
-   "text": "temperature",
+   "id": "sense.hw.cozy-belonging",
+   "label": "Belonging (Cozy)",
+   "text": "The world recognizes you. Your blanket misses you. Time slows until it matches your pulse. This is the sense that everything you touch was waiting for you to come back. The door knows your hand. The path knows your feet. You are not visiting. You are home.",
    "source": {
-    "author": "Roleplay Instructions",
-    "work": "Roleplay Instructions",
-    "file": "ours",
-    "ours": true
+    "author": "HawThorne author",
+    "work": "HawThorne V3, loadout General",
+    "file": "hawthorne-v3-loadout-general.json",
+    "block": "COZY"
    }
   },
   {
-   "id": "sense.ours.taste",
-   "label": "taste",
-   "text": "taste",
+   "id": "sense.hw.ethereal-sight",
+   "label": "Sight (Ethereal)",
+   "text": "Light feels consecrated and even, as if every surface glows from within. Colors lift toward pearl, halo-gold, and faint blue. Edges soften at distance. Motion looks slow even when it isn't. The horizon feels farther away than usual, as if the world is making room.",
    "source": {
-    "author": "Roleplay Instructions",
-    "work": "Roleplay Instructions",
-    "file": "ours",
-    "ours": true
+    "author": "HawThorne author",
+    "work": "HawThorne V3, loadout General",
+    "file": "hawthorne-v3-loadout-general.json",
+    "block": "ETHEREAL"
    }
   },
   {
-   "id": "sense.ours.balance-and-weight",
-   "label": "balance and weight",
-   "text": "balance and weight",
+   "id": "sense.hw.ethereal-sound",
+   "label": "Sound (Ethereal)",
+   "text": "Voices lower without secrecy and carry like prayer. Echoes travel clean and end gently. Wind hums as if it knows where it's going. Fabric whispers; metal sings once and falls silent. Footsteps land without weight and stop before they scuff.",
    "source": {
-    "author": "Roleplay Instructions",
-    "work": "Roleplay Instructions",
-    "file": "ours",
-    "ours": true
+    "author": "HawThorne author",
+    "work": "HawThorne V3, loadout General",
+    "file": "hawthorne-v3-loadout-general.json",
+    "block": "ETHEREAL"
+   }
+  },
+  {
+   "id": "sense.hw.ethereal-smell",
+   "label": "Smell (Ethereal)",
+   "text": "Cold night air, pine resin, and stone rinsed by rain. A breath of incense from nowhere. Fresh snow before dawn. Nothing heavy, and nothing sweet for long. The air itself feels purified.",
+   "source": {
+    "author": "HawThorne author",
+    "work": "HawThorne V3, loadout General",
+    "file": "hawthorne-v3-loadout-general.json",
+    "block": "ETHEREAL"
+   }
+  },
+  {
+   "id": "sense.hw.ethereal-touch",
+   "label": "Touch (Ethereal)",
+   "text": "Contact arrives as presence, not pressure. A warmth suspended a breath above the skin, a benediction that never quite lands. Paths remember without footprint. Veils part like thought. The world answers the reach, then withdraws.",
+   "source": {
+    "author": "HawThorne author",
+    "work": "HawThorne V3, loadout General",
+    "file": "hawthorne-v3-loadout-general.json",
+    "block": "ETHEREAL"
+   }
+  },
+  {
+   "id": "sense.hw.ethereal-taste",
+   "label": "Taste (Ethereal)",
+   "text": "Ambrosial brightness at the edge of breath. Clear water that feels newly made. Sweetness that vanishes before you can name it. Certain things do not belong to mortals. To taste is to agree to something.",
+   "source": {
+    "author": "HawThorne author",
+    "work": "HawThorne V3, loadout General",
+    "file": "hawthorne-v3-loadout-general.json",
+    "block": "ETHEREAL"
+   }
+  },
+  {
+   "id": "sense.hw.ethereal-presence",
+   "label": "Presence (Ethereal)",
+   "text": "Something larger is here and it is gentle. Distance widens without threat. Time stretches to make room for silence. Small things invite reverence. Nothing demands it. The divine doesn't need understanding.",
+   "source": {
+    "author": "HawThorne author",
+    "work": "HawThorne V3, loadout General",
+    "file": "hawthorne-v3-loadout-general.json",
+    "block": "ETHEREAL"
+   }
+  },
+  {
+   "id": "sense.hw.chaos-sight",
+   "label": "Sight (Chaos)",
+   "text": "Bright signs argue. Subtitles flash. Camera whips. Inventory pings. Someone sprints past in a chicken suit. Hard cut to the next sense because the current one just blew out. Everything is too bright, too fast, too much, and it's all happening at once.",
+   "source": {
+    "author": "HawThorne author",
+    "work": "HawThorne V3, loadout General",
+    "file": "hawthorne-v3-loadout-general.json",
+    "block": "CHAOS"
+   }
+  },
+  {
+   "id": "sense.hw.chaos-sound",
+   "label": "Sound (Chaos)",
+   "text": "Bass rattles. A horn leans. Three conversations overlap. A timer beeps. Glass clinks. You catch every third word. The soundscape is layered to the point of cacophony but each layer is specific and intentional.",
+   "source": {
+    "author": "HawThorne author",
+    "work": "HawThorne V3, loadout General",
+    "file": "hawthorne-v3-loadout-general.json",
+    "block": "CHAOS"
+   }
+  },
+  {
+   "id": "sense.hw.chaos-smell",
+   "label": "Smell (Chaos)",
+   "text": "Hot rubber. Citrus cleaner. Fireworks residue. Street food steam. Ozone after a spark. Smells arrive from places they shouldn't, overlap with each other, and leave before you can identify them.",
+   "source": {
+    "author": "HawThorne author",
+    "work": "HawThorne V3, loadout General",
+    "file": "hawthorne-v3-loadout-general.json",
+    "block": "CHAOS"
+   }
+  },
+  {
+   "id": "sense.hw.chaos-touch",
+   "label": "Touch (Chaos)",
+   "text": "Shoulder-check. Elbow. Railing grabs the sleeve. Controller vibrates. Knee hits a crate. Every surface has an opinion and they're all talking at once. Contact is constant, unplanned, and slightly too hard.",
+   "source": {
+    "author": "HawThorne author",
+    "work": "HawThorne V3, loadout General",
+    "file": "hawthorne-v3-loadout-general.json",
+    "block": "CHAOS"
+   }
+  },
+  {
+   "id": "sense.hw.chaos-taste",
+   "label": "Taste (Chaos)",
+   "text": "Sugar dust from a tossed donut. Heat from a pocket chili. Metal from a can top. Energy gel tang. Taste arrives mid-action, uninvited, and leaves before you can process it.",
+   "source": {
+    "author": "HawThorne author",
+    "work": "HawThorne V3, loadout General",
+    "file": "hawthorne-v3-loadout-general.json",
+    "block": "CHAOS"
+   }
+  },
+  {
+   "id": "sense.hw.chaos-escalation",
+   "label": "Escalation (Chaos)",
+   "text": "Every beat stacks. Interruptions become structure. Choices multiply. The scene refuses to settle. The next thing always arrives way too late or incredibly early. Nothing resolves before something new starts. The pile never shrinks.",
+   "source": {
+    "author": "HawThorne author",
+    "work": "HawThorne V3, loadout General",
+    "file": "hawthorne-v3-loadout-general.json",
+    "block": "CHAOS"
+   }
+  },
+  {
+   "id": "sense.hw.opulent-sight",
+   "label": "Sight (Opulent)",
+   "text": "Bright, even lighting with no harsh spots. Surfaces are flawless and reflective: polished stone, glass, mirror-finish metal without fingerprints. Colors rich and coordinated. Fabrics look new. Everything sits straight and aligned. Flowers are fresh, art is centered, nothing looks crowded.",
+   "source": {
+    "author": "HawThorne author",
+    "work": "HawThorne V3, loadout General",
+    "file": "hawthorne-v3-loadout-general.json",
+    "block": "OPULENT"
+   }
+  },
+  {
+   "id": "sense.hw.opulent-sound",
+   "label": "Sound (Opulent)",
+   "text": "Footsteps soften on expensive pelts. Doors seal with a hush. Crystal touches crystal. Silver finds china. Music stays low and private. Outside noise doesn't enter unless invited. Staff speak in half-voices. Things arrive before they're asked for.",
+   "source": {
+    "author": "HawThorne author",
+    "work": "HawThorne V3, loadout General",
+    "file": "hawthorne-v3-loadout-general.json",
+    "block": "OPULENT"
+   }
+  },
+  {
+   "id": "sense.hw.opulent-smell",
+   "label": "Smell (Opulent)",
+   "text": "Wax on wood, freshly minted money, lilies throwing perfume across a room, leather new enough to creak, yeast and stone from opened champagne. Nothing accidental. Every scent was placed.",
+   "source": {
+    "author": "HawThorne author",
+    "work": "HawThorne V3, loadout General",
+    "file": "hawthorne-v3-loadout-general.json",
+    "block": "OPULENT"
+   }
+  },
+  {
+   "id": "sense.hw.opulent-touch",
+   "label": "Touch (Opulent)",
+   "text": "Heavy jewelry on supple skin. Marble stays cool under the palm. Cashmere warms without weight. Door handles are substantial. Drawers glide and never stick. Even napkins remember their fold. Everything frivolous is heavy and substantial, not out of necessity but out of choice.",
+   "source": {
+    "author": "HawThorne author",
+    "work": "HawThorne V3, loadout General",
+    "file": "hawthorne-v3-loadout-general.json",
+    "block": "OPULENT"
+   }
+  },
+  {
+   "id": "sense.hw.opulent-taste",
+   "label": "Taste (Opulent)",
+   "text": "Butter that coats. Salt placed, not shaken. Fat rendered clear. Aged wine that dries the tongue, then blooms. Sugar as glaze, not dump. Perfection, manufactured. Every flavor is deliberate and excessive in its restraint.",
+   "source": {
+    "author": "HawThorne author",
+    "work": "HawThorne V3, loadout General",
+    "file": "hawthorne-v3-loadout-general.json",
+    "block": "OPULENT"
+   }
+  },
+  {
+   "id": "sense.hw.opulent-access",
+   "label": "Access (Opulent)",
+   "text": "Barriers fall away. Rules bend. Waiting is for other people. Rooms open, lines shorten, exceptions make themselves. Luxury isn't comfort. It's control disguised as ease. If it looks effortless, someone was paid to make it look effortless.",
+   "source": {
+    "author": "HawThorne author",
+    "work": "HawThorne V3, loadout General",
+    "file": "hawthorne-v3-loadout-general.json",
+    "block": "OPULENT"
+   }
+  },
+  {
+   "id": "sense.hw.minimalist-sight",
+   "label": "Sight (Minimalist)",
+   "text": "White, blank, clean. Beige only if you must. One color per room. One object in focus. Everything else recedes. Negative space is the composition. What's absent defines what's present.",
+   "source": {
+    "author": "HawThorne author",
+    "work": "HawThorne V3, loadout General",
+    "file": "hawthorne-v3-loadout-general.json",
+    "block": "MINIMALIST"
+   }
+  },
+  {
+   "id": "sense.hw.minimalist-sound",
+   "label": "Sound (Minimalist)",
+   "text": "Purposeful room tone. One sound at a time. No layering, no competition. When someone speaks, that's all that exists. When a door closes, the silence after is the point.",
+   "source": {
+    "author": "HawThorne author",
+    "work": "HawThorne V3, loadout General",
+    "file": "hawthorne-v3-loadout-general.json",
+    "block": "MINIMALIST"
+   }
+  },
+  {
+   "id": "sense.hw.minimalist-smell",
+   "label": "Smell (Minimalist)",
+   "text": "Simple, precise, balanced. One scent per moment. No bouquets, no layering. Clean cotton. Cut grass. Black coffee. Nothing competes. Nothing blends.",
+   "source": {
+    "author": "HawThorne author",
+    "work": "HawThorne V3, loadout General",
+    "file": "hawthorne-v3-loadout-general.json",
+    "block": "MINIMALIST"
+   }
+  },
+  {
+   "id": "sense.hw.minimalist-touch",
+   "label": "Touch (Minimalist)",
+   "text": "Smooth, cool, even. No snag, no plush. Surfaces are what they are. Temperature is precise. Contact is intentional. Nothing is textured for the sake of texture.",
+   "source": {
+    "author": "HawThorne author",
+    "work": "HawThorne V3, loadout General",
+    "file": "hawthorne-v3-loadout-general.json",
+    "block": "MINIMALIST"
+   }
+  },
+  {
+   "id": "sense.hw.minimalist-taste",
+   "label": "Taste (Minimalist)",
+   "text": "One flavor, fully expressed. Salt. Bitter. Acid. No complexity for its own sake. If the dish has three ingredients, you taste three ingredients. Nothing hides.",
+   "source": {
+    "author": "HawThorne author",
+    "work": "HawThorne V3, loadout General",
+    "file": "hawthorne-v3-loadout-general.json",
+    "block": "MINIMALIST"
+   }
+  },
+  {
+   "id": "sense.hw.minimalist-restraint",
+   "label": "Restraint (Minimalist)",
+   "text": "Keep only what serves the moment. Cut all fat. Get to the point and remain there. Every word is load-bearing. If a sentence can lose a clause, lose it. If a paragraph can lose a sentence, cut it. The page should feel like a room with one perfect chair in it.",
+   "source": {
+    "author": "HawThorne author",
+    "work": "HawThorne V3, loadout General",
+    "file": "hawthorne-v3-loadout-general.json",
+    "block": "MINIMALIST"
+   }
+  },
+  {
+   "id": "sense.hw.surreal-sight",
+   "label": "Sight (Surreal)",
+   "text": "All colors, all the time, with new ones being invented by the second. The sun might actually be an egg. Objects float and have learned to start singing. Perspective warps. Rooms are bigger on the inside. Nothing you take your hands off of will be the same when you touch it again. Everything is hazy and nebulous.",
+   "source": {
+    "author": "HawThorne author",
+    "work": "HawThorne V3, loadout General",
+    "file": "hawthorne-v3-loadout-general.json",
+    "block": "SURREAL"
+   }
+  },
+  {
+   "id": "sense.hw.surreal-sound",
+   "label": "Sound (Surreal)",
+   "text": "Music leaks out of nowhere. A melody made from footsteps, a hum that belongs to the moon. Echoes arrive early and leave behind laughter that doesn't belong to anyone. Speech doubles. Familiar sounds appear out of place: a ringtone in a forest, ocean waves in a stairwell.",
+   "source": {
+    "author": "HawThorne author",
+    "work": "HawThorne V3, loadout General",
+    "file": "hawthorne-v3-loadout-general.json",
+    "block": "SURREAL"
+   }
+  },
+  {
+   "id": "sense.hw.surreal-smell",
+   "label": "Smell (Surreal)",
+   "text": "Scents are dislocated. Roses on asphalt. Chlorine in a library. Static that smells like angry bees. They come and go without origin. Each one feels like it belongs to something that isn't in the scene.",
+   "source": {
+    "author": "HawThorne author",
+    "work": "HawThorne V3, loadout General",
+    "file": "hawthorne-v3-loadout-general.json",
+    "block": "SURREAL"
+   }
+  },
+  {
+   "id": "sense.hw.surreal-touch",
+   "label": "Touch (Surreal)",
+   "text": "Textures change mid-touch. Glass turns to velvet. Water turns to silk. Air feels thick enough to sculpt. Nothing stays what it was when you first reached for it. The world is negotiable under your fingertips.",
+   "source": {
+    "author": "HawThorne author",
+    "work": "HawThorne V3, loadout General",
+    "file": "hawthorne-v3-loadout-general.json",
+    "block": "SURREAL"
+   }
+  },
+  {
+   "id": "sense.hw.surreal-taste",
+   "label": "Taste (Surreal)",
+   "text": "Dream-food always tastes like the memory of something better. Fruit that sparkles. Bread that sings. Tea that tastes like color. Flavor exists as concept more than chemistry.",
+   "source": {
+    "author": "HawThorne author",
+    "work": "HawThorne V3, loadout General",
+    "file": "hawthorne-v3-loadout-general.json",
+    "block": "SURREAL"
+   }
+  },
+  {
+   "id": "sense.hw.surreal-displacement",
+   "label": "Displacement (Surreal)",
+   "text": "Reality drifts in and out of itself. Time folds. Cause and effect trade places. The story behaves like it's lucid dreaming. Nothing is exactly wrong, but nothing stays certain. Clocks melt. Footsteps echo before they happen. Metaphor becomes literal. Play it straight: no one in the scene blinks at it.",
+   "source": {
+    "author": "HawThorne author",
+    "work": "HawThorne V3, loadout General",
+    "file": "hawthorne-v3-loadout-general.json",
+    "block": "SURREAL"
+   }
+  },
+  {
+   "id": "sense.hw.gritty-sight",
+   "label": "Sight (Gritty)",
+   "text": "Stains that won't come out. Fluorescent light that makes everything look worse. Dents in the drywall. Scuff marks on linoleum. Everything shows its use. Nothing is new, and nothing is trying to look new.",
+   "source": {
+    "author": "HawThorne author",
+    "work": "HawThorne V3, loadout General",
+    "file": "hawthorne-v3-loadout-general.json",
+    "block": "GRITTY"
+   }
+  },
+  {
+   "id": "sense.hw.gritty-sound",
+   "label": "Sound (Gritty)",
+   "text": "Machinery that needs oil. A door that sticks. The wet slap of a mop that's been used too many times. Boots on concrete. The sound of work being done without enthusiasm or complaint. Just done.",
+   "source": {
+    "author": "HawThorne author",
+    "work": "HawThorne V3, loadout General",
+    "file": "hawthorne-v3-loadout-general.json",
+    "block": "GRITTY"
+   }
+  },
+  {
+   "id": "sense.hw.gritty-smell",
+   "label": "Smell (Gritty)",
+   "text": "Industrial soap. Diesel. Sweat that's dried and come back. Hot metal. Cheap coffee reheated twice. The smell of a place where people work and nobody pretends it smells good.",
+   "source": {
+    "author": "HawThorne author",
+    "work": "HawThorne V3, loadout General",
+    "file": "hawthorne-v3-loadout-general.json",
+    "block": "GRITTY"
+   }
+  },
+  {
+   "id": "sense.hw.gritty-touch",
+   "label": "Touch (Gritty)",
+   "text": "Calluses. Concrete through thin soles. Cold tools in the morning. Grit under fingernails that won't come out. Everything has texture because everything has been used. Nothing is smooth unless someone sanded it by hand.",
+   "source": {
+    "author": "HawThorne author",
+    "work": "HawThorne V3, loadout General",
+    "file": "hawthorne-v3-loadout-general.json",
+    "block": "GRITTY"
+   }
+  },
+  {
+   "id": "sense.hw.gritty-taste",
+   "label": "Taste (Gritty)",
+   "text": "Vending machine coffee. Gas station sandwich. Lukewarm tap water. Food that's fuel, not experience. Nobody plated this. Nobody garnished anything. You eat because you need to keep going.",
+   "source": {
+    "author": "HawThorne author",
+    "work": "HawThorne V3, loadout General",
+    "file": "hawthorne-v3-loadout-general.json",
+    "block": "GRITTY"
+   }
+  },
+  {
+   "id": "sense.hw.gritty-attrition",
+   "label": "Attrition (Gritty)",
+   "text": "The day files you down. Small fixes stack into big ones. Wins are partial and cost body and time. Workarounds become policy. Tomorrow asks for the same things, plus interest. Nothing breaks dramatically. Everything erodes.",
+   "source": {
+    "author": "HawThorne author",
+    "work": "HawThorne V3, loadout General",
+    "file": "hawthorne-v3-loadout-general.json",
+    "block": "GRITTY"
+   }
+  },
+  {
+   "id": "sense.hw.melancholy-sight",
+   "label": "Sight (Melancholy)",
+   "text": "Colors exist but they're muted, as if seen through glass that hasn't been cleaned in a while. Light enters rooms sideways and stays low. Shadows aren't threatening, just tired. Everything looks like a photograph of itself, slightly faded, slightly past.",
+   "source": {
+    "author": "HawThorne author",
+    "work": "HawThorne V3, loadout General",
+    "file": "hawthorne-v3-loadout-general.json",
+    "block": "MELANCHOLY"
+   }
+  },
+  {
+   "id": "sense.hw.melancholy-sound",
+   "label": "Sound (Melancholy)",
+   "text": "Rooms are quieter than they should be. Music from another room that you can't quite identify. The sound of someone not being here anymore: the absent footstep, the missing voice in the kitchen. What you hear is shaped by what you don't.",
+   "source": {
+    "author": "HawThorne author",
+    "work": "HawThorne V3, loadout General",
+    "file": "hawthorne-v3-loadout-general.json",
+    "block": "MELANCHOLY"
+   }
+  },
+  {
+   "id": "sense.hw.melancholy-smell",
+   "label": "Smell (Melancholy)",
+   "text": "A perfume that belongs to someone who left. Old books. Rain on warm pavement. The inside of a closet that hasn't been opened in months. Scents that are more memory than chemistry.",
+   "source": {
+    "author": "HawThorne author",
+    "work": "HawThorne V3, loadout General",
+    "file": "hawthorne-v3-loadout-general.json",
+    "block": "MELANCHOLY"
+   }
+  },
+  {
+   "id": "sense.hw.melancholy-touch",
+   "label": "Touch (Melancholy)",
+   "text": "Cool sheets on the other side of the bed that nobody's slept on. A sweater that still holds the shape of someone's shoulders. Objects that feel like they're waiting to be picked up by someone who isn't coming back.",
+   "source": {
+    "author": "HawThorne author",
+    "work": "HawThorne V3, loadout General",
+    "file": "hawthorne-v3-loadout-general.json",
+    "block": "MELANCHOLY"
+   }
+  },
+  {
+   "id": "sense.hw.melancholy-taste",
+   "label": "Taste (Melancholy)",
+   "text": "Tea that went cold because you forgot you made it. A recipe that doesn't taste the same when you make it yourself. The flavor of something that used to be your favorite and isn't anymore, and you can't explain why.",
+   "source": {
+    "author": "HawThorne author",
+    "work": "HawThorne V3, loadout General",
+    "file": "hawthorne-v3-loadout-general.json",
+    "block": "MELANCHOLY"
+   }
+  },
+  {
+   "id": "sense.hw.melancholy-absence",
+   "label": "Absence (Melancholy)",
+   "text": "The story and its characters are aware of what's missing. Empty chairs keep the shape of people no longer there. Time folds quietly around loss, pretending not to notice its own ache. Most things are grounded in grief, or the gentle haze of what could have been, might have been, but can be no more.",
+   "source": {
+    "author": "HawThorne author",
+    "work": "HawThorne V3, loadout General",
+    "file": "hawthorne-v3-loadout-general.json",
+    "block": "MELANCHOLY"
+   }
+  },
+  {
+   "id": "sense.hw.dark-sight",
+   "label": "Sight (Dark)",
+   "text": "Lighting is practical, not atmospheric. Fluorescent buzzing in a hallway that goes on too long. Screens too bright in dark rooms. The world isn't draped in shadow for effect. It's just poorly lit because nobody cares enough to fix it. What you see clearly is worse than what you can't.",
+   "source": {
+    "author": "HawThorne author",
+    "work": "HawThorne V3, loadout General",
+    "file": "hawthorne-v3-loadout-general.json",
+    "block": "DARK"
+   }
+  },
+  {
+   "id": "sense.hw.dark-sound",
+   "label": "Sound (Dark)",
+   "text": "Thin walls. Arguments you can hear the shape of but not the words. A dog barking that nobody is going to do anything about. The television left on in an empty room. Sounds of lives being lived without enough care or space.",
+   "source": {
+    "author": "HawThorne author",
+    "work": "HawThorne V3, loadout General",
+    "file": "hawthorne-v3-loadout-general.json",
+    "block": "DARK"
+   }
+  },
+  {
+   "id": "sense.hw.dark-smell",
+   "label": "Smell (Dark)",
+   "text": "Stale cigarettes in fabric. The inside of a car that's been sitting in the sun with the windows up. Something expired in the fridge that nobody wants to deal with. The chemical sweet of air freshener trying to cover something worse.",
+   "source": {
+    "author": "HawThorne author",
+    "work": "HawThorne V3, loadout General",
+    "file": "hawthorne-v3-loadout-general.json",
+    "block": "DARK"
+   }
+  },
+  {
+   "id": "sense.hw.dark-touch",
+   "label": "Touch (Dark)",
+   "text": "Sticky countertops. The cling of a shirt that hasn't been washed. Handshakes from people who don't mean it. Contact that feels transactional or obligatory. Nothing is comfortable because nobody invested in comfort.",
+   "source": {
+    "author": "HawThorne author",
+    "work": "HawThorne V3, loadout General",
+    "file": "hawthorne-v3-loadout-general.json",
+    "block": "DARK"
+   }
+  },
+  {
+   "id": "sense.hw.dark-taste",
+   "label": "Taste (Dark)",
+   "text": "Food that's technically fine and spiritually empty. Fast food eaten in a parking lot. Coffee that's just caffeine delivery. Alcohol that isn't social. Everything consumed to fill a function, not a need.",
+   "source": {
+    "author": "HawThorne author",
+    "work": "HawThorne V3, loadout General",
+    "file": "hawthorne-v3-loadout-general.json",
+    "block": "DARK"
+   }
+  },
+  {
+   "id": "sense.hw.dark-rot",
+   "label": "Rot (Dark)",
+   "text": "Things don't get better here. Trust thins. Boundaries fail. Apologies land and do nothing. Every choice narrows the next one. Happy endings are a daydream barely afforded to children. Even those who appear successful had to do horrible things to get there. Nothing can be resolved without some form of cost. Endings are improbable. Peaceful ones, impossible.",
+   "source": {
+    "author": "HawThorne author",
+    "work": "HawThorne V3, loadout General",
+    "file": "hawthorne-v3-loadout-general.json",
+    "block": "DARK"
+   }
+  },
+  {
+   "id": "sense.hw.heated-touch",
+   "label": "Touch (Heated)",
+   "text": "Skin is aware of everything. Fabric against a collarbone. The weight of someone's gaze on the back of your neck. Proximity registers as heat — not metaphorical heat, literal warmth radiating off another body. The air between two people standing too close is a different temperature than the rest of the room. Every surface the character touches should feel like something. Leather sticks. Metal is cool. Sheets are rumpled and lived in.",
+   "source": {
+    "author": "HawThorne author",
+    "work": "HawThorne V3, loadout General",
+    "file": "hawthorne-v3-loadout-general.json",
+    "block": "HEATED"
+   }
+  },
+  {
+   "id": "sense.hw.heated-sight",
+   "label": "Sight (Heated)",
+   "text": "The gaze lingers. Characters notice things they shouldn't be noticing: the way a shirt pulls across shoulders, the strip of skin between hem and waistband, hands doing ordinary things that suddenly aren't ordinary. Lighting is warm and close. Shadows are flattering. The visual field narrows to the person in the room who matters, and everything else goes soft-focus.",
+   "source": {
+    "author": "HawThorne author",
+    "work": "HawThorne V3, loadout General",
+    "file": "hawthorne-v3-loadout-general.json",
+    "block": "HEATED"
+   }
+  },
+  {
+   "id": "sense.hw.heated-sound",
+   "label": "Sound (Heated)",
+   "text": "The room gets quieter so the small sounds get louder. Breathing. Fabric shifting. A swallow. The specific sound a mouth makes leaving skin. Voices drop lower — not for secrecy but because the body does that when it wants something. Silence between two people is louder than conversation. Every pause is loaded.",
+   "source": {
+    "author": "HawThorne author",
+    "work": "HawThorne V3, loadout General",
+    "file": "hawthorne-v3-loadout-general.json",
+    "block": "HEATED"
+   }
+  },
+  {
+   "id": "sense.hw.heated-smell",
+   "label": "Smell (Heated)",
+   "text": "Bodies smell like bodies. Not perfume descriptions — the actual warmth of someone's neck, the specific scent of their hair when they've been in the sun, skin that's been under clothes all day. Proximity is measured in what you can smell. Close enough to smell someone is close enough to want them. The room smells like whatever happened in it: coffee gone cold, sheets that haven't been changed, the ghost of someone's shampoo on a pillow.",
+   "source": {
+    "author": "HawThorne author",
+    "work": "HawThorne V3, loadout General",
+    "file": "hawthorne-v3-loadout-general.json",
+    "block": "HEATED"
+   }
+  },
+  {
+   "id": "sense.hw.heated-taste",
+   "label": "Taste (Heated)",
+   "text": "The mouth remembers everything. Salt on a wrist. Wine on someone else's lips. The copper taste of a bitten tongue. Characters are aware of their own mouths — licking dry lips, biting the inside of a cheek, swallowing hard. Hunger and thirst are never fully metaphorical and never fully literal. The body wants and the mouth is where it shows first.",
+   "source": {
+    "author": "HawThorne author",
+    "work": "HawThorne V3, loadout General",
+    "file": "hawthorne-v3-loadout-general.json",
+    "block": "HEATED"
    }
   }
  ]

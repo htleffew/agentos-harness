@@ -437,7 +437,7 @@
   {
    "id": "tone.hw.cozy",
    "label": "Cozy",
-   "text": "Cozy: There's no place like home. Light softens until the world looks warm. Shadows melt instead of hiding. Color leans gold and brown, and all sharp edges are dulled with nostalgia and calm. Show the room the way memory shows it: kinder than it was, warmer than it is.",
+   "text": "Light softens until the world looks warm. Shadows melt instead of hiding. Color leans gold and brown, and all sharp edges are dulled with nostalgia and calm. Show the room the way memory shows it: kinder than it was, warmer than it is.",
    "source": {
     "author": "HawThorne author",
     "work": "HawThorne V3, loadout General",
@@ -448,7 +448,7 @@
   {
    "id": "tone.hw.ethereal",
    "label": "Ethereal",
-   "text": "Ethereal: I am one with the Force and the Force is with me. Light feels consecrated and even, as if every surface glows from within. Colors lift toward pearl, halo-gold, and faint blue. Edges soften at distance. Motion looks slow even when it isn't. The horizon feels farther away than usual, as if the world is making room.",
+   "text": "Light feels consecrated and even, as if every surface glows from within. Colors lift toward pearl, halo-gold, and faint blue. Edges soften at distance. Motion looks slow even when it isn't. The horizon feels farther away than usual, as if the world is making room.",
    "source": {
     "author": "HawThorne author",
     "work": "HawThorne V3, loadout General",
@@ -459,7 +459,7 @@
   {
    "id": "tone.hw.chaos",
    "label": "Chaos",
-   "text": "Chaos: SHIT! GO GO GO GO GO— Bright signs argue. Subtitles flash. Camera whips. Inventory pings. Someone sprints past in a chicken suit. Hard cut to the next sense because the current one just blew out. Everything is too bright, too fast, too much, and it's all happening at once.",
+   "text": "Bright signs argue. Subtitles flash. Camera whips. Inventory pings. Someone sprints past in a chicken suit. Hard cut to the next sense because the current one just blew out. Everything is too bright, too fast, too much, and it's all happening at once.",
    "source": {
     "author": "HawThorne author",
     "work": "HawThorne V3, loadout General",
@@ -470,7 +470,7 @@
   {
    "id": "tone.hw.opulent",
    "label": "Opulent",
-   "text": "Opulent: Let me tell you about the very rich. They are different from you and me. Bright, even lighting with no harsh spots. Surfaces are flawless and reflective: polished stone, glass, mirror-finish metal without fingerprints. Colors rich and coordinated. Fabrics look new. Everything sits straight and aligned. Flowers are fresh, art is centered, nothing looks crowded.",
+   "text": "Bright, even lighting with no harsh spots. Surfaces are flawless and reflective: polished stone, glass, mirror-finish metal without fingerprints. Colors rich and coordinated. Fabrics look new. Everything sits straight and aligned. Flowers are fresh, art is centered, nothing looks crowded.",
    "source": {
     "author": "HawThorne author",
     "work": "HawThorne V3, loadout General",
@@ -481,7 +481,7 @@
   {
    "id": "tone.hw.minimalist",
    "label": "Minimalist",
-   "text": "Minimalist: Less, but better. White, blank, clean. Beige only if you must. One color per room. One object in focus. Everything else recedes. Negative space is the composition. What's absent defines what's present.",
+   "text": "White, blank, clean. Beige only if you must. One color per room. One object in focus. Everything else recedes. Negative space is the composition. What's absent defines what's present.",
    "source": {
     "author": "HawThorne author",
     "work": "HawThorne V3, loadout General",
@@ -492,7 +492,7 @@
   {
    "id": "tone.hw.surreal",
    "label": "Surreal",
-   "text": "Surreal: Dreams feel real while we're in them. All colors, all the time, with new ones being invented by the second. The sun might actually be an egg. Objects float and have learned to start singing. Perspective warps. Rooms are bigger on the inside. Nothing you take your hands off of will be the same when you touch it again. Everything is hazy and nebulous.",
+   "text": "All colors, all the time, with new ones being invented by the second. The sun might actually be an egg. Objects float and have learned to start singing. Perspective warps. Rooms are bigger on the inside. Nothing you take your hands off of will be the same when you touch it again. Everything is hazy and nebulous.",
    "source": {
     "author": "HawThorne author",
     "work": "HawThorne V3, loadout General",
@@ -503,7 +503,7 @@
   {
    "id": "tone.hw.gritty",
    "label": "Gritty",
-   "text": "Gritty: Next. Stains that won't come out. Fluorescent light that makes everything look worse. Dents in the drywall. Scuff marks on linoleum. Everything shows its use. Nothing is new, and nothing is trying to look new.",
+   "text": "Stains that won't come out. Fluorescent light that makes everything look worse. Dents in the drywall. Scuff marks on linoleum. Everything shows its use. Nothing is new, and nothing is trying to look new.",
    "source": {
     "author": "HawThorne author",
     "work": "HawThorne V3, loadout General",
@@ -514,7 +514,7 @@
   {
    "id": "tone.hw.melancholy",
    "label": "Melancholy",
-   "text": "Melancholy: Nothing gold can stay. Colors exist but they're muted, as if seen through glass that hasn't been cleaned in a while. Light enters rooms sideways and stays low. Shadows aren't threatening, just tired. Everything looks like a photograph of itself, slightly faded, slightly past.",
+   "text": "Colors exist but they're muted, as if seen through glass that hasn't been cleaned in a while. Light enters rooms sideways and stays low. Shadows aren't threatening, just tired. Everything looks like a photograph of itself, slightly faded, slightly past.",
    "source": {
     "author": "HawThorne author",
     "work": "HawThorne V3, loadout General",
@@ -525,7 +525,7 @@
   {
    "id": "tone.hw.dark",
    "label": "Dark",
-   "text": "Dark: You already know how this ends. Lighting is practical, not atmospheric. Fluorescent buzzing in a hallway that goes on too long. Screens too bright in dark rooms. The world isn't draped in shadow for effect. It's just poorly lit because nobody cares enough to fix it. What you see clearly is worse than what you can't.",
+   "text": "Lighting is practical, not atmospheric. Fluorescent buzzing in a hallway that goes on too long. Screens too bright in dark rooms. The world isn't draped in shadow for effect. It's just poorly lit because nobody cares enough to fix it. What you see clearly is worse than what you can't.",
    "source": {
     "author": "HawThorne author",
     "work": "HawThorne V3, loadout General",
@@ -536,7 +536,7 @@
   {
    "id": "tone.hw.heated",
    "label": "Heated",
-   "text": "Heated: Too warm in here. Has it always been this warm? Skin is aware of everything. Fabric against a collarbone. The weight of someone's gaze on the back of your neck. Proximity registers as heat — not metaphorical heat, literal warmth radiating off another body. The air between two people standing too close is a different temperature than the rest of the room. Every surface the character touches should feel like something. Leather sticks. Metal is cool. Sheets are rumpled and lived in.",
+   "text": "Skin is aware of everything. Fabric against a collarbone. The weight of someone's gaze on the back of your neck. Proximity registers as heat — not metaphorical heat, literal warmth radiating off another body. The air between two people standing too close is a different temperature than the rest of the room. Every surface the character touches should feel like something. Leather sticks. Metal is cool. Sheets are rumpled and lived in.",
    "source": {
     "author": "HawThorne author",
     "work": "HawThorne V3, loadout General",

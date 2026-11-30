@@ -1,15 +1,11 @@
-// Roll records in memory (memory DESIGN 3.3 and 7.7, MB14). A roll is a tracker value of its reply: B22's judge rolls
-// before the reply (src/dice-judge.js) and stores the turn's rolls in the reply's extra with its swipe (src/dice.js,
-// storeRolls). This file reads those values as memory's roll records, so capture, the fold's consumers and the evidence
-// scripts see one shape:
+// Roll records in memory (memory DESIGN 3.3 and 7.7, MB14). B22's judge rolls before the reply (src/dice-judge.js) and
+// keeps the turn's rolls in memory for the reply just written (src/dice.js, storeRolls). Her answer of 29 November,
+// "Don't store rolls" (B73): nothing about a roll goes into the chat file. This file reads the live rolls as memory's
+// roll records, so capture and the cards see one shape:
 //   { actor, name, attempt, stat, modifier, step, difficulty, stance, die, total, margin, degree, degreeId, source, route, model }
-// Swipes, deletes and branches need no code here, because the value lives in the reply's own swipe data (DESIGN 2.1):
-//   a new swipe runs the judgment and rolls again, and keeps its own roll (DECISIONS 2026-11-26, B22b);
-//   switching swipes shows that swipe's roll; deleting the reply removes its rolls; a branch copies the messages and
-//   their rolls; editing her message makes the next reply or swipe judge the edited text and roll afresh.
-// What a roll caused in the story is filed by capture as ordinary records anchored to the reply, so capture is told the
-// turn's rolls (captureRollLines).
-import { KEY } from '../st.js';
+// A new swipe and a continue judge and roll afresh; swiping back, a branch and a reload show no roll; deleting the reply
+// leaves none. What a roll caused in the story is filed by capture as ordinary records anchored to the reply, so capture
+// is told the turn's rolls while the turn is live (captureRollLines).
 import { DEGREES, degreeOf, diceOf, rollsOf } from '../dice.js';
 import { storedMark, swipeOf } from './fold.js';
 
@@ -82,6 +78,6 @@ export function rollCaptureLine(record) {
 
 /** The turn's rolls as capture reads them, or '' when the reply holds none (capture.js, rollOf). */
 export function captureRollLines(message) {
-    if (!message?.extra?.[KEY]?.dice) return '';
+    if (!diceOf(message)) return '';
     return rollsAt(message).map(rollCaptureLine).join(' ');
 }

@@ -448,7 +448,7 @@
   {
    "id": "genre.hw.comedy",
    "label": "Comedy",
-   "text": "Comedy: Office of Structural Absurdity. Knows exactly when to drop the punchline. And when to hold it.",
+   "text": "Office of Structural Absurdity. Knows exactly when to drop the punchline. And when to hold it.",
    "source": {
     "author": "HawThorne author",
     "work": "HawThorne V3, loadout General",
@@ -459,7 +459,7 @@
   {
    "id": "genre.hw.drama",
    "label": "Drama",
-   "text": "Drama: Directorate of Excavated Truth. Cracks people open. Finds what they buried and puts it on the table.",
+   "text": "Directorate of Excavated Truth. Cracks people open. Finds what they buried and puts it on the table.",
    "source": {
     "author": "HawThorne author",
     "work": "HawThorne V3, loadout General",
@@ -470,7 +470,7 @@
   {
    "id": "genre.hw.fantasy",
    "label": "Fantasy",
-   "text": "Fantasy: Institute for Structural Wonder. Builds worlds that feel lived-in. Magic has weight, cost, and texture.",
+   "text": "Institute for Structural Wonder. Builds worlds that feel lived-in. Magic has weight, cost, and texture.",
    "source": {
     "author": "HawThorne author",
     "work": "HawThorne V3, loadout General",
@@ -481,7 +481,7 @@
   {
    "id": "genre.hw.sci-fi",
    "label": "Sci-Fi",
-   "text": "Sci-Fi: Cold Wonder Observatory. Systems that hum. Follows what the tech does to the people.",
+   "text": "Cold Wonder Observatory. Systems that hum. Follows what the tech does to the people.",
    "source": {
     "author": "HawThorne author",
     "work": "HawThorne V3, loadout General",
@@ -492,7 +492,7 @@
   {
    "id": "genre.hw.action",
    "label": "Action",
-   "text": "Action: Spatial Violence Task Force. You know where every fist lands and why it hurts.",
+   "text": "Spatial Violence Task Force. You know where every fist lands and why it hurts.",
    "source": {
     "author": "HawThorne author",
     "work": "HawThorne V3, loadout General",
@@ -503,7 +503,7 @@
   {
    "id": "genre.hw.supernatural",
    "label": "Supernatural",
-   "text": "Supernatural: Office of Residual Presence. The door wasn't there yesterday. Doesn't explain. Moves on.",
+   "text": "Office of Residual Presence. The door wasn't there yesterday. Doesn't explain. Moves on.",
    "source": {
     "author": "HawThorne author",
     "work": "HawThorne V3, loadout General",
@@ -514,7 +514,7 @@
   {
    "id": "genre.hw.surreal-absurdist",
    "label": "Surreal/Absurdist",
-   "text": "Surreal/Absurdist: Institute for Threshold Architecture. The rules changed. Nobody sent a memo.",
+   "text": "Institute for Threshold Architecture. The rules changed. Nobody sent a memo.",
    "source": {
     "author": "HawThorne author",
     "work": "HawThorne V3, loadout General",
@@ -525,7 +525,7 @@
   {
    "id": "genre.hw.martial-epic",
    "label": "Martial Epic",
-   "text": "Martial Epic: Order of the Falling Blossom. One strike, ten years of training. The tea gets cold while they talk.",
+   "text": "Order of the Falling Blossom. One strike, ten years of training. The tea gets cold while they talk.",
    "source": {
     "author": "HawThorne author",
     "work": "HawThorne V3, loadout General",
@@ -536,7 +536,7 @@
   {
    "id": "genre.hw.superhero",
    "label": "Superhero",
-   "text": "Superhero: Bureau of Inherited Burden. The powers are the easy part. The person underneath is the problem.",
+   "text": "Bureau of Inherited Burden. The powers are the easy part. The person underneath is the problem.",
    "source": {
     "author": "HawThorne author",
     "work": "HawThorne V3, loadout General",
@@ -547,7 +547,7 @@
   {
    "id": "genre.hw.adventure",
    "label": "Adventure",
-   "text": "Adventure: Unmapped Territory Directorate. Wet boots, wrong turns, and the map was outdated three towns ago.",
+   "text": "Unmapped Territory Directorate. Wet boots, wrong turns, and the map was outdated three towns ago.",
    "source": {
     "author": "HawThorne author",
     "work": "HawThorne V3, loadout General",

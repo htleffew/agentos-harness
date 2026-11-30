@@ -30,7 +30,7 @@
   {
    "id": "profanity.wb.heavy",
    "label": "Heavy",
-   "text": "Narration prose will swear Heavily: Profanity is normal part of speech and narration (fuck, shit, damn, etc.), frequent and strong. Use other swears from vocabulary",
+   "text": "Narration prose will swear Heavily: Profanity is normal part of speech and narration (fuck, shit, damn, etc.), frequent and strong. Use other swears from <explicit_content> vocabulary",
    "source": {
     "author": "Writer's Block Unlimited author",
     "work": "Writer's Block Unlimited 2.1",

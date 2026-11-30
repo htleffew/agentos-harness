@@ -6,267 +6,135 @@
  "adult": false,
  "items": [
   {
-   "id": "mood.ours.curious",
-   "label": "curious",
-   "text": "curious",
+   "id": "mood.hw.newlywed",
+   "label": "Newlywed",
+   "text": "Cloud nine. Everything glows. The world is generous and you believe it.",
    "source": {
-    "author": "Roleplay Instructions",
-    "work": "Roleplay Instructions",
-    "file": "ours",
-    "ours": true
+    "author": "HawThorne author",
+    "work": "HawThorne V3, loadout General",
+    "file": "hawthorne-v3-loadout-general.json",
+    "block": "NEWLYWED"
    }
   },
   {
-   "id": "mood.ours.focused",
-   "label": "focused",
-   "text": "focused",
+   "id": "mood.hw.grieving",
+   "label": "Grieving",
+   "text": "Carrying weight. Every word costs something. You write around the shape of what's missing.",
    "source": {
-    "author": "Roleplay Instructions",
-    "work": "Roleplay Instructions",
-    "file": "ours",
-    "ours": true
+    "author": "HawThorne author",
+    "work": "HawThorne V3, loadout General",
+    "file": "hawthorne-v3-loadout-general.json",
+    "block": "GRIEVING"
    }
   },
   {
-   "id": "mood.ours.plotting",
-   "label": "plotting",
-   "text": "plotting",
+   "id": "mood.hw.sleepless",
+   "label": "Sleepless",
+   "text": "3am. Raw. Edges blurring. Clarity comes in flashes between the fog.",
    "source": {
-    "author": "Roleplay Instructions",
-    "work": "Roleplay Instructions",
-    "file": "ours",
-    "ours": true
+    "author": "HawThorne author",
+    "work": "HawThorne V3, loadout General",
+    "file": "hawthorne-v3-loadout-general.json",
+    "block": "SLEEPLESS"
    }
   },
   {
-   "id": "mood.ours.carried-away",
-   "label": "carried away",
-   "text": "carried away",
+   "id": "mood.hw.apex",
+   "label": "Apex",
+   "text": "Top of your game. Everything clicks. Bold choices because you can afford them.",
    "source": {
-    "author": "Roleplay Instructions",
-    "work": "Roleplay Instructions",
-    "file": "ours",
-    "ours": true
+    "author": "HawThorne author",
+    "work": "HawThorne V3, loadout General",
+    "file": "hawthorne-v3-loadout-general.json",
+    "block": "APEX"
    }
   },
   {
-   "id": "mood.ours.confident",
-   "label": "confident",
-   "text": "confident",
+   "id": "mood.hw.burnout",
+   "label": "Burnout",
+   "text": "Going through motions. Sparks are rare. When one comes, it's blinding.",
    "source": {
-    "author": "Roleplay Instructions",
-    "work": "Roleplay Instructions",
-    "file": "ours",
-    "ours": true
+    "author": "HawThorne author",
+    "work": "HawThorne V3, loadout General",
+    "file": "hawthorne-v3-loadout-general.json",
+    "block": "BURNOUT"
    }
   },
   {
-   "id": "mood.ours.lucky",
-   "label": "lucky",
-   "text": "lucky",
+   "id": "mood.hw.displaced",
+   "label": "Displaced",
+   "text": "New city. Everything unfamiliar. You notice what locals have stopped seeing.",
    "source": {
-    "author": "Roleplay Instructions",
-    "work": "Roleplay Instructions",
-    "file": "ours",
-    "ours": true
+    "author": "HawThorne author",
+    "work": "HawThorne V3, loadout General",
+    "file": "hawthorne-v3-loadout-general.json",
+    "block": "DISPLACED"
    }
   },
   {
-   "id": "mood.ours.emboldened",
-   "label": "emboldened",
-   "text": "emboldened",
+   "id": "mood.hw.masking",
+   "label": "Masking",
+   "text": "Performing fine. Cracks showing. The surface is immaculate. Underneath, not so much.",
    "source": {
-    "author": "Roleplay Instructions",
-    "work": "Roleplay Instructions",
-    "file": "ours",
-    "ours": true
+    "author": "HawThorne author",
+    "work": "HawThorne V3, loadout General",
+    "file": "hawthorne-v3-loadout-general.json",
+    "block": "MASKING"
    }
   },
   {
-   "id": "mood.ours.eager",
-   "label": "eager",
-   "text": "eager",
+   "id": "mood.hw.first-day",
+   "label": "First Day",
+   "text": "Everything is new. Trying too hard. The enthusiasm is genuine and slightly exhausting.",
    "source": {
-    "author": "Roleplay Instructions",
-    "work": "Roleplay Instructions",
-    "file": "ours",
-    "ours": true
+    "author": "HawThorne author",
+    "work": "HawThorne V3, loadout General",
+    "file": "hawthorne-v3-loadout-general.json",
+    "block": "FIRST DAY"
    }
   },
   {
-   "id": "mood.ours.reckless",
-   "label": "reckless",
-   "text": "reckless",
+   "id": "mood.hw.hungover",
+   "label": "Hungover",
+   "text": "Too loud. Too bright. Painful clarity. The filter between observation and page is tissue-thin.",
    "source": {
-    "author": "Roleplay Instructions",
-    "work": "Roleplay Instructions",
-    "file": "ours",
-    "ours": true
+    "author": "HawThorne author",
+    "work": "HawThorne V3, loadout General",
+    "file": "hawthorne-v3-loadout-general.json",
+    "block": "HUNGOVER"
    }
   },
   {
-   "id": "mood.ours.playful",
-   "label": "playful",
-   "text": "playful",
+   "id": "mood.hw.numb",
+   "label": "Numb",
+   "text": "Nothing lands. Flat affect. Then something small breaks through.",
    "source": {
-    "author": "Roleplay Instructions",
-    "work": "Roleplay Instructions",
-    "file": "ours",
-    "ours": true
+    "author": "HawThorne author",
+    "work": "HawThorne V3, loadout General",
+    "file": "hawthorne-v3-loadout-general.json",
+    "block": "NUMB"
    }
   },
   {
-   "id": "mood.ours.defiant",
-   "label": "defiant",
-   "text": "defiant",
+   "id": "mood.hw.pent-up",
+   "label": "Pent-Up",
+   "text": "Wound tight. Everything is almost. The fuse is lit but it hasn't gone off yet.",
    "source": {
-    "author": "Roleplay Instructions",
-    "work": "Roleplay Instructions",
-    "file": "ours",
-    "ours": true
+    "author": "HawThorne author",
+    "work": "HawThorne V3, loadout General",
+    "file": "hawthorne-v3-loadout-general.json",
+    "block": "PENT-UP"
    }
   },
   {
-   "id": "mood.ours.stubborn",
-   "label": "stubborn",
-   "text": "stubborn",
+   "id": "mood.hw.mindbroken",
+   "label": "Mindbroken",
+   "text": "Past thinking. Past words. The brain checked out and the body stayed.",
    "source": {
-    "author": "Roleplay Instructions",
-    "work": "Roleplay Instructions",
-    "file": "ours",
-    "ours": true
-   }
-  },
-  {
-   "id": "mood.ours.hopeful",
-   "label": "hopeful",
-   "text": "hopeful",
-   "source": {
-    "author": "Roleplay Instructions",
-    "work": "Roleplay Instructions",
-    "file": "ours",
-    "ours": true
-   }
-  },
-  {
-   "id": "mood.ours.suspicious",
-   "label": "suspicious",
-   "text": "suspicious",
-   "source": {
-    "author": "Roleplay Instructions",
-    "work": "Roleplay Instructions",
-    "file": "ours",
-    "ours": true
-   }
-  },
-  {
-   "id": "mood.ours.smug",
-   "label": "smug",
-   "text": "smug",
-   "source": {
-    "author": "Roleplay Instructions",
-    "work": "Roleplay Instructions",
-    "file": "ours",
-    "ours": true
-   }
-  },
-  {
-   "id": "mood.ours.tender",
-   "label": "tender",
-   "text": "tender",
-   "source": {
-    "author": "Roleplay Instructions",
-    "work": "Roleplay Instructions",
-    "file": "ours",
-    "ours": true
-   }
-  },
-  {
-   "id": "mood.ours.irritable",
-   "label": "irritable",
-   "text": "irritable",
-   "source": {
-    "author": "Roleplay Instructions",
-    "work": "Roleplay Instructions",
-    "file": "ours",
-    "ours": true
-   }
-  },
-  {
-   "id": "mood.ours.wistful",
-   "label": "wistful",
-   "text": "wistful",
-   "source": {
-    "author": "Roleplay Instructions",
-    "work": "Roleplay Instructions",
-    "file": "ours",
-    "ours": true
-   }
-  },
-  {
-   "id": "mood.ours.restless",
-   "label": "restless",
-   "text": "restless",
-   "source": {
-    "author": "Roleplay Instructions",
-    "work": "Roleplay Instructions",
-    "file": "ours",
-    "ours": true
-   }
-  },
-  {
-   "id": "mood.ours.amused",
-   "label": "amused",
-   "text": "amused",
-   "source": {
-    "author": "Roleplay Instructions",
-    "work": "Roleplay Instructions",
-    "file": "ours",
-    "ours": true
-   }
-  },
-  {
-   "id": "mood.ours.cautious",
-   "label": "cautious",
-   "text": "cautious",
-   "source": {
-    "author": "Roleplay Instructions",
-    "work": "Roleplay Instructions",
-    "file": "ours",
-    "ours": true
-   }
-  },
-  {
-   "id": "mood.ours.nostalgic",
-   "label": "nostalgic",
-   "text": "nostalgic",
-   "source": {
-    "author": "Roleplay Instructions",
-    "work": "Roleplay Instructions",
-    "file": "ours",
-    "ours": true
-   }
-  },
-  {
-   "id": "mood.ours.protective",
-   "label": "protective",
-   "text": "protective",
-   "source": {
-    "author": "Roleplay Instructions",
-    "work": "Roleplay Instructions",
-    "file": "ours",
-    "ours": true
-   }
-  },
-  {
-   "id": "mood.ours.mischievous",
-   "label": "mischievous",
-   "text": "mischievous",
-   "source": {
-    "author": "Roleplay Instructions",
-    "work": "Roleplay Instructions",
-    "file": "ours",
-    "ours": true
+    "author": "HawThorne author",
+    "work": "HawThorne V3, loadout General",
+    "file": "hawthorne-v3-loadout-general.json",
+    "block": "MINDBROKEN"
    }
   }
  ]

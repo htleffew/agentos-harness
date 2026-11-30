@@ -149,40 +149,63 @@ export function lineText(roll) {
     return `${roll.name}: ${cap(attemptPhrase(roll.attempt))}, ${roll.stat}, ${roll.step}: ${roll.total} vs ${roll.dc}, ${String(roll.degree).toLowerCase()} · d20 ${roll.die} ${mod}`;
 }
 
-// ---------------------------------------------------------------- stored with the reply
+// ---------------------------------------------------------------- kept for the reply just written, never saved
 
+// Her answer of 29 November, "Don't store rolls" (B73): the turn's rolls live in memory for the reply just written and
+// its showing swipe, so the Roll card, the Sent card and capture can read them while the turn is live. Nothing goes into
+// the chat file; a reload or a new reply forgets them.
 const swipeOf = message => Number.isInteger(message?.swipe_id) ? message.swipe_id : 0;
+let live = null;
 
-/** Store rolls on a reply's showing swipe: its extra and the matching swipe slot. A branch copies both with the message. */
+/** Keep a reply's rolls for its showing swipe, in memory only. Returns { swipe, rolls, judge }. */
 export function storeRolls(message, rolls, receipt = null) {
     if (!message) return null;
-    const swipe = swipeOf(message);
-    const value = { swipe, rolls: structuredClone(rolls || []), ...(receipt ? { judge: structuredClone(receipt) } : {}) };
-    const holders = [message.extra ||= {}];
-    const slot = Array.isArray(message.swipe_info) ? message.swipe_info[swipe] : null;
-    if (slot && typeof slot === 'object') holders.push(slot.extra ||= {});
-    for (const holder of holders) {
-        const rec = holder[KEY] && typeof holder[KEY] === 'object' ? holder[KEY] : (holder[KEY] = {});
-        rec.dice = structuredClone(value);
-    }
+    live = { message, swipe: swipeOf(message), rolls: structuredClone(rolls || []), ...(receipt ? { judge: structuredClone(receipt) } : {}) };
+    return diceOf(message);
+}
+
+/** The rolls of the reply just written, on its showing swipe: { swipe, rolls, judge } or null. */
+export function diceOf(message, swipe = swipeOf(message)) {
+    if (!live || live.message !== message || live.swipe !== swipe || swipe !== swipeOf(message)) return null;
+    const { message: _m, ...value } = live;
     return value;
 }
 
-/** The dice of a reply's showing swipe: { swipe, rolls, judge } or null. A value left from another swipe does not count. */
-export function diceOf(message, swipe = swipeOf(message)) {
-    const holder = swipe === swipeOf(message) ? message?.extra : message?.swipe_info?.[swipe]?.extra;
-    const value = holder?.[KEY]?.dice;
-    if (!value || !Array.isArray(value.rolls)) return null;
-    return value.swipe === swipe || value.swipe === undefined ? value : null;
+/** Forget the live rolls (a chat change). */
+export const forgetRolls = () => { live = null; };
+
+/**
+ * The legacy action check on a reply's record, readable while the record is in memory and left out of every save
+ * (JSON and structuredClone copy only enumerable properties).
+ */
+export function keepCheck(rec, check) {
+    if (!rec || typeof rec !== 'object') return;
+    Object.defineProperty(rec, 'v10Check', { value: check || null, enumerable: false, configurable: true, writable: true });
 }
 
-/** The rolls of a reply, with today's saved results (an action check of an older reply) as one line each. */
+/**
+ * Take out the rolls older versions saved in a chat (her answer of 30 November: remove them the next time the chat
+ * loads): `dice` and `v10Check` on every message's record and every swipe slot. Returns how many were removed.
+ */
+export function dropSavedRolls(chat = []) {
+    let n = 0;
+    for (const message of chat) {
+        for (const holder of [message?.extra, ...(Array.isArray(message?.swipe_info) ? message.swipe_info.map(s => s?.extra) : [])]) {
+            const rec = holder?.[KEY];
+            if (!rec || typeof rec !== 'object') continue;
+            for (const key of ['dice', 'v10Check']) if (Object.prototype.propertyIsEnumerable.call(rec, key)) { delete rec[key]; n++; }
+        }
+    }
+    return n;
+}
+
+/** The rolls of a reply, with its action check (legacy turns) as one line. */
 export function rollsOf(message) {
     const saved = diceOf(message);
     if (saved) return saved.rolls;
     const check = message?.extra?.[KEY]?.v10Check;
     if (!check) return [];
-    // Today's chats keep their saved results: an older action check shows as it was rolled, with no degree worked out again.
+    // The action check of the reply just written shows as it was rolled, with no degree worked out again.
     return [{ actor: check.actor || 'user', name: check.name || actorName(check.actor), attempt: check.action || 'an attempt', stat: check.stat || '',
         mod: Number(check.mod) || 0, step: stepOfNumber(check.dc), dc: Number(check.dc) || 0, die: Number(check.natural) || 0, total: Number(check.total) || 0,
         margin: (Number(check.total) || 0) - (Number(check.dc) || 0), degree: check.result || outcome(check.natural, check.total), source: 'saved', route: '' }];

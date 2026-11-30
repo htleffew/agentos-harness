@@ -15,6 +15,7 @@ const CHROME = process.env.RI_CHROME || 'C:/Program Files/Google/Chrome/Applicat
 const LOG = process.env.RI_MOCK_LOG || '';
 const BASE = '/scripts/extensions/third-party/roleplay-instructions';
 const FIXTURE = path.join(__dirname, 'fixtures/banks/preset-inline.json');
+const SITUATION = JSON.parse(fs.readFileSync(path.join(__dirname, '../src/banks/situation.json'), 'utf8')).items.length;   // the shipped Situation bank
 fs.mkdirSync(OUT, { recursive: true });
 const results = { host: HOST, runs: [] };
 const requestCount = () => (LOG && fs.existsSync(LOG) ? fs.readFileSync(LOG, 'utf8').split('\n').filter(Boolean).map(line => JSON.parse(line)).filter(row => !['capture', 'chapter', 'condensed'].includes(row.kind)).length : 0);
@@ -68,7 +69,7 @@ async function run(browser, tag, viewport) {
     });
     assert.ok(out.bankBook.entries >= 40 && out.bankBook.allDisabled, `${tag}: first use makes RI Option banks with one disabled entry per dimension`);
 
-    // Open the Situation category (a 72-item bank) and its pool sheet by touch.
+    // Open the Situation category (the shipped bank, SITUATION items) and its pool sheet by touch.
     const card = name => page.locator('details.ri-fold', { has: page.locator('.ri-sent-title', { hasText: new RegExp(`^${name}$`) }) }).first();
     await card('Situation').locator(':scope > summary').tap();
     await page.waitForTimeout(400);
@@ -85,7 +86,7 @@ async function run(browser, tag, viewport) {
             search: !!s.querySelector('input[type=search]'), clear: [...s.querySelectorAll('button')].some(b => b.textContent === 'Clear') };
     });
     out.sheet = sheet;
-    assert.equal(sheet.rows, 72, `${tag}: the sheet lists the whole 72-item bank`);
+    assert.equal(sheet.rows, SITUATION, `${tag}: the sheet lists the whole ${SITUATION}-item bank`);
     assert.ok(sheet.height <= sheet.vh * 0.61 && sheet.top > 0, `${tag}: the sheet is a partial sheet with the page behind still in view`);
     assert.ok(sheet.scrolls, `${tag}: the list scrolls`);
     assert.ok(sheet.rowFont >= 12 && sheet.rowFont >= sheet.bodyFont - 1, `${tag}: text keeps its size in the sheet`);
@@ -93,21 +94,21 @@ async function run(browser, tag, viewport) {
     const rows = page.locator('[data-ri-pool-sheet] .ri-pool-row');
     for (const i of [0, 1, 2]) await rows.nth(i).tap();
     await rows.nth(1).tap();
-    await rows.nth(40).scrollIntoViewIfNeeded();
-    await rows.nth(40).tap();
+    await rows.nth(SITUATION - 2).scrollIntoViewIfNeeded();
+    await rows.nth(SITUATION - 2).tap();
     out.sheetCount = await page.locator('.ri-pool-count').textContent();
-    assert.match(out.sheetCount, /^3 of 72 ticked/, `${tag}: taps tick and untick`);
+    assert.match(out.sheetCount, new RegExp(`^3 of ${SITUATION} ticked`), `${tag}: taps tick and untick`);
     await page.screenshot({ path: path.join(OUT, `${tag}-1-pool-sheet.png`) });
     await page.locator('.ri-pool-search').fill('stranger');
     await page.waitForTimeout(200);
     out.searchRows = await rows.count();
-    assert.ok(out.searchRows > 0 && out.searchRows < 72, `${tag}: the search narrows the list`);
+    assert.ok(out.searchRows > 0 && out.searchRows < SITUATION, `${tag}: the search narrows the list`);
     await page.screenshot({ path: path.join(OUT, `${tag}-2-pool-search.png`) });
     out.overflowSheet = await overflow(page);
     assert.deepEqual(out.overflowSheet, { page: false, panel: false, sheet: false }, `${tag}: no sideways overflow with the sheet open`);
     await page.locator('[data-ri-pool-sheet] button', { hasText: /^Done$/ }).tap();
     out.closedAfter = await pool.textContent();
-    assert.match(out.closedAfter, /3 of 72 ticked/, `${tag}: the closed control shows the ticked count`);
+    assert.match(out.closedAfter, new RegExp(`3 of ${SITUATION} ticked`), `${tag}: the closed control shows the ticked count`);
 
     // Pick count 2 with one value per beat on Tone.
     await card('Tone').locator(':scope > summary').tap();

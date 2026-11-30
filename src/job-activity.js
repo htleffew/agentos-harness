@@ -26,6 +26,7 @@ export const WATCHED = Object.freeze({
     tidy: { short: 'Tidy', name: 'Tidy', page: 'memory', anchor: '#ri-memory-upkeep-switch', last: 'Last tidied' },
     carryOver: { short: 'Carry-over', name: 'Continue in a new chat', page: 'world', anchor: '', last: 'Last carry-over written' },
     behaviorDrafts: { short: 'Drafts', name: 'Behavior book drafts', page: 'books-memory', anchor: '', last: 'Last drafts written' },
+    backdrop: { short: 'Backdrop', name: 'Backdrop', page: 'state', anchor: '#ri-scene-card', last: 'Backdrop last drawn' },
 });
 const FAMILY = { catchUpNow: 'catchUp' };
 /** The job the bar shows for a queue or chain job id, or '' for a job it leaves out (capture, judgment calls and the like). */
@@ -179,6 +180,16 @@ export async function trackJob(job, fn, { chatId = currentChat(), text = null, r
     }
 }
 
+/** A shown job waits on something outside the queue (IG9: the image desk); the words show in the bar until it runs. */
+export function setJobWaiting(id, text = '') {
+    const entry = state.running.get(id);
+    if (!entry) return;
+    entry.ownWait = !!text;
+    if ((entry.waiting || '') === text) return;
+    entry.waiting = text;
+    changed();
+}
+
 /** A chain finished: it names the route that answered a job already shown. It never adds a job of its own. */
 export function chainFinished(result) {
     if (!result?.ok || !result.route) return;
@@ -302,6 +313,8 @@ export function connectionWaits(queues) {
     const waits = Object.values(queues || {}).flatMap(line => line.waiting.map(w => ({ ...w, name: line.name })));
     let moved = false;
     for (const entry of state.running.values()) {
+        // A job that waits on the image desk (setJobWaiting) keeps its own words; the connection queues do not hold it.
+        if (entry.ownWait) continue;
         const mine = waits.find(w => watchedJob(w.job) === entry.job && (!w.chatId || w.chatId === entry.chatId))
             || (entry.job === 'rebuild' ? waits.find(w => watchedJob(w.job) === 'catchUp') : null);
         const text = mine ? `Waiting for ${mine.name}, ${ordinal(mine.place)} in line` : '';

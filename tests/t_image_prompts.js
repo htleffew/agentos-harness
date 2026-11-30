@@ -209,9 +209,10 @@ test('every model and job has a profile with sources, and each chosen model has 
         for (const job of p.jobs) assert.ok(profiles.jobs.includes(job));
     }
     for (const [job, c] of Object.entries(profiles.choice)) assert.ok(profiles.models[c.model].jobs.includes(job) && c.source, job);
-    assert.deepEqual(Object.keys(profiles.models).sort(), ['flux3', 'flux3_distilled', 'hidream', 'juggernaut_z', 'qwenedit', 'zimage_base', 'zimage_turbo']);
-    // Z-Image Base and Juggernaut Z carry the workflows' settings and her characters' LoRAs (O1, 29 November); no extension job uses them yet.
-    assert.deepEqual([profiles.models.zimage_base.jobs, profiles.models.juggernaut_z.jobs], [[], []]);
+    assert.deepEqual(Object.keys(profiles.models).sort(), ['flux3', 'flux3_distilled', 'hidream', 'juggernaut_z', 'krea2_turbo', 'qwenedit', 'zimage_base', 'zimage_turbo']);
+    // Z-Image Base and Juggernaut Z carry the workflows' settings and her characters' LoRAs (O1, 29 November), and Krea 2 Turbo the
+    // new character's sheet views (her ruling of 30 November); no extension job uses them yet.
+    assert.deepEqual([profiles.models.zimage_base.jobs, profiles.models.juggernaut_z.jobs, profiles.models.krea2_turbo.jobs], [[], [], []]);
 });
 
 test('every model and LoRA has its creator practice, each line with a source and whether it was read (IG8 item 10)', () => {

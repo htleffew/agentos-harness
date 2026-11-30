@@ -1,4 +1,6 @@
 const L = require('./lib.js');
+const MOOD = require('../src/banks/mood.json').items;   // the shipped Mood of {{char}} bank, HawThorne's lenses since B74
+const esc = t => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const assert = (c, msg) => { console.log((c ? 'PASS ' : 'FAIL ') + msg); if (!c) process.exitCode = 1; };
 const style = r => { const m = L.text(r).match(/write the story prose in this style: (.*?)\. This style applies/); if (!m) return null; const o = {}; for (const p of m[1].split('; ')) { const i = p.indexOf(': '); o[p.slice(0, i)] = p.slice(i + 2); } return o; };
 async function makeStyle(page, name) {
@@ -70,7 +72,7 @@ async function makeStyle(page, name) {
         await L.addSet(page, 'style', nm);
         const cats = await page.evaluate(() => [...document.querySelectorAll('#ri_root details.ri-fold')].map(d => d.querySelector('.ri-sent-title').textContent + ' / ' + d.querySelector('.ri-sent-sub').textContent));
         console.log(cats.join('\n'));
-        assert(cats.length >= 8 && /Locked/.test(cats[cats.length - 1]), 'C: a new set comes with 8 categories; mood has 17 items; point of view is locked');
+        assert(cats.length >= 8 && cats[0] === `Seraphina's mood / ${MOOD.length} items · Keep for a random number of replies` && /Locked/.test(cats[cats.length - 1]), `C: a new set comes with 8 categories; mood has the ${MOOD.length} shipped items; point of view is locked`);
         const seen = new Set();
         for (let i = 0; i < 4; i++) { await page.evaluate(() => [...document.querySelectorAll('#ri_root button')].find(b => b.textContent === "Roll the next reply's style").click()); await page.waitForTimeout(200); seen.add(await page.evaluate(() => document.querySelector('#ri_root .ri-preview').textContent)); }
         console.log([...seen][0]);
@@ -81,7 +83,7 @@ async function makeStyle(page, name) {
         await page.evaluate(() => [...document.querySelectorAll('#ri_root button')].find(b => b.textContent === 'Save writing style set').click());
         await page.waitForTimeout(1200);
         const content = await page.evaluate(async (n) => Object.values((await globalThis.SillyTavern.getContext().loadWorldInfo(n)).entries)[0].content, nm);
-        assert(/write the story prose in this style: \{\{char\}\}'s mood: \{\{random::curious::focused/.test(content), 'C: the saved lorebook entry works with the extension off');
+        assert(new RegExp("write the story prose in this style: \\{\\{char\\}\\}'s mood: \\{\\{random::" +MOOD.slice(0, 2).map(it => esc(it.text)).join('::')).test(content), 'C: the saved lorebook entry works with the extension off');
         await page.screenshot({ path: '/tmp/st2.png' });
     } catch (e) { process.exitCode = 1; console.log('TEST ERROR', e.stack); await page.screenshot({ path: '/tmp/st_err.png' }); }
     L.mode({});

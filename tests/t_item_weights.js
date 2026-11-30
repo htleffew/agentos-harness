@@ -13,6 +13,7 @@ const extensionSettings = {};
 globalThis.SillyTavern = { getContext: () => ({ extensionSettings, chat: [{ is_user: false, mes: 'The last reply.' }], saveSettingsDebounced() {} }) };
 const load = rel => import(pathToFileURL(path.join(root, rel)).href);
 const ROLLS = 10000;
+const SITUATION = JSON.parse(fs.readFileSync(path.join(root, 'src/banks/situation.json'), 'utf8')).items.length;   // the shipped Situation bank
 
 let B; let E;
 const ready = (async () => { B = await load('src/banks.js'); E = await load('src/events.js'); })();
@@ -217,7 +218,7 @@ if (process.env.RI_HOST_URL) {
             await pool.tap();
             await page.waitForSelector('[data-ri-pool-sheet]');
             const controls = page.locator('[data-ri-pool-sheet] select.ri-pool-weight');
-            assert.equal(await controls.count(), 72, 'every value in the 72-value bank has a weight control');
+            assert.equal(await controls.count(), SITUATION, `every value in the ${SITUATION}-value Situation bank has a weight control`);
             const first = controls.first();
             const label = await first.getAttribute('aria-label');
             const box = await first.boundingBox();

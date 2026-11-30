@@ -191,7 +191,7 @@ async function world(page, name, entries) {
             const cats = E.newStyle('x').categories;
             const live = cats.map(E.liveCategory);
             const style = live.flatMap(c => c.items.map(i => i.text)).join(' | ');
-            out.defaults = { linked: cats.every(c => c.bank && !c.items.length), filled: live.every(c => c.items.length > 0), plain: /people say plainly what they mean/.test(style) };
+            out.defaults = { linked: cats.every(c => c.bank && !c.items.length), filled: live.every(c => c.items.length > 0), plain: style.includes('Settings act. Weather changes mid-scene.') };
             return out;
         }, L.BASE);
         console.log('words:', JSON.stringify(words));

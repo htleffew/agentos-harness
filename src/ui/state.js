@@ -134,10 +134,13 @@ export function renderCurrentState(body, refresh) {
         const recovery = homeLink(null, 'catch-up', 'Rebuild from all chat history is in Setup, Memory, This chat.');
         body.append(h('div', { class: 'ri-note ri-note-warn' }, ['A previous reply was edited, so its generated state and later automatic world changes were withdrawn. Review this state, Story World and any hand-edited summaries.', howItWorks('Overlapping chapter summaries are withheld until you mark the story reviewed.')]), recovery, button('I have reviewed the story', () => { ctx().chatMetadata[KEY].historyNeedsReview = false; delete ctx().chatMetadata[KEY].historyInvalidFrom; try { ctx().saveMetadataDebounced?.(); } catch {} refresh(); }, { kind: 'ghost' }));
     }
-    const sceneCard = h('details', { class: 'ri-profile' }, h('summary', { class: 'ri-profile-name' }, 'Scene'));
+    const sceneCard = h('details', { class: 'ri-profile', id: 'ri-scene-card' }, h('summary', { class: 'ri-profile-name' }, 'Scene'));
     const content = h('div', { class: 'ri-state-body' });
     for (const [key, label] of SCENE_FIELDS) if (scene[key]) content.append(h('div', { class: 'ri-state-field' }, h('span', { class: 'ri-state-label' }, label, sceneProtected(key) ? ' · protected' : ''), h('div', {}, scene[key])));
     content.append(button('Edit scene', () => content.replaceChildren(sceneEditor(scene, refresh)), { kind: 'ghost' }));
+    // IG9: one tap draws this place with nobody in it on the image desk and sets it behind the chat for this scene.
+    content.append(button('Draw backdrop', async () => { const { tapBackdrop } = await import('../image/backdrop-page.js'); await tapBackdrop(); },
+        { kind: 'ghost', title: 'Draw this place, with nobody in it, on the image desk and show it behind the chat' }));
     sceneCard.append(content); body.append(sceneCard);
     body.append(homeLink(null, 'event-tags', 'Story event limits (tags to skip) are set in Direction, Random sets.'));
     const values = Object.values(stateAt());

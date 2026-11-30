@@ -357,13 +357,17 @@ test('a Strip only card keeps its Strip marks and draws no card in Compact or Ex
     assert.deepEqual(shown.filter(card => !card.stripOnly).map(card => card.id), ['characters'], 'the tray draws the rest');
 });
 
-test('Roll draws one line per stored roll and nothing for a reply with none (B22)', () => {
+test('Roll draws one line per live roll and nothing for a reply with none (B22, B73)', async () => {
+    const dice = await import('../src/dice.js');
     let config = catalog.setMode(catalog.setMode(catalog.normalizeConfig(undefined), 'roll', 'tray'), 'stats', 'tray');
     config = catalog.setOn(config, 'roll:lines', true);
     chatOf(reply());
     assert.ok(!buildTrayCards(view(), config).some(card => card.id === 'roll'), 'no roll, no Roll card');
     const roll = { actor: 'user', name: 'Mira', attempt: 'persuade the lord', stat: 'Charm', mod: 2, step: 'Very hard', dc: 17, stance: 'resisting', die: 13, total: 15, margin: -2, degree: 'Partial failure', source: 'detected', route: 'desktop' };
-    chatOf(reply({ dice: { swipe: 0, rolls: [roll] } }));
+    // B73: rolls live in memory for the reply just written, never in its saved data.
+    const [, rolled] = chatOf(reply());
+    dice.storeRolls(rolled, [roll]);
+    assert.equal(rolled.extra.roleplay_instructions.dice, undefined, 'nothing stored on the reply');
     const card = buildTrayCards(view(), config).find(item => item.id === 'roll');
     assert.ok(card, 'the Roll card draws');
     const lines = [card.body()].flat(3).flatMap(node => node.byClass('ri-c-oneline'));

@@ -15,33 +15,201 @@ const ROLLS = 1000;
 let B; let E;
 const ready = (async () => { B = await load('src/banks.js'); E = await load('src/events.js'); await B.loadShipped(async f => read(f)); })();
 
-// A12 tables d.2 and d.3.
-const TARGETS = { genre: 44, tone: 36, situation: 72, complication: 48, constraint: 36, twist: 28, stake: 30, consequence: 36, driver: 5, engine: 10, social: 24, ambient: 30, subtext: 30, pace: 12,
-    author: 30, stance: 12, lens: 18, mood: 24, register: 8, rhythm: 6, density: 6, figurative: 6, distance: 6, showtell: 5, dialogue: 5, texture: 4, sense: 8, pacing: 10, rule: 20, habits: 24, pov: 8, length: 5 };
+// B74: every shipped item is an author's own text; no shipped item may be marked ours. What it puts at stake ships
+// empty because no author wrote a stakes list (her answer of 30 November); every other bank holds authors' items.
+const EMPTY_BANKS = ['stake'];
+const isOurs = it => !!(it.source?.ours || it.source?.file === 'ours');
 
 const category = (name, items, extra = {}) => E.newCategory(name, items, extra);
 const roll = (ri, prev, seed, extra = {}) => E.rollEvent(ri, prev, { seed, ...extra });
 
-test('every shipped item names its source and the banks meet the A12 counts', async () => {
+test('every shipped item names its author, work, file and block', async () => {
     await ready;
     const index = read('index.json');
     for (const entry of index.banks) {
         const bank = read(`${entry.id}.json`);
-        assert.ok(bank.items.length > 0, `${entry.id} is empty`);
+        if (EMPTY_BANKS.includes(entry.id)) assert.equal(bank.items.length, 0, `${entry.id} ships empty`);
+        else assert.ok(bank.items.length > 0, `${entry.id} is empty`);
+        assert.equal(entry.count, bank.items.length, `index.json counts ${entry.count} items for ${entry.id}, the bank holds ${bank.items.length}`);
         for (const it of bank.items) {
             assert.ok(it.source && typeof it.source === 'object', `${it.id} has no source field`);
-            assert.ok(it.source.author && it.source.file, `${it.id} source names no author and file`);
             assert.ok(String(it.text).trim() && String(it.label).trim(), `${it.id} is empty`);
-            assert.doesNotMatch(`${it.label} ${it.text}`, /\p{Emoji_Presentation}|\uFE0F/u, `${it.id} has an emoji`);
-            if (it.source.ours) assert.equal(it.source.file, 'ours');
+            // Labels drop the presets' icons; the text stays exactly as the author wrote it, so only the label is checked.
+            assert.doesNotMatch(it.label, /\p{Emoji_Presentation}|️/u, `${it.id} has an emoji in its label`);
+            for (const field of ['author', 'work', 'file', 'block']) assert.ok(String(it.source[field] || '').trim(), `${it.id} source names no ${field}`);
         }
         assert.equal(new Set(bank.items.map(i => i.id)).size, bank.items.length, `${entry.id} repeats an id`);
     }
-    for (const [id, n] of Object.entries(TARGETS)) assert.ok(read(`${id}.json`).items.length >= n, `${id} has fewer than ${n} items`);
     const sources = new Set(index.banks.flatMap(b => read(`${b.id}.json`).items.map(i => i.source.work)));
-    for (const work of ["Pura's Director Preset 16.0", "Writer's Block Unlimited 2.1", 'HawThorne V3, loadout General', "Writer's Workbench", 'From AI anti-slop to a classic writer (LoreBary plugin)', 'Roleplay Instructions']) assert.ok(sources.has(work), `no item from ${work}`);
+    for (const work of ["Pura's Director Preset 16.0", "Writer's Block Unlimited 2.1", 'HawThorne V3, loadout General', "Writer's Workbench", 'From AI anti-slop to a classic writer (LoreBary plugin)']) assert.ok(sources.has(work), `no item from ${work}`);
     const readme = fs.readFileSync(path.join(root, 'README.md'), 'utf8');
     for (const name of ['Pura', 'bell333', 'Deiomo', "Writer's Block Unlimited", 'HawThorne']) assert.match(readme, new RegExp(name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')), `the README credits name no ${name}`);
+    assert.doesNotMatch(readme, /\| Roleplay Instructions \| ours \|/, 'the README credits still carry an ours row');
+});
+
+test('no shipped item is marked ours', async () => {
+    await ready;
+    const holding = read('index.json').banks.map(b => [b.id, read(`${b.id}.json`).items.filter(isOurs).length]).filter(([, n]) => n);
+    assert.deepEqual(holding, [], `these banks hold lines marked ours: ${holding.map(([id, n]) => `${id} (${n})`).join(', ')}`);
+});
+
+test('the five banks no author wrote are seeded with copies of the nearest authors\' items, and stakes ship empty', async () => {
+    await ready;
+    const ids = id => read(`${id}.json`).items.map(it => it.id);
+    const tail = id => id.split('.').slice(1).join('.');
+    const copied = (to, from) => {
+        const there = new Map(read(`${from}.json`).items.map(it => [tail(it.id), it]));
+        const mine = read(`${to}.json`).items.filter(it => there.has(tail(it.id)));
+        for (const it of mine) {
+            const src = there.get(tail(it.id));
+            assert.deepEqual([it.label, it.text, it.source, it.tags], [src.label, src.text, src.source, src.tags], `${it.id} differs from ${src.id}`);
+            assert.equal(it.gate, undefined, `${it.id} kept a gate`);
+        }
+        return mine.length;
+    };
+    assert.equal(copied('constraint', 'rule'), read('rule.json').items.length);
+    assert.ok(ids('constraint').includes('constraint.pura.constraint-introduced') && ids('constraint').includes('constraint.pura.tightened-constraint'));
+    const heavy = read('subtext.json').items.filter(it => it.gate?.tier === 'heavy').length;
+    assert.equal(copied('twist', 'subtext'), heavy);
+    for (const id of ['twist.pura.information-rupture', 'twist.pura.character-rupture', 'twist.wb.recontextualization', 'twist.wb.discovery']) assert.ok(ids('twist').includes(id), id);
+    assert.equal(copied('pacing', 'pace'), read('pace.json').items.length);
+    assert.equal(copied('pacing', 'engine'), 3);
+    assert.equal(copied('mood', 'lens'), read('lens.json').items.length);
+    assert.equal(read('mood.json').items.length, read('lens.json').items.length);
+    assert.equal(read('stake.json').items.length, 0);
+    // An empty bank sends nothing and a roll leaves the category out.
+    const book = B.bookFromShipped();
+    assert.equal(Object.values(book.entries).find(e => e.extensions.ri.dim === 'stake').content, '');
+    const ev = E.newEvent('Stakes');
+    for (let s = 0; s < 50; s++) { const r = E.rollEvent(ev, null, { seed: s, reply: 20 }); if (r) assert.ok(!r.parts.some(p => p.name === E.STAKES_NAME)); }
+});
+
+test('a shipped update removes ours lines she left alone, keeps one she edited, and adds the authors\' lines as new', async () => {
+    await ready;
+    try { await updateCase(); } finally { await B.loadShipped(async f => read(f)); }
+});
+
+async function updateCase() {
+    const ours = (id, text) => ({ id, label: text, text, source: { author: 'Roleplay Instructions', work: 'Roleplay Instructions', file: 'ours', ours: true } });
+    const pura = (id, text) => ({ id, label: text, text, source: { author: 'Pura (platberlitz)', work: "Pura's Director Preset 16.0", file: 'pura.json', block: 'Genre Randomiser' } });
+    const kept = pura('tone.pura.kept', 'an author line she already has');
+    const before = { version: 1, banks: [{ id: 'tone', name: 'Tone', kind: 'both', items: [ours('tone.ours.a', 'line a'), ours('tone.ours.b', 'line b'), ours('tone.ours.c', 'line c'), kept] }] };
+    const book = B.bookFromShipped(B.setShipped(before));
+    const toneEntry = () => Object.values(book.entries).find(e => e.extensions.ri.dim === 'tone');
+    const entry = () => toneEntry().extensions.ri;
+    B.setBankItems(book, 'tone', entry().items.map(i => (i.id === 'tone.ours.b' ? { ...i, text: 'line b in her words' } : i)));
+    const retired = Object.fromEntries(before.banks[0].items.filter(isOurs).map(it => [it.id, B.itemPrint(it)]));
+    const after = { version: 2, retired, banks: [{ id: 'tone', name: 'Tone', kind: 'both', items: [kept, pura('tone.pura.fresh', 'a line from the author')] }] };
+    const changed = B.mergeShipped(book, B.setShipped(after));
+    const items = entry().items;
+    assert.ok(!items.some(i => i.id === 'tone.ours.a' || i.id === 'tone.ours.c'), 'an ours line she left alone stayed');
+    assert.equal(items.find(i => i.id === 'tone.ours.b')?.text, 'line b in her words', 'the line she edited was lost');
+    assert.equal(items.find(i => i.id === 'tone.pura.fresh')?.new, true, 'the author line came without the new tag');
+    assert.ok(!items.find(i => i.id === 'tone.pura.kept').new, 'an item she already had was tagged new');
+    assert.equal(changed, 3);
+    assert.ok(!toneEntry().content.includes('line a'), 'the plain list still sends a removed line');
+    assert.equal(B.mergeShipped(book, B.shippedBanks()), 0, 'a second run changed the book again');
+    // An item turned off or weighted counts as edited too.
+    const off = B.bookFromShipped(B.setShipped(before));
+    B.setBankItems(off, 'tone', Object.values(off.entries)[0].extensions.ri.items.map(i => (i.id === 'tone.ours.a' ? { ...i, on: false } : i.id === 'tone.ours.c' ? { ...i, bias: 4 } : i)));
+    B.mergeShipped(off, B.setShipped(after));
+    assert.deepEqual(Object.values(off.entries)[0].extensions.ri.items.filter(isOurs).map(i => i.id).sort(), ['tone.ours.a', 'tone.ours.c']);
+    // A reworded author line she left alone takes the new wording, tagged new.
+    const old = pura('tone.pura.reworded', 'Label: the author line');
+    const was = B.bookFromShipped(B.setShipped({ version: 1, banks: [{ id: 'tone', name: 'Tone', kind: 'both', items: [old] }] }));
+    B.mergeShipped(was, B.setShipped({ version: 2, retired: { [old.id]: B.itemPrint(old) }, banks: [{ id: 'tone', name: 'Tone', kind: 'both', items: [{ ...old, text: 'the author line' }] }] }));
+    const swapped = Object.values(was.entries)[0].extensions.ri.items[0];
+    assert.equal(swapped.text, 'the author line');
+    assert.equal(swapped.new, true);
+}
+
+test('the shipped fingerprints name only items that are gone, reworded, or still marked ours', async () => {
+    await ready;
+    const index = read('index.json');
+    assert.ok(Object.keys(index.retired || {}).length > 0);
+    const now = new Map(index.banks.flatMap(b => read(`${b.id}.json`).items.map(it => [it.id, it])));
+    for (const [id, print] of Object.entries(index.retired)) {
+        const it = now.get(id);
+        if (it) assert.ok(isOurs(it) || B.itemPrint(it) !== print, `${id} is retired but ships unchanged`);
+    }
+    for (const it of now.values()) if (isOurs(it)) assert.ok(index.retired[it.id], `${it.id} is marked ours but has no fingerprint`);
+    // Every one of the 301 ours lines version 1 shipped has a fingerprint, so an update takes her untouched copies out.
+    assert.equal(Object.keys(index.retired).filter(id => id.includes('.ours.')).length, 301);
+    for (const id of ['stance.pura.in-the-style-of-albert-camus', 'driver.ours.item', 'distance.hw.authored-narrator', 'distance.hw.objective', 'habits.bell.what-stays-under-the-water']) assert.ok(index.retired[id], `${id} has no fingerprint`);
+});
+
+// Her rule: "If it has an author's name, then identify it as belonging to the author block." The names are the
+// authors the shipped banks have ever named; Paivio is a psychologist, so his habit stays in Writing habits.
+const AUTHOR_NAMES = /\b(In the style of|Camus|Kafka|Ligotti|Hemingway|Maupassant|McCarthy|Dickens|Easton Ellis|Lemony Snicket|Pratchett|Douglas Adams)\b/;
+
+test('an item that names an author lives only in Author\'s style', async () => {
+    await ready;
+    const index = read('index.json');
+    const author = read('author.json').items;
+    assert.equal(author.length, 11);
+    assert.ok(author.every(it => AUTHOR_NAMES.test(it.text)));
+    for (const id of ['author.hw.authored-narrator', 'author.hw.objective', 'author.bell.what-stays-under-the-water']) assert.ok(author.some(it => it.id === id), id);
+    for (const b of index.banks.filter(x => x.id !== 'author')) {
+        for (const it of read(`${b.id}.json`).items) assert.doesNotMatch(`${it.label} ${it.text}`, AUTHOR_NAMES, `${it.id} names an author outside Author's style`);
+    }
+    assert.ok(read('stance.json').items.every(it => !it.id.startsWith('stance.pura.')));
+    assert.ok(read('habits.json').items.some(it => /Paivio/.test(it.text)), 'the Paivio habit left Writing habits');
+});
+
+test('who drives an event is an event setting in code; the roll still draws an origin', async () => {
+    await ready;
+    const index = read('index.json');
+    assert.ok(!index.banks.some(b => b.id === 'driver'), 'the banks index still lists the driver bank');
+    assert.ok(!fs.existsSync(path.join(root, 'src/banks/driver.json')));
+    assert.deepEqual(index.dropped, ['driver']);
+    assert.equal(E.DRIVERS.length, 5);
+    const drive = E.defaultCategories().find(c => c.driver);
+    assert.equal(drive.bank, '');
+    assert.deepEqual(drive.items.map(i => i.id), E.DRIVERS.map(d => d.id));
+    const ev = E.newEvent('Origins');
+    const origins = new Map();
+    for (let s = 0; s < 400; s++) {
+        const r = E.rollEvent(ev, null, { seed: s, reply: 20 });
+        if (!r) continue;
+        const part = r.parts.find(p => p.catId === ev.categories.find(c => c.driver).id);
+        assert.ok(part && E.DRIVERS.some(d => d.id === part.ids[0]), `seed ${s}: no driver drawn`);
+        assert.equal(r.state.origin, E.DRIVERS.find(d => d.id === part.ids[0]).from, `seed ${s}: the origin does not match the driver`);
+        origins.set(r.state.origin, (origins.get(r.state.origin) || 0) + 1);
+    }
+    assert.deepEqual([...origins.keys()].sort(), ['char', 'other', 'world']);
+    // A set saved before B74 links the list to the old driver bank; with no such bank it reads the origins in code.
+    const old = { ...ev, categories: ev.categories.map(c => (c.driver ? { ...c, bank: 'driver', items: [] } : c)) };
+    assert.deepEqual(E.liveCategory(old.categories.find(c => c.driver)).items.map(i => i.id), E.DRIVERS.map(d => d.id));
+    const r = E.rollEvent(old, null, { seed: 7, reply: 20 });
+    assert.ok(['char', 'other', 'world'].includes(r.state.origin));
+});
+
+test('an update moves untouched writer voices to Author\'s style and drops the untouched driver bank', async () => {
+    await ready;
+    try {
+        const voice = { id: 'stance.pura.camus', label: 'In the style of Albert Camus', text: 'In the style of Albert Camus: a voice.', source: { author: 'Pura (platberlitz)', work: 'w', file: 'f', block: 'Voice: Randomised' } };
+        const mode = { id: 'stance.wb.mode', label: 'Mode', text: 'a narrative mode', source: { author: 'w', work: 'w', file: 'f', block: 'Mode' } };
+        const ours = id => ({ id, label: id, text: `line ${id}`, source: { author: 'Roleplay Instructions', work: 'Roleplay Instructions', file: 'ours', ours: true } });
+        const before = { version: 1, banks: [{ id: 'stance', name: 'Narrator stance', kind: 'style', items: [voice, mode] }, { id: 'author', name: "Author's style", kind: 'style', items: [ours('author.ours.a')] },
+            { id: 'driver', name: 'Who drives it', kind: 'event', items: [ours('driver.ours.a'), ours('driver.ours.b')] }] };
+        const retired = Object.fromEntries([voice, ours('author.ours.a'), ours('driver.ours.a'), ours('driver.ours.b')].map(it => [it.id, B.itemPrint(it)]));
+        const after = { version: 2, dropped: ['driver'], retired, banks: [{ id: 'stance', name: 'Narrator stance', kind: 'style', items: [mode] },
+            { id: 'author', name: "Author's style", kind: 'style', items: [{ ...voice, id: 'author.pura.camus', label: 'Camus' }] }] };
+        const dims = book => Object.values(book.entries).map(e => e.extensions.ri.dim).sort();
+        const items = (book, dim) => Object.values(book.entries).find(e => e.extensions.ri.dim === dim)?.extensions.ri.items || [];
+        const untouched = B.bookFromShipped(B.setShipped(before));
+        B.mergeShipped(untouched, B.setShipped(after));
+        assert.deepEqual(items(untouched, 'stance').map(i => i.id), ['stance.wb.mode']);
+        assert.deepEqual(items(untouched, 'author').map(i => [i.id, !!i.new]), [['author.pura.camus', true]]);
+        assert.deepEqual(dims(untouched), ['author', 'stance'], 'the untouched driver bank stayed');
+        const edited = B.bookFromShipped(B.setShipped(before));
+        B.setBankItems(edited, 'driver', items(edited, 'driver').map(i => (i.id === 'driver.ours.b' ? { ...i, text: 'her own driver' } : i)));
+        B.setBankItems(edited, 'stance', items(edited, 'stance').map(i => (i.id === voice.id ? { ...i, text: 'her own voice' } : i)));
+        B.mergeShipped(edited, B.setShipped(after));
+        assert.deepEqual(items(edited, 'driver').map(i => i.text), ['her own driver']);
+        assert.equal(items(edited, 'stance').find(i => i.id === voice.id)?.text, 'her own voice');
+        assert.equal(B.mergeShipped(edited, B.shippedBanks()), 0);
+    } finally { await B.loadShipped(async f => read(f)); }
 });
 
 test('adult banks ship off: flagged, hidden from the default choices, never linked by default', async () => {
@@ -61,20 +229,20 @@ test('first use makes one disabled entry per dimension; her edits survive an upd
     const entries = Object.values(book.entries);
     assert.equal(entries.length, shipped.banks.size);
     assert.ok(entries.every(e => e.disable === true && e.extensions.ri.type === 'bank'));
-    assert.ok(entries.every(e => e.content.startsWith('{{random::')));
+    assert.ok(entries.every(e => e.content.startsWith('{{random::') || (!e.extensions.ri.items.length && e.content === '')));
     const tone = entries.find(e => e.extensions.ri.dim === 'tone');
     const [first, second] = tone.extensions.ri.items;
     B.setBankItems(book, 'tone', tone.extensions.ri.items.filter(i => i.id !== second.id).map(i => i.id === first.id ? { ...i, text: 'MY OWN WORDING', on: false } : i));
-    const update = { version: shipped.version + 1, banks: [...shipped.banks.values()].map(b => b.id === 'tone' ? { ...b, items: [...b.items, { id: 'tone.ours.brand-new', label: 'Brand new', text: 'brand new tone', source: { author: 'x', file: 'ours', ours: true } }] } : b) };
+    const update = { version: shipped.version + 1, banks: [...shipped.banks.values()].map(b => b.id === 'tone' ? { ...b, items: [...b.items, { id: 'tone.x.brand-new', label: 'Brand new', text: 'brand new tone', source: { author: 'x', work: 'x', file: 'x.json', block: 'x' } }] } : b) };
     const added = B.mergeShipped(book, B.setShipped(update));
     assert.equal(added, 1);
     const after = Object.values(book.entries).find(e => e.extensions.ri.dim === 'tone').extensions.ri.items;
     assert.equal(after.find(i => i.id === first.id).text, 'MY OWN WORDING');
     assert.equal(after.find(i => i.id === first.id).on, false);
     assert.ok(!after.some(i => i.id === second.id), 'a removed shipped item came back');
-    assert.equal(after.find(i => i.id === 'tone.ours.brand-new').new, true);
+    assert.equal(after.find(i => i.id === 'tone.x.brand-new').new, true);
     assert.equal(B.mergeShipped(book, B.shippedBanks()), 0);
-    B.setShipped({ version: shipped.version, banks: [...shipped.banks.values()] });
+    B.setShipped({ version: shipped.version, banks: [...shipped.banks.values()], retired: shipped.retired });
 });
 
 test('pools: none ticked draws from every item that is on, one ticked is fixed, several limit the draw', async () => {

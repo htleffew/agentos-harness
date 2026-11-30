@@ -2,7 +2,8 @@
 // The extension ships its default banks in src/banks/*.json, one file per dimension, each item crediting its
 // source. On first use they are copied into one ordinary World Info book, "RI Option banks", with one disabled
 // entry per dimension, so the book sends nothing itself. She edits that book; a later shipped update adds new
-// items tagged "new" and leaves her edits as they are. Imported lists land in the same book.
+// items tagged "new", takes out or rewords the items it retired where she left them as shipped, and leaves her
+// edits as they are. Imported lists land in the same book.
 //
 // A category of an event or writing style set links to one bank (cat.bank) and keeps its own pool (the ticked
 // item ids) and pick count, so two sets can share a bank with different pools. Rolls read the banks from the
@@ -42,15 +43,32 @@ async function fetchJson(file) {
 export async function loadShipped(read = fetchJson) {
     const index = await read('index.json');
     const list = await Promise.all(index.banks.map(b => read(`${b.id}.json`)));
-    shipped = { version: Number(index.version) || 1, banks: new Map(list.map(b => [b.id, b])) };
+    shipped = { version: Number(index.version) || 1, banks: new Map(list.map(b => [b.id, b])), retired: { ...(index.retired || {}) }, dropped: [...(index.dropped || [])] };
     return shipped;
 }
 
-/** Set the shipped banks directly (tests). */
+/** Set the shipped banks directly (tests). dropped: ids of banks an earlier version shipped and this one does not. */
 export function setShipped(data) {
-    shipped = data ? { version: Number(data.version) || 1, banks: new Map((data.banks || []).map(b => [b.id, b])) } : null;
+    shipped = data ? { version: Number(data.version) || 1, banks: new Map((data.banks || []).map(b => [b.id, b])), retired: { ...(data.retired || {}) },
+        dropped: [...(data.dropped || [])] } : null;
     return shipped;
 }
+
+/**
+ * A short fingerprint of an item as it shipped: its label, text and tags. index.json keeps one ("retired") for every
+ * item an earlier version shipped that has since been taken out or reworded, and for every line still marked ours, so
+ * an update can tell an item she left alone from one she edited without the old wording shipping again. An item whose
+ * shipped copy still matches its fingerprint is left as it is.
+ */
+export function itemPrint(it) {
+    const s = `${String(it?.label ?? '')}\u0001${String(it?.text ?? '')}\u0001${String(it?.tags || '')}`;
+    let h = 0x811c9dc5;
+    for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; }
+    return h.toString(16).padStart(8, '0');
+}
+
+/** True when her copy of a retired item is exactly as it shipped: same label, text and tags, on, and no weight. */
+const untouched = (it, print) => it.on !== false && !itemBias(it) && itemPrint(it) === print;
 
 export const shippedBanks = () => shipped;
 
@@ -91,29 +109,55 @@ export function bookFromShipped(data = shipped) {
 }
 
 /**
- * Add what a shipped update brings to her book: banks she does not have, and items of banks she has that are not in
- * her entry and that she did not remove. Her own edits stay. Returns the number of items added.
+ * Bring a shipped update into her book: banks she does not have, and items of banks she has that are not in her entry
+ * and that she did not remove, both tagged "new". A retired item (taken out of the shipped banks, or reworded) that
+ * she left exactly as it shipped is removed, or replaced by the new wording tagged "new"; one she edited stays as she
+ * wrote it. Returns the number of items added, removed or replaced.
  */
 export function mergeShipped(book, data = shipped) {
     if (!book.entries) book.entries = {};
-    let added = 0;
+    let changed = 0;
+    const retired = data?.retired || {};
     const byDim = new Map(Object.values(book.entries).filter(e => e?.extensions?.ri?.type === 'bank').map(e => [e.extensions.ri.dim, e]));
     let uid = Math.max(-1, ...Object.keys(book.entries).map(Number).filter(Number.isFinite)) + 1;
     for (const bank of data?.banks.values() || []) {
         const entry = byDim.get(bank.id);
-        if (!entry) { book.entries[uid] = bankEntry(uid, { ...bank, items: bank.items.map(it => ({ ...it, new: true })) }, { shipped: data.version }); added += bank.items.length; uid++; continue; }
+        if (!entry) { book.entries[uid] = bankEntry(uid, { ...bank, items: bank.items.map(it => ({ ...it, new: true })) }, { shipped: data.version }); changed += bank.items.length; uid++; continue; }
         const ri = entry.extensions.ri;
-        const have = new Set(ri.items.map(it => it.id));
+        const now = new Map(bank.items.map(it => [it.id, it]));
+        let swapped = 0;
+        const kept = [];
+        for (const it of ri.items) {
+            const print = retired[it.id];
+            const next = now.get(it.id);
+            if (!print || !untouched(it, print) || (next && itemPrint(next) === print)) { kept.push(it); continue; }
+            swapped++;
+            if (next) kept.push({ ...next, new: true });
+        }
+        const have = new Set(kept.map(it => it.id));
         const dropped = new Set(ri.dropped || []);
         const fresh = bank.items.filter(it => !have.has(it.id) && !dropped.has(it.id));
-        if (!fresh.length && ri.shipped >= data.version) continue;
-        const next = bankEntry(entry.uid, { id: ri.dim, name: ri.name, kind: ri.kind, adult: ri.adult, items: [...ri.items, ...fresh.map(it => ({ ...it, new: true }))] },
-            { rev: ri.rev + (fresh.length ? 1 : 0), shipped: data.version, dropped: ri.dropped });
+        if (!fresh.length && !swapped && ri.shipped >= data.version) continue;
+        const next = bankEntry(entry.uid, { id: ri.dim, name: ri.name, kind: ri.kind, adult: ri.adult, items: [...kept, ...fresh.map(it => ({ ...it, new: true }))] },
+            { rev: ri.rev + (fresh.length || swapped ? 1 : 0), shipped: data.version, dropped: ri.dropped });
         Object.assign(entry, { content: next.content, extensions: { ...entry.extensions, ri: next.extensions.ri } });
-        added += fresh.length;
+        changed += fresh.length + swapped;
+    }
+    // A bank the extension no longer ships (its lines moved into code): her untouched copies go, and the entry goes
+    // with them when nothing she edited is left in it.
+    for (const dim of data?.dropped || []) {
+        const entry = byDim.get(dim);
+        if (!entry || data.banks.has(dim)) continue;
+        const ri = entry.extensions.ri;
+        const kept = ri.items.filter(it => !(retired[it.id] && untouched(it, retired[it.id])));
+        if (kept.length === ri.items.length) continue;
+        changed += ri.items.length - kept.length;
+        if (!kept.length) { delete book.entries[Object.keys(book.entries).find(k => book.entries[k] === entry)]; continue; }
+        const next = bankEntry(entry.uid, { id: ri.dim, name: ri.name, kind: ri.kind, adult: ri.adult, items: kept }, { rev: ri.rev + 1, shipped: data.version, dropped: ri.dropped });
+        Object.assign(entry, { content: next.content, extensions: { ...entry.extensions, ri: next.extensions.ri } });
     }
     book.extensions = { ...(book.extensions || {}), ri: { v: 1, type: 'banks', version: data?.version || 1 } };
-    return added;
+    return changed;
 }
 
 /** Read her book into memory. Returns the map of banks. */

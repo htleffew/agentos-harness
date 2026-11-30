@@ -114,28 +114,6 @@
     "file": "35fb60c2-Puras_Director_Preset_16.0_SillyTavern.json",
     "block": "Scene Pressure Cocktail"
    }
-  },
-  {
-   "id": "pace.ours.unhurried-with-time-to-notice-small-thin",
-   "label": "unhurried, with time to notice small things",
-   "text": "unhurried, with time to notice small things",
-   "source": {
-    "author": "Roleplay Instructions",
-    "work": "Roleplay Instructions",
-    "file": "ours",
-    "ours": true
-   }
-  },
-  {
-   "id": "pace.ours.a-slow-build-to-one-sharp-line",
-   "label": "a slow build to one sharp line",
-   "text": "a slow build to one sharp line",
-   "source": {
-    "author": "Roleplay Instructions",
-    "work": "Roleplay Instructions",
-    "file": "ours",
-    "ours": true
-   }
   }
  ]
 }

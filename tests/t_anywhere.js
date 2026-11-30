@@ -25,9 +25,11 @@ const ask = async (page, cat, extra = {}) => { L.resetLog(); await page.evaluate
         const stake = await ask(page, { name: 'What it puts at stake' });
         const any = '- It works in any setting of this story. Test it: it makes sense in a camp, inside a house, on a road, on a ship and on a city street.';
         assert([sit, comp, drv, tone, stake].every(x => x.includes(any)) && !/Concrete enough to act on/.test(sit), 'rules: every story event list is told that items must work in any setting, with the test of five settings');
-        assert(/Say what kind of thing happens and who it reaches/.test(sit) && /"a bridge collapses under the column" needs a bridge and a column/.test(sit), 'rules: Situation items say what happens and to whom, with a good example and a too-specific one');
-        assert(/Describe the pressure the situation puts on the people involved/.test(comp) && /"the rope frays halfway across"/.test(comp) && !/bridge collapses/.test(comp), 'rules: Complication items say how things get harder, with their own examples');
-        assert(/Name a role that can occur anywhere in the story/.test(drv) && /quartermaster of the column/.test(drv), 'rules: Who drives it items name a role, not a person tied to one place');
+        assert(/Say what kind of thing happens and who it reaches/.test(sit), 'rules: Situation items say what happens and to whom');
+        assert(/Describe the pressure the situation puts on the people involved/.test(comp), 'rules: Complication items say how things get harder');
+        assert(/Name a role that can occur anywhere in the story/.test(drv), 'rules: Who drives it items name a role that can occur anywhere');
+        // B74: the rules carry no example items in our own words.
+        assert(![sit, comp, drv, tone, stake].some(x => /Good:|Too specific:/.test(x)), 'rules: no list rule carries example items');
         assert(/Name the emotional quality directly/.test(tone) && /Say what is at stake and for whom/.test(stake), 'rules: Tone items name a feeling, and stakes items say what is at stake for whom');
         const style = await page.evaluate(async (B) => { const W = await import(`${B}/src/writer.js`); const E = await import(`${B}/src/events.js`); return 0; }, L.BASE);
 
@@ -49,7 +51,7 @@ const ask = async (page, cat, extra = {}) => { L.resetLog(); await page.evaluate
         assert(/If a part names something that is not in this scene, keep what that part does to the people and change how it happens\./.test(order), 'order: every story event tells the AI to keep what a part does and change how it happens when the part names something not in the scene');
 
         // ----- 4. the stakes list
-        const st = await page.evaluate(async (B) => { const E = await import(`${B}/src/events.js`); const cats = E.defaultCategories(); const s = cats.find(c => c.name === E.STAKES_NAME); return { names: cats.map(c => c.name), n: E.liveCategory(s).items.length, burn: s.burn, roles: cats.map(c => E.listRole(c)), first: E.liveCategory(s).items[0].text }; }, L.BASE);
+        const st = await page.evaluate(async (B) => { const E = await import(`${B}/src/events.js`); const cats = E.defaultCategories(); const s = cats.find(c => c.name === E.STAKES_NAME); return { names: cats.map(c => c.name), n: E.liveCategory(s).items.length, burn: s.burn, roles: cats.map(c => E.listRole(c)), first: E.liveCategory(s).items[0]?.text || "" }; }, L.BASE);
 
         // the panel: older set, add the stakes list, rewrite, scene choice
         const OLD = 'Anywhere ' + t;

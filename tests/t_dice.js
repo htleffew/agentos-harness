@@ -1,6 +1,6 @@
 // B22 dice on a real host, then the 5.7 rows on where an event comes from and lists that retire their items.
 // Dice: the judgment call before each reply (request recorder: mock kind 'dice'), the verdict in the reply request with no
-// raw roll, the roll stored with its swipe, the Roll card's one line, Dice display Hidden, the Sent card's receipt, the die
+// raw roll, no roll saved with the chat (B73), the Roll card's one line, Dice display Hidden, the Sent card's receipt, the die
 // button, Dice off, the stat sheets at chat start, the Stats card and Story, Characters, Stats with an edit that sticks.
 // RI_WIDTH and RI_HEIGHT set the viewport (default 390 x 780 with touch; 1006 x 909 for the inner screen).
 const fs = require('node:fs');
@@ -18,6 +18,12 @@ const mockUrl = `http://127.0.0.1:${Number(process.env.RI_MOCK_PORT || 8124)}/v1
 const idle = async (page) => { await page.evaluate(async (B) => { const F = await import(`${B}/src/worldflow.js`); const C = await import(`${B}/src/chapters.js`); await F.worldIdle(); for (let i = 0; i < 100 && C.chapterBusy(); i++) await new Promise(r => setTimeout(r, 100)); await F.worldIdle(); }, L.BASE); await page.waitForTimeout(300); };
 const send = async (page, text) => { L.resetLog(); await L.send(page, text); await L.waitChecks(page); await idle(page); const all = L.requests(); const chat = all.filter(r => r.kind === 'reply' && r.messages.length > 2); return { n: all.length, all, dice: L.requests('dice'), text: L.text(chat[chat.length - 1] || all[0]) }; };
 const lastRolls = (page) => page.evaluate(async (B) => { const D = await import(`${B}/src/dice.js`); const c = globalThis.SillyTavern.getContext().chat; const m = c[c.length - 1]; return { rolls: D.rollsOf(m), swipe: m.swipe_id, slot: m.swipe_info?.[m.swipe_id]?.extra?.roleplay_instructions?.dice?.rolls || null, judge: D.diceOf(m)?.judge || null }; }, L.BASE);
+// The chat as SillyTavern saved it on disk, read back through its own chats API.
+const savedChat = (page) => page.evaluate(async () => {
+    const c = globalThis.SillyTavern.getContext(); await c.saveChat(); const ch = c.characters[c.characterId];
+    const r = await fetch('/api/chats/get', { method: 'POST', headers: c.getRequestHeaders(), body: JSON.stringify({ ch_name: ch.name, file_name: String(c.getCurrentChatId()).replace(/\.jsonl$/, ''), avatar_url: ch.avatar }) });
+    return JSON.stringify(await r.json());
+});
 const attempts = list => JSON.stringify({ attempts: list });
 const CLIMB = { actor: 'user', attempt: 'climb the harbor wall', stat: 'Agility', difficulty: 'Hard', stance: 'neutral' };
 const BRANNIC = { actor: 'Brannic', attempt: 'grab the satchel', stat: 'Strength', difficulty: 'Fair', stance: 'resisting' };
@@ -81,7 +87,7 @@ const trayText = (page) => page.evaluate(() => { const t = [...document.querySel
             'roll: d20 plus the stat modifier against the difficulty, with its degree');
         assert(new RegExp(`${names.user}'s attempt to climb the harbor wall: ${roll.degree.toLowerCase()}`).test(r1.text) && /Keep dice, rolls, numbers, stats and degree names out of the prose/.test(r1.text)
             && !new RegExp(`d20|\\b${roll.total} vs`).test(r1.text), 'verdict: the reply request carries one verdict with the rule, and no raw roll');
-        assert(d1.slot && d1.slot[0].die === roll.die, 'stored: the roll is in the reply\'s chat data with its swipe');
+        assert(!d1.slot && !/"dice":\{|"v10Check":/.test(await savedChat(page)), 'B73: the saved chat file holds no roll, in the reply or any swipe slot');
 
         // the Roll card: one line ending with the die and the modifier
         await page.evaluate(async (B) => { await (await import(`${B}/src/ui/stat-sheet.js`)).redrawTrays(); }, L.BASE);
@@ -105,7 +111,7 @@ const trayText = (page) => page.evaluate(() => { const t = [...document.querySel
         await page.locator('#chat .mes').last().scrollIntoViewIfNeeded();
         await shot(page, 'roll-line');
 
-        // a swipe judges and rolls again, and stores its roll on that swipe only (B22b)
+        // B73: a swipe judges and rolls again, and nothing is stored (her answers of 30 November)
         const SWIPE_CLIMB = { ...CLIMB, stat: 'Strength', difficulty: 'Easy' };
         L.mode({ reply: PROSE, dice: attempts([SWIPE_CLIMB]) });
         L.resetLog(); await L.swipe(page); await L.waitChecks(page); await idle(page);
@@ -115,29 +121,35 @@ const trayText = (page) => page.evaluate(() => { const t = [...document.querySel
         const bySwipe = await page.evaluate(async (B) => { const D = await import(`${B}/src/dice.js`); const m = globalThis.SillyTavern.getContext().chat.at(-1); return [0, 1].map(i => D.diceOf(m, i)?.rolls?.[0] || null); }, L.BASE);
         console.log('swipe rolls:', JSON.stringify(bySwipe), 'dice calls:', swDice.length);
         assert(swDice.length === 1 && /Player message: I try to climb/.test(L.text(swDice[0])), 'swipe: one dice judgment call, on the message the swiped reply answered (request recorder)');
-        assert(sw.swipe === 1 && sw.rolls[0]?.stat === 'Strength' && sw.slot?.[0]?.stat === 'Strength' && bySwipe[0]?.stat === 'Agility' && bySwipe[0]?.die === roll.die
-            && swText.includes(`${names.user}'s attempt to climb the harbor wall`), 'swipe: the new swipe holds its own roll, the first swipe keeps its own');
-        // swiping back shows the earlier swipe's roll in the Roll card and its verdict in the Sent card
+        assert(sw.swipe === 1 && sw.rolls[0]?.stat === 'Strength' && !sw.slot && bySwipe[0] === null
+            && swText.includes(`${names.user}'s attempt to climb the harbor wall`), 'swipe: the new swipe shows its own roll while live, and no swipe keeps a roll');
+        assert(!/"dice":\{|"v10Check":/.test(await savedChat(page)), 'swipe: the saved chat file holds no roll');
+        // swiping back shows no roll line and no roll in the Sent card
         await page.evaluate(() => globalThis.jQuery('#chat .last_mes .swipe_left').trigger('click'));
         await page.waitForFunction(() => globalThis.SillyTavern.getContext().chat.at(-1).swipe_id === 0, null, { timeout: 15000 });
         await idle(page);
         await page.evaluate(async (B) => { await (await import(`${B}/src/ui/stat-sheet.js`)).redrawTrays(); }, L.BASE);
         await page.waitForTimeout(800);
         const back1 = await lastRolls(page);
-        let backLines = await lineOf();
-        if (!backLines.length) { await openCard('roll'); await page.waitForTimeout(500); backLines = await lineOf(); }
-        assert(back1.swipe === 0 && back1.rolls[0]?.die === roll.die && back1.rolls[0]?.stat === 'Agility' && backLines.length === 1 && new RegExp(`Agility, Hard: ${roll.total} vs 14`).test(backLines[0]),
-            `swipe back: the Roll card shows the first swipe's own roll (${JSON.stringify(backLines)})`);
+        const backLines = await lineOf();
+        assert(back1.swipe === 0 && back1.rolls.length === 0 && backLines.length === 0, `swipe back: no roll and no Roll line (${JSON.stringify(backLines)})`);
         await openCard('sent'); await page.waitForTimeout(600);
         const backSent = await page.evaluate(() => [...document.querySelectorAll('#chat .mes')].at(-1)?.querySelector('.ri-c-sent-dice')?.innerText || '');
-        assert(/Agility, Hard/.test(backSent) && !/Strength, Easy/.test(backSent), 'swipe back: the Sent card shows the first swipe\'s verdict and roll');
-        // a continue keeps the continued swipe's roll and sends no dice call
+        assert(!/Agility, Hard|Strength, Easy/.test(backSent), 'swipe back: the Sent card shows no roll');
+        // a continue judges and rolls again
         L.resetLog();
         await page.evaluate(() => globalThis.jQuery('#option_continue').trigger('click'));
         await page.waitForTimeout(1500); await L.waitChecks(page); await idle(page);
         const cont = await lastRolls(page);
-        assert(L.requests('dice').length === 0 && cont.swipe === 0 && cont.rolls[0]?.die === roll.die && cont.rolls[0]?.stat === 'Agility',
-            `continue: no dice call, the continued swipe keeps its roll (dice calls ${L.requests('dice').length}, die ${cont.rolls[0]?.die})`);
+        assert(L.requests('dice').length === 1 && cont.swipe === 0 && cont.rolls[0]?.stat === 'Strength',
+            `continue: one dice call and a fresh roll (dice calls ${L.requests('dice').length}, stat ${cont.rolls[0]?.stat})`);
+        // a reload shows no roll: SillyTavern reads the chat back from disk as new messages and fires a chat change
+        const beforeReload = await lastRolls(page);
+        await page.evaluate(async () => { const c = globalThis.SillyTavern.getContext(); await c.saveChat(); await c.reloadCurrentChat(); });
+        await page.waitForFunction(() => globalThis.SillyTavern?.getContext?.()?.chat?.length > 1, null, { timeout: 30000 });
+        await idle(page);
+        const afterReload = await lastRolls(page);
+        assert(beforeReload.rolls.length === 1 && afterReload.rolls.length === 0, `reload: the live roll is gone once the chat is read back (${beforeReload.rolls.length} before, ${afterReload.rolls.length} after)`);
         L.mode({ reply: PROSE, dice: attempts([CLIMB]) });
 
         // Hidden: nothing in the tray, the verdict still goes, and the roll stays in the Sent card

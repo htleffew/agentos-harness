@@ -26,20 +26,20 @@ export function newCategory(name, items = [], extra = {}) {
         items: items.map(x => Array.isArray(x) ? { id: newId(), text: x[0], on: true, tags: x[1] || '', always: false } : { id: newId(), text: x, on: true, tags: '', always: false }), ...extra };
 }
 
-/** The list a new story event set starts with for what an event puts at stake. Every item works in any setting. */
-export const STAKES = [
-    '{{user}} is in immediate mortal danger',
-    'something {{char}} believes about themself is challenged',
-    'a secret is close to coming out',
-    'someone {{char}} cares about needs help now',
-    'an offer arrives that is hard to refuse',
-    'a choice has to be made right away',
-    '{{char}}\'s plan is suddenly in doubt',
-    'someone\'s trust is put to the test',
-    'something {{char}} wants comes within reach',
-    'a promise is put to the test',
-];
 export const STAKES_NAME = 'What it puts at stake';
+
+/**
+ * Who drives a story event: the event settings the "Who drives it" list starts with. They are kept in code, each
+ * with its origin, so the roll picks where an event comes from (B74). Fixed ids keep pools and roll records stable.
+ */
+export const DRIVERS = Object.freeze([
+    { id: 'driver.char', text: '{{char}}', from: 'char' },
+    { id: 'driver.other', text: 'any character other than {{user}}, one already in the story or a new arrival', from: 'other' },
+    { id: 'driver.other-female', text: 'any female character other than {{user}}, one already in the story or a new arrival', from: 'other' },
+    { id: 'driver.other-male', text: 'any male character other than {{user}}, one already in the story or a new arrival', from: 'other' },
+    { id: 'driver.world', text: 'the surroundings: weather, a place, an object, an animal or a crowd', from: 'world' },
+]);
+const driverItems = () => DRIVERS.map(d => ({ ...d, on: true, tags: '', always: false }));
 
 /**
  * What a list of a story event set is for, read from its name: who drives the event, its tone, what it puts at
@@ -63,7 +63,7 @@ export function defaultCategories() {
         linked('Situation', 'situation', { burn: true }),
         linked('Complication', 'complication', { burn: true }),
         linked('What it puts at stake', 'stake'),
-        linked('Who drives it', 'driver', { driver: true }),
+        { ...newCategory('Who drives it', [], { driver: true }), items: driverItems() },
         linked('Tone', 'tone'),
         linked('Genre lens', 'genre'),
         linked('Constraint', 'constraint', { on: false }),
@@ -202,7 +202,11 @@ function normalCategory(c) {
 /** A category as the dice see it: a linked category takes the items of its bank, a category without one keeps its own. */
 export function liveCategory(c) {
     const out = normalCategory(c);
-    if (out.bank) out.items = (bankItems(out.bank) || []).map(normalItem).filter(it => it.text.trim());
+    if (out.bank) {
+        const items = bankItems(out.bank);
+        // A set saved before B74 links "Who drives it" to the old driver bank; with no such bank, it reads the origins in code.
+        out.items = (items || (out.driver && out.bank === 'driver' ? driverItems() : [])).map(normalItem).filter(it => it.text.trim());
+    }
     return out;
 }
 

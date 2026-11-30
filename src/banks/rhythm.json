@@ -59,17 +59,6 @@
     "file": "d0e016f1-Writers_Block_Unlimited_Version_2_1.json",
     "block": "Uniform"
    }
-  },
-  {
-   "id": "rhythm.ours.one-long-then-one-short",
-   "label": "One long, then one short",
-   "text": "one long sentence and then a short one, as a repeating pattern",
-   "source": {
-    "author": "Roleplay Instructions",
-    "work": "Roleplay Instructions",
-    "file": "ours",
-    "ours": true
-   }
   }
  ]
 }

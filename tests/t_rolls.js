@@ -169,9 +169,9 @@ test('margins at each band edge map to the six degrees, and a roll record carrie
     assert.equal(record.margin, record.total - record.difficulty);
 });
 
-// ---------------------------------------------------------------- swipes, switching, delete, edit, branch
+// ---------------------------------------------------------------- nothing stored: swipes, switching, delete, edit, branch, reload
 
-test('each swipe keeps its own roll; switching swipes shows each; deleting the reply removes it; editing her message rolls again; a branch keeps its rolls', async () => {
+test('B73: no roll is saved with the chat; a swipe rolls afresh and swiping back shows none; a branch and a reload carry none; old saved rolls go on load', async () => {
     reset();
     host.chat = [user('I try to climb the wall.')];
     judgeAnswer = text => ({ attempts: [{ actor: 'user', attempt: /rope/.test(text) ? 'climb the rope' : 'climb the wall', stat: /rope/.test(text) ? 'Strength' : 'Agility', difficulty: 'Hard', stance: 'neutral' }] });
@@ -180,10 +180,12 @@ test('each swipe keeps its own roll; switching swipes shows each; deleting the r
     await emit('MESSAGE_RECEIVED', 1);
     const m = host.chat[1];
     const first = rolls.rollsAt(m);
-    assert.equal(first.length, 1);
+    assert.equal(first.length, 1, 'the live turn shows its roll');
     assert.equal(first[0].stat, 'Agility');
     assert.match(rolls.captureRollLines(m), /^Mira attempts to climb the wall; Agility d20 \d+ \+0 = \d+ against 14 \(Hard\): /, 'capture is told the turn\'s roll');
-    // a swipe: one judgment call and its own roll
+    const saved = JSON.stringify(host.chat);
+    assert.doesNotMatch(saved, /"dice"|"v10Check"|"rolls"/, 'the saved chat holds no roll');
+    // a swipe: one judgment call and a fresh roll; swiping back shows no roll line
     m.swipe_info[0].extra = structuredClone(m.extra);
     m.swipes.push(''); m.swipe_info.push({ extra: {} }); m.swipe_id = 1; m.extra = {};
     judged.length = 0;
@@ -192,32 +194,44 @@ test('each swipe keeps its own roll; switching swipes shows each; deleting the r
     m.mes = 'She finds the handholds.'; m.swipes[1] = m.mes;
     await emit('MESSAGE_RECEIVED', 1);
     assert.equal(judged.length, 1, 'a swipe sends one judgment call');
-    assert.equal(rolls.rollsAt(m)[0].stat, 'Wits', 'the new swipe holds its own roll');
-    assert.equal(rolls.rollsAt(m, 0)[0].stat, 'Agility', 'the first swipe keeps its roll');
-    // switching swipes
+    assert.equal(rolls.rollsAt(m)[0].stat, 'Wits', 'the new swipe shows its own roll while live');
+    assert.deepEqual(rolls.rollsAt(m, 0), [], 'the earlier swipe keeps no roll');
     m.swipe_info[1].extra = structuredClone(m.extra);
     m.swipe_id = 0; m.mes = m.swipes[0]; m.extra = structuredClone(m.swipe_info[0].extra);
-    assert.equal(rolls.rollsAt(m)[0].stat, 'Agility', 'swipe 0 shows its roll');
-    assert.deepEqual(rolls.chatRolls(host.chat).map(r => r.rolls[0].stat), ['Agility']);
-    m.swipe_id = 1; m.mes = m.swipes[1]; m.extra = structuredClone(m.swipe_info[1].extra);
-    assert.equal(rolls.rollsAt(m)[0].stat, 'Wits', 'swipe 1 shows its roll');
-    // a branch copies the messages with their rolls, both swipes
+    assert.deepEqual(rolls.rollsAt(m), [], 'swiping back shows no roll');
+    // a branch copies the messages and no roll
     const branch = structuredClone(host.chat);
-    assert.deepEqual(rolls.rollsAt(branch[1]), rolls.rollsAt(m));
-    assert.deepEqual(rolls.rollsAt(branch[1], 0), rolls.rollsAt(m, 0));
+    assert.deepEqual(rolls.chatRolls(branch), [], 'a branch carries no roll');
     // editing her message: the next version of the reply judges the edited text and rolls afresh
     host.chat[0].mes = 'I try to climb the rope.';
-    m.swipe_info[1].extra = structuredClone(m.extra);
     m.swipes.push(''); m.swipe_info.push({ extra: {} }); m.swipe_id = 2; m.extra = {};
     judged.length = 0;
     judgeAnswer = text => ({ attempts: [{ actor: 'user', attempt: /rope/.test(text) ? 'climb the rope' : 'climb the wall', stat: /rope/.test(text) ? 'Strength' : 'Agility', difficulty: 'Hard', stance: 'neutral' }] });
     await emit('GENERATION_AFTER_COMMANDS', 'swipe', {}, false);
     m.mes = 'She climbs the rope.'; m.swipes[2] = m.mes;
     await emit('MESSAGE_RECEIVED', 1);
-    assert.equal(judged.length, 1);
     assert.match(judged[0], /Player message: I try to climb the rope\./, 'the edited message is judged');
     assert.deepEqual([rolls.rollsAt(m)[0].attempt, rolls.rollsAt(m)[0].stat], ['climb the rope', 'Strength'], 'a new roll for the edited attempt');
-    // deleting the reply removes its rolls
+    // a continue judges and rolls again (her answer of 30 November)
+    judged.length = 0;
+    judgeAnswer = () => ({ attempts: [{ actor: 'user', attempt: 'climb the rope', stat: 'Wits', difficulty: 'Fair', stance: 'neutral' }] });
+    await emit('GENERATION_AFTER_COMMANDS', 'continue', {}, false);
+    assert.equal(judged.length, 1, 'a continue sends its own judgment call');
+    assert.match(judged[0], /Player message: I try to climb the rope\./, 'a continue judges the message the reply answered');
+    m.mes += ' Hand over hand.';
+    await emit('MESSAGE_RECEIVED', 1);
+    assert.deepEqual([rolls.rollsAt(m)[0].stat, rolls.rollsAt(m)[0].step], ['Wits', 'Fair'], 'the continue shows its fresh roll');
+    // a reload (a chat change) forgets the live roll
+    await emit('CHAT_CHANGED');
+    assert.deepEqual(rolls.chatRolls(host.chat), [], 'nothing shows after a reload');
+    // a chat saved by an older version still carries rolls: they go as it loads
+    host.chat = [user('I try.'), reply('She does.')];
+    host.chat[1].extra[KEY] = { dice: { swipe: 0, rolls: [{ stat: 'Agility' }] }, v10Check: { stat: 'Agility', total: 12, dc: 10 }, v10: true };
+    host.chat[1].swipe_info[0].extra[KEY] = structuredClone(host.chat[1].extra[KEY]);
+    await emit('CHAT_CHANGED');
+    assert.doesNotMatch(JSON.stringify(host.chat), /"dice"|"v10Check"/, 'old saved rolls are removed on load');
+    assert.equal(host.chat[1].extra[KEY].v10, true, 'the rest of the record stays');
+    // deleting the reply leaves no roll
     host.chat.splice(1, 1);
     assert.deepEqual(rolls.chatRolls(host.chat), [], 'no roll is left');
 });

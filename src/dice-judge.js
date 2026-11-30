@@ -6,7 +6,7 @@
 import { ctx, on, isChatOpen, LOG, KEY, names, readComposer } from './st.js';
 import { judge, DICE, STEPS, STANCES, screenTurn, actorFromText } from './memory/decide.js';
 import {
-    diceOn, rollAttempt, verdictText, publishVerdict, storeRolls, diceOf, queuedRoll, clearQueuedRoll, actorOf, setDiceFeatureReader, statNames,
+    diceOn, rollAttempt, verdictText, publishVerdict, storeRolls, forgetRolls, dropSavedRolls, queuedRoll, clearQueuedRoll, actorOf, setDiceFeatureReader, statNames,
 } from './dice.js';
 import { ensurePlainSheet, inferChatSheets, inferNpcSheet } from './stat-sheets.js';
 
@@ -155,13 +155,6 @@ async function sceneInput(type) {
     return { message, lastReply, scene, npcNames };
 }
 
-/** The rolls a continue keeps: those of the swipe it continues, and no other swipe's. */
-function priorDice(message) {
-    if (!message || message.is_user) return null;
-    const own = diceOf(message);
-    return own?.rolls?.length ? own : null;
-}
-
 /** A swipe judges the user message the swiped reply answered, with the reply before it as the last reply. */
 function swipeInput(input, chat) {
     let u = chat.length - 2;
@@ -180,14 +173,11 @@ export async function beforeReply(type, opts, dryRun) {
     const chat = ctx().chat || [];
     const chatId = String(ctx().getCurrentChatId?.() || '');
     try {
-        if (type === 'continue') {
-            // A continue keeps the continued swipe's roll: no judgment call and no new roll.
-            const prior = priorDice(chat.at(-1));
-            turn = prior ? { type, chatId, rolls: prior.rolls.map(r => ({ ...r })), receipt: prior.judge ? { ...prior.judge, copied: true } : null } : { type, chatId, rolls: [], receipt: null };
-        } else {
-            // A new reply and a swipe both judge and roll; a swipe stores its roll on that swipe only.
+        {
+            // A new reply, a swipe and a continue all judge and roll afresh (her answers of 30 November, B73: rolls are
+            // not stored, and a continue always rolls again). A swipe and a continue judge the message the reply answered.
             let input = await sceneInput(type);
-            if (type === 'swipe') input = swipeInput(input, chat);
+            if (type === 'swipe' || type === 'continue') input = swipeInput(input, chat);
             const queued = queuedRoll();
             const { rolls, receipt } = await judgeTurn(input, { queued, deps: judgeDeps });
             if (queued) clearQueuedRoll();
@@ -202,7 +192,7 @@ export async function beforeReply(type, opts, dryRun) {
     }
 }
 
-/** The reply arrived: store its rolls with its swipe. */
+/** The reply arrived: keep its rolls in memory for its showing swipe (B73: nothing is saved). */
 export function afterReply(id) {
     const message = ctx().chat?.[Number(id)];
     if (!turn || !message || message.is_user) return;
@@ -229,6 +219,9 @@ export async function startDice() {
     const sheetsAtStart = () => {
         publishVerdict('');
         turn = null;
+        forgetRolls();
+        // B73: rolls are not stored; a chat that still carries rolls from an older version drops them as it loads.
+        try { if (dropSavedRolls(ctx().chat || [])) ctx().saveChat?.()?.catch?.(() => {}); } catch (error) { console.warn(LOG, 'saved rolls', error); }
         if (isChatOpen() && diceOn()) inferChatSheets().catch(error => console.warn(LOG, 'stat sheets', error));
     };
     on('CHAT_CHANGED', sheetsAtStart);

@@ -27,6 +27,7 @@ These scripts drive a local SillyTavern with headless Chrome and a mock model, o
 | `t_bank_import.js` | node | B37 |
 | `t_bank_ui.js` | browser | B37 |
 | `t_bank_page.js` | browser (`RI_WIDTH`, default 523) | B32 |
+| `t_bank_sources.js` | node: every shipped option bank item against its source block in the authors' files, word for word after whitespace is normalised; prints the pass count and every mismatch. `RI_BANK_SOURCES` names the folder of the five source files (default `C:\ri-references\banks`); without it the suite prints one SKIP line and passes | B74 |
 | `t_banks.js` | node | B37 |
 | `t_behavior_books.js` | node (the section 13 row skips without docs/) | MB12 |
 | `t_behavior_books_host.js` | browser (`RI_MB12_TURNS` sets the seeded generations, default 200) | MB12 |

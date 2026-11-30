@@ -42,7 +42,7 @@ import { toast, confirmBox, inputBox, sub, isChatOpen } from '../st.js';
 import { eventLeft, unburnSet } from '../engine.js';
 import { contextField } from './context.js';
 import { NEEDS } from '../pacing.js';
-import { ORIGINS, originOf, STAKES, STAKES_NAME, listRole } from '../events.js';
+import { ORIGINS, originOf, STAKES_NAME, listRole } from '../events.js';
 
 const EVENTS = {
     kind: 'events', type: 'event', route: 'eroute', make: newEvent, tick: 'events', set: 'story event set', sets: 'story event sets', Set: 'Story event set',
@@ -51,7 +51,7 @@ const EVENTS = {
     catHelp: 'Tap a category to open it. Each category is a list of short items. {{user}} never drives an event: items can only make things happen to {{user}}.',
     newCat: 'Name for the new category (for example: Place, Secret, Stakes):', example: 'Roll an example event',
     exampleHelp: 'Each press rolls the next event in a row, so you can see items rotate. Nothing is sent or saved.',
-    itemPlaceholder: 'Type a new item, for example: a letter arrives', themeLabel: 'Kind of story', themeHelp: 'A few words. The AI writes items that fit it.', themePlaceholder: 'Example: slow-burn romance in a small coastal town',
+    itemPlaceholder: 'Type a new item', themeLabel: 'Kind of story', themeHelp: 'A few words. The AI writes items that fit it.', themePlaceholder: 'Example: slow-burn romance in a small coastal town',
 };
 const STYLE = {
     kind: 'style', type: 'style', route: 'sroute', make: newStyle, tick: 'replies', set: 'writing style set', sets: 'writing style sets', Set: 'Writing style set',
@@ -60,7 +60,7 @@ const STYLE = {
     catHelp: 'Tap a category to open it. Each category keeps its pick for as long as you set, so a mood can last many replies while a rule changes every time.',
     newCat: 'Name for the new category (for example: Humour, Vocabulary, Paragraph length):', example: "Roll the next reply's style",
     exampleHelp: 'Each press rolls the style for the next reply in a row, so you can see what stays and what changes. Nothing is sent or saved.',
-    itemPlaceholder: 'Type a new item, for example: short sentences and concrete nouns', themeLabel: 'What you want from this category', themeHelp: 'A few words about the story or the kind of writing you like. The AI writes items that fit.', themePlaceholder: 'Example: tense, grounded fantasy with dry humour',
+    itemPlaceholder: 'Type a new item', themeLabel: 'What you want from this category', themeHelp: 'A few words about the story or the kind of writing you like. The AI writes items that fit.', themePlaceholder: 'Example: tense, grounded fantasy with dry humour',
 };
 let cfg = EVENTS;
 const itemWriterPrompts = category => slot(cfg.kind === 'style'
@@ -430,10 +430,10 @@ function renderEdit(body, app) {
             draft.categories.push(cat); r.open[cat.id] = true; dirty(); redraw();
         }),
         cfg.kind === 'events' && !draft.categories.some(c => listRole(c) === 'stake') ? button(`Add the list "${STAKES_NAME}"`, () => {
-            const cat = newCategory(STAKES_NAME, STAKES);
+            const cat = newCategory(STAKES_NAME);
             const at = draft.categories.findIndex(c => c.driver);
             draft.categories.splice(at < 0 ? draft.categories.length : at, 0, cat); r.open[cat.id] = true; dirty(); redraw();
-        }, { title: 'A list of what an event puts at stake and for whom. It starts with ten items that work in any setting.' }) : null,
+        }, { title: 'An empty list of what an event puts at stake and for whom, for you to fill.' }) : null,
         button('Import options from a preset or plugin file', () => { r.importing = { open: true, found: null, error: '', done: '' }; redraw(); }, { title: 'Read value lists from a file on this device into the option banks. Nothing in the file is run or sent.' })),
         r.importing?.open ? importBox(r.importing, cfg.type, redraw) : null));
 

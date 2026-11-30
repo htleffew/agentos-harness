@@ -588,3 +588,13 @@ button.ri-glance-card:hover { border-color: var(--ri-style-accent); }
 .ri-route-pop-line[data-outcome="completed"] .ri-route-pop-words { color: var(--ri-story); }
 /* Close stays in reach at the foot of a long list of attempts. */
 .ri-route-pop .ri-bar-pop-actions { position: sticky; bottom: calc(-1 * var(--ri-pad)); margin: 0 calc(-1 * var(--ri-pad)) calc(-1 * var(--ri-pad)); padding: 6px var(--ri-pad); background: var(--ri-raised); border-top: 1px solid var(--ri-line-faint); }
+
+/* IG9: the scene backdrop behind the chat. The scrim's colour and alpha come from backdrop.js scrimFor(), set for the
+   chat's own text colour so the text keeps 4.5:1 over the lightest (or darkest) pixel of any picture. */
+/* Sized as SillyTavern sizes #bg1 (absolute, the body's full size); position fixed came out 0 px tall on its host. */
+#ri-backdrop { position: absolute; top: 0; left: 0; width: 100%; height: 100%; z-index: -1; display: none; background-size: cover; background-position: center; background-repeat: no-repeat; pointer-events: none; }
+#ri-backdrop.ri-backdrop-on { display: block; }
+#ri-backdrop .ri-backdrop-scrim { position: absolute; inset: 0; background: var(--ri-backdrop-scrim); }
+/* SillyTavern paints the chat column with the theme's tint, solid in many themes, which hides any background; while a
+   backdrop shows, the column is clear and the scrim carries the contrast. */
+body.ri-has-backdrop #chat { background-color: transparent !important; backdrop-filter: none !important; }

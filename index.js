@@ -24,6 +24,7 @@ import './src/ui/stat-sheet.js';
 import './src/voice/ui.js';
 import { startLegacyRetirement } from './src/legacy-retire.js';
 import './src/image/desk-client.js';
+import './src/image/backdrop.js';
 
 (function start() {
     try {

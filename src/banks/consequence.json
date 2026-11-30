@@ -378,39 +378,6 @@
     "file": "35fb60c2-Puras_Director_Preset_16.0_SillyTavern.json",
     "block": "Combined Director's Cut"
    }
-  },
-  {
-   "id": "consequence.ours.someone-now-owes-a-favour",
-   "label": "someone now owes {{char}} a favour",
-   "text": "someone now owes {{char}} a favour",
-   "source": {
-    "author": "Roleplay Instructions",
-    "work": "Roleplay Instructions",
-    "file": "ours",
-    "ours": true
-   }
-  },
-  {
-   "id": "consequence.ours.the-plan-has-to-start-again-from-the-beg",
-   "label": "the plan has to start again from the beginning",
-   "text": "the plan has to start again from the beginning",
-   "source": {
-    "author": "Roleplay Instructions",
-    "work": "Roleplay Instructions",
-    "file": "ours",
-    "ours": true
-   }
-  },
-  {
-   "id": "consequence.ours.two-people-part-on-worse-terms-than-they",
-   "label": "two people part on worse terms than they met",
-   "text": "two people part on worse terms than they met",
-   "source": {
-    "author": "Roleplay Instructions",
-    "work": "Roleplay Instructions",
-    "file": "ours",
-    "ours": true
-   }
   }
  ]
 }

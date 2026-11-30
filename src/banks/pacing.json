@@ -6,113 +6,146 @@
  "adult": false,
  "items": [
   {
-   "id": "pacing.ours.linger-on-small-actions",
-   "label": "linger on small actions",
-   "text": "linger on small actions",
+   "id": "pacing.pura.stalled-and-circling",
+   "label": "Stalled and circling",
+   "text": "Stalled and circling",
    "source": {
-    "author": "Roleplay Instructions",
-    "work": "Roleplay Instructions",
-    "file": "ours",
-    "ours": true
+    "author": "Pura (platberlitz)",
+    "work": "Pura's Director Preset 16.0",
+    "file": "35fb60c2-Puras_Director_Preset_16.0_SillyTavern.json",
+    "block": "Scene Pressure Cocktail"
    }
   },
   {
-   "id": "pacing.ours.brisk-moving-quickly-between-moments",
-   "label": "brisk, moving quickly between moments",
-   "text": "brisk, moving quickly between moments",
+   "id": "pacing.pura.interrupted-and-jagged",
+   "label": "Interrupted and jagged",
+   "text": "Interrupted and jagged",
    "source": {
-    "author": "Roleplay Instructions",
-    "work": "Roleplay Instructions",
-    "file": "ours",
-    "ours": true
+    "author": "Pura (platberlitz)",
+    "work": "Pura's Director Preset 16.0",
+    "file": "35fb60c2-Puras_Director_Preset_16.0_SillyTavern.json",
+    "block": "Scene Pressure Cocktail"
    }
   },
   {
-   "id": "pacing.ours.one-continuous-moment-told-closely",
-   "label": "one continuous moment, told closely",
-   "text": "one continuous moment, told closely",
+   "id": "pacing.pura.slow-burn",
+   "label": "Slow burn",
+   "text": "Slow burn",
    "source": {
-    "author": "Roleplay Instructions",
-    "work": "Roleplay Instructions",
-    "file": "ours",
-    "ours": true
+    "author": "Pura (platberlitz)",
+    "work": "Pura's Director Preset 16.0",
+    "file": "35fb60c2-Puras_Director_Preset_16.0_SillyTavern.json",
+    "block": "Scene Pressure Cocktail"
    }
   },
   {
-   "id": "pacing.ours.cover-more-time-in-fewer-words",
-   "label": "cover more time in fewer words",
-   "text": "cover more time in fewer words",
+   "id": "pacing.pura.compressed-and-breathless",
+   "label": "Compressed and breathless",
+   "text": "Compressed and breathless",
    "source": {
-    "author": "Roleplay Instructions",
-    "work": "Roleplay Instructions",
-    "file": "ours",
-    "ours": true
+    "author": "Pura (platberlitz)",
+    "work": "Pura's Director Preset 16.0",
+    "file": "35fb60c2-Puras_Director_Preset_16.0_SillyTavern.json",
+    "block": "Scene Pressure Cocktail"
    }
   },
   {
-   "id": "pacing.ours.a-jump-of-hours-between-paragraphs",
-   "label": "a jump of hours between paragraphs",
-   "text": "a jump of hours between paragraphs",
+   "id": "pacing.pura.awkwardly-prolonged",
+   "label": "Awkwardly prolonged",
+   "text": "Awkwardly prolonged",
    "source": {
-    "author": "Roleplay Instructions",
-    "work": "Roleplay Instructions",
-    "file": "ours",
-    "ours": true
+    "author": "Pura (platberlitz)",
+    "work": "Pura's Director Preset 16.0",
+    "file": "35fb60c2-Puras_Director_Preset_16.0_SillyTavern.json",
+    "block": "Scene Pressure Cocktail"
    }
   },
   {
-   "id": "pacing.ours.a-slow-build-to-one-sharp-line",
-   "label": "a slow build to one sharp line",
-   "text": "a slow build to one sharp line",
+   "id": "pacing.pura.stop-start-with-false-recoveries",
+   "label": "Stop-start with false recoveries",
+   "text": "Stop-start with false recoveries",
    "source": {
-    "author": "Roleplay Instructions",
-    "work": "Roleplay Instructions",
-    "file": "ours",
-    "ours": true
+    "author": "Pura (platberlitz)",
+    "work": "Pura's Director Preset 16.0",
+    "file": "35fb60c2-Puras_Director_Preset_16.0_SillyTavern.json",
+    "block": "Scene Pressure Cocktail"
    }
   },
   {
-   "id": "pacing.ours.the-moment-stretched-out-second-by-secon",
-   "label": "the moment stretched out, second by second",
-   "text": "the moment stretched out, second by second",
+   "id": "pacing.pura.measured-but-tightening",
+   "label": "Measured but tightening",
+   "text": "Measured but tightening",
    "source": {
-    "author": "Roleplay Instructions",
-    "work": "Roleplay Instructions",
-    "file": "ours",
-    "ours": true
+    "author": "Pura (platberlitz)",
+    "work": "Pura's Director Preset 16.0",
+    "file": "35fb60c2-Puras_Director_Preset_16.0_SillyTavern.json",
+    "block": "Scene Pressure Cocktail"
    }
   },
   {
-   "id": "pacing.ours.skim-the-routine-and-slow-down-for-the-o",
-   "label": "skim the routine and slow down for the one moment that counts",
-   "text": "skim the routine and slow down for the one moment that counts",
+   "id": "pacing.pura.brief-and-loaded",
+   "label": "Brief and loaded",
+   "text": "Brief and loaded",
    "source": {
-    "author": "Roleplay Instructions",
-    "work": "Roleplay Instructions",
-    "file": "ours",
-    "ours": true
+    "author": "Pura (platberlitz)",
+    "work": "Pura's Director Preset 16.0",
+    "file": "35fb60c2-Puras_Director_Preset_16.0_SillyTavern.json",
+    "block": "Scene Pressure Cocktail"
    }
   },
   {
-   "id": "pacing.ours.brisk-scene-setting-then-linger-on-the-c",
-   "label": "brisk scene setting, then linger on the conversation",
-   "text": "brisk scene setting, then linger on the conversation",
+   "id": "pacing.pura.dragging-under-strain",
+   "label": "Dragging under strain",
+   "text": "Dragging under strain",
    "source": {
-    "author": "Roleplay Instructions",
-    "work": "Roleplay Instructions",
-    "file": "ours",
-    "ours": true
+    "author": "Pura (platberlitz)",
+    "work": "Pura's Director Preset 16.0",
+    "file": "35fb60c2-Puras_Director_Preset_16.0_SillyTavern.json",
+    "block": "Scene Pressure Cocktail"
    }
   },
   {
-   "id": "pacing.ours.end-the-reply-as-soon-as-something-chang",
-   "label": "end the reply as soon as something changes",
-   "text": "end the reply as soon as something changes",
+   "id": "pacing.pura.quick-with-hidden-aftershock",
+   "label": "Quick with hidden aftershock",
+   "text": "Quick with hidden aftershock",
    "source": {
-    "author": "Roleplay Instructions",
-    "work": "Roleplay Instructions",
-    "file": "ours",
-    "ours": true
+    "author": "Pura (platberlitz)",
+    "work": "Pura's Director Preset 16.0",
+    "file": "35fb60c2-Puras_Director_Preset_16.0_SillyTavern.json",
+    "block": "Scene Pressure Cocktail"
+   }
+  },
+  {
+   "id": "pacing.wb.responsive",
+   "label": "Responsive",
+   "text": "The story's momentum is Responsive: the turn resolves {{user}}'s input and lets the world react naturally. Introduce nothing beyond the input, no new consequences, no new events.",
+   "source": {
+    "author": "Writer's Block Unlimited author",
+    "work": "Writer's Block Unlimited 2.1",
+    "file": "d0e016f1-Writers_Block_Unlimited_Version_2_1.json",
+    "block": "Responsive (Response should not progress past input)"
+   }
+  },
+  {
+   "id": "pacing.wb.active",
+   "label": "Active",
+   "text": "The story's momentum is Active: the turn resolves {{user}}'s input and carries the scene forward on its own. Characters pursue their own aims and events continue whether or not {{user}} drives them.",
+   "source": {
+    "author": "Writer's Block Unlimited author",
+    "work": "Writer's Block Unlimited 2.1",
+    "file": "d0e016f1-Writers_Block_Unlimited_Version_2_1.json",
+    "block": "Active (Responses are allowed to progress past input)"
+   }
+  },
+  {
+   "id": "pacing.wb.driving",
+   "label": "Driving",
+   "text": "The story's momentum is Driving: Scene always ends on an unresolved action, arrival, question, threat or open ended action from characters other than the POV character that demands a response. \nCharacters pursue their own aims and events continue whether or not {{user}} drives them.",
+   "source": {
+    "author": "Writer's Block Unlimited author",
+    "work": "Writer's Block Unlimited 2.1",
+    "file": "d0e016f1-Writers_Block_Unlimited_Version_2_1.json",
+    "block": "Driving (Responses should always end on an a scene demanding a response)"
    }
   }
  ]
