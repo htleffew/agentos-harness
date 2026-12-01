@@ -8,7 +8,7 @@ import { test } from 'node:test';
 import {
     DESK_GAPS, PICTURE_KEY, POV_WORDS, RATING_SET, addPictureTokens, allPictures, buildPicture, builderPeople, builderShot, cardFacts, nextNumber, pictureJob,
     pictureOf, planPerson, planPicture, promptFirstOn, readShot, receiptLines, recordFromBuilt, revisePicture, sendPicture, stillThere, storePicture,
-    targetOf, tokenOf, waitingPictures, faceFixJob, fixablePeople, keepFaceFix, nudeWordsFor,
+    targetOf, tokenOf, waitingPictures, faceFixJob, fixablePeople, keepFaceFix, nudeWordsFor, trainLetter,
 } from '../src/image/scene-picture.js';
 import { profileMismatches } from '../src/image/desk-client.js';
 import { HELD, linkSheet, resolve, newSheet, editSheet, sheetStore } from '../src/image/sheets.js';
@@ -286,6 +286,16 @@ test('A, B and C carry her brief\'s words and their heights; C names no hair col
     assert.doesNotMatch(HELD.C.look, /burgundy|red|copper|auburn/);
     const c = resolve(linkSheet(sheetStore({}), { kind: 'persona', avatar: 'c.png', name: 'Cass', letter: 'C' }));
     assert.equal(c.heightCm, 157, 'a linked sheet takes the height');
+});
+
+test('Keep for training names the one character a picture can train, and nobody for a picture of two', () => {
+    const one = { state: 'done', jobId: 'j1', plan: { people: [{ name: 'Cass' }] } };
+    const sheets = [{ name: 'Cass', letter: 'C' }, { name: 'Aren', lora: 'character-a' }, { name: 'Tam' }];
+    assert.equal(trainLetter(one, sheets), 'C', 'a persona linked to C trains C');
+    assert.equal(trainLetter({ ...one, plan: { people: [{ name: 'Aren' }] } }, sheets), 'A', 'by the LoRA when no letter');
+    assert.equal(trainLetter({ ...one, plan: { people: [{ name: 'Cass' }, { name: 'Aren' }] } }, sheets), null, 'a LoRA set is one person');
+    assert.equal(trainLetter({ ...one, plan: { people: [{ name: 'Tam' }] } }, sheets), null, 'not one of hers');
+    assert.equal(trainLetter({ ...one, state: 'sent' }, sheets), null, 'not finished');
 });
 
 test('an older job that finishes after a redraw on the same swipe never replaces the newer picture', async () => {

@@ -36,7 +36,7 @@ function png(width, height, shade = 150) {
 
 // The fake desk: a job waits (with its place in the queue) until `hold` is false, then runs one poll and is done.
 function fakeDesk() {
-    const jobs = new Map(), posts = [];
+    const jobs = new Map(), posts = [], trains = [];
     const ctl = { hold: false };
     let n = 0;
     const tile = png(192, 336, 110);
@@ -66,11 +66,13 @@ function fakeDesk() {
                 if (++j.polls < 2) return send(200, { id: j.id, state: 'running', note: 'Drawing now.' });
                 return send(200, { id: j.id, state: 'done', note: 'Done.', receipt: { model: 'zimage_base', recipe: 'character-c-one-person', files: [`C:/r/${j.id}.png`] } });
             }
+            const tr = url.pathname.match(/^\/api\/desk\/jobs\/(\w+)\/train$/);
+            if (tr && req.method === 'POST') { const b = JSON.parse(body.toString()); trains.push({ job: tr[1], ...b }); return send(200, { img: `desk/${tr[1]}.png`, on: b.on !== false }); }
             if (url.pathname.startsWith('/api/desk/picture/')) { res.writeHead(200, { 'content-type': 'image/png' }); return res.end(tile); }
             send(404, { error: 'Not on this fake desk.' });
         });
     });
-    return new Promise(resolve => server.listen(0, '127.0.0.1', () => resolve({ server, posts, ctl, address: `127.0.0.1:${server.address().port}` })));
+    return new Promise(resolve => server.listen(0, '127.0.0.1', () => resolve({ server, posts, trains, ctl, address: `127.0.0.1:${server.address().port}` })));
 }
 
 const shots = () => L.requests('shot').length;
@@ -198,6 +200,12 @@ const waitState = async (page, i, states, ms = 30000) => {
                 const kept = await record(page, at);
                 check(`${width}: Keep the fixed face puts the fixed picture on the reply and names the original`, kept.jobId !== r.jobId && kept.fixedFrom?.jobId === r.jobId && kept.fixedFrom?.pictureUrl === r.pictureUrl && kept.prompt === r.prompt,
                     JSON.stringify({ jobId: kept.jobId, fixedFrom: kept.fixedFrom }));
+                // Keep for training: C alone, so it goes on C's training list through the desk.
+                await page.locator('.ri-picture-viewer button', { hasText: 'Keep for training' }).click();
+                await page.waitForFunction(() => /training list/.test(document.querySelector('.ri-picture-viewer [role=status]')?.textContent || ''));
+                const tnote = await page.locator('.ri-picture-viewer [role=status]').innerText();
+                const tlast = desk.trains.at(-1) || {};
+                check(`${width}: Keep for training puts C's picture on C's training list through the desk`, tlast.job === kept.jobId && tlast.on === true && /Character C's training list/.test(tnote), JSON.stringify({ tlast, tnote }));
                 await page.locator('.ri-picture-viewer button', { hasText: 'See the prompt' }).click();
                 await page.waitForSelector('.ri-picture-panel textarea:not([disabled])');
                 const asSent = await page.locator('.ri-picture-panel textarea').inputValue();

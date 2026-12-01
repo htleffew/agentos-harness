@@ -19,9 +19,9 @@ import { INTERCEPTOR } from '../hide.js';
 import { loadProfiles } from './prompt-builder.js';
 import { newSheet, resolve, sheetFor, sheetStore } from './sheets.js';
 import { choosePov, chatPovSetting } from './pov.js';
-import { cancelDeskJob, drawOnDesk } from './desk-client.js';
+import { cancelDeskJob, drawOnDesk, trainOnDesk } from './desk-client.js';
 import {
-    DESK_GAPS, POV_WORDS, PictureError, RETRY_MS, SHOT_JOB, addPictureTokens, buildPicture, builderPeople, cardFacts, faceFixJob, fixablePeople, keepFaceFix, nextNumber,
+    DESK_GAPS, POV_WORDS, PictureError, RETRY_MS, SHOT_JOB, addPictureTokens, buildPicture, builderPeople, cardFacts, faceFixJob, fixablePeople, keepFaceFix, nextNumber, trainLetter,
     pictureJob, pictureOf, planPerson, planPicture, promptFirstOn, readShot, receiptLines, recordFromBuilt, revisePicture,
     sendPicture, shotRequest, storePicture, targetOf, waitNote, waitingPictures,
 } from './scene-picture.js';
@@ -435,15 +435,22 @@ export async function openViewer(index) {
         try { const m = await import('./sheets-page.js'); await m.keepFaceFromPicture(name, { job: record.jobId, index: 0 }); note.textContent = `${name}'s sheet starts from this face.`; }
         catch (err) { note.textContent = err.message; }
     };
-    const train = btn(record.keepForTraining ? 'Kept for training' : 'Keep for training', () => {
+    // Keep for training puts the picture on that character's training list on the rating page (her ask of 1 December), where
+    // the Train on it tick decides the next training set. A picture of two people trains nobody's LoRA.
+    const letter = trainLetter(record, castAt(index).sheets);
+    const train = btn(record.keepForTraining ? 'Kept for training' : 'Keep for training', async () => {
         const m = replyAt(index);
         const now = m && pictureOf(m);
         if (!now) return;
-        keep(m, { ...now, keepForTraining: !now.keepForTraining });
+        if (!letter) { note.textContent = 'A LoRA trains on pictures of one person, and this picture is not of exactly one of Characters A, B or C, so it can\'t go on a training list.'; return; }
+        const on = !now.keepForTraining;
+        try { await trainOnDesk(address(), now.jobId, { file: 0, on }); }
+        catch (err) { note.textContent = err?.message || String(err); return; }
+        keep(m, { ...now, keepForTraining: on });
         save();
-        train.textContent = !now.keepForTraining ? 'Kept for training' : 'Keep for training';
-        train.setAttribute('aria-pressed', String(!now.keepForTraining));
-        note.textContent = !now.keepForTraining ? 'Marked to keep for training. Training pools come with IG5.' : 'No longer marked for training.';
+        train.textContent = on ? 'Kept for training' : 'Keep for training';
+        train.setAttribute('aria-pressed', String(on));
+        note.textContent = on ? `On Character ${letter}'s training list on your rating page, with Train on it ticked.` : `Taken off Character ${letter}'s training list.`;
     }, { 'aria-pressed': String(!!record.keepForTraining) });
     const choose = h('div', { class: 'ri-picture-row' });
     // The fixed picture beside this one, then her choice; nothing changes on the reply until she picks.

@@ -504,6 +504,17 @@ export function faceFixJob(record, { photo, face = null, names = [] }) {
     return { source: 'ri', function: 'edit', seed: null, request };
 }
 
+/**
+ * Which of her characters a picture can train, 'A', 'B' or 'C', or null: a LoRA's training set is one person, so only a
+ * finished picture of exactly one person linked to one of her characters (a persona linked to C trains C).
+ */
+export function trainLetter(record, sheets = []) {
+    const drawn = record?.plan?.people || [];
+    if (record?.state !== 'done' || !record.jobId || drawn.length !== 1) return null;
+    const s = sheets.find(x => x.name === drawn[0].name);
+    return s?.letter || String(s?.lora || '').match(/^character-([abc])$/i)?.[1]?.toUpperCase() || null;
+}
+
 /** Her choice after a face fix: the fixed picture replaces the shown one and the original stays named on the record, or the original stays. */
 export function keepFaceFix(record, fix, { fixed }) {
     if (!fixed) return record;

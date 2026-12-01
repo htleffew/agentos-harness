@@ -126,7 +126,7 @@ const metrics = page => page.evaluate(() => {
                 await page.locator('[data-ri-sheet] select').first().selectOption('A');
                 await page.waitForTimeout(300);
                 const chips = await page.locator('[data-ri-sheet] .ri-card-top').innerText();
-                check(`${width}: linked to Character A, the sheet shows A's LoRA and no "before LoRA" mark`, /character-a/i.test(chips) && /Character A/i.test(chips) && !/before LoRA/i.test(chips), chips.replace(/\n/g, ' | '));
+                check(`${width}: linked to Character A, the sheet shows A's LoRA and no "before LoRA" mark`, /Has a LoRA \(Character A\)/i.test(chips) && !/before LoRA/i.test(chips), chips.replace(/\n/g, ' | '));
                 const album = await page.locator('[data-ri-sheet] figure[data-view="facefront"] figcaption').innerText();
                 check(`${width}: A's album face photo fills the face view`, /Character A face\.png/.test(album), album);
                 const look = page.locator('[data-ri-sheet] textarea').first();

@@ -212,6 +212,9 @@ export const deskHeads = (address, photo, opts = {}) => call(deskAddress(address
 /** The address of a photo in the desk's photo folder, for the phone to show it. */
 export const deskPhotoUrl = (address, photo) => `${deskAddress(address)}/api/desk/photo?p=${encodeURIComponent(photo)}`;
 
+/** Put a picture the desk drew on its character's training list on the rating page, or take it off. Resolves { img, on }. */
+export const trainOnDesk = (address, id, { file = 0, on = true } = {}, opts = {}) => call(deskAddress(address), `/api/desk/jobs/${encodeURIComponent(id)}/train`, { ...opts, method: 'POST', body: { file, on } });
+
 /** Cancel a job that has not started drawing. */
 export const cancelDeskJob = (address, id, opts = {}) => call(deskAddress(address), `/api/desk/jobs/${encodeURIComponent(id)}/cancel`, { ...opts, method: 'POST', body: {} });
 

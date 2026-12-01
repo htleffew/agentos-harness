@@ -94,7 +94,7 @@ function render(body) {
 function personSection(sheet, entry, cast, redraw) {
     const r = resolve(sheet);
     const h_ = heightOf(sheet);
-    const marks = [chip(KINDS[sheet.kind]), r.lora ? chip(`LoRA ${r.lora}`, 'ri-chip-keep') : null, r.beforeLora ? chip('before LoRA', 'ri-chip-wait') : null,
+    const marks = [chip(KINDS[sheet.kind]), r.lora ? chip(/^character-[abc]$/i.test(r.lora) ? `Has a LoRA (Character ${r.lora.slice(-1).toUpperCase()})` : `Has a LoRA (${r.lora})`, 'ri-chip-keep') : null, r.beforeLora ? chip('before LoRA', 'ri-chip-wait') : null,
         sheet.letter ? chip(`Character ${sheet.letter}`) : null, sheet.significance ? chip(`Significant: ${PATH_WORDS[sheet.significance.path]}`) : null,
         sheet.loraOffer && !r.lora ? chip('LoRA offered') : null];
     const out = h('section', { class: 'ri-card ri-sheet', 'data-ri-sheet': sheet.id, 'aria-label': `${r.name}'s sheet` },
