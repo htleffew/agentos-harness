@@ -49,11 +49,12 @@ test('the schema is the fixed vocabulary, with every field required for strict p
 test('a full answer is read as given', () => {
     const codes = peopleCodes(PEOPLE);
     const s = readShot({ shot: 'close', shape: 'square', camera: 'from below', action: 'holding hands', adult: false,
-        people: [{ code: 'P2', action: 'reaching across the table', place: 'right', contact: 'touching' }, { code: 'P1', action: 'setting a lamp down', place: 'left', contact: 'touching' }] }, codes);
+        people: [{ code: 'P2', action: 'reaching across the table', expression: 'a soft, worried look', place: 'right', contact: 'touching' }, { code: 'P1', action: 'setting a lamp down', expression: '', place: 'left', contact: 'touching' }] }, codes);
     assert.deepEqual(s.defaults, []);
     assert.equal(s.shot, 'close');
     assert.equal(s.camera, 'from below');
     assert.deepEqual(s.people.map(p => [p.code, p.place, p.contact]), [['P1', 'left', 'touching'], ['P2', 'right', 'touching']]);
+    assert.deepEqual(s.people.map(p => p.expression), ['', 'a soft, worried look'], 'the expression as given, empty when the face is not shown');
 });
 
 test('a missing or out-of-list field takes its default, and the answer says which', () => {

@@ -98,9 +98,10 @@ const REPLY_CHARS = 3000;
 
 /** The answer's schema: every field required, so strict providers accept it; readShot() still gives a default for anything missing. */
 export function shotSchema(codes = []) {
-    const person = { type: 'object', additionalProperties: false, required: ['code', 'action', 'place', 'contact'], properties: {
+    const person = { type: 'object', additionalProperties: false, required: ['code', 'action', 'expression', 'place', 'contact'], properties: {
         code: { type: 'string', enum: codes.length ? codes.map(c => c.code) : ['P1'] },
         action: { type: 'string', description: 'What this person is doing, as a few words that follow "is", such as "handing her a mug".' },
+        expression: { type: 'string', description: 'The look on the face of this person in this moment, as the expression and what the face does, such as "an angry expression, brows drawn together and jaw clenched" or "laughing hard with his mouth wide open", or an empty string when the face is not shown.' },
         place: { type: 'string', enum: [...PLACES] },
         contact: { type: 'string', enum: [...CONTACTS] },
     } };
@@ -124,6 +125,7 @@ export const SHOT_SYSTEM = [
     'shape is portrait, square, landscape or cinema; pick what the shot needs.',
     `camera is one of: ${CAMERAS.join(', ')}.`,
     'For each person code, give what that person is doing as a few words that follow "is" (such as "handing her a mug"), where they stand in the frame (left, middle or right), and contact: touching when their body touches another person in this moment, else apart.',
+    'For each person code, give the look on their face, read from what the reply says they feel, as the expression and what the face does (such as "an angry expression, brows drawn together and jaw clenched", "a drowsy, weary expression, heavy-lidded eyes half closed" or "laughing hard with his mouth wide open"), or an empty string when the face is not shown.',
     'action is what the people do together, as a few words that follow "are" (such as "talking across the table"), or an empty string.',
     'adult is true only when the moment shows sex or nudity between adults.',
     'Use the person codes exactly as given. Write no names.',
@@ -177,7 +179,8 @@ export function readShot(answer, codes = []) {
         if (!place) defaults.push(`${c.code}.place`);
         if (!contact) defaults.push(`${c.code}.contact`);
         if (typeof p.action !== 'string') defaults.push(`${c.code}.action`);
-        return { code: c.code, action: words(p.action), place: place || placeByOrder(i, codes.length), contact: contact || SHOT_DEFAULTS.contact };
+        if (typeof p.expression !== 'string') defaults.push(`${c.code}.expression`);
+        return { code: c.code, action: words(p.action), expression: words(p.expression), place: place || placeByOrder(i, codes.length), contact: contact || SHOT_DEFAULTS.contact };
     });
     return { shot, shape, camera, adult, action: words(a.action), people, defaults };
 }
@@ -329,7 +332,7 @@ export function builderPeople(plan, sheets = [], { facts = {}, shot = {}, codes 
         const refs = ['face', 'body'].filter(v => r.photos?.[v]?.file).map(view => ({ view, file: r.photos[view].file }));
         const outfit = (Array.isArray(card.outfit) ? card.outfit.length : card.outfit) ? card.outfit : (r.outfit || '');
         const person = { name: r.name, aliases: r.aliases || [], noun: r.noun || NOUNS[r.sex] || 'person', sex: r.sex || 'unknown', look: r.look || '', lookShort: r.lookShort || '',
-            heightCm: r.heightCm ?? null, heightBand: r.heightBand ?? null, outfit, doing: said.action || card.doing || '', holding: card.holding || '', position: said.place === 'middle' ? 'centre' : said.place, refs };
+            heightCm: r.heightCm ?? null, heightBand: r.heightBand ?? null, outfit, doing: said.action || card.doing || '', expression: said.expression || '', holding: card.holding || '', position: said.place === 'middle' ? 'centre' : said.place, refs };
         if (r.lora) person.lora = r.lora;
         // The shot call marked the moment adult: everyone drawn is nude, whatever the card last said they wore.
         if (shot.adult) { person.nude = true; person.nudeWords = nudeWordsFor({ sex: person.sex, lora: r.lora }, shot, profiles); person.outfit = ''; }

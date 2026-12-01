@@ -288,6 +288,20 @@ test('A, B and C carry her brief\'s words and their heights; C names no hair col
     assert.equal(c.heightCm, 157, 'a linked sheet takes the height');
 });
 
+test('each person\'s expression from the shot call goes after their look and before their clothes', () => {
+    const codes = [{ code: 'P1' }, { code: 'P2' }];
+    const shot = readShot({ shot: 'medium', shape: 'landscape', camera: 'eye level', adult: false, action: '', people: [
+        { code: 'P1', action: 'leaning on the counter', expression: 'a tense, guarded expression', place: 'left', contact: 'apart' },
+        { code: 'P2', action: 'holding a mug', expression: '', place: 'right', contact: 'apart' }] }, codes);
+    assert.deepEqual(shot.people.map(p => p.expression), ['a tense, guarded expression', '']);
+    assert.ok(!shot.defaults.some(d => /expression/.test(d)));
+    assert.ok(readShot({ people: [{ code: 'P1' }] }, [{ code: 'P1' }]).defaults.includes('P1.expression'), 'a missing expression is a default, read as none');
+    const p = planPicture({ people: [planPerson(HALE), planPerson(LENA)], shot, profiles });
+    const built = buildPicture({ profiles, plan: p, people: builderPeople(p, [HALE, LENA], { facts: { hale: { outfit: 'a grey coat' } }, shot, codes, profiles }), scene: {}, shot, pov: 'third', seed: 3 });
+    assert.match(built.prompt, /a tense, guarded expression, wearing a grey coat/);
+    assert.equal((built.prompt.match(/expression/g) || []).length, 1, 'no words for a face the shot call left empty');
+});
+
 test('Keep for training names the one character a picture can train, and nobody for a picture of two', () => {
     const one = { state: 'done', jobId: 'j1', plan: { people: [{ name: 'Cass' }] } };
     const sheets = [{ name: 'Cass', letter: 'C' }, { name: 'Aren', lora: 'character-a' }, { name: 'Tam' }];

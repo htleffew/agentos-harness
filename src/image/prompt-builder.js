@@ -244,7 +244,7 @@ function prepare(people, { names, strict, refModel, profile, practice, profiles 
             body,
             index: i, base: nounBase(plainNoun(p.noun)).toLowerCase(), noun: plainNoun(p.noun).toLowerCase(), sex: p.sex,
             look: lookClean, lookShort: p.lookShort ? cleanLook(p.lookShort, { names, strict, who, practice }).text : shortLook(lookClean),
-            height, bandText: lookHasHeight ? '' : bandWords(height.band, p.sex), makeup, outfit, doing, holding, nude: p.nude === true, nudeWords: p.nude === true ? plainWords(p.nudeWords || '', names) : '',
+            height, bandText: lookHasHeight ? '' : bandWords(height.band, p.sex), makeup, outfit, doing, holding, expression: plainWords(p.expression || '', names), nude: p.nude === true, nudeWords: p.nude === true ? plainWords(p.nudeWords || '', names) : '',
             refs: (p.refs || []).filter(r => r && r.file), known: (p.refs || []).some(r => r && r.file), position: p.position, lora, bareFace: p.makeup === 'none',
         };
     });
@@ -261,7 +261,9 @@ function prepare(people, { names, strict, refModel, profile, practice, profiles 
         // A nude person (the scene's adult flag, DECISIONS 30 November) wears nothing, and her nude wording follows: only the
         // words for parts the shot shows, which the caller chose (DECISIONS 1 December, rear views).
         const dress = p.nude ? ['nude', p.nudeWords] : [p.outfit ? `wearing ${p.outfit}` : ''];
-        p.block = tidy([p.lora ? `${p.lora.trigger} ${p.base}` : '', look, p.body ? `with ${p.body}` : '', p.makeup, p.bandText, ...dress].filter(Boolean).join(', '));
+        // The look on the face goes after the person and before the clothes, where her LoRA captions put "neutral expression"
+        // and Z-Image's creator example puts expression and gaze (DECISIONS 1 December, expression).
+        p.block = tidy([p.lora ? `${p.lora.trigger} ${p.base}` : '', look, p.body ? `with ${p.body}` : '', p.makeup, p.bandText, p.expression, ...dress].filter(Boolean).join(', '));
     });
     return { people: prepped, notes };
 }
@@ -495,7 +497,7 @@ export const loadProfiles =(url = new URL('./model-profiles.json', import.meta.u
  * @param {string} [a.variation] a variation id to use, or 'default' for the shipped default alone
  * @param {object} a.scene      capture's scene: { place, time, weather, light?, indoors?, background?, properNouns?, style? } (style: LoRA routing's style flags)
  * @param {object[]} a.people   { name, aliases, noun, sex, look, lookShort?, heightCm?, heightBand?, outfit, doing, holding, makeup?, position?, refs: [{ view, file }],
- *                              nude?, nudeWords? } (nude: drawn wearing nothing, with nudeWords after the look; the caller picks the words the shot shows)
+ *                              expression?, nude?, nudeWords? } (expression: the look on the face, as "a tense, guarded expression"; nude: drawn wearing nothing, with nudeWords after the look; the caller picks the words the shot shows)
  * @param {object} a.shot       { framing: close|medium|wide|full_body|pov, shape?, action?, camera? }
  * @param {object} [a.edit]     { source: { file, width, height }, kind: face|change, targets: [{ person, box }], what?, to? }
  * @param {object} [a.wildcards] wildcard lists { name: [option, ...] } (wildcards.js) for any __name__ in the template
