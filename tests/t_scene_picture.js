@@ -8,7 +8,7 @@ import { test } from 'node:test';
 import {
     DESK_GAPS, PICTURE_KEY, POV_WORDS, RATING_SET, addPictureTokens, allPictures, buildPicture, builderPeople, builderShot, cardFacts, nextNumber, pictureJob,
     pictureOf, planPerson, planPicture, promptFirstOn, readShot, receiptLines, recordFromBuilt, revisePicture, sendPicture, stillThere, storePicture,
-    targetOf, tokenOf, waitingPictures, faceFixJob, fixablePeople, keepFaceFix, nudeWordsFor, trainLetter,
+    targetOf, tokenOf, waitingPictures, faceFixJob, fixablePeople, keepFaceFix, nudeWordsFor, trainLetter, everyVariationOn,
 } from '../src/image/scene-picture.js';
 import { profileMismatches } from '../src/image/desk-client.js';
 import { HELD, linkSheet, resolve, newSheet, editSheet, sheetStore } from '../src/image/sheets.js';
@@ -291,15 +291,24 @@ test('A, B and C carry her brief\'s words and their heights; C names no hair col
 test('each person\'s expression from the shot call goes after their look and before their clothes', () => {
     const codes = [{ code: 'P1' }, { code: 'P2' }];
     const shot = readShot({ shot: 'medium', shape: 'landscape', camera: 'eye level', adult: false, action: '', people: [
-        { code: 'P1', action: 'leaning on the counter', expression: 'a tense, guarded expression', place: 'left', contact: 'apart' },
-        { code: 'P2', action: 'holding a mug', expression: '', place: 'right', contact: 'apart' }] }, codes);
+        { code: 'P1', action: 'leaning on the counter', expression: 'a tense, guarded expression', gaze: 'looking up into the camera', place: 'left', contact: 'apart' },
+        { code: 'P2', action: 'holding a mug', expression: '', gaze: '', place: 'right', contact: 'apart' }] }, codes);
     assert.deepEqual(shot.people.map(p => p.expression), ['a tense, guarded expression', '']);
-    assert.ok(!shot.defaults.some(d => /expression/.test(d)));
+    assert.ok(!shot.defaults.some(d => /expression|gaze/.test(d)));
     assert.ok(readShot({ people: [{ code: 'P1' }] }, [{ code: 'P1' }]).defaults.includes('P1.expression'), 'a missing expression is a default, read as none');
     const p = planPicture({ people: [planPerson(HALE), planPerson(LENA)], shot, profiles });
     const built = buildPicture({ profiles, plan: p, people: builderPeople(p, [HALE, LENA], { facts: { hale: { outfit: 'a grey coat' } }, shot, codes, profiles }), scene: {}, shot, pov: 'third', seed: 3 });
-    assert.match(built.prompt, /a tense, guarded expression, wearing a grey coat/);
+    assert.match(built.prompt, /a tense, guarded expression, looking up into the camera, wearing a grey coat/);
     assert.equal((built.prompt.match(/expression/g) || []).length, 1, 'no words for a face the shot call left empty');
+});
+
+test('every variation goes with each picture while she tests, and stops when she turns it off', () => {
+    assert.equal(everyVariationOn({}), true, 'on until she turns it off');
+    assert.equal(everyVariationOn({ imagePicture: { everyVariation: false } }), false);
+    const p = planPicture({ people: [planPerson(LENA)], shot: {}, profiles });
+    const built = buildPicture({ profiles, plan: p, people: builderPeople(p, [LENA], { codes: [{ code: 'P1' }] }), scene: {}, shot: {}, pov: 'third', seed: 4 });
+    assert.equal(pictureJob(built, { profiles, everyVariation: true }).variations, 'all');
+    assert.ok(!('variations' in pictureJob(built, { profiles })));
 });
 
 test('Keep for training names the one character a picture can train, and nobody for a picture of two', () => {

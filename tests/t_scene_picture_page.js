@@ -152,6 +152,7 @@ const waitState = async (page, i, states, ms = 30000) => {
                 check(`${width}: the waiting card's controls are at least 44 px, no sideways scroll`, m.small.length === 0 && m.sideways <= 0, JSON.stringify(m));
                 check(`${width}: one shot call and one desk job, naming one_known with the view`, shots() === 1 && desk.posts.length === 1 && desk.posts[0].function === 'one_known' && desk.posts[0].request.pov === 'third' && desk.posts[0].request.model === 'zimage_base',
                     JSON.stringify({ shots: shots(), posts: desk.posts.map(p => [p.function, p.request.model, p.request.pov]) }));
+                check(`${width}: while testing, the job asks the desk for every variation too`, desk.posts[0]?.variations === 'all', String(desk.posts[0]?.variations));
                 check(`${width}: no story name in the shot call`, !L.requests('shot').some(q => L.text(q).includes(names.char)), names.char);
                 check(`${width}: the bar lists the picture job`, await page.evaluate(async B => { const A = await import(`${B}/src/job-activity.js`); return A.activityView().running.some(j => /Picture/i.test(JSON.stringify(j))); }, B));
 

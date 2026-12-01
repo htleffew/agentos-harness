@@ -21,7 +21,7 @@ import { newSheet, resolve, sheetFor, sheetStore } from './sheets.js';
 import { choosePov, chatPovSetting } from './pov.js';
 import { cancelDeskJob, drawOnDesk, trainOnDesk } from './desk-client.js';
 import {
-    DESK_GAPS, POV_WORDS, PictureError, RETRY_MS, SHOT_JOB, addPictureTokens, buildPicture, builderPeople, cardFacts, faceFixJob, fixablePeople, keepFaceFix, nextNumber, trainLetter,
+    DESK_GAPS, POV_WORDS, PictureError, RETRY_MS, SHOT_JOB, addPictureTokens, buildPicture, builderPeople, cardFacts, everyVariationOn, faceFixJob, fixablePeople, keepFaceFix, nextNumber, trainLetter,
     pictureJob, pictureOf, planPerson, planPicture, promptFirstOn, readShot, receiptLines, recordFromBuilt, revisePicture,
     sendPicture, shotRequest, storePicture, targetOf, waitNote, waitingPictures,
 } from './scene-picture.js';
@@ -110,7 +110,7 @@ function keep(message, record) {
 /** Send a built request as the reply's picture and follow it to the end, with the bar's job entry. */
 async function send(message, built, extra = {}) {
     const p = await profiles();
-    const body = pictureJob(built, { profiles: p });
+    const body = pictureJob(built, { profiles: p, everyVariation: everyVariationOn(settings()) });
     const record = { ...extra, ...recordFromBuilt(built, body), state: 'sent', jobId: null, error: null };
     if (built.plan?.gap) { keep(message, { ...record, state: 'no_workflow', error: built.plan.gap }); return; }
     return follow(message, record);
@@ -544,6 +544,11 @@ function renderSetup(body) {
         h('label', { class: 'ri-row' }, device, ' Show the prompt before drawing'),
         h('p', { class: 'ri-help' }, 'Off: Picture draws at once, and See prompt first beside it opens the prompt to read or edit before it goes. On: Picture opens the prompt every time.'),
         chatChoice ? h('label', { class: 'ri-row' }, 'In this chat: ', chatChoice) : h('p', { class: 'ri-help' }, 'Open a chat to choose for that chat alone.'),
+        h('label', { class: 'ri-row' }, h('input', { type: 'checkbox', checked: everyVariationOn(st), onchange: e => {
+            st.imagePicture = { ...(st.imagePicture || {}), everyVariation: e.target.checked };
+            saveSettings();
+        } }), ' Also draw every variation, for testing'),
+        h('p', { class: 'ri-help' }, 'On: each picture is also drawn with every saved variation of its workflow (SNOFS, the two-pass redraw, other settings), on the same seed. The chat shows the usual picture; the rest go to your rating page beside it. Each tap takes a few minutes of the graphics card. Turn it off when testing is done.'),
         h('p', { class: 'ri-help' }, `The shot call is listed in Background jobs as Picture shot, and waits for your desktop with no cloud route. ${DESK_GAPS.repaint.split(' (')[0]}.`));
 }
 

@@ -152,7 +152,7 @@ function answer(body) {
         if (m.shot) return typeof m.shot === 'string' ? m.shot : JSON.stringify(m.shot);
         const codes = [...all.matchAll(/\b(P\d+), [a-z]+/g)].map(x => x[1]).filter((c, i, a) => a.indexOf(c) === i);
         const places = codes.length === 1 ? ['middle'] : ['left', 'right', 'middle'];
-        return JSON.stringify({ shot: 'medium', shape: 'portrait', camera: 'eye level', action: '', adult: false, people: codes.map((code, i) => ({ code, action: 'standing by the window', expression: 'a calm, thoughtful expression, brow slightly furrowed', place: places[i] || 'middle', contact: 'apart' })) });
+        return JSON.stringify({ shot: 'medium', shape: 'portrait', camera: 'eye level', action: '', adult: false, people: codes.map((code, i) => ({ code, action: 'standing by the window', expression: 'a calm, thoughtful expression, brow slightly furrowed', gaze: 'looking out of the window', place: places[i] || 'middle', contact: 'apart' })) });
     }
     // B22: the dice judgment (mode.dice, else no attempt) and the stat sheet call (mode.sheets, else +1 Wits for each named character).
     if (/You set up dice for/.test(all)) return m.dice ?? JSON.stringify({ attempts: [] });
