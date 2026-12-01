@@ -18,10 +18,10 @@ import { registerPage } from '../ui/page-registry.js';
 import { INTERCEPTOR } from '../hide.js';
 import { loadProfiles } from './prompt-builder.js';
 import { newSheet, resolve, sheetFor, sheetStore } from './sheets.js';
-import { choosePov, chatPovSetting } from './pov.js';
+import { POV_SETTINGS, choosePov, chatPovSetting, setChatPov } from './pov.js';
 import { cancelDeskJob, drawOnDesk, trainOnDesk } from './desk-client.js';
 import {
-    DESK_GAPS, POV_WORDS, PictureError, RETRY_MS, SHOT_JOB, addPictureTokens, buildPicture, builderPeople, cardFacts, everyVariationOn, faceFixJob, fixablePeople, keepFaceFix, nextNumber, trainLetter,
+    DESK_GAPS, POV_WORDS, PictureError, RETRY_MS, SHOT_JOB, addPictureTokens, buildPicture, builderPeople, cardFacts, ADULT_SETTINGS, ADULT_WORDS, adultShot, chatAdultSetting, setChatAdult, everyVariationOn, faceFixJob, fixablePeople, keepFaceFix, nextNumber, trainLetter,
     pictureJob, pictureOf, planPerson, planPicture, promptFirstOn, readShot, receiptLines, recordFromBuilt, revisePicture,
     sendPicture, shotRequest, storePicture, targetOf, waitNote, waitingPictures,
 } from './scene-picture.js';
@@ -88,12 +88,14 @@ async function askShot(cast, index) {
 }
 
 /** The request for a cast and a shot: the plan, the builder's people and the built prompt. */
-async function compose(cast, shotInfo, pov, { seed = Math.floor(Math.random() * 2 ** 31) } = {}) {
+async function compose(cast, shotInfo, pov, { seed = Math.floor(Math.random() * 2 ** 31), adult = null } = {}) {
     const p = await profiles();
-    const plan = planPicture({ people: cast.people, shot: shotInfo.shot, pov, profiles: p });
-    const people = builderPeople(plan, cast.sheets, { facts: cast.facts, shot: shotInfo.shot, codes: shotInfo.codes, profiles: p });
+    // Adult or not: her choice for this picture, else the chat's setting, else the shot call's reading (her answer of 1 December).
+    const shot = adultShot(shotInfo.shot, { setting: chatAdultSetting(ctx().chatMetadata), override: adult });
+    const plan = planPicture({ people: cast.people, shot, pov, profiles: p });
+    const people = builderPeople(plan, cast.sheets, { facts: cast.facts, shot, codes: shotInfo.codes, profiles: p });
     const scene = { place: value(cast.scene.where) || value(cast.scene.place) || '', time: value(cast.scene.time) || value(cast.scene.when) || '', weather: value(cast.scene.weather) || '', properNouns: cast.otherNames };
-    const built = buildPicture({ profiles: p, plan, people, scene, shot: shotInfo.shot, pov, seed, custom: settings().imagePrompts || null });
+    const built = buildPicture({ profiles: p, plan, people, scene, shot, pov, seed, custom: settings().imagePrompts || null });
     return { plan, built };
 }
 
@@ -191,9 +193,9 @@ export async function redrawPicture(index, { pov = null, prompt = null } = {}) {
     const cast = castAt(index);
     const codes = cast.sheets.map((s, i) => ({ code: `P${i + 1}`, name: s.name }));
     try {
-        let { built } = await compose(cast, { shot: old.shotAnswer, codes }, view);
+        let { built } = await compose(cast, { shot: old.shotAnswer, codes }, view, { adult: old.adultChoice || null });
         if (prompt && prompt.trim() !== built.prompt) built = revisePicture(built, prompt);
-        const base = { target: targetOf(message), number: nextNumber(ctx().chat || []), pov: view, askedAt: Date.now(), shotAnswer: old.shotAnswer, codes: old.codes };
+        const base = { target: targetOf(message), number: nextNumber(ctx().chat || []), pov: view, adultChoice: old.adultChoice || null, askedAt: Date.now(), shotAnswer: old.shotAnswer, codes: old.codes };
         // The old job, if it is still queued or drawing, is no longer wanted: free the card for this one.
         if (old.jobId && (old.state === 'sent' || old.state === 'waiting')) cancelDeskJob(address(), old.jobId).catch(() => {});
         return await send(message, built, base);
@@ -348,6 +350,8 @@ export async function openPicturePanel(index, { fromRecord = false } = {}) {
     closePanel();
     const old = pictureOf(message);
     let pov = (fromRecord && old?.pov) || chatPov();
+    // Adult for this picture: as the chat says, or her yes or no (her answer of 1 December).
+    let adult = (fromRecord && old?.adultChoice) || null;
     let shotInfo = old?.shotAnswer ? { shot: old.shotAnswer } : null;
     let built = null;
     const status = h('p', { role: 'status', 'aria-live': 'polite', class: 'ri-picture-note' }, shotInfo ? '' : 'Working out the shot on your desktop...');
@@ -357,10 +361,12 @@ export async function openPicturePanel(index, { fromRecord = false } = {}) {
     const box = h('textarea', { 'aria-label': 'Picture prompt', spellcheck: false, disabled: true });
     const sw = h('button', { type: 'button', class: 'ri-picture-btn ri-picture-switch', role: 'switch', 'aria-checked': String(pov === 'first'), 'aria-label': 'View' }, POV_WORDS[pov]);
     const draw = btn('Draw', null, { 'data-primary': '', disabled: true });
+    const adultPick = h('select', { class: 'ri-picture-btn', 'aria-label': 'Adult scene' }, [['', 'As the chat says'], ['yes', 'Yes'], ['no', 'No']].map(([v, t]) => h('option', { value: v, selected: (adult || '') === v }, t)));
     const reset = btn('Reset', () => { if (built) box.value = built.prompt; showWarnings(); }, { disabled: true });
     const panel = h('div', { class: 'ri-picture-panel', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Picture' },
         h('h2', {}, 'Picture'), status,
         h('div', { class: 'ri-picture-row' }, h('span', {}, 'View:'), sw),
+        h('div', { class: 'ri-picture-row' }, h('span', {}, 'Adult scene:'), adultPick),
         about, marks, box, warn,
         h('div', { class: 'ri-picture-row' }, draw, reset, btn('Close', closePanel)));
     const overlay = h('div', { class: 'ri-picture-overlay', onclick: e => { if (e.target === overlay) closePanel(); } }, panel);
@@ -379,7 +385,7 @@ export async function openPicturePanel(index, { fromRecord = false } = {}) {
     const fill = async () => {
         const cast = castAt(index);
         const codes = shotInfo.codes || cast.sheets.map((s, i) => ({ code: `P${i + 1}`, name: s.name }));
-        ({ built } = await compose(cast, { shot: shotInfo.shot, codes }, pov));
+        ({ built } = await compose(cast, { shot: shotInfo.shot, codes }, pov, { adult }));
         box.value = fromRecord && old?.prompt && old.pov === pov ? old.prompt : built.prompt;
         box.disabled = false; draw.disabled = false; reset.disabled = false;
         about.textContent = `Built for ${built.modelLabel}${built.workflow?.label ? `, ${built.workflow.label}` : ''}.`;
@@ -387,6 +393,10 @@ export async function openPicturePanel(index, { fromRecord = false } = {}) {
         status.textContent = built.plan.gap || '';
         showWarnings();
     };
+    adultPick.addEventListener('change', async () => {
+        adult = adultPick.value || null;
+        if (shotInfo) { try { await fill(); } catch (err) { status.textContent = err.message; } }
+    });
     sw.addEventListener('click', async () => {
         pov = pov === 'first' ? 'third' : 'first';
         sw.setAttribute('aria-checked', String(pov === 'first'));
@@ -397,7 +407,7 @@ export async function openPicturePanel(index, { fromRecord = false } = {}) {
         const text = box.value;
         closePanel();
         const edited = text.trim() !== built.prompt ? revisePicture(built, text) : built;
-        const base = { target: targetOf(message), number: nextNumber(ctx().chat || []), pov, askedAt: Date.now(), shotAnswer: shotInfo.shot, codes: (shotInfo.codes || []).map(c => c.code || c) };
+        const base = { target: targetOf(message), number: nextNumber(ctx().chat || []), pov, adultChoice: adult, askedAt: Date.now(), shotAnswer: shotInfo.shot, codes: (shotInfo.codes || []).map(c => c.code || c) };
         await send(message, edited, base);
     });
     try {
@@ -544,6 +554,13 @@ function renderSetup(body) {
         h('label', { class: 'ri-row' }, device, ' Show the prompt before drawing'),
         h('p', { class: 'ri-help' }, 'Off: Picture draws at once, and See prompt first beside it opens the prompt to read or edit before it goes. On: Picture opens the prompt every time.'),
         chatChoice ? h('label', { class: 'ri-row' }, 'In this chat: ', chatChoice) : h('p', { class: 'ri-help' }, 'Open a chat to choose for that chat alone.'),
+        ...(isChatOpen() ? [
+            h('label', { class: 'ri-row' }, 'Point of view in this chat: ', h('select', { 'aria-label': 'Point of view in this chat', onchange: e => { setChatPov(ctx(), e.target.value).catch(err => toast('error', err.message)); } },
+                POV_SETTINGS.map(v => h('option', { value: v, selected: chatPovSetting(ctx().chatMetadata) === v }, { auto: 'Read from the story', third: 'Third person', first: 'Your persona\'s eyes' }[v])))),
+            h('label', { class: 'ri-row' }, 'Adult scenes in this chat: ', h('select', { 'aria-label': 'Adult scenes in this chat', onchange: e => { setChatAdult(ctx(), e.target.value).catch(err => toast('error', err.message)); } },
+                ADULT_SETTINGS.map(v => h('option', { value: v, selected: chatAdultSetting(ctx().chatMetadata) === v }, ADULT_WORDS[v])))),
+            h('p', { class: 'ri-help' }, 'The agent decides whether a picture is an adult scene from the reply unless you choose always or never here. The prompt panel can change it for one picture.'),
+        ] : []),
         h('label', { class: 'ri-row' }, h('input', { type: 'checkbox', checked: everyVariationOn(st), onchange: e => {
             st.imagePicture = { ...(st.imagePicture || {}), everyVariation: e.target.checked };
             saveSettings();

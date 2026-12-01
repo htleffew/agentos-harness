@@ -8,7 +8,7 @@ import { test } from 'node:test';
 import {
     DESK_GAPS, PICTURE_KEY, POV_WORDS, RATING_SET, addPictureTokens, allPictures, buildPicture, builderPeople, builderShot, cardFacts, nextNumber, pictureJob,
     pictureOf, planPerson, planPicture, promptFirstOn, readShot, receiptLines, recordFromBuilt, revisePicture, sendPicture, stillThere, storePicture,
-    targetOf, tokenOf, waitingPictures, faceFixJob, fixablePeople, keepFaceFix, nudeWordsFor, trainLetter, everyVariationOn,
+    targetOf, tokenOf, waitingPictures, faceFixJob, fixablePeople, keepFaceFix, nudeWordsFor, trainLetter, everyVariationOn, adultShot, chatAdultSetting, setChatAdult,
 } from '../src/image/scene-picture.js';
 import { profileMismatches } from '../src/image/desk-client.js';
 import { HELD, linkSheet, resolve, newSheet, editSheet, sheetStore } from '../src/image/sheets.js';
@@ -300,6 +300,19 @@ test('each person\'s expression from the shot call goes after their look and bef
     const built = buildPicture({ profiles, plan: p, people: builderPeople(p, [HALE, LENA], { facts: { hale: { outfit: 'a grey coat' } }, shot, codes, profiles }), scene: {}, shot, pov: 'third', seed: 3 });
     assert.match(built.prompt, /a tense, guarded expression, looking up into the camera, wearing a grey coat/);
     assert.equal((built.prompt.match(/expression/g) || []).length, 1, 'no words for a face the shot call left empty');
+});
+
+test('adult or not: her choice for the picture wins, then the chat setting, then the shot call', async () => {
+    assert.equal(chatAdultSetting({}), 'auto');
+    assert.equal(chatAdultSetting({ ri_image: { adult: 'never', pov: 'first' } }), 'never');
+    assert.deepEqual(adultShot({ adult: true }), { adult: true, adultSource: 'agent' });
+    assert.deepEqual(adultShot({ adult: true }, { setting: 'never' }), { adult: false, adultSource: 'chat' });
+    assert.deepEqual(adultShot({ adult: false }, { setting: 'always' }), { adult: true, adultSource: 'chat' });
+    assert.deepEqual(adultShot({ adult: false }, { setting: 'never', override: 'yes' }), { adult: true, adultSource: 'picture' });
+    const context = { chatMetadata: { ri_image: { pov: 'third' } }, saved: 0, saveMetadata() { this.saved++; } };
+    assert.equal(await setChatAdult(context, 'always'), 'always');
+    assert.deepEqual([context.chatMetadata.ri_image, context.saved], [{ pov: 'third', adult: 'always' }, 1], 'kept beside the point of view');
+    await assert.rejects(setChatAdult(context, 'sometimes'), /auto, always or never/);
 });
 
 test('every variation goes with each picture while she tests, and stops when she turns it off', () => {

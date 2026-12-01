@@ -229,6 +229,14 @@ const waitState = async (page, i, states, ms = 30000) => {
                 m = await metrics(page, '.ri-picture-panel');
                 check(`${width}: the panel's controls are at least 44 px, no sideways scroll`, m.small.length === 0 && m.sideways <= 0, JSON.stringify(m));
                 await shot('4-panel');
+                // Adult scene for this picture: Yes rebuilds in code with everyone nude, No and As the chat says go back.
+                await page.locator('.ri-picture-panel select[aria-label="Adult scene"]').selectOption('yes');
+                await page.waitForFunction(() => /nude/.test(document.querySelector('.ri-picture-panel textarea')?.value || ''), null, { timeout: 10000 }).catch(() => {});
+                const adultText = await page.locator('.ri-picture-panel textarea').inputValue();
+                check(`${width}: choosing Yes for an adult scene rebuilds the prompt nude, with no new call`, /nude/.test(adultText) && shots() === 2, adultText.slice(0, 200));
+                await page.locator('.ri-picture-panel select[aria-label="Adult scene"]').selectOption('');
+                await page.waitForFunction(() => !/nude/.test(document.querySelector('.ri-picture-panel textarea')?.value || ''), null, { timeout: 10000 }).catch(() => {});
+                check(`${width}: As the chat says goes back to the agent's reading`, !/nude/.test(await page.locator('.ri-picture-panel textarea').inputValue()));
                 // The wording of each model's first-person view is IG11's (the prompt builder); this checks the switch and the request.
                 await page.locator('.ri-picture-panel .ri-picture-switch').click();
                 await page.waitForTimeout(500);
@@ -243,6 +251,11 @@ const waitState = async (page, i, states, ms = 30000) => {
                 // 5. Show the prompt before drawing, from Setup, Scene pictures.
                 await L.openPanel(page, 'scene-pictures');
                 const box = page.getByLabel('Show the prompt before drawing');
+                await page.getByLabel('Adult scenes in this chat').selectOption('never');
+                await page.waitForTimeout(300);
+                const chatSet = await page.evaluate(() => SillyTavern.getContext().chatMetadata.ri_image || {});
+                check(`${width}: Setup sets this chat's adult scenes and shows its point of view`, chatSet.adult === 'never' && await page.getByLabel('Point of view in this chat').count() === 1, JSON.stringify(chatSet));
+                await page.getByLabel('Adult scenes in this chat').selectOption('auto');
                 await box.check();
                 await page.evaluate(async B => { const { app } = await import(`${B}/src/ui/panel.js`); await app.setExpanded(false); }, B).catch(() => {});
                 await page.evaluate(async B => (await import(`${B}/src/ui/message-menu.js`)).refreshMessageMenu(), B);

@@ -188,6 +188,34 @@ export function readShot(answer, codes = []) {
     return { shot, shape, camera, adult, action: words(a.action), people, defaults };
 }
 
+// ---------- adult or not: her override ----------
+
+/** The chat's adult setting (her answer of 1 December, like the point of view): the shot call decides, or always, or never. */
+export const ADULT_SETTINGS = Object.freeze(['auto', 'always', 'never']);
+export const ADULT_WORDS = Object.freeze({ auto: 'The agent decides from the reply', always: 'Always an adult scene', never: 'Never an adult scene' });
+export function chatAdultSetting(meta) {
+    const v = meta?.ri_image?.adult;
+    return ADULT_SETTINGS.includes(v) ? v : 'auto';
+}
+/** Save the open chat's adult setting with the chat's metadata (beside its point of view, in the same block). */
+export async function setChatAdult(context, value) {
+    if (!ADULT_SETTINGS.includes(value)) throw new Error(`The adult setting is auto, always or never; "${value}" is none of them.`);
+    if (!context?.chatMetadata) throw new Error('Open a chat to set whether its pictures are adult scenes.');
+    const block = context.chatMetadata.ri_image && typeof context.chatMetadata.ri_image === 'object' ? context.chatMetadata.ri_image : (context.chatMetadata.ri_image = {});
+    block.adult = value;
+    await (context.saveMetadata?.() ?? context.saveChat?.());
+    return chatAdultSetting(context.chatMetadata);
+}
+/**
+ * The shot with adult decided: her choice for this picture ('yes' or 'no') wins, then the chat's setting, then the shot
+ * call's reading. adultSource says which decided.
+ */
+export function adultShot(shot = {}, { setting = 'auto', override = null } = {}) {
+    if (override === 'yes' || override === 'no') return { ...shot, adult: override === 'yes', adultSource: 'picture' };
+    if (setting === 'always' || setting === 'never') return { ...shot, adult: setting === 'always', adultSource: 'chat' };
+    return { ...shot, adult: !!shot.adult, adultSource: 'agent' };
+}
+
 /** Whether anyone in the shot touches someone else. */
 export const touching = shot => (shot?.people || []).some(p => p.contact === 'touching');
 
