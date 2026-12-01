@@ -12,10 +12,11 @@ A quick action is a saved tap. The quick action bar above the message box holds 
 - **Direction** adds its saved words to the next reply and runs in code.
 - **Action check** rolls a die for an attempt and runs in code. It leaves the bar while the Dice feature is off in [Setup, Features](page:v10).
 - **Review** opens what was sent with the newest reply and runs in code.
+- **Picture** draws the newest reply's moment on your image desk ([Scene pictures](page:scene-pictures)); it is 1 model call, extra request (the Picture shot), and its icon carries the amber dot.
 
 ### The bar to start with
 
-The bar starts with NPC options, Swipe, Continue, Review and Bring in conflict. Impersonate and Action check are also built in for the bar.
+The bar starts with NPC options, Swipe, Continue, Review and Bring in conflict. Impersonate, Action check and Picture are also built in for the bar.
 
 ### Built-in quick actions
 

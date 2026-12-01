@@ -153,6 +153,9 @@ export const JOBS = Object.freeze({
     behaviorDrafts: { label: 'Behavior book drafts', tier: 'writer', chain: 'carryOver', waiting: true },
     // B52: free routes only. story-outline.js drops every paid step of this chain before it runs, so it never spends.
     outline: { label: 'Story outline', tier: 'writer', chain: 'chapter', freeOnly: true },
+    // IG6: the shot call on a Picture tap. Her answer of 30 November: it waits for the desktop's decision model, with no
+    // cloud fallback, so its recommended chain is the desktop alone; she can add routes on Background jobs.
+    shot: { label: 'Picture shot', tier: 'quick', waiting: true },
 });
 
 const DESKTOP = 'gemma4:12b';
@@ -196,6 +199,8 @@ export const RECOMMENDED_CHAINS = Object.freeze({
         { route: 'googleFree', model: GEMMA_FREE },
         { route: 'openrouter', model: FLASH, price: FLASH_PRICE },
     ],
+    // IG6: 60 s, since the decision model reloads in 5 to 11 s after a picture held the graphics card (ticket question 1).
+    shot: [{ route: 'desktop', model: DESKTOP, timeoutMs: 60000 }],
     carryOver: [
         { route: 'desktop', model: DESKTOP, timeoutMs: 60000, warmOnly: true },
         { route: 'nanogpt', model: 'z-ai/glm-5.3' },

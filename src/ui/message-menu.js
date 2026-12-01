@@ -3,7 +3,13 @@
 // under every reply. "What was sent" opens Review, Replies on that reply; "Correct a story fact" opens Story,
 // Scene with that reply selected. B16 confirmed on the phone that the menu opens by touch and takes extension entries.
 import { ctx, isReply } from '../st.js';
-import { settings } from '../store.js';
+import { chatState, settings } from '../store.js';
+import { promptFirstOn } from '../image/scene-picture.js';
+
+// IG6: a scene picture on her tap. Picture draws at once; See prompt first opens the prompt panel before it draws, and
+// leaves the menu while her "Show the prompt before drawing" setting is on, since Picture then opens the panel itself
+// (her words of 1 December: one click, with a fast way to see the prompt first). Both add a call, so both carry the amber mark.
+const picture = (id, panel) => import('../image/scene-picture-page.js').then(m => (panel ? m.openPicturePanel(id) : m.tapPicture(id)));
 
 export const MENU_ENTRIES = Object.freeze([
     Object.freeze({ id: 'sent', label: 'What was sent', icon: 'fa-receipt', page: 'sent', anchor: id => `#ri-review-reply-${id}` }),
@@ -12,6 +18,8 @@ export const MENU_ENTRIES = Object.freeze([
     Object.freeze({ id: 'close-chapter', label: 'Close the chapter here', icon: 'fa-flag-checkered', needsChatMemory: true, run: closeChapterAt }),
     Object.freeze({ id: 'memory-reply', label: 'Memory from this reply', icon: 'fa-database', page: 'world', anchor: () => '#ri-world-records', needsChatMemory: true,
         prepare: (app, id) => { app.worldFilter = { filter: 'all', query: '', reply: id }; } }),
+    Object.freeze({ id: 'picture', label: 'Picture', icon: 'fa-image', call: 'extra', run: id => picture(id, false) }),
+    Object.freeze({ id: 'picture-prompt', label: 'See prompt first', icon: 'fa-file-pen', call: 'extra', hideWhenPromptFirst: true, run: id => picture(id, true) }),
 ]);
 
 /** Close the chapter at this reply: one Writer call, as Write a chapter now makes. */
@@ -29,15 +37,16 @@ async function closeChapterAt(id) {
  * The entries a message gets: every AI reply while the extension is on; the chapter and memory entries need a chat whose
  * memory lives in chat data.
  */
-export function entriesFor(message, { enabled = true, chatMemory = false } = {}) {
+export function entriesFor(message, { enabled = true, chatMemory = false, promptFirst = false } = {}) {
     if (!enabled || !isReply(message) || message.is_system) return [];
-    return MENU_ENTRIES.filter(entry => !(entry.needsChatMemory && !chatMemory));
+    return MENU_ENTRIES.filter(entry => !(entry.needsChatMemory && !chatMemory) && !(entry.hideWhenPromptFirst && promptFirst));
 }
 
 function entryNode(entry) {
     const node = document.createElement('div');
     node.className = `mes_button ri-mes-button fa-solid ${entry.icon}`;
     node.dataset.riEntry = entry.id;
+    if (entry.call) node.dataset.riCall = entry.call;
     node.title = entry.label;
     node.setAttribute('role', 'button');
     node.setAttribute('tabindex', '0');
@@ -78,7 +87,7 @@ function listen(doc = document) {
 export function refreshMessageMenu() {
     listen();
     const chat = ctx().chat || [];
-    const state = { enabled: settings().enabled, chatMemory: !!ctx().chatMetadata?.ri_memory?.imported };
+    const state = { enabled: settings().enabled, chatMemory: !!ctx().chatMetadata?.ri_memory?.imported, promptFirst: promptFirstOn(settings(), chatState()) };
     for (const node of document.querySelectorAll('#chat .mes[mesid]')) {
         const holder = node.querySelector('.extraMesButtons');
         if (!holder) continue;

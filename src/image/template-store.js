@@ -31,7 +31,7 @@
 import { ImagePromptError, lookPractice, namesIn, toAscii, wordsIn } from './prompt-builder.js';
 import { slotsOf } from './prompt-templates.js';
 import { parseWildcards } from './wildcards.js';
-import { DEFAULT, defaultParts, functionsOf, resolveTemplate, templateKey, variationChain, variationContent } from './template-resolve.js';
+import { DEFAULT, defaultParts, functionsOf, profileFor, resolveTemplate, templateKey, variationChain, variationContent } from './template-resolve.js';
 import { saveSettings, settings } from '../store.js';
 
 export { DEFAULT, functionsOf };
@@ -73,7 +73,7 @@ export function customState({ store = defaultStore() } = {}) {
 const JOB_LABELS = { new_person: 'new person', one_known: 'one known person', group: 'two or more people', interaction: 'people interacting', face_on_body: 'face on body', edit: 'edit or repaint' };
 
 function needTemplate(profiles, model, job) {
-    const profile = profiles?.models?.[model];
+    const profile = profileFor(profiles, model);
     if (!profile) throw new ImagePromptError(`Unknown image model "${model}".`);
     if (!profile.jobs.includes(job)) throw new ImagePromptError(`${profile.label} has no template for the ${JOB_LABELS[job] || job} job.`);
     try {
@@ -231,7 +231,7 @@ export function getVariation(profiles, id, { store = defaultStore() } = {}) {
 /** Parts and settings that differ from what the parent gives. */
 function delta(profiles, st, parent, model, job, parts, settings) {
     const base = parent === DEFAULT ? { parts: defaultParts(profiles, model, job), settings: {} } : variationContent(profiles, st, parent);
-    const profileSettings = profiles.models[model].settings;
+    const profileSettings = profileFor(profiles, model).settings;
     const p = {}, s = {};
     for (const [k, v] of Object.entries(parts || {})) if (v !== base.parts[k]) p[k] = v;
     for (const [k, v] of Object.entries(settings || {})) if (v !== (k in base.settings ? base.settings[k] : profileSettings[k])) s[k] = v;

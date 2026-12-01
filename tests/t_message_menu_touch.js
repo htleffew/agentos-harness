@@ -95,7 +95,7 @@ async function run(browser, tag, viewport) {
     out.checks.entries = { replies: entries.filter(item => !item.user).length, players: entries.filter(item => item.user).length };
     // MB10: a chat whose memory lives in chat data also gets Close the chapter here and Memory from this reply
     const chatMemory = await page.evaluate(() => !!SillyTavern.getContext().chatMetadata?.ri_memory?.imported);
-    const want = chatMemory ? 'sent,correct,close-chapter,memory-reply' : 'sent,correct';
+    const want = chatMemory ? 'sent,correct,close-chapter,memory-reply,picture,picture-prompt' : 'sent,correct,picture,picture-prompt';
     assert.ok(entries.filter(item => !item.user).every(item => item.entries.join() === want), `every AI reply has the entries ${want}`);
     assert.ok(entries.filter(item => item.user).every(item => item.entries.length === 0), 'no entry on the player\'s messages');
 

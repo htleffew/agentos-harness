@@ -1,0 +1,102 @@
+// IG6: the shot call on a Picture tap. Its request carries the people as codes and nouns and no name; its answer is read
+// against the schema with a default for every missing or out-of-list field; and one tap makes one shot call, also when
+// the image desk is down (the kept request goes again, the shot is not asked again).
+// Run with: node --test tests/t_shot_call.js
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import {
+    CAMERAS, CONTACTS, PLACES, SHAPES, SHOTS, SHOT_DEFAULTS, SHOT_SYSTEM, codedText, peopleCodes, readShot, sendPicture, shotRequest, shotSchema, targetOf,
+} from '../src/image/scene-picture.js';
+import { JOBS, RECOMMENDED_CHAINS } from '../src/routing.js';
+
+const PEOPLE = [
+    { name: 'Lena Vasquez', aliases: ['Lena'], noun: 'woman', sex: 'female' },
+    { name: 'Hale', aliases: ['the captain'], sex: 'male' },
+];
+const REPLY = 'Lena set the lamp down beside Hale. "Captain," she said, and Hale\'s hand found hers across the table of the Gilded Hound while Marten watched from the door.';
+const SCENE = { where: 'The Gilded Hound, taproom', time: 'evening, day 3', weather: 'rain', present: ['Lena Vasquez', 'Hale'] };
+
+test('the request names each person only by a code and a noun, and no story name reaches it', () => {
+    const r = shotRequest({ people: PEOPLE, reply: REPLY, scene: SCENE, otherNames: ['Marten', 'The Gilded Hound'] });
+    assert.match(r.user, /People in the picture: P1, woman; P2, man\./);
+    for (const name of ['Lena', 'Vasquez', 'Hale', 'Marten', 'Gilded', 'Hound']) {
+        assert.ok(!r.user.includes(name), `${name} stays out of the request: ${r.user}`);
+        assert.ok(!r.system.includes(name));
+    }
+    assert.match(r.user, /P1 set the lamp down beside P2/);
+    assert.match(r.user, /P2's hand found hers/);
+    assert.deepEqual(r.codes.map(c => c.code), ['P1', 'P2']);
+    assert.equal(r.system, SHOT_SYSTEM, 'the standing instructions are the same on every tap (a stable opening)');
+    const again = shotRequest({ people: [{ name: 'Mira', sex: 'female' }], reply: 'Mira laughed.', scene: {} });
+    assert.equal(again.system, r.system);
+});
+
+test('the schema is the fixed vocabulary, with every field required for strict providers', () => {
+    const { value, name, strict } = shotSchema(peopleCodes(PEOPLE));
+    assert.equal(name, 'picture_shot');
+    assert.equal(strict, true);
+    assert.deepEqual(value.properties.shot.enum, [...SHOTS]);
+    assert.deepEqual(value.properties.shape.enum, [...SHAPES]);
+    assert.deepEqual(value.properties.camera.enum, [...CAMERAS]);
+    assert.deepEqual(value.properties.people.items.properties.place.enum, [...PLACES]);
+    assert.deepEqual(value.properties.people.items.properties.contact.enum, [...CONTACTS]);
+    assert.deepEqual(value.properties.people.items.properties.code.enum, ['P1', 'P2']);
+    assert.deepEqual(value.required.sort(), Object.keys(value.properties).sort());
+    assert.equal(value.properties.adult.type, 'boolean', 'the shot call decides an adult scene (her answer of 30 November)');
+    assert.deepEqual(SHOTS, ['close', 'medium', 'wide', 'full_body', 'pov'], 'close, medium, wide, full body and point of view');
+});
+
+test('a full answer is read as given', () => {
+    const codes = peopleCodes(PEOPLE);
+    const s = readShot({ shot: 'close', shape: 'square', camera: 'from below', action: 'holding hands', adult: false,
+        people: [{ code: 'P2', action: 'reaching across the table', place: 'right', contact: 'touching' }, { code: 'P1', action: 'setting a lamp down', place: 'left', contact: 'touching' }] }, codes);
+    assert.deepEqual(s.defaults, []);
+    assert.equal(s.shot, 'close');
+    assert.equal(s.camera, 'from below');
+    assert.deepEqual(s.people.map(p => [p.code, p.place, p.contact]), [['P1', 'left', 'touching'], ['P2', 'right', 'touching']]);
+});
+
+test('a missing or out-of-list field takes its default, and the answer says which', () => {
+    const codes = peopleCodes(PEOPLE);
+    const s = readShot({ shot: 'extreme close-up', camera: 'dutch angle', adult: 'yes', people: [{ code: 'P1', place: 'foreground', contact: 'hugging' }, { code: 'P9', action: 'x' }] }, codes);
+    assert.equal(s.shot, SHOT_DEFAULTS.shot);
+    assert.equal(s.camera, SHOT_DEFAULTS.camera);
+    assert.equal(s.adult, false);
+    assert.equal(s.shape, null);
+    assert.deepEqual(s.people.map(p => [p.code, p.place, p.contact, p.action]), [['P1', 'left', 'apart', ''], ['P2', 'right', 'apart', '']]);
+    for (const f of ['shot', 'shape', 'camera', 'adult', 'action', 'P1.place', 'P1.contact', 'P1.action', 'P2.place']) assert.ok(s.defaults.includes(f), f);
+    const empty = readShot(null, codes.slice(0, 1));
+    assert.equal(empty.people[0].place, 'middle');
+    assert.ok(empty.defaults.includes('people'));
+});
+
+test('the shot call is a listed background job that waits for the desktop, with no cloud route', () => {
+    assert.equal(JOBS.shot.label, 'Picture shot');
+    assert.equal(JOBS.shot.waiting, true);
+    assert.deepEqual(RECOMMENDED_CHAINS.shot.map(e => e.route), ['desktop']);
+});
+
+test('one tap makes one shot call and one desk job; with the desk down the kept job goes again and the shot is not asked again', async () => {
+    const calls = { shot: 0, desk: 0 };
+    const askShot = () => { calls.shot++; return readShot({ shot: 'medium', shape: 'portrait', camera: 'eye level', action: '', adult: false, people: [] }, []); };
+    const message = { mes: 'She laughed.', swipe_id: 0, swipes: ['She laughed.'], swipe_info: [{ extra: {} }], extra: {} };
+    let up = false;
+    const draw = async () => { calls.desk++; if (!up) throw Object.assign(new Error('The image desk at 127.0.0.1:1 did not answer.'), { unreachable: true }); return { job: { id: 'j1' }, pictureUrl: 'http://desk/api/desk/picture/j1', receipt: {} }; };
+    // The tap: one shot call, then the job.
+    const shot = askShot();
+    const record = { target: targetOf(message), number: 1, shotAnswer: shot, body: { function: 'one_known', request: {} }, state: 'sent' };
+    let r = await sendPicture({ address: '127.0.0.1:1', message, record, draw });
+    assert.equal(r.state, 'waiting');
+    assert.deepEqual(calls, { shot: 1, desk: 1 });
+    // The retry a minute later sends the kept job; no new shot call.
+    up = true;
+    r = await sendPicture({ address: '127.0.0.1:1', message, record: r, draw });
+    assert.equal(r.state, 'done');
+    assert.deepEqual(calls, { shot: 1, desk: 2 }, 'two requests in all for the picture once the desk answers: the shot call and the desk job (the first desk try never reached it)');
+});
+
+test('codedText replaces aliases and possessives and leaves other words alone', () => {
+    const codes = peopleCodes(PEOPLE);
+    assert.equal(codedText('the captain smiled at Lena\'s joke', codes), 'P2 smiled at P1\'s joke');
+    assert.equal(codedText('Rain on the window.', codes), 'Rain on the window.');
+});

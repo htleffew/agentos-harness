@@ -125,7 +125,7 @@ test('the builder returns the prompt with its model, job and workflow, for a scr
     const r = pair();
     assert.equal(r.modelLabel, 'FLUX 3 Image Klein base');
     assert.equal(r.jobLabel, 'people interacting');
-    assert.deepEqual(r.workflow, { id: 'two_people_touching', label: 'Two people touching, both from photos (FLUX 3 full, then face repaint)', model: 'flux3_full_int8' });
+    assert.deepEqual(r.workflow, { id: 'two_people_touching', label: 'Two people touching, both from photos (FLUX 3 full, then face repaint)', model: 'flux3' });
     assert.deepEqual(r.template, { source: 'default', variation: null, overridden: [] });
     assert.equal(one().workflow, null, 'no workflow is built for FLUX 3 full and one known person');
     assert.ok(!JSON.stringify(r).includes('Mira'), 'the story names stay out of the JSON form');
@@ -274,7 +274,7 @@ test('every workflow names a model or variant, its characters\' LoRAs exist, and
         assert.ok(text, id);
         if (r.size) assert.ok(r.size[0] % 16 === 0 && r.size[1] % 16 === 0, `${id}: size`);
     }
-    assert.equal(Object.keys(R.list).length, 10, 'make_api workflows 1 to 3 are one workflow for three characters, then workflows 4 to 12');
+    assert.equal(Object.keys(R.list).length, 12, 'make_api workflows 1 to 3 are one workflow for three characters, then workflows 4 to 14 (13 and 14 are IG6\'s one person from photos and face fix)');
     // Workflow 12, her ruling of 30 November ("Z-Image portrait, Krea sheet"): each sheet view names its own model, seed and size.
     const nc = R.list.new_character;
     assert.equal(nc.model, 'zimage_base');
@@ -283,7 +283,11 @@ test('every workflow names a model or variant, its characters\' LoRAs exist, and
         assert.ok(st.size[0] % 16 === 0 && st.size[1] % 16 === 0, `${st.id}: size`);
     }
     assert.deepEqual(R.list.one_person.characters, ['C', 'A', 'B']);
-    assert.deepEqual(workflowFor(profiles, 'zimage_turbo', 'interaction'), { id: 'two_people_twopass', label: R.list.two_people_twopass.label, model: 'zimage_turbo_nvfp4' });
+    // Her untU14b ranking (30 November): both people from their own Base LoRAs by Regional QKV, on the bf16 Turbo file, since the
+    // QKV node matches no layers on the nvfp4 file (LESSON-813).
+    assert.deepEqual(workflowFor(profiles, 'zimage_turbo', 'interaction'), { id: 'two_people_regional', label: R.list.two_people_regional.label, model: 'zimage_turbo_bf16' });
+    const two = R.list.two_people_regional;
+    assert.deepEqual([two.loraModel, two.people.map(p => [p.character, p.lora])], ['zimage_base', [['C', true], ['A', true]]]);
 });
 
 test('the profile says workflow, in her words of 29 November ("Words: ComfyUI\'s"); only ComfyUI\'s own folder names keep "recipes"', () => {
@@ -300,8 +304,9 @@ test('the workflow settings match what she rated: steps, CFG, sampler, LoRA and 
     assert.deepEqual([m.zimage_base.settings.steps, m.zimage_base.settings.cfg, m.zimage_base.settings.sampler, m.zimage_base.settings.shift, m.zimage_base.settings.cfgNorm], [50, 4.0, 'res_multistep', 3.0, 1.0]);
     assert.deepEqual([m.juggernaut_z.settings.steps, m.juggernaut_z.settings.cfg, m.juggernaut_z.settings.scheduler, m.juggernaut_z.settings.shift, m.juggernaut_z.settings.refine], [22, 5.0, 'beta', null, { steps: 3, denoise: 0.15, scheduler: 'normal' }]);
     assert.deepEqual(m.zimage_base.loras['character-c'], { file: 'bakeoff_C_zbase_prodigy.safetensors', strength: 1.0, trigger: 'zkc7', source: m.zimage_base.loras['character-c'].source });
-    const v = profiles.workflows.variants;
-    assert.equal(v.flux3_fast_int8.settings.unet, 'flux3-image-klein-int8-convrot.safetensors');
+    // Her ruling of 28 November: FLUX 3 runs on the int8 file for every picture job, so the model blocks name it themselves.
+    assert.equal(m.flux3_distilled.settings.unet, 'flux3-image-klein-int8-convrot.safetensors');
+    assert.equal(profiles.workflows.list.character_sheet.model, 'flux3_distilled');
     assert.equal(m.flux3_distilled.settings.steps, 16);
     assert.deepEqual(profiles.workflows.list.two_people_touching.boxes, [[60, 60, 1000, 560], [60, 440, 1000, 940]]);
 });

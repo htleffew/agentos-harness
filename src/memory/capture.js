@@ -18,6 +18,7 @@ import { sameStoryDay } from '../story-clock.js';
 import { firedForCapture } from './fired-entries.js';
 import { captureRollLines } from './rolls.js';
 import { temperamentMap, speedOf, scaleStep, SPEED_KEYS } from './temperament.js';
+import { applyLooks, lookRequests, markSignificant, sheetStore } from '../image/sheets.js';
 
 export const BATCH_EVERY = 5;
 export const RECORDS_BUDGET_CHARS = 4000;     // about 1,000 tokens of current records on a local route (DESIGN 7.2)
@@ -148,7 +149,7 @@ export const captureSchema = (fields, options) => strictSchema(plainCapture(fiel
 export const captureReadSchema = (fields, options) => ({ ...plainCapture(fields, { ...options, loose: true }), required: ['decisions', 'ops'] });
 
 /** The capture answer's shape. The ops list is capped at 12 by code. */
-function plainCapture(fields, { batch = false, suspects = false, loose = false } = {}) {
+function plainCapture(fields, { batch = false, suspects = false, loose = false, looks = false } = {}) {
     const OP_SCHEMA = opSchema(loose);
     const props = {
         decisions: { type: 'object', required: ['durable_change', 'scene_ended', 'out_of_character'], properties: { durable_change: { type: 'boolean' }, scene_ended: { type: 'boolean' }, out_of_character: { type: 'boolean' } } },
@@ -157,7 +158,9 @@ function plainCapture(fields, { batch = false, suspects = false, loose = false }
     };
     if (fields.length) props.state = batch ? { type: 'array', items: { type: 'object', properties: { exchange: { type: 'integer' }, ...stateSchema(fields, loose).properties }, required: ['exchange'] } } : stateSchema(fields, loose);
     if (suspects) props.rulings = { type: 'array', items: { type: 'object', required: ['id', 'ruling'], properties: { id: { type: 'string' }, ruling: { type: 'string', enum: ['keep', 'drop', 'replaces'] } } } };
-    return { type: 'object', required: ['decisions', 'time', 'ops', ...(fields.length ? ['state'] : [])], properties: props };
+    // IG4: only on a reply where someone has just become significant.
+    if (looks) props.looks = { type: 'array', items: { type: 'object', required: ['name', 'look', 'sex', 'noun'], properties: { name: { type: 'string' }, look: { type: 'string' }, sex: { type: 'string', enum: ['female', 'male', 'unknown'] }, noun: { type: 'string' } } } };
+    return { type: 'object', required: ['decisions', 'time', 'ops', ...(fields.length ? ['state'] : []), ...(looks && !loose ? ['looks'] : [])], properties: props };
 }
 
 /**
@@ -237,6 +240,14 @@ const STEP_RULE = 'Meters and levels report movement. Each emotion axis (tendern
 // field list, so they change the prefix only when she edits one or switches a module.
 const RECORDING_RULE = 'Recording guidance from the player\'s settings. Follow it within the answer form above:';
 const SUSPECT_RULE = 'rulings: for each suspect listed, "keep" when it is a separate record, "drop" when it repeats the record it resembles, "replaces" when its newer state replaces that record.';
+// IG4, the look line of a person who has just become significant (her image survey calls of 25 November: written inside
+// the next capture, no call of its own). It goes after every stable rule, so the reusable prefix stays as it was.
+// The look line is the description the new character workflow draws from (sheets.js description()), so it holds what that
+// workflow's note asks for and leaves out build, skin and clothes: the body comes from the person's photos or LoRA once they
+// exist (her ruling of 29 November, "with a full, curvy figure" drawn as heavy), Character C and Persona A carry her own body
+// words in every picture, added in code from model-profiles.json practice.herBody (1 December), and a picture's clothes come
+// from the scene. The height word stays, since heightFromText() reads it.
+export const LOOK_RULE = 'looks: for each person listed under "Write a look line for", one entry with their name, sex (female, male or unknown), noun (the plain word for them, such as woman, man or girl) and look: one plain line about the person, each trait stated once: apparent age, hair (its colour, length and style), eye colour, a height word, face shape, and anything they always wear, such as glasses or earrings, and nothing more. Take each trait from the story where it gives one, and choose a plain, fitting one where it gives none. A height the story states in numbers goes in the line as written.';
 
 const fieldLine = f => `${f.card}.${f.field} (${f.label}, ${f.type})${f.hint ? `: ${f.hint}` : ''}`;
 const recordLine = r => `${r.id} | ${r.kind}${r.threadType ? `/${r.threadType}` : ''} | ${r.subject || '-'} | ${r.status === 'done' ? '(closed) ' : ''}${String(r.text || '').replace(/\s+/g, ' ')}${r.holders?.length ? ` | known by ${r.holders.join(', ')}` : ''}${r.kind === 'thread' && r.endsWhen ? ` | ends when ${r.endsWhen}` : ''}${r.kind === 'thread' && r.paused ? ' | paused' : ''}`;
@@ -262,7 +273,7 @@ export function recordsFor(text, records, { budget = RECORDS_BUDGET_CHARS, prese
  *   records: the fold's records; suspects: records held as suspects; fields: from captureFields; cast: names
  *   recording: the Recording prompt texts of the modules that are on (src/v10.js recordingPrompts, B60)
  */
-export function buildCaptureRequest({ exchanges, records = [], fields = [], suspects = [], cast = [], headerReliable = true, recording = [] }) {
+export function buildCaptureRequest({ exchanges, records = [], fields = [], suspects = [], cast = [], headerReliable = true, recording = [], looks = [] }) {
     const batch = exchanges.length > 1;
     const askFields = askedFields(fields);
     const system = [
@@ -275,6 +286,7 @@ export function buildCaptureRequest({ exchanges, records = [], fields = [], susp
         recording.length && `${RECORDING_RULE}\n${recording.join('\n')}`,
         batch && 'Several exchanges follow, numbered. Give each op the number of the exchange its quote comes from in "exchange", and give state one object per exchange with its number.',
         askFields.length ? `Fields to fill in state:\n${askFields.map(fieldLine).join('\n')}` : 'No state fields are switched on; return state as {}.',
+        looks.length && LOOK_RULE,
     ].filter(Boolean).join('\n');
     const text = exchanges.map(x => `${x.player}\n${x.prose}`).join('\n');
     const known = recordsFor(text, records, { present: cast });
@@ -292,8 +304,10 @@ export function buildCaptureRequest({ exchanges, records = [], fields = [], susp
             ...(x.dueSkip || []).map(d => `Due during the time skip: ${String(d.text).replace(/\s+/g, ' ').trim()}`),
             `The reply${x.header ? ` (scene header: ${x.header})` : ''}:\n${x.prose}`,
         ].filter(Boolean).join('\n')),
+        looks.length ? `Write a look line for: ${looks.map(p => p.name).join(', ')}.` : '',
     ];
-    return { system, user: parts.filter(Boolean).join('\n\n'), schema: captureSchema(askFields, { batch, suspects: suspects.length > 0 }), read: captureReadSchema(askFields, { batch, suspects: suspects.length > 0 }) };
+    const opts = { batch, suspects: suspects.length > 0, looks: looks.length > 0 };
+    return { system, user: parts.filter(Boolean).join('\n\n'), schema: captureSchema(askFields, opts), read: captureReadSchema(askFields, opts) };
 }
 
 /** One line for a roll stored with the turn: the actor, the attempt, the total and the verdict code gave the reply. */
@@ -630,14 +644,14 @@ export function captureEvery(settingsValue, fields) {
 }
 
 /** The pieces a capture call reads for some replies, with the request built. */
-export function captureCall(chat, indices, { records, suspects = [], fields = [], cast = [], headerReliable = true, recording = [], rollOf = () => '', firedOf = () => [], key = '' } = {}) {
+export function captureCall(chat, indices, { records, suspects = [], fields = [], cast = [], headerReliable = true, recording = [], looks = [], rollOf = () => '', firedOf = () => [], key = '' } = {}) {
     const exchanges = indices.map(index => {
         const ex = exchangeOf(chat, index);
         const header = headerReliable ? parseSceneHeader(chat[index]?.mes) : null;
         const rec = key ? chat[index]?.extra?.[key] : null;
         return { ...ex, reply: replyNumber(chat, index), headerFields: header, header: header ? [header.place, header.time, header.weather, header.present?.join(', ')].filter(Boolean).join(' · ') : '', roll: rollOf(rec, chat[index]), fired: firedOf(rec, chat[index]), dueSkip: dueOf(rec), cast };
     });
-    return { exchanges, ...buildCaptureRequest({ exchanges, records, fields, suspects, cast, headerReliable, recording }) };
+    return { exchanges, ...buildCaptureRequest({ exchanges, records, fields, suspects, cast, headerReliable, recording, looks }) };
 }
 
 /**
@@ -697,8 +711,12 @@ export async function runCapture(indices, { signal, chain, runChainFn, context, 
     if (!live.length) return { ok: true, route: '', model: '', commits: [] };
     const foldResult = foldChat(chat, c.chatMetadata || {});
     const cast = [...new Set([H.st.names().char, H.st.names().user].filter(Boolean))];
+    // IG4: the people who passed the significance test after the last capture get their look line in this one.
+    const sheets = sheetStore(st);
+    const story = storyKey(c);
+    const looks = lookRequests(sheets, story);
     const call = captureCall(chat, live, {
-        records: foldResult.records, suspects: suspectsIn(foldResult, chat), fields, cast, headerReliable: reliable, key, recording: await recordingFor(modules),
+        records: foldResult.records, suspects: suspectsIn(foldResult, chat), fields, cast, headerReliable: reliable, key, recording: await recordingFor(modules), looks,
         // The turn's dice rolls (MB14, src/memory/rolls.js), else a roll saved before degrees.
         rollOf: (rec, message) => captureRollLines(message) || rollLine(rec?.v10Check || rec?.roll), firedOf: firedForCapture,
     });
@@ -718,7 +736,34 @@ export async function runCapture(indices, { signal, chain, runChainFn, context, 
     const meta = c.chatMetadata || {};
     const mark = watermarkOf(c.chat || []);
     chatMemory(meta).capture = { watermark: { mark: mark.mark, reply: mark.reply } };
-    return { ok: true, route: res.route, model: res.model, commits, usage: res.usage };
+    const sheetNotes = await afterCaptureSheets(sheets, { answer: res.value, looks, context: c, story, key, cast });
+    if (sheetNotes.changed && !settingsValue) H.store.saveSettings();
+    return { ok: true, route: res.route, model: res.model, commits, usage: res.usage, sheets: sheetNotes };
+}
+
+/** The story a side character's sheet belongs to: the chat's character card. */
+export const storyKey = c => String(c?.characters?.[c?.characterId]?.avatar || c?.name2 || '');
+
+/**
+ * IG4, after each capture: store the look lines the answer wrote (sheets.js applyLooks checks them), then run the
+ * significance test over the story as it now stands, so whoever passes gets a look line in the next capture. Names in
+ * the card's text and the entry keys and titles of the chat's World Info books count as defined. Returns
+ * { stored, dropped, marked, changed }.
+ */
+export async function afterCaptureSheets(sheets, { answer, looks, context: c, story, key, cast = [] }) {
+    const got = looks.length ? applyLooks(sheets, answer?.looks, looks, { names: cast }) : { stored: [], dropped: [] };
+    const card = c?.characters?.[c?.characterId] || {};
+    const definedText = [card.description, card.personality, card.scenario, card.first_mes, card.mes_example, card.data?.description].filter(Boolean).join('\n');
+    const defined = [];
+    for (const book of [...new Set([c?.chatMetadata?.world_info, card.data?.extensions?.world].filter(Boolean))]) {
+        try {
+            const data = await c.loadWorldInfo?.(book);
+            for (const e of Object.values(data?.entries || {})) defined.push(...(e.key || []), e.comment || '');
+        } catch { /* a book that does not load leaves its names out of this test */ }
+    }
+    const records = foldChat(c?.chat || [], c?.chatMetadata || {}).records || [];
+    const marked = markSignificant(sheets, { records, chat: c?.chat || [], key, story, defined: defined.filter(Boolean), definedText, skip: cast });
+    return { stored: got.stored, dropped: got.dropped, marked: marked.map(s => s.id), changed: got.stored.length > 0 || marked.length > 0 };
 }
 
 /** The capture job of some replies, keyed by the newest one so a batch merges. */

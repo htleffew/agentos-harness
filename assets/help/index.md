@@ -10,6 +10,7 @@ One entry for every page of the menu, by top tab, then one for each feature that
 - [Portrayal & knowledge](help:portrayal), Story › Characters
 - [Emotions & relationships](help:emotion), Story › Characters › Emotions & relationships
 - [Dialogue colors](help:speakers), Story › Characters › Dialogue colors
+- [Character sheets](help:person), Story › Characters › Character sheets
 - [Story rules](help:story-rules-link), Story › Characters › Story rules
 - [Stats](help:stat-sheets), Story › Characters › Stats
 - [Voices](help:voices), Story › Characters › Voices
@@ -52,6 +53,7 @@ One entry for every page of the menu, by top tab, then one for each feature that
 - [Spend](help:spend), Setup › Connections › Spend
 - [Background jobs](help:background-jobs), Setup › Connections › Background jobs
 - [Image desk](help:image-desk), Setup › Connections › Image desk
+- [Scene pictures](help:scene-pictures), Setup › Connections › Scene pictures
 - [Look](help:look), Setup › Look
 - [Reply display](help:display), Setup › Look › Reply display
 - [Theme](help:look-theme), Setup › Look › Theme

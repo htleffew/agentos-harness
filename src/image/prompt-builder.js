@@ -15,7 +15,7 @@
 // - each person's height as an absolute band, and relative wording with no figures for two or more (ticket item 6).
 // Per-model wording lives in src/image/prompt-templates.js.
 import { TEMPLATES } from './prompt-templates.js';
-import { functionsOf, modelFor, resolveTemplate, workflowFor } from './template-resolve.js';
+import { functionsOf, modelFor, profileFor, resolveTemplate, workflowFor } from './template-resolve.js';
 import { fillWildcards } from './wildcards.js';
 
 export class ImagePromptError extends Error {
@@ -140,7 +140,7 @@ function bandFromLook(look) {
     return w === 'towering' ? 'very tall' : w === 'petite' ? 'short' : w;
 }
 
-function personHeight(p) {
+export function personHeight(p) {
     const sex = ['female', 'male'].includes(p.sex) ? p.sex : 'unknown';
     if (Number.isFinite(Number(p.heightCm)) && Number(p.heightCm) > 0) return { band: heightBand(p.heightCm, sex), cm: Number(p.heightCm), source: 'number' };
     const band = BANDS.includes(p.heightBand) ? p.heightBand : bandFromLook(p.look) || 'about average';
@@ -216,7 +216,18 @@ function loraFor(p, profile, who, notes) {
 
 const plainNoun = noun => String(noun || 'the person').replace(/\s+/g, ' ').trim();
 
-function prepare(people, { names, strict, refModel, profile, practice }) {
+/**
+ * A person's body in her own words for this model family (practice.herBody, DECISIONS 1 December: Character C and Persona A
+ * carry it in every picture), as the clause the block takes; '' when the person has none or the family words it as a
+ * sentence of its own.
+ */
+export function bodyWords(profiles, person, family) {
+    const entry = person?.lora ? profiles?.practice?.herBody?.[person.lora] : null;
+    const f = entry?.byFamily?.[family];
+    return f?.form === 'clause' ? f.text : '';
+}
+
+function prepare(people, { names, strict, refModel, profile, practice, profiles }) {
     const notes = [];
     const prepped = people.map((p, i) => {
         const who = p.noun ? plainNoun(p.noun) : `person ${i + 1}`;
@@ -228,10 +239,12 @@ function prepare(people, { names, strict, refModel, profile, practice }) {
         const lookHasHeight = HEIGHT_IN_LOOK.test(lookClean);
         const makeup = p.makeup === 'none' ? 'a bare face' : p.makeup ? plainWords(p.makeup, names) : '';
         const outfit = outfitText(p.outfit, names), doing = plainWords(p.doing, names), holding = plainWords(p.holding, names);
+        const body = bodyWords(profiles, p, profile.family);
         return {
+            body,
             index: i, base: nounBase(plainNoun(p.noun)).toLowerCase(), noun: plainNoun(p.noun).toLowerCase(), sex: p.sex,
             look: lookClean, lookShort: p.lookShort ? cleanLook(p.lookShort, { names, strict, who, practice }).text : shortLook(lookClean),
-            height, bandText: lookHasHeight ? '' : bandWords(height.band, p.sex), makeup, outfit, doing, holding,
+            height, bandText: lookHasHeight ? '' : bandWords(height.band, p.sex), makeup, outfit, doing, holding, nude: p.nude === true, nudeWords: p.nude === true ? plainWords(p.nudeWords || '', names) : '',
             refs: (p.refs || []).filter(r => r && r.file), known: (p.refs || []).some(r => r && r.file), position: p.position, lora, bareFace: p.makeup === 'none',
         };
     });
@@ -243,8 +256,12 @@ function prepare(people, { names, strict, refModel, profile, practice }) {
         p.handle = hs[i];
         p.where = (POSITIONS[prepped.length] || [])[i] || `number ${i + 1} from the left`;
         const look = refModel && p.known ? p.lookShort : p.look;
-        // Her ruling of 27 November: the LoRA trigger opens the person's block.
-        p.block = tidy([p.lora?.trigger, look, p.makeup, p.bandText, p.outfit ? `wearing ${p.outfit}` : ''].filter(Boolean).join(', '));
+        // Her ruling of 27 November: the LoRA trigger opens the person's block. It goes with its noun ("zkc7 woman"), as every
+        // training caption of her LoRAs opens (practice.loras.character_loras, caption form).
+        // A nude person (the scene's adult flag, DECISIONS 30 November) wears nothing, and her nude wording follows: only the
+        // words for parts the shot shows, which the caller chose (DECISIONS 1 December, rear views).
+        const dress = p.nude ? ['nude', p.nudeWords] : [p.outfit ? `wearing ${p.outfit}` : ''];
+        p.block = tidy([p.lora ? `${p.lora.trigger} ${p.base}` : '', look, p.body ? `with ${p.body}` : '', p.makeup, p.bandText, ...dress].filter(Boolean).join(', '));
     });
     return { people: prepped, notes };
 }
@@ -301,8 +318,8 @@ function sceneParts(people, shot, frame, names, job) {
     return { action, camera, sentences: sentence, job };
 }
 
-export function sceneLine(parts, frame) {
-    return tidy([`${frame.words}.`, parts.sentences.length ? `${parts.sentences.join('. ')}.` : '', parts.camera ? `${parts.camera.charAt(0).toUpperCase()}${parts.camera.slice(1)}.` : ''].filter(Boolean).join(' '));
+export function sceneLine(parts, frame, view = '') {
+    return tidy([`${frame.words}.`, view ? `${view}.` : '', parts.sentences.length ? `${parts.sentences.join('. ')}.` : '', parts.camera ? `${parts.camera.charAt(0).toUpperCase()}${parts.camera.slice(1)}.` : ''].filter(Boolean).join(' '));
 }
 
 export function backgroundLine(scene, names) {
@@ -326,6 +343,113 @@ export function timePhrase(time) {
     if (t === 'late night') return 'late at night';
     if (/^(dawn|dusk|sunset|sunrise|midday|noon|midnight|twilight|daybreak|nightfall)$/.test(t)) return `at ${t}`;
     return t;
+}
+
+// ---------- point of view (IG11) ----------
+
+// What the persona may see of herself when the picture is through her eyes (IG11 design item 4, her words of 1 December
+// in DECISIONS: "hands, arms, legs"; the ticket narrows them to these four). A part goes in only when the shot asks for it,
+// under her rule of 1 December that a part's words go into a picture only when the view can show that part.
+export const VIEWER_PARTS = Object.freeze(['hands', 'forearms', 'knees', 'lap']);
+const PART_WORD = /\b(hands?|forearms?|knees?|lap)\b/gi;
+const PART_OF = { hand: 'hands', hands: 'hands', forearm: 'forearms', forearms: 'forearms', knee: 'knees', knees: 'knees', lap: 'lap' };
+// The jobs a point of view applies to. Face on body and an edit work on one picture of one person, so they stay in third person.
+const POV_JOBS = ['new_person', 'one_known', 'group', 'interaction'];
+const listWords = xs => (xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`);
+
+/** The parts of the viewer a shot asks for: its `viewerParts`, and the parts its action or camera words name. */
+export function viewerParts(shot = {}) {
+    const asked = new Set((shot.viewerParts || []).map(p => PART_OF[String(p).toLowerCase()]).filter(Boolean));
+    for (const text of [shot.action, shot.camera]) for (const m of String(text || '').matchAll(PART_WORD)) asked.add(PART_OF[m[1].toLowerCase()]);
+    return VIEWER_PARTS.filter(p => asked.has(p));
+}
+
+// Every other part of the body, by the words a phrase of hers might use (the coordinator's list of 1 December: legs,
+// breasts, chest, hips, face, hair and the rest), plus the nude-only and never words of practice.herBody. A phrase of the
+// viewer's that names one of them is left out of a first-person picture, with a note.
+const OTHER_PARTS = ['legs?', 'thighs?', 'shins?', 'calf', 'calves', 'ankles?', 'feet', 'foot', 'toes?', 'breasts?', 'chest', 'cleavage', 'nipples?',
+    'hips?', 'waist', 'backside', 'buttocks?', 'butt', 'bum', 'belly', 'stomach', 'navel', 'abs', 'groin', 'crotch', 'pubic', 'genitals?', 'penis', 'vulva',
+    'shoulders?', 'neck', 'collarbones?', 'arms?', 'upper arms?', 'elbows?', 'face', 'cheeks?', 'chin', 'jaw', 'lips', 'mouth', 'nose', 'eyes?', 'brows?',
+    'eyebrows', 'forehead', 'ears?', 'hair', 'head', 'skin', 'body', 'build', 'figure', 'torso', '(?:her|his|their|lower|upper) back', 'small of (?:her|his|their) back'];
+const OTHER_PART_RE = new RegExp(`\\b(${OTHER_PARTS.join('|')})\\b`, 'i');
+
+/** The words of practice.herBody (nude-only and never) every viewer check also refuses. */
+function herBodyExtras(profiles) {
+    return Object.values(profiles?.practice?.herBody || {}).filter(e => e && typeof e === 'object').flatMap(e => [...(e.nudeOnly || []), ...(e.never || []), e.words || '']).filter(Boolean);
+}
+
+/** The body part a phrase of the viewer's names beyond hands, forearms, knees or lap, or '' when it names none. */
+export function otherPartIn(phrase, extras = []) {
+    const s = String(phrase || '');
+    const m = s.match(OTHER_PART_RE);
+    if (m) return m[1].toLowerCase();
+    return extras.find(w => s.toLowerCase().includes(String(w).toLowerCase())) || '';
+}
+
+// A garment shows on the part it covers: gloves and rings on her hands, a sleeve or cuff (so a coat, jacket, sweater or
+// shirt by its sleeve) on her forearms, trousers, a skirt or a dress on her lap and knees.
+const GARMENT_PARTS = [
+    [/\b(gloves?|mittens?|rings?|nail polish|manicure|nails)\b/i, ['hands']],
+    [/\b(bracelets?|bangles?|wrist ?watch|watch)\b/i, ['hands', 'forearms']],
+    [/\b(sleeves?|cuffs?|coat|overcoat|raincoat|jacket|sweater|jumper|cardigan|hoodie|shirt|blouse|t-shirt|top)\b/i, ['forearms']],
+    [/\b(trousers|jeans|skirt|shorts|leggings|tights|stockings|dress|pants|slacks)\b/i, ['lap', 'knees']],
+];
+
+const clauses = text => String(text || '').split(/\s*[,;]\s*|\s+with\s+|\s+over\s+|\s+and\s+(?=an?\s|the\s|her\s|his\s|their\s)/i).map(s => s.trim()).filter(Boolean);
+
+/**
+ * The first-person line the prompt carries and the facts a prompt-writing step needs: the view, whose eyes (by noun and
+ * sex, never by name), which parts of the viewer may show, and what of her doing, holding and clothes is kept.
+ * Her doing and holding are checked phrase by phrase: a phrase naming any part beyond hands, forearms, knees or lap is
+ * left out with a note. A held thing shows in her hands. Her clothes go in only where a part that shows wears them (a
+ * sleeve on a forearm); the rest of her outfit is left out, with a note.
+ * The wording is a neutral placeholder. It waits for each model's wording from test u24
+ * (C:\image-bench\results\bakeoff\practice_check\pov_design_notes.md once it exists; IG11 design item 5).
+ */
+export function firstPersonView(viewer, shot, { names = [], profiles = null } = {}) {
+    const own = viewer?.sex === 'male' ? 'his' : viewer?.sex === 'female' ? 'her' : 'their';
+    const extras = herBodyExtras(profiles);
+    const notes = [];
+    const dropNote = (field, phrase, part) => notes.push(`Left out "${phrase}" from the persona's ${field}: through her own eyes only her hands, forearms, knees or lap may show, and it names her ${part}.`);
+    // One field of hers, phrase by phrase. Her herBody phrases ("small, dark nipples") carry commas, so they come out whole first.
+    const keep = (field, text, splitAnd = false) => {
+        let s = plainWords(text, names);
+        for (const w of extras) {
+            const re = new RegExp(escapeRe(w), 'gi');
+            if (!re.test(s)) continue;
+            dropNote(field, w, w);
+            s = s.replace(re, ' ');
+        }
+        return clauses(s).flatMap(c => (splitAnd ? c.split(/\s+and\s+/i) : [c])).map(c => tidy(c)).filter(Boolean).filter(phrase => {
+            const part = otherPartIn(phrase, extras);
+            if (part) dropNote(field, phrase, part);
+            return !part;
+        });
+    };
+    const doing = viewer ? keep('doing', viewer.doing) : [];
+    const holding = viewer ? keep('holding', viewer.holding) : [];
+    const asked = new Set(viewerParts(shot));
+    for (const phrase of doing.concat(holding)) for (const m of phrase.matchAll(PART_WORD)) asked.add(PART_OF[m[1].toLowerCase()]);
+    if (holding.length) asked.add('hands');
+    const parts = VIEWER_PARTS.filter(p => asked.has(p));
+    const items = viewer ? (Array.isArray(viewer.outfit) ? viewer.outfit.filter(o => o && (typeof o === 'string' || (o.worn !== false && !o.hidden))).map(o => (typeof o === 'string' ? o : o.item)) : [viewer.outfit]) : [];
+    const outfit = [];
+    for (const item of items.flatMap(i => keep('outfit', i, true))) {
+        const on = GARMENT_PARTS.find(([re]) => re.test(item))?.[1] || [];
+        const named = [...item.matchAll(PART_WORD)].map(m => PART_OF[m[1].toLowerCase()]);
+        if ([...on, ...named].some(p => parts.includes(p))) outfit.push(item);
+        else notes.push(`Left out "${item}" from the persona's outfit: through her own eyes her clothes show only on her hands, forearms, knees or lap in view, and nothing in view wears it.`);
+    }
+    const line = [`Seen from ${own} own eyes`, parts.length ? `${own} own ${listWords(parts)} in view` : '', outfit.length ? `wearing ${listWords(outfit)}` : '',
+        ...doing, holding.length ? `holding ${listWords(holding)}` : ''].filter(Boolean).join(', ');
+    return {
+        line, notes,
+        view: {
+            pov: 'first', eyes: viewer ? { who: 'persona', noun: nounBase(plainNoun(viewer.noun)).toLowerCase(), sex: viewer.sex || 'unknown' } : null,
+            parts, mayShow: [...VIEWER_PARTS], doing, holding, outfit,
+            wording: line, wordingSource: 'placeholder until u24 gives each model\'s first-person wording (IG11 design item 5)',
+        },
+    };
 }
 
 // ---------- assembly ----------
@@ -370,23 +494,56 @@ export const loadProfiles =(url = new URL('./model-profiles.json', import.meta.u
  * @param {object} [a.custom]   her saved templates and variations (template-store.js customState()); none means the shipped default
  * @param {string} [a.variation] a variation id to use, or 'default' for the shipped default alone
  * @param {object} a.scene      capture's scene: { place, time, weather, light?, indoors?, background?, properNouns?, style? } (style: LoRA routing's style flags)
- * @param {object[]} a.people   { name, aliases, noun, sex, look, lookShort?, heightCm?, heightBand?, outfit, doing, holding, makeup?, position?, refs: [{ view, file }] }
+ * @param {object[]} a.people   { name, aliases, noun, sex, look, lookShort?, heightCm?, heightBand?, outfit, doing, holding, makeup?, position?, refs: [{ view, file }],
+ *                              nude?, nudeWords? } (nude: drawn wearing nothing, with nudeWords after the look; the caller picks the words the shot shows)
  * @param {object} a.shot       { framing: close|medium|wide|full_body|pov, shape?, action?, camera? }
  * @param {object} [a.edit]     { source: { file, width, height }, kind: face|change, targets: [{ person, box }], what?, to? }
  * @param {object} [a.wildcards] wildcard lists { name: [option, ...] } (wildcards.js) for any __name__ in the template
  * @param {number} [a.seed]     the picture's seed; wildcards pick by it, so the same seed gives the same picks
  * @param {object} [a.options]  { strict }
+ * @param {string} [a.pov]      third (default: everyone present is drawn) or first (the picture is what the persona sees;
+ *                              the person with `persona: true` is left out, with her LoRA, photos and body words, and only
+ *                              the hands, forearms, knees or lap the shot asks for are named). pov.js choosePov() picks it.
  * @returns the request (prompt, negative, settings, size, references, boxes, LoRAs, summary, notes, warnings) plus what a screen
  * shows beside the editable prompt: modelLabel, jobLabel, functionId, workflow ({ id, label, model } or null) and template
- * ({ source: default | override | variation, variation, overridden }). Send an edited prompt through reviseImagePrompt().
+ * ({ source: default | override | variation, variation, overridden }); then `pov`, and with first person `view` (the view,
+ * whose eyes, which parts may show). Send an edited prompt through reviseImagePrompt().
  */
-export function buildImagePrompt({ profiles, model, job, functionId, custom = null, variation = null, wildcards = null, seed = null, scene = {}, people = [], shot = {}, edit = null, options = {} }) {
+export function buildImagePrompt({ profiles, model, job, functionId, custom = null, variation = null, wildcards = null, seed = null, scene = {}, people = [], shot = {}, edit = null, options = {}, pov = 'third' }) {
+    if (!['third', 'first'].includes(pov)) throw new ImagePromptError(`The point of view is third or first; "${pov}" is neither.`);
     const fn = functionId || job;
     job ||= functionsOf(profiles).find(f => f.id === fn)?.job;
     if (!job) throw new ImagePromptError(`Unknown image function "${functionId}".`);
     model ||= modelFor(profiles, custom, fn);
-    const profile = profiles?.models?.[model];
+    const profile = profileFor(profiles, model);
     if (!profile) throw new ImagePromptError(`Unknown image model "${model}".`);
+    const povNotes = [];
+    let firstView = null, viewer = null;
+    // The story names come from everyone in the scene, the viewer included, so her name stays out of the prompt too.
+    const allPeople = people;
+    if (pov === 'first' && !POV_JOBS.includes(job)) {
+        povNotes.push(`The ${JOB_NAMES[job]} job works on one picture of one person, so it stays in third person.`);
+        pov = 'third';
+    }
+    if (pov === 'first') {
+        viewer = people.find(p => p?.persona) || null;
+        if (viewer) {
+            people = people.filter(p => p !== viewer);
+            if (!people.length) throw new ImagePromptError('Through your persona\'s eyes this scene has nobody else to draw; a backdrop has its own builder.');
+        } else {
+            povNotes.push('No one in the scene is marked as the persona, so everyone present is drawn, seen through the persona\'s eyes.');
+        }
+        // A pair seen by one of them leaves one person to draw: the one known person job when they are known, else a new person.
+        if (['group', 'interaction'].includes(job) && people.length === 1) {
+            const p = people[0];
+            const known = (profile.references?.max || 0) > 0 ? (p.refs || []).some(r => r?.file) : !!profile.loras?.[p.lora]?.file;
+            const next = known ? 'one_known' : 'new_person';
+            if (!profile.jobs.includes(next)) throw new ImagePromptError(`Through your persona's eyes this scene draws one person, and ${profile.label} has no template for the ${JOB_NAMES[next]} job.`);
+            povNotes.push(`Through the persona's eyes one person is left to draw, so this uses the ${JOB_NAMES[next]} job.`);
+            job = next;
+        }
+        shot = { ...shot, framing: shot.framing || 'pov' };
+    }
     if (!profile.jobs.includes(job)) throw new ImagePromptError(`${profile.label} has no template for the ${JOB_NAMES[job] || job} job.`);
     const template = TEMPLATES[profile.family]?.[job];
     if (!template) throw new ImagePromptError(`No ${profile.family} template for ${job}.`);
@@ -396,12 +553,21 @@ export function buildImagePrompt({ profiles, model, job, functionId, custom = nu
     } catch (error) {
         throw new ImagePromptError(error.message);
     }
-    const names = [...new Set([...people.flatMap(p => [p.name, ...(p.aliases || [])]), ...(scene.properNouns || [])].filter(Boolean))];
+    const names = [...new Set([...allPeople.flatMap(p => [p.name, ...(p.aliases || [])]), ...(scene.properNouns || [])].filter(Boolean))];
     const refModel = (profile.references?.max || 0) > 0;
     const practice = lookPractice(profiles, model);
-    const { people: ps, notes } = prepare(people, { names, strict: options.strict, refModel, profile, practice });
+    if (pov === 'first') {
+        firstView = firstPersonView(viewer, shot, { names, profiles });
+        povNotes.push(...firstView.notes);
+    }
+    const { people: ps, notes } = prepare(people, { names, strict: options.strict, refModel, profile, practice, profiles });
+    notes.push(...povNotes);
     if (!ps.length && job !== 'edit') throw new ImagePromptError('An image prompt needs at least one person; a backdrop has its own builder.');
-    if (job === 'one_known' && !ps[0]?.known) throw new ImagePromptError('The one known person job needs that person\'s reference pictures.');
+    // A known person comes from their reference pictures, or on a model that takes none, from their own LoRA on that model
+    // (her O5 ruling of 28 November: once a LoRA exists it replaces the photo route).
+    if (job === 'one_known' && !(refModel ? ps[0]?.known : ps[0]?.lora?.file)) {
+        throw new ImagePromptError(refModel ? 'The one known person job needs that person\'s reference pictures.' : `The one known person job on ${profile.label} draws that person from their own LoRA, and ${profile.label} has none for them.`);
+    }
     if (job === 'face_on_body' && !(ps[0]?.refs.some(r => r.view === 'face') && ps[0]?.refs.some(r => r.view === 'body'))) {
         throw new ImagePromptError('Face on body needs one face picture and one body picture.');
     }
@@ -409,7 +575,7 @@ export function buildImagePrompt({ profiles, model, job, functionId, custom = nu
     const frame = framing(profile, shot.framing || (job === 'face_on_body' ? 'close' : 'medium'), shot.shape, profiles.shotShape);
     const sceneParts_ = sceneParts(ps, shot, frame, names, job);
     const ctx = {
-        profile, job, people: ps, frame, scene: sceneLine(sceneParts_, frame), background: backgroundLine(scene, names), sceneParts: sceneParts_,
+        profile, job, people: ps, frame, scene: sceneLine(sceneParts_, frame, firstView?.line), background: backgroundLine(scene, names), sceneParts: sceneParts_,
         parts: wording.parts, edit, names, notes,
     };
     let out;
@@ -441,7 +607,9 @@ export function buildImagePrompt({ profiles, model, job, functionId, custom = nu
         template: { source: wording.source, variation: wording.variation, overridden: wording.overridden },
         seed: seed ?? null, wildcards: filled.picks,
         loraScene: loraScene(ps, frame, sceneParts_, scene, out),
+        pov,
     };
+    if (firstView) result.view = firstView.view;
     // The story names stay with the result for reviseImagePrompt(), kept out of JSON so they never travel with it.
     Object.defineProperty(result, 'names', { value: names, enumerable: false });
     Object.defineProperty(result, 'wildcardLists', { value: wildcards || {}, enumerable: false });

@@ -276,5 +276,11 @@ for (const job of ['new_person', 'group', 'interaction']) {
         return { prompt: render(T.main, { ...base(ctx), people: peopleLines(ctx, T) }), refs: [] };
     };
 }
+// One known person from their own LoRA (the profile's choice since her O5 and O1 rulings): no references, the person's block
+// opens with their trigger and noun, as the desk's Character A, B or C alone workflow writes it.
+zimage.one_known = ctx => {
+    needPeople(ctx, 1, 'one known person');
+    return { prompt: render(ctx.parts.main, { ...base(ctx), ...personValues(ctx.people[0]) }), refs: [] };
+};
 
 export const TEMPLATES = { flux3, qwen, hidream, zimage };

@@ -585,6 +585,21 @@
    "Z-Image Turbo takes no reference pictures; known people are drawn from their look lines only."
   ]
  },
+ "F06_hug|interaction|juggernaut_z": {
+  "prompt": "Photograph of exactly two people. On the left, the woman: a woman in her late twenties with an oval face, dark brown eyes, straight black hair to the shoulders, a slim build, of about average height, wearing a dark green wool coat over a cream sweater and black trousers. On the right, the man: a man in his early forties with a square jaw, grey-blue eyes, short dark brown hair, a close-trimmed beard, a broad build, tall for a man, wearing a navy canvas work jacket over a grey t-shirt and dark jeans. Half-body shot. The two people are in a close warm hug, arms wrapped around each other, both faces visible to the camera. The woman's eyes are level with the man's chin. The setting is a train platform, in the evening, low golden evening light.",
+  "negative": "",
+  "refs": [],
+  "width": 768,
+  "height": 1344,
+  "upsample": null,
+  "boxes": null,
+  "layout": null,
+  "loras": [],
+  "summary": "medium shot of the woman and the man, in a close warm hug, arms wrapped around each other, both faces visible to the camera, a train platform, evening",
+  "notes": [
+   "Juggernaut Z v1 takes no reference pictures; known people are drawn from their look lines only."
+  ]
+ },
  "F07_kiss|interaction|flux3": {
   "prompt": "Create a full-color photograph of exactly two people. On the left is the woman <person_1>, from <ref_image_1>, with the face from <ref_image_0>: a woman in her mid thirties, green eyes, curly auburn hair pinned up, a sturdy build, short for a woman, wearing a mustard yellow raincoat over a white shirt. On the right is the man <person_2>, from <ref_image_3>, with the face from <ref_image_2>: a man in his early forties, grey-blue eyes, short dark brown hair, a close-trimmed beard, a broad build, tall for a man, wearing a navy canvas work jacket over a grey t-shirt and dark jeans. Each referenced person keeps their own identity, face, hair and build. Close-up portrait, head and shoulders. The two people are kissing gently, faces in profile, one hand on the other's cheek, eyes closed. The top of the woman's head reaches the man's chin. The setting is a rooftop garden, at sunset, low golden evening light. This is a newly generated scene with its own background. [{\"id\":\"person_1\",\"from\":\"ref_image_1\",\"src_bbox\":[0,0,1000,1000],\"tgt_bbox\":[225,60,1000,560],\"desc\":\"a woman in her mid thirties, green eyes, curly auburn hair pinned up, a sturdy build, short for a woman, wearing a mustard yellow raincoat over a white shirt\"},{\"id\":\"person_2\",\"from\":\"ref_image_3\",\"src_bbox\":[0,0,1000,1000],\"tgt_bbox\":[60,440,1000,940],\"desc\":\"a man in his early forties, grey-blue eyes, short dark brown hair, a close-trimmed beard, a broad build, tall for a man, wearing a navy canvas work jacket over a grey t-shirt and dark jeans\"}]",
   "negative": "",
@@ -758,6 +773,21 @@
   "summary": "close shot of the woman and the man, kissing gently, faces in profile, one hand on the other's cheek, eyes closed, a rooftop garden, sunset",
   "notes": [
    "Z-Image Turbo takes no reference pictures; known people are drawn from their look lines only."
+  ]
+ },
+ "F07_kiss|interaction|juggernaut_z": {
+  "prompt": "Photograph of exactly two people. On the left, the woman: a woman in her mid thirties, green eyes, curly auburn hair pinned up, a sturdy build, short for a woman, wearing a mustard yellow raincoat over a white shirt. On the right, the man: a man in his early forties with a square jaw, grey-blue eyes, short dark brown hair, a close-trimmed beard, a broad build, tall for a man, wearing a navy canvas work jacket over a grey t-shirt and dark jeans. Close-up portrait, head and shoulders. The two people are kissing gently, faces in profile, one hand on the other's cheek, eyes closed. The top of the woman's head reaches the man's chin. The setting is a rooftop garden, at sunset, low golden evening light.",
+  "negative": "",
+  "refs": [],
+  "width": 1344,
+  "height": 1024,
+  "upsample": null,
+  "boxes": null,
+  "layout": null,
+  "loras": [],
+  "summary": "close shot of the woman and the man, kissing gently, faces in profile, one hand on the other's cheek, eyes closed, a rooftop garden, sunset",
+  "notes": [
+   "Juggernaut Z v1 takes no reference pictures; known people are drawn from their look lines only."
   ]
  },
  "F08_character_with_new_npc|group|flux3": {
@@ -1056,6 +1086,21 @@
   "summary": "medium shot of the black-haired woman and the silver-haired woman, shaking hands across a low table, a hotel lobby, morning",
   "notes": [
    "Z-Image Turbo takes no reference pictures; known people are drawn from their look lines only."
+  ]
+ },
+ "F09_handshake_new_npc|interaction|juggernaut_z": {
+  "prompt": "Photograph of exactly two people. On the left, the black-haired woman: a woman in her late twenties with an oval face, dark brown eyes, straight black hair to the shoulders, a slim build, of about average height, wearing a dark green wool coat over a cream sweater and black trousers. On the right, the silver-haired woman: a woman around fifty, hazel eyes, silver hair cut in a short bob, a lean build, tall for a woman, wearing a long charcoal overcoat and a red scarf. Half-body shot. The two people are shaking hands across a low table. The black-haired woman and the silver-haired woman are about the same height. The setting is a hotel lobby, in the morning, clear morning daylight.",
+  "negative": "",
+  "refs": [],
+  "width": 768,
+  "height": 1344,
+  "upsample": null,
+  "boxes": null,
+  "layout": null,
+  "loras": [],
+  "summary": "medium shot of the black-haired woman and the silver-haired woman, shaking hands across a low table, a hotel lobby, morning",
+  "notes": [
+   "Juggernaut Z v1 takes no reference pictures; known people are drawn from their look lines only."
   ]
  },
  "F10_three_at_table|group|flux3": {
@@ -1783,6 +1828,21 @@
    "Z-Image Turbo takes no reference pictures; known people are drawn from their look lines only."
   ]
  },
+ "F16_two_women_dancing|interaction|juggernaut_z": {
+  "prompt": "Photograph of exactly two people. On the left, the black-haired woman: a woman in her late twenties with an oval face, dark brown eyes, straight black hair to the shoulders, a slim build, of about average height, wearing a dark green wool coat over a cream sweater and black trousers. On the right, the auburn-haired woman: a woman in her mid thirties, green eyes, curly auburn hair pinned up, a sturdy build, short for a woman, wearing a mustard yellow raincoat over a white shirt. Half-body shot. The two people are slow dancing close together, one hand on the other's waist. The auburn-haired woman's eyes are level with the black-haired woman's chin. The setting is a softly lit living room, at night, lamplight.",
+  "negative": "",
+  "refs": [],
+  "width": 768,
+  "height": 1344,
+  "upsample": null,
+  "boxes": null,
+  "layout": null,
+  "loras": [],
+  "summary": "medium shot of the black-haired woman and the auburn-haired woman, slow dancing close together, one hand on the other's waist, a softly lit living room, night",
+  "notes": [
+   "Juggernaut Z v1 takes no reference pictures; known people are drawn from their look lines only."
+  ]
+ },
  "F17_face_on_body|face_on_body|flux3": {
   "prompt": "Create a full-color photograph of one person, a woman in her late twenties, dark brown eyes, straight black hair to the shoulders, a slim build, of about average height, wearing a plain fitted grey t-shirt and fitted dark trousers, shown in the first and second images. Take the face, hair and identity from the first image and the build and body shape from the second image. Full-length shot, whole body visible from head to feet. Standing, facing the camera, arms relaxed at the sides. Plain light grey backdrop, soft even light.",
   "negative": "",
@@ -2200,7 +2260,7 @@
   ]
  },
  "F21_lora_trigger|one_known|flux3": {
-  "prompt": "Create a full-color photograph of one person. The woman, the person shown in the first, second and third images: ohwxw, a woman in her late twenties, dark brown eyes, straight black hair to the shoulders, a slim build, of about average height, wearing a dark green wool coat over a cream sweater and black trousers. The woman keeps their identity, face, hair and build from the first, second and third images. Half-body shot. The woman is standing close together, looking at each other. The woman is watering a fern. The setting is a Victorian conservatory full of ferns, in the afternoon, clear daylight.",
+  "prompt": "Create a full-color photograph of one person. The woman, the person shown in the first, second and third images: ohwxw woman, a woman in her late twenties, dark brown eyes, straight black hair to the shoulders, a slim build, of about average height, wearing a dark green wool coat over a cream sweater and black trousers. The woman keeps their identity, face, hair and build from the first, second and third images. Half-body shot. The woman is standing close together, looking at each other. The woman is watering a fern. The setting is a Victorian conservatory full of ferns, in the afternoon, clear daylight.",
   "negative": "",
   "refs": [
    "invented/mira_face.png",
@@ -2225,7 +2285,7 @@
   "notes": []
  },
  "F21_lora_trigger|one_known|flux3_distilled": {
-  "prompt": "Create a full-color photograph of one person. The woman, the person shown in the first, second and third images: ohwxw, a woman in her late twenties, dark brown eyes, straight black hair to the shoulders, a slim build, of about average height, wearing a dark green wool coat over a cream sweater and black trousers. The woman keeps their identity, face, hair and build from the first, second and third images. Half-body shot. The woman is standing close together, looking at each other. The woman is watering a fern. The setting is a Victorian conservatory full of ferns, in the afternoon, clear daylight.",
+  "prompt": "Create a full-color photograph of one person. The woman, the person shown in the first, second and third images: ohwxw woman, a woman in her late twenties, dark brown eyes, straight black hair to the shoulders, a slim build, of about average height, wearing a dark green wool coat over a cream sweater and black trousers. The woman keeps their identity, face, hair and build from the first, second and third images. Half-body shot. The woman is standing close together, looking at each other. The woman is watering a fern. The setting is a Victorian conservatory full of ferns, in the afternoon, clear daylight.",
   "negative": null,
   "refs": [
    "invented/mira_face.png",
@@ -2283,8 +2343,31 @@
   "summary": "medium shot of the woman, standing close together, looking at each other, a Victorian conservatory full of ferns, afternoon",
   "notes": []
  },
+ "F21_lora_trigger|one_known|zimage_base": {
+  "prompt": "Photograph, natural light, realistic proportions. A photograph of ohwxw woman, a woman in her late twenties with an oval face, dark brown eyes, straight black hair to the shoulders, a slim build, of about average height, wearing a dark green wool coat over a cream sweater and black trousers. Half-body shot. The woman is standing close together, looking at each other. The woman is watering a fern. The setting is a Victorian conservatory full of ferns, in the afternoon, clear daylight.",
+  "negative": "",
+  "refs": [],
+  "width": 768,
+  "height": 1344,
+  "upsample": null,
+  "boxes": null,
+  "layout": null,
+  "loras": [
+   {
+    "person": "the woman",
+    "trigger": "ohwxw",
+    "file": "invented_ohwxw_zbase.safetensors",
+    "strength": 1,
+    "id": "invented-mira"
+   }
+  ],
+  "summary": "medium shot of the woman, standing close together, looking at each other, a Victorian conservatory full of ferns, afternoon",
+  "notes": [
+   "Z-Image Base takes no reference pictures; known people are drawn from their look lines only."
+  ]
+ },
  "F21_lora_trigger|interaction|flux3": {
-  "prompt": "Create a full-color photograph of exactly two people. On the left is the woman <person_1>, from <ref_image_1>, with the face from <ref_image_0>: ohwxw, a woman in her late twenties, dark brown eyes, straight black hair to the shoulders, a slim build, of about average height, wearing a dark green wool coat over a cream sweater and black trousers. On the right is the man <person_2>, from <ref_image_3>, with the face from <ref_image_2>: ohwxo, a man in his early forties, grey-blue eyes, short dark brown hair, a close-trimmed beard, a broad build, tall for a man, wearing a navy canvas work jacket over a grey t-shirt and dark jeans. Each referenced person keeps their own identity, face, hair and build. Half-body shot. The two people are standing close together, looking at each other. The woman on the left is watering a fern. The woman's eyes are level with the man's chin. The setting is a Victorian conservatory full of ferns, in the afternoon, clear daylight. This is a newly generated scene with its own background. [{\"id\":\"person_1\",\"from\":\"ref_image_1\",\"src_bbox\":[0,0,1000,1000],\"tgt_bbox\":[175,60,1000,560],\"desc\":\"ohwxw, a woman in her late twenties, dark brown eyes, straight black hair to the shoulders, a slim build, of about average height, wearing a dark green wool coat over a cream sweater and black trousers\"},{\"id\":\"person_2\",\"from\":\"ref_image_3\",\"src_bbox\":[0,0,1000,1000],\"tgt_bbox\":[60,440,1000,940],\"desc\":\"ohwxo, a man in his early forties, grey-blue eyes, short dark brown hair, a close-trimmed beard, a broad build, tall for a man, wearing a navy canvas work jacket over a grey t-shirt and dark jeans\"}]",
+  "prompt": "Create a full-color photograph of exactly two people. On the left is the woman <person_1>, from <ref_image_1>, with the face from <ref_image_0>: ohwxw woman, a woman in her late twenties, dark brown eyes, straight black hair to the shoulders, a slim build, of about average height, wearing a dark green wool coat over a cream sweater and black trousers. On the right is the man <person_2>, from <ref_image_3>, with the face from <ref_image_2>: ohwxo man, a man in his early forties, grey-blue eyes, short dark brown hair, a close-trimmed beard, a broad build, tall for a man, wearing a navy canvas work jacket over a grey t-shirt and dark jeans. Each referenced person keeps their own identity, face, hair and build. Half-body shot. The two people are standing close together, looking at each other. The woman on the left is watering a fern. The woman's eyes are level with the man's chin. The setting is a Victorian conservatory full of ferns, in the afternoon, clear daylight. This is a newly generated scene with its own background. [{\"id\":\"person_1\",\"from\":\"ref_image_1\",\"src_bbox\":[0,0,1000,1000],\"tgt_bbox\":[175,60,1000,560],\"desc\":\"ohwxw woman, a woman in her late twenties, dark brown eyes, straight black hair to the shoulders, a slim build, of about average height, wearing a dark green wool coat over a cream sweater and black trousers\"},{\"id\":\"person_2\",\"from\":\"ref_image_3\",\"src_bbox\":[0,0,1000,1000],\"tgt_bbox\":[60,440,1000,940],\"desc\":\"ohwxo man, a man in his early forties, grey-blue eyes, short dark brown hair, a close-trimmed beard, a broad build, tall for a man, wearing a navy canvas work jacket over a grey t-shirt and dark jeans\"}]",
   "negative": "",
   "refs": [
    "invented/mira_face.png",
@@ -2313,7 +2396,7 @@
       1000,
       560
      ],
-     "desc": "ohwxw, a woman in her late twenties, dark brown eyes, straight black hair to the shoulders, a slim build, of about average height, wearing a dark green wool coat over a cream sweater and black trousers"
+     "desc": "ohwxw woman, a woman in her late twenties, dark brown eyes, straight black hair to the shoulders, a slim build, of about average height, wearing a dark green wool coat over a cream sweater and black trousers"
     },
     {
      "id": "person_2",
@@ -2330,7 +2413,7 @@
       1000,
       940
      ],
-     "desc": "ohwxo, a man in his early forties, grey-blue eyes, short dark brown hair, a close-trimmed beard, a broad build, tall for a man, wearing a navy canvas work jacket over a grey t-shirt and dark jeans"
+     "desc": "ohwxo man, a man in his early forties, grey-blue eyes, short dark brown hair, a close-trimmed beard, a broad build, tall for a man, wearing a navy canvas work jacket over a grey t-shirt and dark jeans"
     }
    ]
   },
@@ -2357,7 +2440,7 @@
   ]
  },
  "F21_lora_trigger|interaction|flux3_distilled": {
-  "prompt": "Create a full-color photograph of exactly two people. On the left is the woman <person_1>, from <ref_image_1>, with the face from <ref_image_0>: ohwxw, a woman in her late twenties, dark brown eyes, straight black hair to the shoulders, a slim build, of about average height, wearing a dark green wool coat over a cream sweater and black trousers. On the right is the man <person_2>, from <ref_image_3>, with the face from <ref_image_2>: ohwxo, a man in his early forties, grey-blue eyes, short dark brown hair, a close-trimmed beard, a broad build, tall for a man, wearing a navy canvas work jacket over a grey t-shirt and dark jeans. Each referenced person keeps their own identity, face, hair and build. Half-body shot. The two people are standing close together, looking at each other. The woman on the left is watering a fern. The woman's eyes are level with the man's chin. The setting is a Victorian conservatory full of ferns, in the afternoon, clear daylight. This is a newly generated scene with its own background. [{\"id\":\"person_1\",\"from\":\"ref_image_1\",\"src_bbox\":[0,0,1000,1000],\"tgt_bbox\":[175,60,1000,560],\"desc\":\"ohwxw, a woman in her late twenties, dark brown eyes, straight black hair to the shoulders, a slim build, of about average height, wearing a dark green wool coat over a cream sweater and black trousers\"},{\"id\":\"person_2\",\"from\":\"ref_image_3\",\"src_bbox\":[0,0,1000,1000],\"tgt_bbox\":[60,440,1000,940],\"desc\":\"ohwxo, a man in his early forties, grey-blue eyes, short dark brown hair, a close-trimmed beard, a broad build, tall for a man, wearing a navy canvas work jacket over a grey t-shirt and dark jeans\"}]",
+  "prompt": "Create a full-color photograph of exactly two people. On the left is the woman <person_1>, from <ref_image_1>, with the face from <ref_image_0>: ohwxw woman, a woman in her late twenties, dark brown eyes, straight black hair to the shoulders, a slim build, of about average height, wearing a dark green wool coat over a cream sweater and black trousers. On the right is the man <person_2>, from <ref_image_3>, with the face from <ref_image_2>: ohwxo man, a man in his early forties, grey-blue eyes, short dark brown hair, a close-trimmed beard, a broad build, tall for a man, wearing a navy canvas work jacket over a grey t-shirt and dark jeans. Each referenced person keeps their own identity, face, hair and build. Half-body shot. The two people are standing close together, looking at each other. The woman on the left is watering a fern. The woman's eyes are level with the man's chin. The setting is a Victorian conservatory full of ferns, in the afternoon, clear daylight. This is a newly generated scene with its own background. [{\"id\":\"person_1\",\"from\":\"ref_image_1\",\"src_bbox\":[0,0,1000,1000],\"tgt_bbox\":[175,60,1000,560],\"desc\":\"ohwxw woman, a woman in her late twenties, dark brown eyes, straight black hair to the shoulders, a slim build, of about average height, wearing a dark green wool coat over a cream sweater and black trousers\"},{\"id\":\"person_2\",\"from\":\"ref_image_3\",\"src_bbox\":[0,0,1000,1000],\"tgt_bbox\":[60,440,1000,940],\"desc\":\"ohwxo man, a man in his early forties, grey-blue eyes, short dark brown hair, a close-trimmed beard, a broad build, tall for a man, wearing a navy canvas work jacket over a grey t-shirt and dark jeans\"}]",
   "negative": null,
   "refs": [
    "invented/mira_face.png",
@@ -2386,7 +2469,7 @@
       1000,
       560
      ],
-     "desc": "ohwxw, a woman in her late twenties, dark brown eyes, straight black hair to the shoulders, a slim build, of about average height, wearing a dark green wool coat over a cream sweater and black trousers"
+     "desc": "ohwxw woman, a woman in her late twenties, dark brown eyes, straight black hair to the shoulders, a slim build, of about average height, wearing a dark green wool coat over a cream sweater and black trousers"
     },
     {
      "id": "person_2",
@@ -2403,7 +2486,7 @@
       1000,
       940
      ],
-     "desc": "ohwxo, a man in his early forties, grey-blue eyes, short dark brown hair, a close-trimmed beard, a broad build, tall for a man, wearing a navy canvas work jacket over a grey t-shirt and dark jeans"
+     "desc": "ohwxo man, a man in his early forties, grey-blue eyes, short dark brown hair, a close-trimmed beard, a broad build, tall for a man, wearing a navy canvas work jacket over a grey t-shirt and dark jeans"
     }
    ]
   },
@@ -2430,7 +2513,7 @@
   ]
  },
  "F21_lora_trigger|interaction|qwenedit": {
-  "prompt": "Picture 1: a face photo of a woman in her late twenties, dark brown eyes, straight black hair to the shoulders, a slim build. Picture 2: a face photo of a man in his early forties, grey-blue eyes, short dark brown hair, a close-trimmed beard, a broad build. Photograph of exactly two people. On the left, the woman from Picture 1, a woman in her late twenties, dark brown eyes, straight black hair to the shoulders, a slim build, of about average height, wearing a dark green wool coat over a cream sweater and black trousers. On the right, the man from Picture 2, ohwxo, a man in his early forties, grey-blue eyes, short dark brown hair, a close-trimmed beard, a broad build, tall for a man, wearing a navy canvas work jacket over a grey t-shirt and dark jeans. Keep each referenced person's face, hair and build the same as in their own picture. Half-body shot. The two people are standing close together, looking at each other. The woman on the left is watering a fern. The woman's eyes are level with the man's chin. The setting is a Victorian conservatory full of ferns, in the afternoon, clear daylight.",
+  "prompt": "Picture 1: a face photo of a woman in her late twenties, dark brown eyes, straight black hair to the shoulders, a slim build. Picture 2: a face photo of a man in his early forties, grey-blue eyes, short dark brown hair, a close-trimmed beard, a broad build. Photograph of exactly two people. On the left, the woman from Picture 1, a woman in her late twenties, dark brown eyes, straight black hair to the shoulders, a slim build, of about average height, wearing a dark green wool coat over a cream sweater and black trousers. On the right, the man from Picture 2, ohwxo man, a man in his early forties, grey-blue eyes, short dark brown hair, a close-trimmed beard, a broad build, tall for a man, wearing a navy canvas work jacket over a grey t-shirt and dark jeans. Keep each referenced person's face, hair and build the same as in their own picture. Half-body shot. The two people are standing close together, looking at each other. The woman on the left is watering a fern. The woman's eyes are level with the man's chin. The setting is a Victorian conservatory full of ferns, in the afternoon, clear daylight.",
   "negative": " ",
   "refs": [
    "invented/mira_face.png",
@@ -2456,7 +2539,7 @@
   ]
  },
  "F21_lora_trigger|interaction|hidream": {
-  "prompt": "Photograph of exactly two people. On the left, the woman, a woman in her late twenties, dark brown eyes, straight black hair to the shoulders, a slim build, of about average height, wearing a dark green wool coat over a cream sweater and black trousers. On the right, the man, ohwxo, a man in his early forties, grey-blue eyes, short dark brown hair, a close-trimmed beard, a broad build, tall for a man, wearing a navy canvas work jacket over a grey t-shirt and dark jeans. Half-body shot. The two people are standing close together, looking at each other. The woman on the left is watering a fern. The woman's eyes are level with the man's chin. The setting is a Victorian conservatory full of ferns, in the afternoon, clear daylight.",
+  "prompt": "Photograph of exactly two people. On the left, the woman, a woman in her late twenties, dark brown eyes, straight black hair to the shoulders, a slim build, of about average height, wearing a dark green wool coat over a cream sweater and black trousers. On the right, the man, ohwxo man, a man in his early forties, grey-blue eyes, short dark brown hair, a close-trimmed beard, a broad build, tall for a man, wearing a navy canvas work jacket over a grey t-shirt and dark jeans. Half-body shot. The two people are standing close together, looking at each other. The woman on the left is watering a fern. The woman's eyes are level with the man's chin. The setting is a Victorian conservatory full of ferns, in the afternoon, clear daylight.",
   "negative": "",
   "refs": [
    "invented/mira_face.png",
@@ -2498,7 +2581,7 @@
   ]
  },
  "F21_lora_trigger|interaction|zimage_turbo": {
-  "prompt": "Photograph of exactly two people. On the left, the woman: a woman in her late twenties with an oval face, dark brown eyes, straight black hair to the shoulders, a slim build, of about average height, wearing a dark green wool coat over a cream sweater and black trousers. On the right, the man: ohwxo, a man in his early forties with a square jaw, grey-blue eyes, short dark brown hair, a close-trimmed beard, a broad build, tall for a man, wearing a navy canvas work jacket over a grey t-shirt and dark jeans. Half-body shot. The two people are standing close together, looking at each other. The woman on the left is watering a fern. The woman's eyes are level with the man's chin. The setting is a Victorian conservatory full of ferns, in the afternoon, clear daylight.",
+  "prompt": "Photograph of exactly two people. On the left, the woman: a woman in her late twenties with an oval face, dark brown eyes, straight black hair to the shoulders, a slim build, of about average height, wearing a dark green wool coat over a cream sweater and black trousers. On the right, the man: ohwxo man, a man in his early forties with a square jaw, grey-blue eyes, short dark brown hair, a close-trimmed beard, a broad build, tall for a man, wearing a navy canvas work jacket over a grey t-shirt and dark jeans. Half-body shot. The two people are standing close together, looking at each other. The woman on the left is watering a fern. The woman's eyes are level with the man's chin. The setting is a Victorian conservatory full of ferns, in the afternoon, clear daylight.",
   "negative": null,
   "refs": [],
   "width": 768,
@@ -2519,6 +2602,30 @@
   "notes": [
    "Z-Image Turbo has no LoRA entry for the man; the trigger word is sent without a LoRA file.",
    "Z-Image Turbo takes no reference pictures; known people are drawn from their look lines only."
+  ]
+ },
+ "F21_lora_trigger|interaction|juggernaut_z": {
+  "prompt": "Photograph of exactly two people. On the left, the woman: a woman in her late twenties with an oval face, dark brown eyes, straight black hair to the shoulders, a slim build, of about average height, wearing a dark green wool coat over a cream sweater and black trousers. On the right, the man: ohwxo man, a man in his early forties with a square jaw, grey-blue eyes, short dark brown hair, a close-trimmed beard, a broad build, tall for a man, wearing a navy canvas work jacket over a grey t-shirt and dark jeans. Half-body shot. The two people are standing close together, looking at each other. The woman on the left is watering a fern. The woman's eyes are level with the man's chin. The setting is a Victorian conservatory full of ferns, in the afternoon, clear daylight.",
+  "negative": "",
+  "refs": [],
+  "width": 768,
+  "height": 1344,
+  "upsample": null,
+  "boxes": null,
+  "layout": null,
+  "loras": [
+   {
+    "person": "the man",
+    "trigger": "ohwxo",
+    "file": null,
+    "strength": null,
+    "id": null
+   }
+  ],
+  "summary": "medium shot of the woman and the man, standing close together, looking at each other, a Victorian conservatory full of ferns, afternoon",
+  "notes": [
+   "Juggernaut Z v1 has no LoRA entry for the man; the trigger word is sent without a LoRA file.",
+   "Juggernaut Z v1 takes no reference pictures; known people are drawn from their look lines only."
   ]
  }
 }

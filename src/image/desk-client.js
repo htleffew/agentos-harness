@@ -6,7 +6,7 @@
 // The logic here runs in node as well as in the browser (tests/t_desk_client.js); the Setup page section is registered
 // only when a page is present.
 
-import { variationContent } from './template-resolve.js';
+import { profileFor, variationContent } from './template-resolve.js';
 
 export const DESK_PORT = 8295;
 export const DESK_PAGE = 'image-desk';
@@ -36,7 +36,7 @@ export function profileHash(value) {
  * this model, and a negative prompt only when CFG uses one. An empty list means the request is what the profile says.
  */
 export function profileMismatches(built, profiles) {
-    const profile = profiles?.models?.[built?.model];
+    const profile = profileFor(profiles, built?.model);
     if (!profile) return [`model-profiles.json has no model "${built?.model}".`];
     const out = [];
     if (built.profileHash && built.profileHash !== profileHash(profile)) out.push('The request was built from another version of the profile.');
@@ -70,8 +70,12 @@ export function deskJob(built, { fn = built?.functionId, seed, profiles, names =
         if (bad.length) throw new Error(`The picture request does not match its model profile. ${bad.join(' ')}`);
     }
     const { model, job, prompt, negative, settings, width, height, refs, slots, upsample, boxes, layout, loras, summary, profileHash: hash } = built;
-    return { source: 'ri', function: fn, seed: seed ?? null, request: { model, job, prompt, negative, settings, width, height, refs: refs || [], slots, upsample, boxes, layout, loras, summary, profileHash: hash,
-        names: [...new Set((names || []).filter(Boolean))], scene: scene || null } };
+    // IG11: the point of view travels with every job (third where the builder set none), and with first person the facts
+    // a prompt-writing step needs (built.view: the view, whose eyes, which parts of the viewer may show).
+    const request = { model, job, prompt, negative, settings, width, height, refs: refs || [], slots, upsample, boxes, layout, loras, summary, profileHash: hash,
+        names: [...new Set((names || []).filter(Boolean))], scene: scene || null, pov: built.pov === 'first' ? 'first' : 'third' };
+    if (request.pov === 'first' && built.view) request.view = built.view;
+    return { source: 'ri', function: fn, seed: seed ?? null, request };
 }
 
 /** The words she sees while a job waits or runs on the desk. */
@@ -171,7 +175,7 @@ export function phoneVariations(state, profiles, { done = [] } = {}) {
         if (done.includes(v.id)) continue;
         let content = { parts: { ...(v.parts || {}) }, settings: { ...(v.settings || {}) } };
         try { content = variationContent(profiles, state, v.id); } catch { /* a variation for a model this profile no longer has keeps its own changes */ }
-        out.push({ id: v.id, name: v.name, model: v.model, job: v.job, family: profiles?.models?.[v.model]?.family || null,
+        out.push({ id: v.id, name: v.name, model: v.model, job: v.job, family: profileFor(profiles, v.model)?.family || null,
             functions: [...(v.functions || [])], parts: { ...content.parts }, settings: { ...content.settings } });
     }
     return out;
@@ -183,6 +187,30 @@ export async function copyVariationsToDesk(address, list, opts = {}) {
     if (!base) throw new Error('Set the image desk\'s address in Setup, Connections, Image desk.');
     return call(base, '/api/desk/variations/import', { ...opts, method: 'POST', body: { variations: list }, timeoutMs: opts.timeoutMs ?? 30000 });
 }
+
+// ---------- photos on the desk (IG4: Use a picture, the face pick, Keep face) ----------
+
+/** Send one photo from the phone to the desk's photo folder. Resolves { photo } (its path in ComfyUI's input folder). */
+export async function uploadDeskPhoto(address, name, blob, { fetchImpl = globalThis.fetch, timeoutMs = 120000 } = {}) {
+    const base = deskAddress(address);
+    if (!base) throw new Error('Set the image desk\'s address in Setup, Connections, Image desk.');
+    let res;
+    try {
+        res = await fetchImpl(`${base}/api/desk/photos?name=${encodeURIComponent(name)}`, { method: 'POST', body: blob, headers: { 'content-type': blob?.type || 'application/octet-stream' }, signal: AbortSignal.timeout(timeoutMs) });
+    } catch (err) { throw Object.assign(new Error(unreachableWords(base, err)), { unreachable: true }); }
+    const data = (res.headers.get('content-type') || '').includes('json') ? await res.json() : null;
+    if (!res.ok) throw Object.assign(new Error(data?.error || `The image desk answered ${res.status}.`), { status: res.status });
+    return data;
+}
+
+/** A picture the desk drew, as a photo a sheet job can start from. Resolves { photo }. */
+export const deskPhotoFromJob = (address, job, file = 0, opts = {}) => call(deskAddress(address), '/api/desk/photos/from-job', { ...opts, method: 'POST', body: { job, file } });
+
+/** Where the heads are in a photo on the desk, as [y0, x0, y1, x1] on 0 to 1000, left to right. Resolves { boxes, words }. */
+export const deskHeads = (address, photo, opts = {}) => call(deskAddress(address), `/api/desk/photos/heads?p=${encodeURIComponent(photo)}`, { ...opts, timeoutMs: opts.timeoutMs ?? 120000 });
+
+/** The address of a photo in the desk's photo folder, for the phone to show it. */
+export const deskPhotoUrl = (address, photo) => `${deskAddress(address)}/api/desk/photo?p=${encodeURIComponent(photo)}`;
 
 /** Cancel a job that has not started drawing. */
 export const cancelDeskJob = (address, id, opts = {}) => call(deskAddress(address), `/api/desk/jobs/${encodeURIComponent(id)}/cancel`, { ...opts, method: 'POST', body: {} });

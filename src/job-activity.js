@@ -27,6 +27,8 @@ export const WATCHED = Object.freeze({
     carryOver: { short: 'Carry-over', name: 'Continue in a new chat', page: 'world', anchor: '', last: 'Last carry-over written' },
     behaviorDrafts: { short: 'Drafts', name: 'Behavior book drafts', page: 'books-memory', anchor: '', last: 'Last drafts written' },
     backdrop: { short: 'Backdrop', name: 'Backdrop', page: 'state', anchor: '#ri-scene-card', last: 'Backdrop last drawn' },
+    sheet: { short: 'Sheet', name: 'Character sheet', page: 'person', anchor: '', last: 'Character sheet last drawn' },
+    picture: { short: 'Picture', name: 'Scene picture', page: '', anchor: '', last: 'Picture last drawn' },
 });
 const FAMILY = { catchUpNow: 'catchUp' };
 /** The job the bar shows for a queue or chain job id, or '' for a job it leaves out (capture, judgment calls and the like). */

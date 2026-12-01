@@ -37,6 +37,7 @@ const KINDS = [
     ['behavior', /You draft the entries of a behavior book/],
     ['dice', /You set up dice for/],
     ['sheets', /You set stat modifiers for characters/],
+    ['shot', /You choose the camera for one still picture/],
 ];
 const HELP_STOP = new Set('what where which when does have this that with from your into about there they them then than want need find work works like used using make should would could kind thing things'.split(' '));
 const kindOf = text => (KINDS.find(([, pattern]) => pattern.test(text)) || ['reply'])[0];
@@ -144,6 +145,14 @@ function answer(body) {
         const ids = [...all.matchAll(/^ID (\S+):/gm)].map(x => x[1]);
         const done = m.done !== false;
         return JSON.stringify(ids.map(id => ({ id, done, quote: done ? 'You look wonderful tonight' : '' })));
+    }
+    // IG6: the Picture shot call. mode.shot is the answer; else a medium portrait at eye level with each person code the
+    // request lists, left to right, apart, and no adult scene.
+    if (/You choose the camera for one still picture/.test(all)) {
+        if (m.shot) return typeof m.shot === 'string' ? m.shot : JSON.stringify(m.shot);
+        const codes = [...all.matchAll(/\b(P\d+), [a-z]+/g)].map(x => x[1]).filter((c, i, a) => a.indexOf(c) === i);
+        const places = codes.length === 1 ? ['middle'] : ['left', 'right', 'middle'];
+        return JSON.stringify({ shot: 'medium', shape: 'portrait', camera: 'eye level', action: '', adult: false, people: codes.map((code, i) => ({ code, action: 'standing by the window', place: places[i] || 'middle', contact: 'apart' })) });
     }
     // B22: the dice judgment (mode.dice, else no attempt) and the stat sheet call (mode.sheets, else +1 Wits for each named character).
     if (/You set up dice for/.test(all)) return m.dice ?? JSON.stringify({ attempts: [] });

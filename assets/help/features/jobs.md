@@ -12,6 +12,7 @@ Each job belongs to a tier that sets how hard the cloud routes think when you ta
 - **Tidy**: merges records that describe one thing and cleans up entries, on the Cleanup tier.
 - **Catch-up map**: reads an older chat in the background so memory can catch up; **Catch-up map, run now** is the same work when you start it.
 - **Continue in a new chat**: writes the carry-over for a new chat. Behavior book drafts use its routes.
+- **Picture shot**: the one short call a Picture tap makes for the framing ([Scene pictures](page:scene-pictures)). It runs on your desktop alone and waits for it, with no cloud route unless you add one.
 
 A job that shares another job's routes says so on its card, and its order is changed on the job it follows.
 

@@ -23,10 +23,10 @@ beforeEach(() => {
     globalThis.SillyTavern = { getContext: () => host };
 });
 
-test('kinds carry their call type; only Options adds a model call', () => {
-    assert.deepEqual(Object.keys(QUICK_ACTION_KINDS), ['options', 'swipe', 'continue', 'impersonate', 'direction', 'check', 'review']);
+test('kinds carry their call type; only Options and Picture (IG6, the shot call) add a model call', () => {
+    assert.deepEqual(Object.keys(QUICK_ACTION_KINDS), ['options', 'swipe', 'continue', 'impersonate', 'direction', 'check', 'review', 'picture']);
     const calls = Object.fromEntries(Object.entries(QUICK_ACTION_KINDS).map(([kind, def]) => [kind, def.call]));
-    assert.deepEqual(calls, { options: 'extra', swipe: 'reply', continue: 'reply', impersonate: 'reply', direction: 'code', check: 'code', review: 'code' });
+    assert.deepEqual(calls, { options: 'extra', swipe: 'reply', continue: 'reply', impersonate: 'reply', direction: 'code', check: 'code', review: 'code', picture: 'extra' });
     assert.equal(costWords('options', 'DeepSeek V3'), '1 model call · extra request · DeepSeek V3');
     assert.equal(costWords('swipe', 'DeepSeek V3'), 'SillyTavern’s reply request · DeepSeek V3');
     assert.equal(costWords('review', 'DeepSeek V3'), 'Runs in code');

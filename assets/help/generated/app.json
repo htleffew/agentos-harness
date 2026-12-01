@@ -56,6 +56,15 @@
    "help": "Review or change speaker colors."
   },
   {
+   "id": "person",
+   "label": "Character sheets",
+   "top": "Story",
+   "nested": "Characters",
+   "sub": false,
+   "lead": false,
+   "help": "Each person's look line, height, photos by view and LoRA, with Create look and Use a picture on the image desk."
+  },
+  {
    "id": "story-rules-link",
    "label": "Story rules",
    "top": "Story",
@@ -371,7 +380,16 @@
    "nested": "Connections",
    "sub": false,
    "lead": false,
-   "help": "The address of the image desk on the PC, with Test."
+   "help": "The address of the image desk on the PC, with Test, and the one-time copy of this phone's saved variations to the desk."
+  },
+  {
+   "id": "scene-pictures",
+   "label": "Scene pictures",
+   "top": "Setup",
+   "nested": "Connections",
+   "sub": false,
+   "lead": false,
+   "help": "Whether Picture draws at once or shows the prompt first, for every chat or this one."
   },
   {
    "id": "look",
@@ -645,6 +663,47 @@
    {
     "kind": "prompt",
     "label": "Dialogue and thought attribution"
+   }
+  ],
+  "person": [
+   {
+    "kind": "setting",
+    "label": "This card is",
+    "help": "Pick a letter to draw this card with that character's LoRA and photos.",
+    "value": "Its own sheet"
+   },
+   {
+    "kind": "setting",
+    "label": "Look line",
+    "help": "Capture writes it once this person becomes part of the story; your edit stays."
+   },
+   {
+    "kind": "setting",
+    "label": "Height in cm",
+    "help": "Drawn as about average until you give a number or a band."
+   },
+   {
+    "kind": "setting",
+    "label": "Height band",
+    "help": "When there is no number.",
+    "value": "From the look line"
+   },
+   {
+    "kind": "setting",
+    "label": "Noun",
+    "help": "The plain word the picture uses."
+   },
+   {
+    "kind": "setting",
+    "label": "Sex",
+    "help": "Picks the height scale and the sheet wording.",
+    "value": "Not set"
+   },
+   {
+    "kind": "setting",
+    "label": "Candidates",
+    "help": "How many portraits to pick a face from.",
+    "value": "4"
    }
   ],
   "story-rules-link": [],
@@ -1420,6 +1479,10 @@
   "quick-bar": [
    {
     "kind": "section",
+    "label": "Pin a quick action · 22"
+   },
+   {
+    "kind": "section",
     "label": "Pin a quick action · 21"
    }
   ],
@@ -1451,6 +1514,10 @@
    {
     "kind": "section",
     "label": "Review · 1"
+   },
+   {
+    "kind": "section",
+    "label": "Picture · 1"
    }
   ],
   "sent": [],
@@ -2105,6 +2172,7 @@
    }
   ],
   "image-desk": [],
+  "scene-pictures": [],
   "look": [],
   "display": [
    {
@@ -2646,6 +2714,11 @@
    "kind": "review",
    "name": "Review",
    "call": "code"
+  },
+  {
+   "kind": "picture",
+   "name": "Picture",
+   "call": "extra"
   }
  ],
  "builtinQuickActions": [
@@ -2780,6 +2853,11 @@
    "title": "Action check"
   },
   {
+   "id": "builtin:picture:scene",
+   "kind": "picture",
+   "title": "Picture"
+  },
+  {
    "id": "builtin:steer:conflict",
    "kind": "direction",
    "title": "Bring in conflict"
@@ -2850,6 +2928,11 @@
    "label": "Story outline",
    "tier": "writer",
    "follows": "chapter"
+  },
+  {
+   "id": "shot",
+   "label": "Picture shot",
+   "tier": "quick"
   }
  ],
  "prompts": [

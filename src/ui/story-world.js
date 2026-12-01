@@ -195,6 +195,8 @@ function recordCard(app, r, ctxt) {
     const restore = out ? button('Restore', () => act(app, () => restoreRecord(r.id), 'Restored.'), { kind: 'ghost', title: 'Bring the record back into force.' }) : null;
     const form = out ? null : editableRecord(r);
     const edit = form ? button('Edit', () => openEditor(form), { kind: 'ghost', title: 'Change this record. Your edit is kept as you wrote it.' }) : null;
+    // IG4: a person's character sheet (look line, height, photos, LoRA).
+    const sheet = r.kind === 'person' && !out ? button('Character sheet', () => import('../image/sheets-page.js').then(m => m.openPersonPage(r.subject)), { kind: 'ghost', title: 'Look line, height, photos and LoRA for the pictures.' }) : null;
     return h('li', { class: `ri-card ri-inscard ${out ? 'ri-off' : ''}`, 'data-ri-record': r.id },
         h('div', { class: 'ri-card-top' }, h('strong', { class: 'ri-card-name' }, r.subject || r.id), chip(kindWord(r.kind)), r.threadType ? chip(r.threadType) : null),
         r.attribute ? h('div', { class: 'ri-help' }, r.attribute) : null,
@@ -207,7 +209,7 @@ function recordCard(app, r, ctxt) {
             r.aliases?.length ? chip(`Also called ${r.aliases.join(', ')}`) : null),
         meterRow(app, r, tracker),
         threadControls(app, r),
-        h('div', { class: 'ri-row' }, edit, lock, pin, restore),
+        h('div', { class: 'ri-row' }, edit, sheet, lock, pin, restore),
         historyFold(app, r, chat, meta, result));
 }
 

@@ -28,9 +28,23 @@ export function functionsOf(profiles) {
     return (profiles?.jobs || []).map(job => ({ id: job, label: JOB_LABELS[job] || job, job }));
 }
 
+/**
+ * The model block a key names: a key of models as it is, or a key of workflows.variants as its model's block with the
+ * variant's settings over it and, when it names a loraModel, that model's LoRAs (the two-person Regional QKV draws the Base
+ * LoRAs on the bf16 Turbo file). null when the key names neither.
+ */
+export function profileFor(profiles, key) {
+    const own = profiles?.models?.[key];
+    if (own) return own;
+    const v = profiles?.workflows?.variants?.[key];
+    const base = v && profiles?.models?.[v.model];
+    if (!base) return null;
+    return { ...base, settings: { ...base.settings, ...(v.settings || {}) }, loras: v.loraModel ? profiles.models[v.loraModel]?.loras || {} : base.loras, variantOf: v.model };
+}
+
 /** The shipped default parts for a model and job, a fresh copy. */
 export function defaultParts(profiles, model, job) {
-    const family = profiles?.models?.[model]?.family;
+    const family = profileFor(profiles, model)?.family;
     const entry = profiles?.templates?.families?.[family]?.[job];
     if (!entry) throw new Error(`There is no template for ${model} and ${job}.`);
     return { ...entry.parts };
@@ -111,9 +125,9 @@ export function modelFor(profiles, state, functionId) {
 /** The workflow built for a model and job (workflows.list in the profile), or null. */
 export function workflowFor(profiles, model, job) {
     const workflows = profiles?.workflows;
+    const rootOf = key => workflows?.variants?.[key]?.model || key;
     for (const [id, r] of Object.entries(workflows?.list || {})) {
-        const baseModel = workflows.variants?.[r.model]?.model || r.model;
-        if (baseModel === model && r.job === job) return { id, label: r.label, model: r.model };
+        if (rootOf(r.model) === rootOf(model) && r.job === job) return { id, label: r.label, model: r.model };
     }
     return null;
 }

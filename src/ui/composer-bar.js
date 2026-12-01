@@ -205,7 +205,7 @@ function moreRow(action, pinned) {
     const run = h('button', { type: 'button', class: 'ri-bar-btn', 'data-ink': inkOf(action), disabled,
         'aria-label': accessibleName(action),
         onclick: event => { closePopover(); state.runner?.run(action, state.root?.querySelector('.ri-bar-more') || event.currentTarget); } },
-    icon(iconOf(action)), action.title, kindOf(action) === 'options' && dot());
+    icon(iconOf(action)), action.title, QUICK_ACTION_KINDS[kindOf(action)]?.call === 'extra' && dot());
     const pin = popButton(pinned ? 'Unpin' : 'Pin', () => {
         pinToBar(action.id, !pinned);
         closePopover();
@@ -222,7 +222,7 @@ function pinButton(action) {
     const control = h('button', { type: 'button', class: 'ri-bar-icon ri-bar-pin', 'data-ink': inkOf(action),
         'data-kind': kindOf(action), 'data-action-id': action.id, 'aria-label': accessibleName(action), title: action.title,
         'aria-haspopup': QUICK_ACTION_KINDS[kindOf(action)]?.sheet ? 'dialog' : null },
-    icon(iconOf(action)), kindOf(action) === 'options' && dot());
+    icon(iconOf(action)), QUICK_ACTION_KINDS[kindOf(action)]?.call === 'extra' && dot());
     wirePress(control, () => state.runner?.run(action, control), () => holdPopover(action, control));
     return control;
 }

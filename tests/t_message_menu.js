@@ -14,14 +14,20 @@ const { MENU_ENTRIES, entriesFor } = await import('../src/ui/message-menu.js');
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const reply = { name: 'Hale', is_user: false, mes: 'The gate creaks.' };
 
-test('every AI reply gets What was sent and Correct a story fact', () => {
-    assert.deepEqual(entriesFor(reply).map(entry => entry.id), ['sent', 'correct']);
-    assert.deepEqual(MENU_ENTRIES.map(entry => entry.label), ['What was sent', 'Correct a story fact', 'Close the chapter here', 'Memory from this reply']);
-    assert.deepEqual(MENU_ENTRIES.map(entry => entry.icon), ['fa-receipt', 'fa-pen-to-square', 'fa-flag-checkered', 'fa-database']);
+test('every AI reply gets What was sent, Correct a story fact, Picture and See prompt first', () => {
+    assert.deepEqual(entriesFor(reply).map(entry => entry.id), ['sent', 'correct', 'picture', 'picture-prompt']);
+    assert.deepEqual(MENU_ENTRIES.map(entry => entry.label), ['What was sent', 'Correct a story fact', 'Close the chapter here', 'Memory from this reply', 'Picture', 'See prompt first']);
+    assert.deepEqual(MENU_ENTRIES.map(entry => entry.icon), ['fa-receipt', 'fa-pen-to-square', 'fa-flag-checkered', 'fa-database', 'fa-image', 'fa-file-pen']);
+});
+
+test('IG6: both picture entries add a call (the amber mark), and See prompt first leaves while Show the prompt before drawing is on', () => {
+    assert.deepEqual(MENU_ENTRIES.filter(entry => entry.call === 'extra').map(entry => entry.id), ['picture', 'picture-prompt']);
+    assert.deepEqual(entriesFor(reply, { promptFirst: true }).map(entry => entry.id), ['sent', 'correct', 'picture']);
+    for (const id of ['picture', 'picture-prompt']) assert.equal(typeof MENU_ENTRIES.find(entry => entry.id === id).run, 'function');
 });
 
 test('MB10: a chat whose memory lives in chat data also gets Close the chapter here and Memory from this reply', () => {
-    assert.deepEqual(entriesFor(reply, { chatMemory: true }).map(entry => entry.id), ['sent', 'correct', 'close-chapter', 'memory-reply']);
+    assert.deepEqual(entriesFor(reply, { chatMemory: true }).map(entry => entry.id), ['sent', 'correct', 'close-chapter', 'memory-reply', 'picture', 'picture-prompt']);
     const memory = MENU_ENTRIES.find(entry => entry.id === 'memory-reply');
     const app = {};
     memory.prepare(app, 5);

@@ -50,7 +50,8 @@ const HOW = {
 };
 
 const INVENTORY = {
-    'src/image/desk-client.js': { counts: { fetchImpl: 1 }, how: ['noModel'], note: 'Image desk jobs and Test over the tailnet; no model call' },
+    'src/image/scene-picture-page.js': { counts: { runChain: 1 }, how: ['chain'], note: 'The Picture shot call (IG6), on its own chain, the desktop alone by default (her answer of 30 November: it waits, no cloud)' },
+    'src/image/desk-client.js': { counts: { fetchImpl: 2 }, how: ['noModel'], note: 'Image desk jobs and Test over the tailnet, and the photo upload of Use a picture (IG4); no model call' },
     'src/ai.js': { counts: { askFull: 1, runOperationChain: 1, runAdditional: 1 }, how: ['meter', 'chain'],
         note: 'request(): the chain path (Automatic, or Fixed with fallback) and the direct path (Fixed alone), metered' },
     'src/banks.js': { counts: { runJob: 1 }, how: ['chain'], note: 'Smooth the rolled parts, a tap on the capture chain' },

@@ -1037,6 +1037,12 @@ const barRunner = {
                 else if (await app.openPage(action.opens==='context' ? 'context' : 'sent',{focusPage:true})) await app.setExpanded(true);
                 return;
             }
+            if (kind === 'picture') {
+                // IG6: the newest reply's scene picture; it follows her "Show the prompt before drawing" setting.
+                const { barPicture } = await import('../image/scene-picture-page.js');
+                await barPicture(trigger);
+                return;
+            }
             if (kind === 'check') {
                 // B22: a named roll for the next message; for that attempt it replaces what detection sets (src/dice.js).
                 const dc = Number(action.difficulty);

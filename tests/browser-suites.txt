@@ -93,3 +93,5 @@ t_replaced_version
 t_route_marker_host
 t_main_reasoning_host
 t_connection_queue_host
+t_sheets_page
+t_scene_picture_page

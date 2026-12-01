@@ -195,7 +195,7 @@ test('the original schema is never changed', () => {
 
 // The files that define the JSON schemas sent to a model. A new file with schema literals must join this list and the
 // schemas below, so its schema is checked for Gemini too.
-const SCHEMA_FILES = ['dice-judge.js', 'memory/behavior-books.js', 'memory/capture.js', 'memory/carry-over.js', 'memory/catchup.js',
+const SCHEMA_FILES = ['dice-judge.js', 'image/scene-picture.js', 'memory/behavior-books.js', 'memory/capture.js', 'memory/carry-over.js', 'memory/catchup.js',
     'memory/decide.js', 'memory/story-so-far.js', 'memory/upkeep.js', 'stat-sheets.js', 'story-outline.js'];
 
 async function liveSchemas() {
@@ -209,6 +209,7 @@ async function liveSchemas() {
     const { sheetSchema } = await import('../src/stat-sheets.js');
     const { judgeSchema, DICE_TURN } = await import('../src/dice-judge.js');
     const { OUTLINE_SCHEMA } = await import('../src/story-outline.js');
+    const { shotSchema, peopleCodes } = await import('../src/image/scene-picture.js');
     const { allFields } = await import('../src/cards/catalog.js');
     // Every field of every card, so each field type (chips, meter, gauge, faculty, change, text) reaches the schema.
     const fields = allFields().map(({ card, section, field, key }) => ({ key, card: card.id, section: section.id, field: field.id, label: field.label, type: field.type }));
@@ -232,6 +233,7 @@ async function liveSchemas() {
         'tidy': TIDY_SCHEMA,
         'stat sheets': sheetSchema().value,
         'story outline': OUTLINE_SCHEMA.value,
+        'picture shot': shotSchema(peopleCodes([{ sex: 'female' }, { sex: 'male' }])).value,
     };
     return list;
 }

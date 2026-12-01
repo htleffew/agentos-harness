@@ -8,99 +8,12 @@ import {
     ImagePromptError, buildImagePrompt, cleanLook, deriveLight, framing, heightBand, heightPhrase, lookPractice, namesIn, pictureToken,
     plainWords, profileHash, promptWarnings, toAscii, wordsIn,
 } from '../src/image/prompt-builder.js';
+import { bodyWords as P_bodyWords } from '../src/image/prompt-builder.js';
+import { profileFor } from '../src/image/template-resolve.js';
+import { profileMismatches } from '../src/image/desk-client.js';
 
-const SHIPPED = JSON.parse(readFileSync(new URL('../src/image/model-profiles.json', import.meta.url), 'utf8'));
-// The shipped file has no LoRAs yet (her characters' LoRAs are not trained); the suite adds one for an invented
-// character on the two FLUX models, as an entry will look once a LoRA exists.
-const TEST_LORA = { file: 'invented_ohwxw_flux3.safetensors', strength: 0.9, trigger: 'ohwxw', source: 'test fixture, invented person' };
-const profiles = structuredClone(SHIPPED);
-for (const m of ['flux3', 'flux3_distilled']) profiles.models[m].loras = { 'invented-mira': TEST_LORA };
-const PIN = new URL('./fixtures/image-prompts.pinned.json', import.meta.url);
+import { ALL, DAGNY, FIXTURES, LYSA, MIRA, NAMES, OREN, PIN, SHIPPED, TEST_LORA, TOBIAS, at, pinnedView, profiles, ref } from './image_fixtures.js';
 
-// ---------- invented people ----------
-const ref = (who, ...views) => views.map(view => ({ view, file: `invented/${who}_${view}.png` }));
-const MIRA = { name: 'Mira Vance', aliases: ['Mira'], noun: 'the woman', sex: 'female', heightCm: 165, refs: ref('mira', 'face', 'three_quarter', 'body'),
-    look: 'a woman in her late twenties with an oval face, dark brown eyes, straight black hair to the shoulders, a slim build', outfit: 'a dark green wool coat over a cream sweater and black trousers' };
-const OREN = { name: 'Oren Hale', aliases: ['Captain Hale', 'Oren'], noun: 'the man', sex: 'male', heightCm: 188, refs: ref('oren', 'face', 'body'),
-    look: 'a man in his early forties with a square jaw, grey-blue eyes, short dark brown hair, a close-trimmed beard, a broad build', outfit: 'a navy canvas work jacket over a grey t-shirt and dark jeans' };
-const TOBIAS = { name: 'Tobias Wren', aliases: ['Tobias'], noun: 'the older man', sex: 'male',
-    look: 'a thin man in his late sixties, light grey eyes, a bald head, round wire-rimmed glasses', outfit: 'a brown cardigan over a white collared shirt' };
-const LYSA = { name: 'Lysa Marrow', aliases: ['Lysa'], noun: 'the woman', sex: 'female', heightCm: 155, refs: ref('lysa', 'face', 'body'),
-    look: 'a woman in her mid thirties, green eyes, curly auburn hair pinned up, a sturdy build', outfit: 'a mustard yellow raincoat over a white shirt' };
-const DAGNY = { name: 'Dagny Holt', aliases: ['Dagny'], noun: 'the woman', sex: 'female', heightBand: 'tall',
-    look: 'a woman around fifty, hazel eyes, silver hair cut in a short bob, a lean build', outfit: 'a long charcoal overcoat and a red scarf' };
-const PELL = { name: 'Pell Arden', aliases: ['Pell'], noun: 'the young man', sex: 'male',
-    look: 'a tall young man in his early twenties, brown eyes, messy blond hair, a lanky build', outfit: 'a faded denim jacket and a black hoodie' };
-const NAMES = [MIRA, OREN, TOBIAS, LYSA, DAGNY, PELL].flatMap(p => [p.name, ...p.aliases]).concat(['Valmora', 'Copper Kettle', 'Harrowgate']);
-const at = (p, extra) => ({ ...p, ...extra });
-
-// ---------- twenty scenes, written as capture fills them (place, time, weather, present, outfit, doing, holding) plus the shot ----------
-export const FIXTURES = [
-    { id: 'F01_persona_window', jobs: ['one_known'], scene: { place: 'a small apartment by a tall window', time: 'morning', weather: 'clear', indoors: true },
-        people: [at(MIRA, { doing: 'reading a letter' })], shot: { framing: 'medium', camera: 'seen from eye level' } },
-    { id: 'F02_close_night_kitchen', jobs: ['one_known'], scene: { place: 'a kitchen', time: 'late night', indoors: true },
-        people: [at(OREN, { holding: 'a mug of coffee', outfit: 'a grey t-shirt' })], shot: { framing: 'close', action: 'looking slightly off camera, calm expression' } },
-    { id: 'F03_new_npc_bookshop', jobs: ['new_person'], scene: { place: 'a cramped old bookshop', time: 'afternoon', indoors: true },
-        people: [at(TOBIAS, { doing: 'shelving books' })], shot: { framing: 'medium' } },
-    { id: 'F04_new_npc_rain_street', jobs: ['new_person'], scene: { place: 'a city street with wet pavement', time: 'dusk', weather: 'light rain' },
-        people: [at(DAGNY, { doing: 'walking with an umbrella' })], shot: { framing: 'full_body' } },
-    { id: 'F05_two_known_walking', jobs: ['group'], scene: { place: 'a park path lined with trees', time: 'afternoon', weather: 'overcast' },
-        people: [MIRA, OREN], shot: { framing: 'wide', action: 'walking side by side' } },
-    { id: 'F06_hug', jobs: ['interaction'], scene: { place: 'a train platform', time: 'evening' },
-        people: [MIRA, OREN], shot: { framing: 'medium', action: 'in a close warm hug, arms wrapped around each other' } },
-    { id: 'F07_kiss', jobs: ['interaction'], scene: { place: 'a rooftop garden', time: 'sunset' },
-        people: [LYSA, OREN], shot: { framing: 'close', shape: 'landscape', action: 'kissing gently, faces in profile, one hand on the other\'s cheek' } },
-    { id: 'F08_character_with_new_npc', jobs: ['group'], scene: { place: 'a harbour office with a wide desk', time: 'midday', indoors: true },
-        people: [at(OREN, { doing: 'signing a ledger' }), at(TOBIAS, { doing: 'pointing at a map' })], shot: { framing: 'medium' } },
-    { id: 'F09_handshake_new_npc', jobs: ['interaction'], scene: { place: 'a hotel lobby', time: 'morning', indoors: true },
-        people: [MIRA, DAGNY], shot: { framing: 'medium', action: 'shaking hands across a low table' } },
-    { id: 'F10_three_at_table', jobs: ['group'], scene: { place: 'a crowded tavern', time: 'night', indoors: true },
-        people: [MIRA, OREN, LYSA], shot: { framing: 'wide', shape: 'cinema', action: 'sitting around a round wooden table with cards' } },
-    { id: 'F11_outfit_changes', jobs: ['one_known'], scene: { place: 'a hallway with coat hooks', time: 'evening', indoors: true },
-        people: [at(MIRA, { outfit: [{ item: 'a dark green wool coat', worn: false }, { item: 'a cream sweater' }, { item: 'black trousers' }, { item: 'a silver locket', hidden: true }], doing: 'hanging up her coat' })],
-        shot: { framing: 'full_body' } },
-    { id: 'F12_dawn_fog_beach', jobs: ['one_known'], scene: { place: 'an empty beach', time: 'dawn', weather: 'fog' },
-        people: [at(LYSA, { doing: 'standing at the water line' })], shot: { framing: 'wide' } },
-    { id: 'F13_full_body_cinema', jobs: ['one_known'], scene: { place: 'a gravel road through open fields', time: 'afternoon' },
-        people: [at(OREN, { doing: 'leaning on a fence post' })], shot: { framing: 'full_body', shape: 'cinema' } },
-    { id: 'F14_pov', jobs: ['one_known'], scene: { place: 'a cafe table by the window', time: 'midday', indoors: true },
-        people: [at(MIRA, { doing: 'smiling across the table', holding: 'a cup of tea' })], shot: { framing: 'pov' } },
-    { id: 'F15_two_new_npcs', jobs: ['group'], scene: { place: 'a village market', time: 'morning', weather: 'cloudy' },
-        people: [at(TOBIAS, { doing: 'weighing apples' }), at(PELL, { doing: 'carrying a crate' })], shot: { framing: 'medium', shape: 'landscape' } },
-    { id: 'F16_two_women_dancing', jobs: ['interaction'], scene: { place: 'a softly lit living room', time: 'night', indoors: true },
-        people: [MIRA, LYSA], shot: { framing: 'medium', action: 'slow dancing close together, one hand on the other\'s waist' } },
-    { id: 'F17_face_on_body', jobs: ['face_on_body'], scene: {},
-        people: [at(MIRA, { outfit: 'a plain fitted grey t-shirt and fitted dark trousers' })], shot: { framing: 'full_body', camera: 'standing, facing the camera, arms relaxed at the sides' } },
-    { id: 'F18_edit_face', jobs: ['edit'], scene: { place: 'a living room' },
-        people: [OREN], shot: {}, edit: { kind: 'face', source: { file: 'scene/f18_source.png', width: 1344, height: 1024 }, targets: [{ person: 0, box: [80, 300, 520, 700] }] } },
-    { id: 'F19_edit_outfit', jobs: ['edit'], scene: { place: 'a street' },
-        people: [LYSA], shot: {}, edit: { kind: 'change', what: 'the raincoat', to: 'a long red wool coat', source: { file: 'scene/f19_source.png', width: 768, height: 1344 }, targets: [{ person: 0, box: [100, 200, 1000, 800] }] } },
-    { id: 'F20_messy_capture_text', jobs: ['group'], scene: { place: 'the Copper Kettle tavern in Valmora', time: 'evening, day 3', weather: 'rain', indoors: true, properNouns: ['Valmora', 'Copper Kettle', 'Harrowgate'] },
-        people: [at(MIRA, { doing: 'leaning on the bar, thinking about Harrowgate', holding: 'Oren\u2019s letter' }), at(OREN, { doing: 'laughing at Mira\u2019s joke, \u201ccome here,\u201d he says' })],
-        shot: { framing: 'medium', action: 'sitting close at the bar while rain sounds on the roof', camera: 'seen from a low angle' } },
-    // Her ruling of 27 November: a LoRA trigger opens the person's block. The FLUX models carry the test LoRA entry; the
-    // others send the trigger with a note that they have no LoRA file for her.
-    { id: 'F21_lora_trigger', jobs: ['one_known', 'interaction'], scene: { place: 'a Victorian conservatory full of ferns', time: 'afternoon', indoors: true },
-        people: [at(MIRA, { lora: 'invented-mira', doing: 'watering a fern' }), at(OREN, { loraTrigger: 'ohwxo' })],
-        shot: { framing: 'medium', action: 'standing close together, looking at each other' } },
-];
-
-function assemble() {
-    const out = {};
-    for (const f of FIXTURES) {
-        for (const job of f.jobs) {
-            for (const [model, p] of Object.entries(profiles.models)) {
-                if (!p.jobs.includes(job)) continue;
-                const people = job === 'one_known' ? f.people.slice(0, 1) : f.people;
-                const r = buildImagePrompt({ profiles, model, job, scene: f.scene, people, shot: f.shot, edit: f.edit });
-                out[`${f.id}|${job}|${model}`] = r;
-            }
-        }
-    }
-    return out;
-}
-const ALL = assemble();
-const pinnedView = r => ({ prompt: r.prompt, negative: r.negative, refs: r.refs, width: r.width, height: r.height, upsample: r.upsample, boxes: r.boxes, layout: r.layout, loras: r.loras, summary: r.summary, notes: r.notes });
 
 test('every fixture is assembled for every model that has its job, and matches the pinned prompts', () => {
     assert.equal(FIXTURES.length, 21, 'the twenty scenes of scope item 2 plus the LoRA trigger scene');
@@ -208,29 +121,259 @@ test('every model and job has a profile with sources, and each chosen model has 
         for (const shot of profiles.shots) assert.ok(p.shotWords[shot], `${model} ${shot}`);
         for (const job of p.jobs) assert.ok(profiles.jobs.includes(job));
     }
-    for (const [job, c] of Object.entries(profiles.choice)) assert.ok(profiles.models[c.model].jobs.includes(job) && c.source, job);
+    for (const [job, c] of Object.entries(profiles.choice)) assert.ok(profileFor(profiles, c.model).jobs.includes(job) && c.source, job);
     assert.deepEqual(Object.keys(profiles.models).sort(), ['flux3', 'flux3_distilled', 'hidream', 'juggernaut_z', 'krea2_turbo', 'qwenedit', 'zimage_base', 'zimage_turbo']);
-    // Z-Image Base and Juggernaut Z carry the workflows' settings and her characters' LoRAs (O1, 29 November), and Krea 2 Turbo the
-    // new character's sheet views (her ruling of 30 November); no extension job uses them yet.
-    assert.deepEqual([profiles.models.zimage_base.jobs, profiles.models.juggernaut_z.jobs, profiles.models.krea2_turbo.jobs], [[], [], []]);
+    // Z-Image Base draws one known person from their own LoRA (her O5 ruling of 28 November, O1 of 29 November); Juggernaut Z
+    // carries the adult workflow's settings and takes the Picture button's adult scene for two (IG6), and Krea 2 Turbo the new
+    // character's sheet views, with no extension job yet.
+    assert.deepEqual([profiles.models.zimage_base.jobs, profiles.models.juggernaut_z.jobs, profiles.models.krea2_turbo.jobs], [['one_known'], ['interaction'], []]);
 });
 
-test('every model and LoRA has its creator practice, each line with a source and whether it was read (IG8 item 10)', () => {
+// The all-functions audit of 1 December, fix 1: each extension job's model is the one the desk's workflow for it draws with.
+test('each job draws on the model of the desk workflow it routes to: one person from a LoRA, two from Regional QKV on bf16 Turbo, touching from FLUX 3 full', () => {
+    assert.deepEqual(Object.fromEntries(['one_known', 'group', 'interaction'].map(j => [j, SHIPPED.choice[j].model])),
+        { one_known: 'zimage_base', group: 'zimage_turbo_bf16', interaction: 'flux3' });
+    const regional = SHIPPED.workflows.list.two_people_regional;
+    const g = profileFor(SHIPPED, SHIPPED.choice.group.model);
+    assert.equal(g.settings.unet, profileFor(SHIPPED, regional.model).settings.unet);
+    assert.equal(g.settings.unet, 'z_image_turbo_bf16.safetensors', 'Regional QKV matches no layers on the nvfp4 file (LESSON-813)');
+    assert.deepEqual(g.loras, SHIPPED.models[regional.loraModel].loras, 'the Base LoRAs the Regional workflow loads');
+    const A = { name: 'Arlen', noun: 'the man', sex: 'male', lora: 'character-a', look: 'a man in his thirties, blue-grey eyes', outfit: 'a charcoal henley shirt' };
+    const C = { name: 'Cass', noun: 'the woman', sex: 'female', lora: 'character-c', look: 'brown eyes and long thick wavy dark burgundy hair', outfit: 'a dark green wrap dress' };
+    const one = buildImagePrompt({ profiles: SHIPPED, job: 'one_known', scene: { place: 'a quiet library', time: 'afternoon', indoors: true }, people: [A], shot: { framing: 'close' } });
+    assert.equal(one.model, 'zimage_base');
+    assert.deepEqual([one.refs, one.loras.map(l => [l.id, l.file, l.trigger])], [[], [['character-a', 'bakeoff_A2_zbase_prodigy.safetensors', 'zka7']]]);
+    assert.match(one.prompt, /^Photograph, natural light, realistic proportions\. A photograph of zka7 man, a man in his thirties/);
+    assert.deepEqual(profileMismatches(one, SHIPPED), []);
+    const two = buildImagePrompt({ profiles: SHIPPED, job: 'group', scene: { place: 'a city street', time: 'evening' }, people: [at(C, { position: 'left' }), at(A, { position: 'right' })], shot: { framing: 'medium' } });
+    assert.deepEqual([two.model, two.settings.unet, two.loras.map(l => l.id)], ['zimage_turbo_bf16', 'z_image_turbo_bf16.safetensors', ['character-c', 'character-a']]);
+    // DECISIONS 1 December: C carries her body in every picture, here in Z-Image's clause form, and no prompt names freckles.
+    assert.match(two.prompt, /On the left, the woman: zkc7 woman, brown eyes and long thick wavy dark burgundy hair, with a soft, delicate build, large breasts, a narrow waist and a full backside, of about average height/);
+    assert.ok(!/freckle/i.test(two.prompt));
+    assert.doesNotMatch(two.prompt, /zka7 man[^.]*delicate build/, 'A carries no body words of hers');
+    assert.equal(P_bodyWords(SHIPPED, { lora: 'character-c' }, 'krea2'), '', 'Krea words it as a sentence of its own, recorded for its template');
+    assert.match(SHIPPED.practice.herBody['character-c'].byFamily.krea2.text, /^The woman has a soft, delicate build/);
+    assert.deepEqual(SHIPPED.practice.herBody['character-c'].nudeOnly, ['small, dark nipples', 'trimmed pubic hair']);
+    assert.match(two.prompt, /On the right, the man: zka7 man, a man in his thirties/);
+    assert.deepEqual(profileMismatches(two, SHIPPED), []);
+    assert.throws(() => buildImagePrompt({ profiles: SHIPPED, job: 'one_known', people: [{ ...A, lora: null }], shot: {} }), /draws that person from their own LoRA/);
+});
+
+// Fix 8: the caption rules follow her rulings: the hairstyle and part in every caption (30 November), the camera angle
+// (30 November), and C's freckles and copper hair named where they show (29 November).
+test('the training caption rules ask for the hairstyle and part and the camera angle, and name freckles and copper hair', () => {
+    const rules = SHIPPED.workflows.list.training_caption.rules;
+    assert.match(rules, /the camera angle \(eye level, from a high angle looking down, or from a low angle looking up\)/);
+    assert.match(rules, /the hairstyle and where the hair is parted/);
+    assert.ok(!/You may name a hairstyle/.test(rules), 'the hairstyle is no longer optional');
+    assert.match(rules, /If the person has freckles, name them, and if their hair is copper, name the copper hair\./);
+    assert.ok(!/freckle, mole/.test(rules), 'freckles are no longer on the never-name list');
+    assert.match(rules, /^You write one training caption/);
+    assert.match(rules, /Start with the trigger word you are given, exactly as given\./);
+    assert.ok(/^[\x20-\x7e]+$/.test(rules), 'plain ASCII for the caption model');
+});
+
+// Fix 10: the profile names the files the workflows draw with (her rulings of 28 and 29 November), and the Krea full-body
+// sizes stay at 2 MP or less (fix 11).
+test('the profile names the int8 FLUX files and the nvfp4 Turbo file, bf16 Turbo only for Regional QKV, and Krea full bodies at 2 MP or less', () => {
+    const m = SHIPPED.models;
+    assert.deepEqual([m.flux3.settings.unet, m.flux3.settings.te], ['flux3-image-klein-base-int8-convrot.safetensors', 'qwen3vl_4b_int8_convrot.safetensors']);
+    assert.deepEqual([m.flux3_distilled.settings.unet, m.flux3_distilled.settings.te], ['flux3-image-klein-int8-convrot.safetensors', 'qwen3vl_4b_int8_convrot.safetensors']);
+    assert.equal(m.zimage_turbo.settings.unet, 'z_image_turbo_nvfp4.safetensors');
+    const bf16 = Object.entries(SHIPPED.workflows.list).filter(([, r]) => profileFor(SHIPPED, r.model)?.settings.unet === 'z_image_turbo_bf16.safetensors').map(([id]) => id);
+    assert.deepEqual(bf16, ['two_people_regional']);
+    assert.ok(SHIPPED.workflows.list.two_people_regional.regional, 'the bf16 workflow is the Regional QKV one');
+    for (const [shape, [w, h]] of Object.entries(m.krea2_turbo.fullBodySizes)) {
+        assert.ok(w * h <= 2e6 && w % 16 === 0 && h % 16 === 0, `${shape} ${w}x${h}`);
+        const [ow, oh] = m.zimage_turbo.fullBodySizes[shape];
+        assert.ok(Math.abs(w / h - ow / oh) < 0.01, `${shape} keeps its shape`);
+    }
+});
+
+test('every model and LoRA has its creator practice, each line with a source, its quotes and where to look them up (IG8 item 10, IG10b)', () => {
     const P = profiles.practice;
     for (const id of [...Object.keys(profiles.models), 'moss_image', 'krea2_raw', 'krea2_turbo']) {
         const m = P.models[id];
         assert.ok(m && m.label && m.lines.length && typeof m.templates === 'string' && Array.isArray(m.workflows) && Array.isArray(m.disagrees), id);
     }
     for (const id of ['snofs_krea_v1_6', 'snofs_photo_slider', 'krea2_turbo_lora']) assert.ok(P.loras[id]?.lines.length, id);
+    let verified = 0;
     for (const entry of [...Object.values(P.models), ...Object.values(P.loras)]) {
         for (const line of entry.lines) {
-            assert.ok(line.topic && line.says && line.source, `${entry.label}: ${line.topic}`);
-            assert.equal(typeof line.verified, 'boolean', `${entry.label}: ${line.topic}`);
-            assert.ok(/^[\x20-\x7e]*$/.test(JSON.stringify(line)), `${entry.label}: ASCII`);
+            const at = `${entry.label}: ${line.topic}`;
+            assert.ok(line.topic && line.says && line.source, at);
+            assert.equal(typeof line.verified, 'boolean', at);
+            // Our own words are plain ASCII. A quote stays in its source's script (the Chinese on HiDream's and Qwen's pages,
+            // a dash a card prints between two numbers), so the quotes are left out of this check.
+            assert.ok(/^[\x20-\x7e]*$/.test(JSON.stringify({ ...line, quotes: [] })), `${entry.label}: ASCII`);
+            // IG10b (the check of 1 December): quotes are the exact strings tools/workflows/check_practice.py on the image PC
+            // looks for, and sourceRef is the one place it looks, a local file or a raw text URL.
+            assert.ok(Array.isArray(line.quotes) && line.quotes.every(q => typeof q === 'string' && q.trim()), `${at}: quotes`);
+            // absent: strings the source must not contain, for a line that says its source is silent on something.
+            if ('absent' in line) assert.ok(Array.isArray(line.absent) && line.absent.length && line.absent.every(a => typeof a === 'string' && a.trim()) && line.quotes.length, `${at}: absent`);
+            const ref = line.sourceRef;
+            assert.ok(ref && typeof ref === 'object' && !Array.isArray(ref), `${at}: sourceRef`);
+            const hasFile = typeof ref.file === 'string' && ref.file.length > 0, hasUrl = typeof ref.url === 'string' && /^https:\/\//.test(ref.url);
+            assert.ok(hasFile !== hasUrl, `${at}: sourceRef has a file or a url, one of the two`);
+            if ('within' in ref) assert.ok(typeof ref.file === 'string' && Array.isArray(ref.within) && ref.within.length, `${at}: within narrows a file`);
+            // A line with nothing to look up is never marked verified.
+            assert.ok(!(line.verified && line.quotes.length === 0), `${at}: verified with no quote`);
+            assert.equal(line.verified, line.quotes.length > 0, `${at}: verified exactly when it carries quotes`);
+            if (line.verified) verified++;
         }
     }
+    assert.ok(verified > 100, 'the lines the checkers examined carry quotes');
+    // The lines nobody had examined were read at their sources in the second pass of 1 December, so they carry quotes too.
+    for (const id of ['hidream', 'moss_image']) assert.ok(P.models[id].lines.every(l => l.verified && l.quotes.length), id);
+    // A quote from a Chinese source is kept in Chinese (the file holds it as escapes), with our reading in says.
+    const cjk = /[一-鿿]/;
+    assert.ok(P.models.hidream.lines.find(l => l.topic === 'prompt style').quotes.some(q => cjk.test(q)));
+    const negations = P.models.qwenedit.lines.find(l => l.topic === 'negations');
+    assert.ok(negations.verified && negations.quotes.some(q => cjk.test(q)) && /By our reading/.test(negations.says));
+    // A line that says its source is silent names what must not be there.
+    assert.deepEqual(P.models.krea2_raw.lines.find(l => l.topic === 'negative').absent, ['negative']);
     // Practice sits outside each model block, so a model's profileHash names its settings only.
     for (const m of Object.values(profiles.models)) assert.ok(!('practice' in m));
+});
+
+// IG10b: the places where our settings or prompt form differ from a creator's, for her decision table, and beside them
+// the settings we chose where no creator says anything. The settings themselves stay as she rated them.
+test('practice.differences sets ours beside the creator, and practice.ourChoices lists what no creator states', () => {
+    const D = profiles.practice.differences, C = profiles.practice.ourChoices;
+    assert.ok(Array.isArray(D) && D.length > 0 && Array.isArray(C) && C.length > 0);
+    const known = new Set([...Object.keys(profiles.practice.models), ...Object.keys(profiles.practice.loras), 'regional_lora_qkv']);
+    const shared = (d, at) => {
+        for (const k of ['topic', 'ours', 'source', 'effect']) assert.ok(typeof d[k] === 'string' && d[k].trim(), `${at}: ${k}`);
+        assert.ok(d.appliesTo && typeof d.appliesTo.id === 'string' && d.appliesTo.id && Array.isArray(d.appliesTo.workflows) && d.appliesTo.workflows.length, `${at}: appliesTo names a model or LoRA and its workflows`);
+        // Every model or LoRA id a row names is one the practice block or the regional node knows.
+        for (const id of d.appliesTo.id.split(', ')) assert.ok(known.has(id), `${at}: ${id}`);
+        assert.ok(/^[\x20-\x7e]*$/.test(JSON.stringify({ ...d, quotes: [] })), `${at}: ASCII`);
+        assert.ok(Array.isArray(d.quotes), `${at}: quotes`);
+        if (d.quotes.length) assert.ok(d.sourceRef && (d.sourceRef.file || d.sourceRef.url), `${at}: sourceRef`);
+        // effect says "untested" when nothing is known, and otherwise says what was seen.
+        assert.ok(d.effect === 'untested' || /^Seen/.test(d.effect), `${at}: effect`);
+        // A page address a person opens goes in source; the address a script reads stays in sourceRef.
+        assert.ok(!/civitai\.com\/api|raw\.githubusercontent|\/raw\/main|\/resolve\/main/.test(d.source), `${at}: source`);
+    };
+    for (const [i, d] of D.entries()) {
+        const at = `differences[${i}] ${d.topic}`;
+        shared(d, at);
+        // The other side is a creator, or for her own LoRAs their training captions, and the row says which.
+        const other = d.comparedWith === 'her LoRAs\' training captions' ? d.captions : d.creator;
+        assert.ok(typeof other === 'string' && other.trim() && ('creator' in d) !== ('captions' in d), `${at}: one other side`);
+        assert.ok(!/not stated in any source we opened/.test(other), `${at}: a row with no creator statement belongs in ourChoices`);
+        // A row with no quote to check says who read what.
+        assert.ok(d.quotes.length > 0 || /We read|By our reading/.test(other), `${at}: a row with no quote says who read it`);
+    }
+    for (const [i, c] of C.entries()) {
+        shared(c, `ourChoices[${i}] ${c.topic}`);
+        assert.ok(!('creator' in c) && !('captions' in c), `ourChoices[${i}]: no creator side`);
+    }
+    assert.ok(D.filter(d => d.captions).every(d => d.appliesTo.id === 'character_loras'));
+    assert.ok(D.some(d => /^Seen/.test(d.effect)) && C.some(c => /^Seen/.test(c.effect)));
+    // The Base shift is the first Z-Image row.
+    assert.ok(D.some(d => d.topic === 'shift' && d.appliesTo.id === 'zimage_base' && d.quotes.includes('"shift": 6.0')));
+});
+
+// IG10b, the wording pass: in every text of ours in the practice block a creator's words stand in double quotes, a number
+// from the desk's stored copy of a page is said to come from there, and nothing answers an older text she cannot see.
+test('the practice block says who found what, in plain words', () => {
+    const P = profiles.practice;
+    const texts = [];
+    for (const entry of [...Object.values(P.models), ...Object.values(P.loras)]) for (const l of entry.lines) texts.push([`${entry.label}: ${l.topic}`, l.says, l.source]);
+    for (const d of [...P.differences, ...P.ourChoices]) texts.push([`row ${d.topic}`, [d.ours, d.creator || '', d.captions || '', d.effect].join(' '), d.source]);
+    texts.push(['about', P.about, ''], ['herBody', [P.herBody.about, P.herBody['character-c'].source, ...Object.values(P.herBody['character-c'].byFamily).map(f => f.source)].join(' '), '']);
+    for (const [at, text, source] of texts) {
+        // Outside quotation marks the words are ours.
+        const ours = text.replace(/"[^"]*"/g, 'Q').replace(/[A-Z]:\\\S+/g, 'PATH');
+        assert.ok(!/the checker|the lead\b|the script can|this line used|Until 1 December|does address|does document/i.test(ours), `${at}: names people plainly and answers no older text`);
+        assert.ok(!/, not |rather than|instead of|\bnever\b(?!`)/.test(ours), `${at}: her constructions`);
+        assert.ok(!/(^|[.!?] )(And|But) /.test(ours) && !/[A-Za-z)`]: /.test(ours), `${at}: no And or But opener, no colon in running prose`);
+        assert.ok(!/stored card|desk card|this card\b/i.test(ours), `${at}: card means the creator's page`);
+        // A field of the desk's stored copy is no creator quote.
+        assert.ok(!/"[a-z_]+": ?[\[\d"n]/.test(text), `${at}: no JSON field in quotation marks`);
+        assert.ok(!/civitai\.com\/api|raw\.githubusercontent|\/raw\/main|\/resolve\/main/.test(source), `${at}: source is an address a person opens`);
+        assert.ok(!source || /read 1 December 2026$/.test(source), `${at}: source says when it was read`);
+    }
+    assert.ok(!/worded the way each model's creator words a build/.test(P.herBody['character-c'].source));
+    assert.match(P.herBody['character-c'].source, /"a soft, delicate build, large breasts, a narrow waist and a full backside"/);
+});
+
+// Fixes 4 and 12 of the 1 December audit: the practice block carries the caption form of her LoRAs, the identity LoRA and every
+// anatomy LoRA on the desk, as data: which words go at the front, which are optional, and any companion LoRA a card requires.
+test('the LoRA practice cards name the front triggers, the optional words and the companions each creator gives', () => {
+    const L = profiles.practice.loras;
+    assert.match(L.character_loras.lines.find(l => l.topic === 'caption form').says, /opens with the trigger and its noun/);
+    assert.deepEqual(L.character_loras.front, ['zka7', 'zkb7', 'zkc7']);
+    // The creator's own V2 examples open "This person"; "Show the person from the photo" is the bench's wording and is
+    // recorded as ours, never under the prompt form topic (the lead's check of 1 December).
+    const identity = L.krea2_identity_edit_v2.lines;
+    assert.match(identity.find(l => l.topic === 'prompt form').says, /open "This person \.\.\."/);
+    assert.ok(!/Show the person from the photo/.test(identity.find(l => l.topic === 'prompt form').says));
+    assert.match(identity.find(l => l.topic === 'our wording').says, /Show the person from the photo/);
+    // The check of 1 December: four of SNOFS's ten example pictures ran Turbo at 8 steps and six ran the two-stage sampler on
+    // Raw, so no line says all ten ran 8 steps; the user comment nobody could open is gone from both SNOFS cards.
+    const snofs = L.snofs_krea_v1_6.lines.map(l => l.says).join(' ');
+    assert.match(snofs, /By our count all ten load SNOFS at 1\.0\. Six ran the two-stage sampler on Krea 2 Raw/);
+    assert.ok(!/All 10 of the creator's example pictures ran it at 1\.0, 8 steps/.test(snofs));
+    assert.ok(![...L.snofs_krea_v1_6.lines, ...L.snofs_photo_slider.lines].some(l => /One user runs it/.test(l.says)));
+    assert.ok(!L.snofs_krea_v1_6.lines.some(l => /no creator strength reached us/.test(l.says)));
+    // Other lines the checkers failed no longer carry the claim their source did not hold.
+    const says = (entry, topic) => entry.lines.find(l => l.topic === topic).says;
+    const M = profiles.practice.models;
+    assert.ok(!/Turn this cat into a dog/.test(says(M.qwenedit, 'prompt style')));
+    assert.ok(!/sampler not documented by BFL/.test(M.flux3.lines.map(l => l.says).join(' ')));
+    assert.ok(!/community guide says/.test(says(M.krea2_turbo, 'settings')));
+    assert.ok(!/so a negative has no effect/.test(says(M.zimage_turbo, 'negative and CFG')));
+    assert.ok(!/No trigger at the front/.test(says(L.flux3_body01, 'trigger and place')) && L.flux3_body01.lines[0].quotes.includes('put it at the start of your prompt'));
+    assert.ok(!/No trigger at the front/.test(says(L.qwen_innie_pussy, 'trigger and place')));
+    assert.match(says(L.krea2_thec0ck_v2, 'strength'), /0\.5 up to 1\.10/);
+    assert.match(says(L.krea2_penis_length_slider, 'strength'), /Recommended range: -2\.0 to 10\.0\*/);
+    assert.ok(!/no shift node in the creator's workflow/.test(says(L.krea2_identity_edit_v2, 'strength and settings')));
+    // Lines of the second pass: a strength the card does give is no longer "Not given", and a quoted remark keeps its subject.
+    assert.match(says(L['zit-CyberRealisticPenis-k3nk'], 'strength'), /"lora str 0\.8"/);
+    assert.match(says(L.zit_zpenis_v2, 'strength'), /strengths from 0\.4 to 1/);
+    assert.match(says(L.zbase_general_penis_v1, 'strength'), /Not recommended with Z-Image Turbo/);
+    assert.match(says(L.moss_thec0ck, 'strength'), /0\.5 up to 1\.10/);
+    assert.match(says(L.zit_pussy_check_up_v2, 'strength'), /"recommend strength:1"/);
+    // The word lists follow each card (the coordinator's follow-up of 1 December): Body01's trained word goes first, prvpns
+    // is a trigger for every prompt, and a card that gives words with no position has them as optional words.
+    assert.deepEqual([L.flux3_body01.front, L.flux3_body01.optional], [['b0d!'], []]);
+    assert.deepEqual([L.krea2_prvpns_v4real.front, L.krea2_prvpns_v4real.optional], [['prvpns'], []]);
+    assert.deepEqual([L.qwen_innie_pussy.front, L.qwen_innie_pussy.optional], [[], ['Innie pussy', 'Clean shaven', 'Vertical slit', 'A realistic photo of a perfect flawless innie pussy']]);
+    assert.deepEqual([L.krea2_nsfw_unlocked_v3.front, L.krea2_nsfw_unlocked_v3.optional], [[], ['nude', 'big round boobs', 'topless']]);
+    // Where a value came from is said truthfully; the settings themselves are as she rated them.
+    const jz = profiles.models.juggernaut_z, kt = profiles.models.krea2_turbo;
+    assert.equal(jz.settings.cfg, 5);
+    assert.match(jz.settingsSource, /CFG 5 is ours and differs from the creator/);
+    assert.ok(!/the author workflow's 22 steps res_2s beta CFG 5/.test(jz.settingsSource));
+    assert.deepEqual([kt.sizes.portrait, kt.sizes.cinema], [[768, 1344], [1344, 768]]);
+    assert.ok(!/inside the 1k to 2k Krea gives for Turbo/.test(kt.sizeSource) && /ComfyUI's docs read it per side/.test(kt.sizeSource));
+    const body = profiles.practice.herBody['character-c'];
+    assert.equal(body.words, 'a soft, delicate build, large breasts, a narrow waist and a full backside');
+    assert.match(body.byFamily.krea2.source, /one SNOFS example of ten/);
+    assert.match(body.byFamily.zimage.source, /^We chose/);
+    for (const form of Object.values(body.byFamily)) assert.match(form.source, /^We chose/);
+    // Her character LoRAs: B's and C's captions do carry a look phrase, and strength 1.0 is recorded as our setting.
+    assert.match(says(L.character_loras, 'caption form, B'), /hazel eyes/);
+    assert.match(says(L.character_loras, 'caption form, C'), /copper-red hair/);
+    assert.match(says(L.character_loras, 'trigger and strength'), /Strength 1\.0 is our own setting/);
+    for (const [id, e] of Object.entries(L).filter(([, e]) => e.file)) {
+        assert.ok(Array.isArray(e.front) && Array.isArray(e.optional) && Array.isArray(e.companions), id);
+        assert.ok(!e.front.some(w => e.optional.includes(w)), `${id}: a word is front or optional, not both`);
+    }
+    // The audit's examples: Diverse Penis's list is a vocabulary, pussy check up's one trigger is zitpuss.
+    assert.deepEqual(L.krea2_diverse_penis_6960.front, []);
+    assert.ok(L.krea2_diverse_penis_6960.optional.includes('circumcised') && L.krea2_diverse_penis_6960.optional.includes('uncut'));
+    for (const id of ['krea2_pussy_check_up', 'zit_pussy_check_up_v2']) {
+        assert.deepEqual(L[id].front, ['zitpuss'], id);
+        assert.ok(L[id].optional.includes('medium breasts') && L[id].optional.includes('blonde hair'), id);
+    }
+    assert.ok(L.krea2_pussy_check_up.optional.includes('small breasts'), 'the Krea release trained "small breasts" as a word, not a trigger');
+    assert.deepEqual(L.krea2_plora_2000.companions.map(c => c.file), ['krea2_nsfw_unlocked_v3.safetensors']);
+    assert.deepEqual(L.qwenedit_sexgod_female_nudity_v2.companions, [{ file: 'qwenedit_unblur_upscale_20.safetensors', strength: 1.0, words: 'unblur and upscale' }]);
+    // Her own phrases the rewriter check looks for (fix 7), from her rulings of 30 November.
+    assert.ok(profiles.practice.herWords.phrases.includes('full backside') && profiles.practice.herWords.phrases.includes('a man with a large erect circumcised penis and natural pubic hair'));
 });
 
 test('reference slot tokens match the references sent, in each model\'s own form', () => {
@@ -303,13 +446,17 @@ test('a LoRA trigger opens that person\'s block and is the one name-like token; 
     }
     assert.ok(!Object.keys(SHIPPED.models.flux3.loras).length && !Object.keys(SHIPPED.models.flux3_distilled.loras).length, 'no FLUX LoRA is trained yet');
     const solo = ALL['F21_lora_trigger|one_known|flux3'];
-    assert.match(solo.prompt, /the person shown in the first, second and third images: ohwxw, a woman in her late twenties/);
+    // Fix 2 of the 1 December audit: the trigger goes with its noun, as every training caption opens ("zkc7 woman,").
+    assert.match(solo.prompt, /the person shown in the first, second and third images: ohwxw woman, a woman in her late twenties/);
     assert.deepEqual(solo.loras, [{ person: 'the woman', trigger: 'ohwxw', file: TEST_LORA.file, strength: 0.9, id: 'invented-mira' }]);
     assert.deepEqual(solo.notes, []);
     const pair = ALL['F21_lora_trigger|interaction|flux3'];
-    assert.match(pair.prompt, /<person_1>, from <ref_image_1>, with the face from <ref_image_0>: ohwxw, a woman/);
-    assert.match(pair.prompt, /<person_2>, from <ref_image_3>, with the face from <ref_image_2>: ohwxo, a man/);
-    assert.ok(pair.boxes.rows[0].desc.startsWith('ohwxw, ') && pair.boxes.rows[1].desc.startsWith('ohwxo, '));
+    assert.match(pair.prompt, /<person_1>, from <ref_image_1>, with the face from <ref_image_0>: ohwxw woman, a woman/);
+    assert.match(pair.prompt, /<person_2>, from <ref_image_3>, with the face from <ref_image_2>: ohwxo man, a man/);
+    assert.ok(pair.boxes.rows[0].desc.startsWith('ohwxw woman, ') && pair.boxes.rows[1].desc.startsWith('ohwxo man, '));
+    const zb = ALL['F21_lora_trigger|one_known|zimage_base'];
+    assert.match(zb.prompt, /A photograph of ohwxw woman, a woman in her late twenties/);
+    assert.deepEqual([zb.refs, zb.loras.map(l => l.file)], [[], ['invented_ohwxw_zbase.safetensors']]);
     assert.equal(pair.loras.length, 2);
     assert.equal(pair.loras[1].file, null, 'a trigger from the person record with no profile entry sends no file');
     assert.match(pair.notes.join(' '), /FLUX 3 Image Klein base has no LoRA entry for the man; the trigger word is sent without a LoRA file/);

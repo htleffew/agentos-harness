@@ -238,13 +238,16 @@ function personSection(person, env) {
             try { for (const tray of document.querySelectorAll('.ri-tray')) tray.dataset.stamp = ''; } catch { /* the redraw below covers this reply */ }
             view.redraw?.();
         } }, isPinned ? 'Unpin' : 'Pin');
+    // IG4: the person page, with the look line, height and photos the pictures use.
+    const sheet = h('button', { type: 'button', class: 'ri-btn ri-btn-ghost ri-c-sheet', 'aria-label': `Open ${person.name}'s character sheet`, title: 'Look line, height, photos and LoRA',
+        onclick: event => { event.stopPropagation(); import('../image/sheets-page.js').then(m => m.openPersonPage(person.name)).catch(err => console.error('[RI] the person page did not open', err)); } }, 'Sheet');
     const hasValues = person.absent && [...STATE_FIELDS.map(([key]) => key), 'thoughts', 'facet', 'voice', 'outfit', 'holding', 'who', 'doing'].some(key => on(key) && present(read(key).value));
     return h('section', { class: 'ri-c-person', 'data-person': person.name, 'data-pinned': isPinned ? 'true' : undefined, 'data-absent': person.absent ? 'true' : undefined },
         h('div', { class: 'ri-c-person-head' },
             on('avatar') ? avatar(person.name, avatarSource(person.name)) : null,
             h('strong', {}, person.name), doing ? h('span', { class: 'ri-c-doing' }, doing) : null,
             person.absent ? h('span', { class: 'ri-c-source ri-c-absent' }, person.lastReply === null ? 'not in this reply' : `not in this reply, last seen in reply ${person.lastReply}`) : null,
-            pin),
+            pin, sheet),
         person.absent && !hasValues ? h('p', { class: 'ri-c-unrequested' }, 'No values recorded for this character yet.') : null,
         rows(STATE_FIELDS.map(([key, label]) => line(key, label))),
         rows([line('thoughts', 'Thoughts', { quote: true })]),

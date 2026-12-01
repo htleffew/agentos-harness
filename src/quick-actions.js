@@ -31,6 +31,8 @@ export const QUICK_ACTION_KINDS = Object.freeze({
     direction: { name: 'Direction', family: 'steer', ink: 'direction', icon: 'fa-signs-post', call: 'code', sheet: false },
     check: { name: 'Action check', family: 'check', ink: 'direction', icon: 'fa-dice-d20', call: 'code', sheet: false },
     review: { name: 'Review', family: 'review', ink: 'review', icon: 'fa-magnifying-glass', call: 'code', sheet: false },
+    // IG6: a scene picture of the newest reply, drawn on her desktop (the shot call is the added request).
+    picture: { name: 'Picture', family: 'picture', ink: 'review', icon: 'fa-image', call: 'extra', sheet: false },
 });
 const kindByFamily = Object.fromEntries(Object.entries(QUICK_ACTION_KINDS).map(([kind, def]) => [def.family, kind]));
 const legacyFamilies = new Set(['steer', 'swipe', 'continue', 'draft']);
@@ -119,6 +121,7 @@ const builtinActions = [
     builtIn('draft', 'plain', 'Impersonate', '', { kind: 'impersonate', insertMode: 'insert', barOnly: true }),
     builtIn('review', 'sent', 'Review', '', { kind: 'review', opens: 'sent', barOnly: true }),
     builtIn('check', 'd20', 'Action check', '', { kind: 'check', who: 'user', barOnly: true }),
+    builtIn('picture', 'scene', 'Picture', '', { kind: 'picture', barOnly: true }),
     // The one Direction pin of 4.11, a built-in direction of the Direction kind.
     builtIn('steer', 'conflict', 'Bring in conflict', sharedDirections.find(([key]) => key === 'conflict')[2], { kind: 'direction', barOnly: true }),
 ];

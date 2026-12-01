@@ -598,3 +598,16 @@ button.ri-glance-card:hover { border-color: var(--ri-style-accent); }
 /* SillyTavern paints the chat column with the theme's tint, solid in many themes, which hides any background; while a
    backdrop shows, the column is clear and the scrim carries the contrast. */
 body.ri-has-backdrop #chat { background-color: transparent !important; backdrop-filter: none !important; }
+
+/* IG4, Character sheets: the person page. Tiles wrap two to a row at 523 px and four at 1006 px; every control keeps the touch target size. */
+.ri-sheet-people { display: flex; flex-wrap: wrap; gap: var(--ri-gap, 4px); margin: 8px 0; }
+.ri-sheet-people .ri-btn, .ri-sheet .ri-btn { min-height: var(--ri-hit-size, 32px); min-width: var(--ri-hit-size, 32px); }
+.ri-sheet-row { flex-wrap: wrap; align-items: flex-start; }
+.ri-sheet-row > * { flex: 1 1 180px; min-width: 0; }
+.ri-sheet-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; }
+.ri-sheet-tile { margin: 0; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.ri-sheet-tile figcaption { font-size: 0.85em; overflow-wrap: anywhere; }
+.ri-sheet-img, .ri-sheet-crop { width: 100%; height: auto; border-radius: var(--ri-radius); display: block; }
+.ri-sheet-gapbox { aspect-ratio: 1; border: 1px dashed currentColor; border-radius: var(--ri-radius); opacity: 0.4; }
+.ri-sheet-panel { border: 1px solid currentColor; border-radius: var(--ri-radius); padding: var(--ri-pad, 8px); margin-top: 8px; }
+.ri-visually-hidden { position: absolute !important; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
