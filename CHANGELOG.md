@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- A Story World rebuild or catch-up part whose answer runs out of room (cut off at the token limit, or every token spent reasoning) goes again at half the size on the same routes, down to a quarter, before it fails (her two failed rebuilds of 1 December, "the answer was cut off at the token limit").
 - A side character can now be one of your characters: on Story, Characters, Character sheets, a side character has "This person is" with Character A, B or C, the same as the card and your persona (her question of 1 December). So B in a chat whose card is A draws with B's LoRA and photos.
 - Books and memory now has Delete book everywhere on each of your World Info books, with the same confirm as World Info books, and Remove from this chat on books the open chat uses (her words of 1 December, "you have no option to remove them or delete them"). Delete works with no chat open. The Story World and Tracker books keep their own Delete under Generated books.
 - Every test arm beside a one-person phone picture while "Also draw every variation" is on (her answer of 1 December, "let's go ahead and add all the arms"): Z-Image at shift 6, the same picture with no light words, Z-Image with a light second pass, her best D1CK recipe for a nude man, Krea 2 with SNOFS and no slider, and Qwen-Image-Edit from the face and full-body photos (the new test-only workflow qwen_photo), beside the Krea SNOFS and face fix arms. Arms on one base model run together to save loads.

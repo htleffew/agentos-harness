@@ -604,6 +604,57 @@ test('B68: a part every route fails pauses with each route\'s reason, and Resume
     assert.equal(t.runner.plan().filed, 30);
 });
 
+test('a part whose answer is cut off at the token limit goes again at half the size on the same route, and files every exchange once', async () => {
+    const calls = [];
+    const ok = chainScript({ calls: [], behave: { desktop: always('ok'), nanogpt: always('ok') } });
+    // A run with room for every part shows how many exchanges a full part holds.
+    const t = setup({ chat: build(120), script: async (chain, options) => { calls.push({ n: newCount(options.user) }); return ok(chain, options); } });
+    await t.runner.rebuild();
+    await t.queue.pump();
+    assert.equal(t.runner.plan().state, 'done', 'with room for every part it finishes');
+    // The same chat where a full part overflows and half of it fits.
+    const calls2 = [];
+    const okFull = calls.length ? calls[0].n : 0;
+    assert.ok(okFull > 1, `a full part holds several exchanges: ${okFull}`);
+    const limit = Math.ceil(okFull / 2);
+    const t2 = setup({ chat: build(120), script: async (chain, options) => {
+        calls2.push({ routes: chain.map(e => e.route), n: newCount(options.user), first: firstNewMark(options.user) });
+        if (newCount(options.user) > limit) {
+            const attempts = chain.map((e, i) => ({ n: i + 1, of: chain.length, route: e.route, model: '', outcome: 'invalid', finish: 'length', reason: 'The answer was cut off at the token limit.' }));
+            attempts.forEach(a => options.onAttempt?.(a));
+            return { ok: false, value: null, route: '', model: '', attempts, waiting: false, reason: 'No route in the chain answered.' };
+        }
+        return ok(chain, options);
+    } });
+    await t2.runner.rebuild();
+    await t2.queue.pump();
+    const plan = t2.runner.plan();
+    assert.equal(plan.state, 'done', `the rebuild finishes after halving: ${plan.note || ''}`);
+    assert.equal(calls2[0].n, okFull, 'the first try is the full part');
+    assert.ok(calls2[1].n <= limit && calls2[1].n < calls2[0].n, `the second try is smaller: ${calls2[1].n}`);
+    assert.equal(calls2[1].first, calls2[0].first, 'the smaller part starts at the same cursor');
+    assert.deepEqual(calls2[1].routes, calls2[0].routes, 'on the same routes');
+    const result = F.fold(t2.state.chat, t2.state.meta, { cache: false });
+    assert.equal(new Set(ids(result)).size, ids(result).length, 'nothing filed twice');
+    assert.equal(CU.pending(t2.state.chat, { result, key: KEY }).count, 0, 'every exchange filed');
+});
+
+test('a part still cut off at a quarter of its size pauses with the reason, after three tries', async () => {
+    const calls = [];
+    const t = setup({ chat: build(60), script: async (chain, options) => {
+        calls.push(newCount(options.user));
+        const attempts = chain.map((e, i) => ({ n: i + 1, of: chain.length, route: e.route, model: '', outcome: 'refusal', reason: 'The model spent its budget reasoning: 2500 output tokens went to reasoning and no answer came back.' }));
+        attempts.forEach(a => options.onAttempt?.(a));
+        return { ok: false, value: null, route: '', model: '', attempts, waiting: false, reason: 'No route in the chain answered.' };
+    } });
+    await t.runner.rebuild();
+    await t.queue.pump();
+    assert.equal(t.runner.plan().state, 'paused');
+    assert.equal(calls.length, 3, `full, half and a quarter: ${calls.join(', ')}`);
+    assert.ok(calls[1] <= calls[0] && calls[2] <= calls[1]);
+    assert.match(t.runner.status().text, /spent its budget reasoning/);
+});
+
 test('B68: a plan paused after several parts resumes at its cursor with its counts kept', async () => {
     const calls = [];
     let up = true;

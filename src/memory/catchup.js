@@ -36,6 +36,10 @@ export const CLASS_OF = Object.freeze({ desktop: 'local', phone: 'local', nanogp
 export const CHUNK = Object.freeze({ local: 9000, mid: 16000, frontier: 32000 });
 const EXCLUDE_CHARS = Object.freeze({ local: 4000, mid: 12000, frontier: 24000 });
 export const OUT_TOKENS = 1600;
+/** The smallest share of a route's chunk a part shrinks to after an answer runs out of room, and the floor in tokens. */
+export const MIN_SHRINK = 0.25, MIN_CHUNK = 1500;
+/** True when an attempt failed for want of room in the answer: cut off at the token limit, or every token spent reasoning. */
+export const outOfRoom = a => a.finish === 'length' || /cut off at the token limit|spent its budget reasoning|thinking|reasoning/i.test(String(a.reason || ''));
 export const OVERHEAD_TOKENS = 2600;
 const SPEED = Object.freeze({
     desktop: { prefill: 1200, gen: 35 }, nanogpt: { prefill: 4000, gen: 80 }, phone: { prefill: 100, gen: 6.6 },
@@ -676,15 +680,18 @@ export function createCatchUp(deps) {
         const order = routeOrder(plan);
         const failed = [];
         let waiting = false, i = 0, res = null, chunk = null, routeClass = plan.class, started = d.now();
+        // A part whose answer ran out of room (cut off, or the budget spent reasoning) goes again at half the size on the
+        // same routes, down to a quarter, before the part fails (her failed rebuilds of 1 December).
+        let shrink = 1;
         while (i < order.length) {
             if (signal?.aborted) return { ok: false, reason: 'Cancelled.' };
             const sizing = order.slice(i).find(e => !isDown(e.route)) || order[i];
             routeClass = classOf(sizing);
-            const target = CHUNK[routeClass] || CHUNK.local;
+            const full = CHUNK[routeClass] || CHUNK.local, target = Math.max(MIN_CHUNK, Math.round(full * shrink));
             chunk = pickChunk(items, { cursorIndex: cursorAt, target, key: d.key, chat });
             if (!chunk.newCount) return advance(plan, 'cleanup');
             let j = i;
-            while (j < order.length && ((CHUNK[classOf(order[j])] || 0) >= target || isDown(order[j].route))) j += 1;
+            while (j < order.length && ((CHUNK[classOf(order[j])] || 0) >= full || isDown(order[j].route))) j += 1;
             if (j === i) j = i + 1;
             const segment = order.slice(i, j);
             const request = mapRequest({ chunk, result, scene: plan.scene, cast, routeClass, final: chunk.final, closeLast: !chunk.final && !!items.find(ex => ex.index === chunk.exchanges.at(-1).index)?.boundary });
@@ -714,6 +721,7 @@ export function createCatchUp(deps) {
             if (!attempts.length) { plan.current = null; return { ok: false, waiting: res.waiting, reason: res.reason }; }
             if (signal?.aborted || attempts.some(a => a.outcome === 'cancelled')) { plan.current = null; return { ok: false, reason: 'Cancelled.' }; }
             waiting = waiting || !!res.waiting;
+            if (shrink > MIN_SHRINK && attempts.some(outOfRoom)) { shrink /= 2; continue; }
             i = j;
         }
         plan.current = null;
