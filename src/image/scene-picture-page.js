@@ -22,7 +22,7 @@ import { POV_SETTINGS, choosePov, chatPovSetting, setChatPov } from './pov.js';
 import { cancelDeskJob, deskCard, deskHold, drawOnDesk, trainOnDesk } from './desk-client.js';
 import {
     DESK_GAPS, EARLIER_MESSAGES, POV_WORDS, PictureError, RETRY_MS, SHOT_JOB, addPictureTokens, buildPicture, builderPeople, cardFacts, ADULT_SETTINGS, ADULT_WORDS, adultShot, chatAdultSetting, setChatAdult, everyVariationOn, faceFixJob, fixablePeople, keepFaceFix, nextNumber, trainLetter,
-    pictureJob, pictureOf, planPerson, planPicture, promptFirstOn, readShot, receiptLines, recordFromBuilt, revisePicture,
+    pictureJob, pictureOf, planPerson, planPicture, presentFromText, promptFirstOn, readShot, receiptLines, recordFromBuilt, revisePicture,
     sendPicture, shotRequest, storePicture, targetOf, waitNote, waitingPictures,
 } from './scene-picture.js';
 
@@ -67,14 +67,21 @@ function castAt(index) {
     const story = storyKey(c);
     const scene = sceneAt(index + 1);
     const store = sheetStore(settings());
-    const names = presentNames(scene.present);
+    let known = [];
+    try { known = knownNames(foldChat(chat, c.chatMetadata, {}).current || [], [c.name1, c.name2].filter(Boolean)); } catch { /* no records yet */ }
+    let names = presentNames(scene.present);
+    // An older reply with no scene record: who is present is read from the reply itself (her report of 1 December).
+    if (!names.length && message) {
+        const people = [...known.filter(n => n.kind === 'person').map(n => ({ name: n.subject, aliases: [n.name] })),
+            ...Object.values(store.sheets).filter(s => s.kind === 'side' && s.story === story).map(s => ({ name: s.name, aliases: s.aliases || [] }))];
+        names = presentFromText({ text: message.mes, card: card?.name, persona: persona?.name, people, fromCard: !message.is_user });
+        if (names.length) scene.presentFrom = 'reply';
+    }
     const sheets = names.map(name => resolve(sheetFor(store, name, { story, card, persona }) || newSheet({ kind: 'side', name, story })));
     const isPersona = s => persona && foldName(s.name) === foldName(persona.name);
     const people = sheets.map(s => planPerson(s, { persona: isPersona(s) }));
     const facts = cardFacts(message?.extra?.[KEY]?.tracker?.characters);
-    let other = [];
-    try { other = knownNames(foldChat(chat, c.chatMetadata, {}).current || [], [c.name1, c.name2].filter(Boolean)).map(n => n.name); } catch { /* no records yet */ }
-    return { message, scene, sheets, people, facts, otherNames: other };
+    return { message, scene, sheets, people, facts, otherNames: known.map(n => n.name) };
 }
 
 /** One shot call, on the shot job's chain (the desktop's decision model; her answer of 30 November: it waits, no cloud). */

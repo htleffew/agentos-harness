@@ -292,6 +292,25 @@ const waitState = async (page, i, states, ms = 30000) => {
                 check(`${width}: the next reply request carries the picture's token`, !!reply && L.text(reply).includes(token), reply ? L.text(reply).slice(-300) : 'no reply request');
                 m = await metrics(page, '.ri-picture-card');
                 check(`${width}: no sideways scroll with the card shown`, m.sideways <= 0, JSON.stringify(m));
+
+                // 8. An older reply with no scene record (her report of 1 December): who is present comes from the reply.
+                const older = await page.evaluate(async B => {
+                    const c = SillyTavern.getContext();
+                    const i = c.chat.findIndex((x, k) => k > 0 && !x.is_user && !x.is_system);
+                    const root = c.chatMetadata?.roleplay_instructions; if (root) delete root.sceneSeed;
+                    for (const x of c.chat.slice(0, i + 1)) { const rec = x.extra?.roleplay_instructions; if (rec) { delete rec.scene; if (rec.tracker) delete rec.tracker.scene; } if (x.extra) delete x.extra.ri_picture; for (const info of x.swipe_info || []) if (info?.extra) delete info.extra.ri_picture; }
+                    const present = (await import(`${B}/src/state.js`)).sceneAt(i + 1).present;
+                    (await import(`${B}/src/ui/message-menu.js`)).refreshMessageMenu();
+                    return { i, present: present ?? null };
+                }, B);
+                check(`${width}: the older reply has no one present in its scene record`, !older.present || (Array.isArray(older.present) && !older.present.length), JSON.stringify(older));
+                const before = desk.posts.length;
+                await L.openMenuEntry(page, 'picture', older.i);
+                const end8 = Date.now() + 15000;
+                while (desk.posts.length === before && Date.now() < end8) await page.waitForTimeout(250);
+                const card8 = await page.locator(`#chat .mes[mesid="${older.i}"] .ri-picture-card`).innerText().catch(() => '');
+                check(`${width}: Picture on the older reply draws the card's character, with no "Nobody is present"`, desk.posts.length === before + 1 && !/Nobody is present/.test(card8),
+                    JSON.stringify({ posts: desk.posts.length - before, card: card8.replace(/\n/g, ' | ').slice(0, 200) }));
             } catch (err) {
                 check(`${width}: the suite ran to the end`, false, err.stack || err.message);
                 await shot('error').catch(() => {});

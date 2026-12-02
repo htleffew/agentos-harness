@@ -35,6 +35,27 @@ export const RATING_SET = 'phone-pictures';
 
 export class PictureError extends Error {}
 
+const foldWords = s => String(s ?? '').toLocaleLowerCase().normalize('NFKD').replace(/[̀-ͯ]/g, '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+
+/**
+ * Who is present in a reply that has no scene record (an older reply, from before the extension kept scenes for this
+ * chat; her report of 1 December, "Nobody is present in this reply" on older scenes). Read by code from the reply:
+ * the card's character when the card wrote it, and each known person (the card, her persona, a person record) whose
+ * name or alias the reply uses. Returns the names in that order, each once.
+ */
+export function presentFromText({ text = '', card = '', persona = '', people = [], fromCard = false } = {}) {
+    const words = ` ${foldWords(text)} `;
+    const said = n => { const f = foldWords(n); return f.length >= 2 && words.includes(` ${f} `); };
+    const out = [];
+    const add = name => { const n = String(name || '').trim(); if (n && !out.some(o => foldWords(o) === foldWords(n))) out.push(n); };
+    if (fromCard && card) add(card);
+    for (const p of [{ name: card }, { name: persona }, ...people]) {
+        const name = p?.name || p?.subject || '';
+        if ([name, ...(p?.aliases || [])].some(said)) add(name);
+    }
+    return out;
+}
+
 // ---------- the fixed vocabulary of the shot call ----------
 
 // The five shots and four shapes of model-profiles.json (DECISIONS 27 November, fixed framing vocabulary).

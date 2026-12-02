@@ -5,7 +5,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-    CAMERAS, CONTACTS, PLACES, SHAPES, SHOTS, SHOT_DEFAULTS, SHOT_SYSTEM, codedText, peopleCodes, readShot, sendPicture, shotRequest, shotSchema, targetOf,
+    CAMERAS, CONTACTS, PLACES, SHAPES, SHOTS, SHOT_DEFAULTS, SHOT_SYSTEM, codedText, peopleCodes, presentFromText, readShot, sendPicture, shotRequest, shotSchema, targetOf,
 } from '../src/image/scene-picture.js';
 import { JOBS, RECOMMENDED_CHAINS } from '../src/routing.js';
 
@@ -115,4 +115,15 @@ test('codedText replaces aliases and possessives and leaves other words alone', 
     const codes = peopleCodes(PEOPLE);
     assert.equal(codedText('the captain smiled at Lena\'s joke', codes), 'P2 smiled at P1\'s joke');
     assert.equal(codedText('Rain on the window.', codes), 'Rain on the window.');
+});
+
+test('an older reply with no scene record: who is present is read from the reply, the card first when the card wrote it', () => {
+    const people = [{ name: 'Lena Vasquez', aliases: ['Lena'] }, { name: 'Marten' }];
+    // The card's reply names her persona and a side character by alias.
+    assert.deepEqual(presentFromText({ text: 'He pulled Mira close while Lena watched from the stairs.', card: 'Hale', persona: 'Mira', people, fromCard: true }), ['Hale', 'Mira', 'Lena Vasquez']);
+    // Her own message names the card; she is not added because she wrote it, only when named.
+    assert.deepEqual(presentFromText({ text: 'I reach for Hale\'s hand.', card: 'Hale', persona: 'Mira', people, fromCard: false }), ['Hale']);
+    // Each name once, accents and case folded, and a name inside another word does not count.
+    assert.deepEqual(presentFromText({ text: 'HALE and hale again. Martens of the guild.', card: 'Hale', persona: 'Mira', people, fromCard: false }), ['Hale']);
+    assert.deepEqual(presentFromText({ text: 'Rain on the window.', card: 'Hale', persona: 'Mira', people }), []);
 });
