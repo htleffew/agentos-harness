@@ -21,7 +21,7 @@ import { newSheet, resolve, sheetFor, sheetStore } from './sheets.js';
 import { POV_SETTINGS, choosePov, chatPovSetting, setChatPov } from './pov.js';
 import { cancelDeskJob, deskCard, deskHold, drawOnDesk, trainOnDesk } from './desk-client.js';
 import {
-    DESK_GAPS, POV_WORDS, PictureError, RETRY_MS, SHOT_JOB, addPictureTokens, buildPicture, builderPeople, cardFacts, ADULT_SETTINGS, ADULT_WORDS, adultShot, chatAdultSetting, setChatAdult, everyVariationOn, faceFixJob, fixablePeople, keepFaceFix, nextNumber, trainLetter,
+    DESK_GAPS, EARLIER_MESSAGES, POV_WORDS, PictureError, RETRY_MS, SHOT_JOB, addPictureTokens, buildPicture, builderPeople, cardFacts, ADULT_SETTINGS, ADULT_WORDS, adultShot, chatAdultSetting, setChatAdult, everyVariationOn, faceFixJob, fixablePeople, keepFaceFix, nextNumber, trainLetter,
     pictureJob, pictureOf, planPerson, planPicture, promptFirstOn, readShot, receiptLines, recordFromBuilt, revisePicture,
     sendPicture, shotRequest, storePicture, targetOf, waitNote, waitingPictures,
 } from './scene-picture.js';
@@ -79,7 +79,12 @@ function castAt(index) {
 
 /** One shot call, on the shot job's chain (the desktop's decision model; her answer of 30 November: it waits, no cloud). */
 async function askShot(cast, index) {
-    const { system, user, schema, codes } = shotRequest({ people: cast.sheets, reply: cast.message?.mes || '', scene: cast.scene, otherNames: cast.otherNames });
+    // The three exchanges before this reply (her answer of 1 December), and what each person wears now from the card.
+    const earlier = (ctx().chat || []).slice(0, index).filter(m => m && !m.is_system && String(m.mes || '').trim()).slice(-EARLIER_MESSAGES)
+        .map(m => ({ user: !!m.is_user, text: String(m.mes) }));
+    const piece = o => (o && typeof o === 'object' ? o.item || o.name || o.text || '' : String(o || ''));
+    const outfits = cast.sheets.map(s => { const o = cast.facts[foldName(s.name)]?.outfit; return Array.isArray(o) ? o.map(piece).filter(Boolean).join(', ') : piece(o); });
+    const { system, user, schema, codes } = shotRequest({ people: cast.sheets, reply: cast.message?.mes || '', scene: cast.scene, otherNames: cast.otherNames, earlier, outfits });
     const routing = await import('../routing.js');
     const res = await routing.runChain(routing.chainFor(SHOT_JOB), { job: SHOT_JOB, system, user, schema, tokens: 400, background: false, tap: true, busy: 'wait',
         label: 'Picture shot', replies: [index] });

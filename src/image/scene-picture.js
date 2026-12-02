@@ -95,6 +95,9 @@ export function codedText(text, codes = [], otherNames = []) {
 // ---------- the shot call ----------
 
 const REPLY_CHARS = 3000;
+// The three exchanges before the tapped reply (her answer of 1 December): six messages, each cut to its last 1,200 characters.
+export const EARLIER_MESSAGES = 6;
+const EARLIER_CHARS = 1200;
 
 /** The answer's schema: every field required, so strict providers accept it; readShot() still gives a default for anything missing. */
 export function shotSchema(codes = []) {
@@ -121,7 +124,7 @@ export function shotSchema(codes = []) {
 // and reply follow in the user turn.
 export const SHOT_SYSTEM = [
     'You choose the camera for one still picture of a moment in a story.',
-    'Read the newest reply and the scene, then pick the moment the reply ends on and frame it.',
+    'Read the newest reply and the scene, then pick the moment the reply ends on and frame it. The earlier messages, when given, tell you what led up to it: who arrived or left, what was taken off or put on, and where the people moved.',
     `shot is one of: close (head and shoulders), medium (half body), wide (the whole setting), full_body (head to feet), pov (through the eyes of someone in the scene).`,
     'shape is portrait, square, landscape or cinema; pick what the shot needs.',
     `camera is one of: ${CAMERAS.join(', ')}.`,
@@ -138,16 +141,21 @@ export const SHOT_SYSTEM = [
  * The shot call's request: the people only as codes and nouns ("P1, woman"), the scene facts, and the newest reply with
  * every name replaced by its code. Returns { system, user, schema, codes }.
  */
-export function shotRequest({ people = [], reply = '', scene = {}, otherNames = [] } = {}) {
+export function shotRequest({ people = [], reply = '', scene = {}, otherNames = [], earlier = [], outfits = [] } = {}) {
     const codes = peopleCodes(people);
     const coded = t => codedText(t, codes, otherNames);
     const facts = [['Place', scene.where || scene.place], ['Time', scene.time || scene.when], ['Weather', scene.weather], ['Surroundings', scene.environment]]
         .map(([k, v]) => [k, coded(Array.isArray(v) ? v.join(', ') : typeof v === 'object' && v ? v.v : v)]).filter(([, v]) => v);
-    let text = coded(reply);
-    if (text.length > REPLY_CHARS) text = `...${text.slice(-REPLY_CHARS).replace(/^\S*\s/, '')}`;
+    const last = (t, max) => (t.length > max ? `...${t.slice(-max).replace(/^\S*\s/, '')}` : t);
+    const text = last(coded(reply), REPLY_CHARS);
+    // Her answer of 1 December: the last three exchanges before the reply, oldest first, each trimmed, names as codes.
+    const before = earlier.slice(-EARLIER_MESSAGES).map(m => `${m.user ? 'Her message' : 'Reply'}: ${last(coded(m.text), EARLIER_CHARS)}`).filter(l => !/:\s*$/.test(l));
+    const wearing = codes.map((c, i) => [c.code, coded(String(outfits[i] || '').trim())]).filter(([, o]) => o);
     const user = [
         `People in the picture: ${codes.length ? codes.map(c => `${c.code}, ${c.noun}`).join('; ') : 'none'}.`,
+        wearing.length ? `Wearing now: ${wearing.map(([c, o]) => `${c}, ${o}`).join('; ')}.` : '',
         facts.length ? `Scene: ${facts.map(([k, v]) => `${k}: ${v}`).join('. ')}.` : '',
+        before.length ? `Earlier messages, oldest first:\n${before.join('\n')}` : '',
         `Newest reply:\n${text}`,
     ].filter(Boolean).join('\n\n');
     return { system: SHOT_SYSTEM, user, schema: shotSchema(codes), codes };

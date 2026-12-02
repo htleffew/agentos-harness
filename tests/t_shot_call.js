@@ -46,6 +46,20 @@ test('the schema is the fixed vocabulary, with every field required for strict p
     assert.deepEqual(SHOTS, ['close', 'medium', 'wide', 'full_body', 'pov'], 'close, medium, wide, full body and point of view');
 });
 
+test('the request carries the three exchanges before the reply, oldest first, and what each person wears, all with codes for names', () => {
+    const people = [{ name: 'Aren', noun: 'man', sex: 'male' }, { name: 'Cass', noun: 'woman', sex: 'female' }];
+    const earlier = Array.from({ length: 8 }, (_, i) => ({ user: i % 2 === 0, text: `Message ${i}: Aren looks at Cass.` }));
+    const r = shotRequest({ people, reply: 'Cass sits down beside Aren.', scene: { place: 'a kitchen' }, earlier, outfits: ['a linen shirt', ''] });
+    assert.match(r.user, /Wearing now: P1, a linen shirt\./);
+    assert.match(r.user, /Earlier messages, oldest first:\nHer message: Message 2: P1 looks at P2\.\nReply: Message 3/);
+    assert.doesNotMatch(r.user, /Message 1:/, 'only the last six messages');
+    assert.ok(r.user.indexOf('Earlier messages') < r.user.indexOf('Newest reply'), 'the newest reply comes last');
+    assert.doesNotMatch(r.user, /Aren|Cass/);
+    const long = shotRequest({ people, reply: 'x', earlier: [{ user: false, text: 'word '.repeat(600) + 'END' }] });
+    assert.ok(long.user.length < 1500 + 400 && /END/.test(long.user), 'each earlier message is cut to its end');
+    assert.doesNotMatch(shotRequest({ people, reply: 'x' }).user, /Earlier messages|Wearing now/, 'nothing earlier, nothing added');
+});
+
 test('a full answer is read as given', () => {
     const codes = peopleCodes(PEOPLE);
     const s = readShot({ shot: 'close', shape: 'square', camera: 'from below', action: 'holding hands', adult: false,
