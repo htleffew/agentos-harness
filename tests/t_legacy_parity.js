@@ -52,7 +52,10 @@ async function trayLines(page, index) {
         const mes = document.querySelector(`#chat .mes[mesid="${index}"]`);
         const tray = mes?.querySelector('.ri-tray:not(.ri-tray-loading)');
         if (!tray) return { tray: false, lines: [], text: '' };
-        return { tray: true, lines: [...tray.querySelectorAll('.ri-tray-line')].map(line => line.innerText.replace(/\s+/g, ' ').trim()), text: tray.innerText.replace(/\s+/g, ' ') };
+        // B80: in Compact the Scene card's closed row is the scene banner at the top of the tray.
+        const banner = tray.querySelector('button.ri-tray-banner');
+        const lines = [...tray.querySelectorAll('.ri-tray-line')].map(line => line.innerText.replace(/\s+/g, ' ').trim());
+        return { tray: true, lines: banner ? [`Scene ${banner.innerText.replace(/\s+/g, ' ').trim()}`, ...lines] : lines, text: tray.innerText.replace(/\s+/g, ' ') };
     }, index);
 }
 

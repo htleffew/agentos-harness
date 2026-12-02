@@ -8,4 +8,19 @@
     --ri-style-rule: #85734F;
     --ri-style-face: 'RI EB Garamond', Georgia, serif;
     --ri-style-corner: 2px;
+    --ri-style-accent-2: #9CBF8E;
+    --ri-style-sheet: radial-gradient(120% 90% at 50% 0%, #2A2114 0%, #1B150E 62%, #140F09 100%);
+    --ri-style-banner: linear-gradient(180deg, #33281A 0%, #221A10 100%);
+    --ri-style-edge: 3px double #85734F;
+    --ri-style-label-variant: small-caps;
+    --ri-style-label-style: italic;
+    --ri-style-label-spacing: 0.04em;
+    --ri-style-head-weight: 700;
+    --ri-style-track: #3A2E1D;
+    --ri-style-fill: linear-gradient(90deg, #A9783A 0%, #D9A95B 70%, #EBC98A 100%);
+    --ri-style-fill-2: linear-gradient(90deg, #6E8F62 0%, #9CBF8E 100%);
+    --ri-style-segments: none;
+    --ri-style-glow: inset 0 1px 0 rgba(255, 236, 196, 0.25);
+    --ri-style-chip: #2C2315;
+    --ri-style-line-tint: #231B11;
 }

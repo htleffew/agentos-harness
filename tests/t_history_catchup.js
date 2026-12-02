@@ -754,3 +754,84 @@ test('B71: a part on a route this device lacks falls back along the chain at onc
     assert.ok(segments[0].includes('nanogpt'), 'and walks on to NanoGPT in the same call');
     assert.ok(calls.length >= 1);
 });
+
+// ---------------------------------------------------------------- B77: each part's end scene on its last reply
+
+const ST = await import('../src/state.js');
+const sceneOf = m => m.extra?.[KEY]?.tracker?.scene;
+
+test('B77: a part writes its end scene on its last reply in capture\'s shape, and leaves a scene of the reply\'s own alone', () => {
+    const scene = { place: 'Salt Dock', time: 'Day 2, evening', present: ['Hale', 'Mira'] };
+    const blank = message(5, 'Hale counted crates.');
+    assert.deepEqual(CU.partEndTracker(blank, scene, { key: KEY, reply: 3 }), { scene: { place: 'Salt Dock', time: 'Day 2, evening', present: ['Hale', 'Mira'] } });
+    assert.equal(CU.partEndTracker(blank, { place: '', time: '', present: [] }, { key: KEY }), null, 'an empty scene writes nothing');
+    assert.equal(CU.partEndTracker(blank, null, { key: KEY }), null);
+    // a rebuild reads a reply capture filled: its Characters card stays beside the scene
+    const carded = message(5, 'Hale counted crates.');
+    carded.extra[KEY] = { tracker: { characters: [{ name: 'Hale', outfit: 'a salt-stained coat' }] } };
+    assert.deepEqual(CU.partEndTracker(carded, scene, { key: KEY }).characters, [{ name: 'Hale', outfit: 'a salt-stained coat' }]);
+    // a scene capture saved, one she corrected, a saved scene and a scene header line all stay
+    const captured = message(5, 'x');
+    captured.extra[KEY] = { tracker: { scene: { place: 'Old Wharf' } } };
+    captured.extra.ri_memory = { capture: { route: 'desktop' } };
+    assert.equal(CU.partEndTracker(captured, scene, { key: KEY }), null, 'capture\'s scene stays');
+    const edited = message(5, 'x');
+    edited.extra[KEY] = { sceneSnapshotEdits: { where: 'The north quay' } };
+    assert.equal(CU.partEndTracker(edited, scene, { key: KEY }), null, 'her edit stays');
+    const saved = message(5, 'x');
+    saved.extra[KEY] = { scene: { where: 'The north quay' } };
+    assert.equal(CU.partEndTracker(saved, scene, { key: KEY }), null, 'a saved scene stays');
+    const headed = message(5, '**\u{25C6} The north quay** · \u{25F7} Day 2, 18:00\n\nHale counted crates.');
+    assert.equal(CU.partEndTracker(headed, scene, { key: KEY }), null, 'the reply\'s own header stays');
+    // a scene an earlier catch-up wrote is the model's reading, so a rebuild writes it afresh
+    const earlier = message(5, 'x');
+    earlier.extra[KEY] = { tracker: { scene: { place: 'Old Wharf' } } };
+    earlier.extra.ri_memory = { capture: { route: 'catch-up' } };
+    assert.equal(CU.partEndTracker(earlier, scene, { key: KEY }).scene.place, 'Salt Dock');
+});
+
+test('B77: after catch-up sceneAt finds each part\'s end scene on its last reply and for the replies after it, and an earlier reply of the part reads the part before', async () => {
+    const t = setup({ chat: build(60) });
+    const seen = await t.runner.assess({});
+    await t.runner.start({ mode: 'auto', route: 'desktop', tokens: seen.tokens, count: seen.count, est: seen.decision.est });
+    await t.queue.pump();
+    const chat = t.state.chat;
+    const ends = chat.map((m, i) => (sceneOf(m) ? i : -1)).filter(i => i >= 0);
+    assert.ok(ends.length >= 2, `parts with an end scene: ${ends.length}`);
+    for (const i of ends) assert.equal(sceneOf(chat[i]).place, 'Salt Dock');
+    host.chat = chat;
+    host.chatMetadata = t.state.meta;
+    try {
+        const [first, second] = ends;
+        assert.equal(ST.sceneAt(first + 1).where, 'Salt Dock', 'the last reply of the part reads its own scene');
+        assert.match(ST.sceneAt(first + 1).present, /Hale/);
+        // a reply of the next part, before that part's end, inherits it by the backward walk
+        const between = chat.findIndex((m, i) => i > first + 1 && i < second && !m.is_user);
+        assert.ok(between > 0);
+        assert.equal(ST.sceneAt(between + 1).where, 'Salt Dock');
+        // an earlier reply of the first part has no scene before it: the shot call reads its place from the reply (B77 item 2)
+        const early = chat.findIndex((m, i) => i > 0 && i < first && !m.is_user);
+        assert.equal(ST.sceneAt(early + 1).where, undefined);
+    } finally { host.chat = []; host.chatMetadata = {}; }
+});
+
+test('B77: a rebuild keeps each reply\'s Characters card and a scene capture saved, and adds the end scene where none was', async () => {
+    const card = [{ name: 'Hale', outfit: 'a salt-stained coat' }];
+    const withCard = build(40);
+    for (const m of withCard.slice(1).filter(m => !m.is_user)) m.extra[KEY] = { tracker: { characters: structuredClone(card) } };
+    const a = setup({ chat: withCard });
+    await a.runner.start({ kind: 'rebuild', mode: 'auto', route: 'desktop', tokens: 20000, count: 40, est: { calls: 3 } });
+    await a.queue.pump();
+    const replies = a.state.chat.slice(1).filter(m => !m.is_user);
+    assert.ok(replies.every(m => m.extra[KEY].tracker.characters?.[0]?.outfit === 'a salt-stained coat'), 'every card stays');
+    assert.ok(replies.some(m => sceneOf(m)?.place === 'Salt Dock'), 'the end scene joins the card');
+    const withScene = build(40);
+    for (const m of withScene.slice(1).filter(m => !m.is_user)) {
+        m.extra[KEY] = { tracker: { characters: structuredClone(card), scene: { place: 'Old Wharf', present: ['Hale'] } } };
+        m.extra.ri_memory = { capture: { route: 'desktop', hash: 'x' } };
+    }
+    const b = setup({ chat: withScene });
+    await b.runner.start({ kind: 'rebuild', mode: 'auto', route: 'desktop', tokens: 20000, count: 40, est: { calls: 3 } });
+    await b.queue.pump();
+    assert.ok(b.state.chat.slice(1).filter(m => !m.is_user).every(m => sceneOf(m).place === 'Old Wharf' && m.extra[KEY].tracker.characters.length === 1), 'capture\'s scenes stay');
+});

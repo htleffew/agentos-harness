@@ -96,3 +96,5 @@ t_connection_queue_host
 t_sheets_page
 t_scene_picture_page
 t_message_select_page
+t_bar_prompt_host
+t_tray_styles_host

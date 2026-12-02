@@ -10,6 +10,7 @@ import { headerMode, headerState, parseSceneHeader } from '../scene-header.js';
 import { replyWorld } from './reply-world.js';
 import { trayCardConfig } from './tray-settings.js';
 import { captureStatus } from '../memory/capture.js';
+import { effectiveStoryStyle, pendingSuggestion } from '../story-style.js';
 import { chatWorld } from '../world.js';
 import { refreshMessageMenu } from './message-menu.js';
 import { snapshotState, snapshotScene, sceneDateLabel } from '../state.js';
@@ -339,7 +340,7 @@ function trayCardsFor(id, msg, rec, view) {
     const sentShown = rec.quickActions || rec.guided?.execution || rec.replacedVersion || diagnosticsStamp(msg) > 0
         || settings().showUnder==='display' && (rec.items?.length || rec.v10Lore?.length || rec.v10Request || rec.v10Check || rec.v10Offer);
     const extras = {
-        lore: lore.length ? {first:`${lore.length} ${lore.length===1 ? 'entry' : 'entries'}: ${lore.map(entry=>entry.title).join(', ')}`,body:()=>replyLoreRows(lore)} : null,
+        lore: lore.length ? {first:`${lore.length} ${lore.length===1 ? 'entry' : 'entries'}: ${lore.map(entry=>entry.title).join(', ')}`,titles:lore.map(entry=>entry.title),body:()=>replyLoreRows(lore)} : null,
         notes: notes.length ? {first:firstLine(notes[0].textContent),warnings,body:()=>notes}
             : warnings.length ? {first:warnings[0],warnings,body:()=>warnings.map(text=>h('p',{},text))} : null,
         sent: sentShown ? {first:summaryLine(rec),calls:[rec.checkExecution && 'Follow-through check',rec.automaticSwipeExecution && 'Automatic swipe'].filter(Boolean),
@@ -364,7 +365,8 @@ function refreshV10Replies(chat) {
             update?.pending?.revision?.fingerprint,update?.pending?.changes?.length,update?.changes?.length];
     }))});
     const latestReply=chat.findLastIndex(isReply);
-    const look=[traySettings(),chatTray(),headerMode(),headerState()?.fallback || null,settings().showUnder,trayCardConfig()];
+    // B80: the story style and a pending suggestion are part of the look, so choosing a style anywhere redraws every tray.
+    const look=[traySettings(),chatTray(),headerMode(),headerState()?.fallback || null,settings().showUnder,trayCardConfig(),effectiveStoryStyle(),pendingSuggestion()];
     for (const mes of document.querySelectorAll('#chat .mes')) {
         const id=Number(mes.getAttribute('mesid'));
         const msg=chat[id];

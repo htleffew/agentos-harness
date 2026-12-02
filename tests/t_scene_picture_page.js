@@ -154,6 +154,9 @@ const waitState = async (page, i, states, ms = 30000) => {
                     JSON.stringify({ shots: shots(), posts: desk.posts.map(p => [p.function, p.request.model, p.request.pov]) }));
                 check(`${width}: while testing, the job asks the desk for every variation too`, desk.posts[0]?.variations === 'all', String(desk.posts[0]?.variations));
                 check(`${width}: no story name in the shot call`, !L.requests('shot').some(q => L.text(q).includes(names.char)), names.char);
+                // B77: this reply's record holds its place and time and no Characters card, so the call asks for the outfit alone.
+                const first = L.text(L.requests('shot')[0] || {});
+                check(`${width}: a reply with its own place and time asks only for the outfit its record lacks`, /^outfit, for each person code/m.test(first) && !/^location: /m.test(first) && !/^time: /m.test(first), first.slice(-400));
                 check(`${width}: the bar lists the picture job`, await page.evaluate(async B => { const A = await import(`${B}/src/job-activity.js`); return A.activityView().running.some(j => /Picture/i.test(JSON.stringify(j))); }, B));
 
                 // 2. The other view from the waiting card: a redraw with no new shot call.
@@ -311,6 +314,39 @@ const waitState = async (page, i, states, ms = 30000) => {
                 const card8 = await page.locator(`#chat .mes[mesid="${older.i}"] .ri-picture-card`).innerText().catch(() => '');
                 check(`${width}: Picture on the older reply draws the card's character, with no "Nobody is present"`, desk.posts.length === before + 1 && !/Nobody is present/.test(card8),
                     JSON.stringify({ posts: desk.posts.length - before, card: card8.replace(/\n/g, ' | ').slice(0, 200) }));
+                // B77: the older reply's record has no place, time or outfit, so the same shot call reads them from the reply.
+                const ask8 = L.text(L.requests('shot').at(-1) || {});
+                check(`${width}: the older reply's shot call asks for the place, the time and the outfit, with no story name`, /^location: /m.test(ask8) && /^time: /m.test(ask8) && /^outfit, for each person code/m.test(ask8) && !ask8.includes(names.char), ask8.slice(-500));
+                const prompt8 = desk.posts.at(-1)?.request?.prompt || '';
+                check(`${width}: the picture draws the place, time and outfit read from the reply, and leaves the condition out`, /lamp room at the top of a lighthouse/.test(prompt8) && /dusk/.test(prompt8) && /oilskin coat/.test(prompt8) && !/shivering/.test(prompt8) && !prompt8.includes(names.char), prompt8);
+                await waitState(page, older.i, ['done'], 20000);
+                await page.waitForSelector(`#chat .mes[mesid="${older.i}"] .ri-picture-thumb`, { timeout: 20000 });
+                await page.locator(`#chat .mes[mesid="${older.i}"] .ri-picture-thumb`).click();
+                await page.waitForSelector('.ri-picture-viewer');
+                await page.locator('.ri-picture-viewer details summary').click();
+                const receipt8 = (await page.locator('.ri-picture-viewer details').innerText()).replace(/\s+/g, ' ');
+                check(`${width}: the receipt says the people, place, time and outfit came from the reply`, /People named in the reply/.test(receipt8) && /lamp room at the top of a lighthouse, read from the reply/.test(receipt8) && /just after dusk, read from the reply/.test(receipt8)
+                    && /oilskin coat over a cream wool jumper, read from the reply/.test(receipt8) && /soaked through and shivering, read from the reply by the shot call; left out of the prompt/.test(receipt8), receipt8.slice(0, 900));
+                m = await metrics(page, '.ri-picture-viewer');
+                check(`${width}: the viewer with the longer receipt has no sideways scroll`, m.sideways <= 0, JSON.stringify(m));
+                await shot('8-older-reply-receipt');
+                await page.locator('.ri-picture-viewer button', { hasText: 'Close' }).first().click();
+
+                // 9. No connection here carries the shot route (the desktop app, 1 December): the card says so at once.
+                const at9 = await page.evaluate(async B => {
+                    const c = SillyTavern.getContext();
+                    (await import(`${B}/src/routing.js`)).setJobChain('shot', [{ route: 'googleFree' }]);
+                    const i = c.chat.findLastIndex(m => !m.is_user && !m.is_system);
+                    const m = c.chat[i]; if (m.extra) delete m.extra.ri_picture; for (const info of m.swipe_info || []) if (info?.extra) delete info.extra.ri_picture;
+                    (await import(`${B}/src/ui/message-menu.js`)).refreshMessageMenu();
+                    return i;
+                }, B);
+                const posts9 = desk.posts.length;
+                await L.openMenuEntry(page, 'picture', at9);
+                await page.waitForTimeout(3000);
+                const card9 = await page.locator(`#chat .mes[mesid="${at9}"] .ri-picture-card`).innerText().catch(() => '');
+                check(`${width}: with no connection for the shot route, the card names it and nothing waits`, /No connection on this device reaches/.test(card9) && !/Waiting for your desktop/.test(card9) && desk.posts.length === posts9, card9.replace(/\n/g, ' | ').slice(0, 300));
+                await page.evaluate(async B => (await import(`${B}/src/routing.js`)).setJobChain('shot', [{ route: 'main' }]), B);
             } catch (err) {
                 check(`${width}: the suite ran to the end`, false, err.stack || err.message);
                 await shot('error').catch(() => {});

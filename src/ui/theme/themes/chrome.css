@@ -43,14 +43,12 @@
 .ri-style-sample[aria-pressed="true"] { outline: 2px solid var(--ri-select-line); outline-offset: 1px; }
 .ri-style-sample:focus-visible { outline: 2px solid var(--ri-focus); outline-offset: 2px; }
 
-/* Tray: the suggestion chip in the Strip, the style row in the Expanded header and the picker under them. These are controls, so they keep the terminal look. */
-.ri-tray-strip:has(.ri-tray-style-chip) { flex-wrap: wrap; }
-.ri-tray-strip:has(.ri-tray-style-chip) .ri-tray-summary { flex: 1 1 0; }
-.ri-tray-style-chip { order: 3; flex: 1 1 calc(100% - 2 * var(--ri-gap)); min-width: 0; min-height: var(--ri-hit-min); padding: 0 8px; margin: 0 var(--ri-gap) var(--ri-gap); text-align: left; border: 1px solid var(--ri-focus); background: transparent;
-    color: var(--ri-text); font: inherit; font-size: var(--ri-card-label); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
-.ri-tray-style-chip:focus-visible, .ri-tray-style-open:focus-visible { outline: 2px solid var(--ri-focus); outline-offset: -2px; }
-.ri-tray-style-bar { display: flex; align-items: center; gap: var(--ri-gap); padding: 4px var(--ri-pad); border: 1px solid var(--ri-line-faint); border-top: 0; background: var(--ri-surface); }
-.ri-tray-style-open { min-height: var(--ri-hit-min); padding: 0 8px; margin: 0; border: 1px solid var(--ri-line-faint); background: transparent; color: var(--ri-text);
+/* Tray: the style row in the Expanded header and the picker under it. These are controls, so they keep the terminal look.
+   B80 moved the suggestion chip out of the Strip into its own row (reply-tray.css, .ri-tray-suggest). */
+.ri-tray-style-chip span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ri-tray-style-open:focus-visible { outline: 2px solid var(--ri-focus); outline-offset: -2px; }
+.ri-tray-style-bar { display: flex; align-items: center; gap: var(--ri-gap); padding: 2px var(--ri-pad); border: 1px solid var(--ri-line-faint); border-top: 0; background: var(--ri-surface); }
+.ri-tray-style-open { min-height: var(--ri-hit-size); padding: 0 8px; margin: 0; border: 1px solid var(--ri-line-faint); background: transparent; color: var(--ri-text);
     font: inherit; font-size: var(--ri-card-label); cursor: pointer; }
 .ri-tray-style-open[aria-expanded="true"] { border-color: var(--ri-select-line); }
 .ri-tray-style-picker { padding: 6px var(--ri-pad); border: 1px solid var(--ri-line-faint); border-top: 0; background: var(--ri-surface); font-family: var(--ri-font); }

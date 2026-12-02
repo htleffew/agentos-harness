@@ -238,8 +238,15 @@ test('every template draws, with no emoji and no text below 12 px set inline', (
         assert.doesNotMatch(text(node), EMOJI);
         for (const el of node.find(item => item.style && item.style.fontSize)) assert.fail(`inline font size on ${el.tagName}`);
     }
-    assert.equal(all([T.blockMeter(6)]), '▮▮▮▮▮▮▯▯▯▯6', 'block meter');
-    assert.equal(text(T.blockMeter(3, { max: 5, blocks: 5 })), '▮▮▮▯▯3');
+    // B80: meters are styled bars: a fill as wide as the value, the figure after it, the value in the accessible name.
+    const six = T.blockMeter(6, { label: 'Angry' });
+    assert.equal(six.getAttribute('aria-label'), 'Angry 6 of 10');
+    assert.equal(six.byClass('ri-c-bar-fill')[0].style.width, '60%');
+    assert.equal(text(six), '6', 'only the figure is text');
+    assert.equal(T.blockMeter(3, { max: 5, blocks: 5 }).byClass('ri-c-bar')[0].getAttribute('data-steps'), '5');
+    assert.equal(T.blockMeter(7, { tone: 2 }).getAttribute('data-tone'), '2', 'body meters take the second accent');
+    assert.match(text(T.meterChip('Scared', 4, { delta: 2 })), /^Scared4.*2$/);
+    assert.match(text(T.personChip('Hale', 'wary')), /^HHalewary$/);
     assert.equal(text(T.starRow(3)), '★★★☆☆', 'typographic stars');
     assert.equal(T.blockMeter('x'), null);
     assert.match(text(T.rollLine({ who: 'Heather', attempt: 'Persuade the lord', stat: 'Charm', difficulty: 'Very hard', total: 15, against: 17, degree: 'Partial failure', die: 12, modifier: 3 })),
@@ -347,6 +354,41 @@ test('values carried from an earlier reply say which reply they came from', () =
     const body = all(characters.body().flat(5).filter(node => node instanceof Node_));
     assert.match(body, /Getting the column out.*from reply 1/s);
     assert.doesNotMatch(body, /Wary.*from reply 2/s);
+});
+
+test('B80: each closed row carries its own headline, never "As of reply N" alone', () => {
+    const earlier = reply({ time: 'a', v10Changes: [
+        { kind: 'emotion', id: 'hale-feel', subject: 'Hale of Verath', axes: { angry: 4, scared: 3 } },
+        { kind: 'fact', id: 'east-gate', text: 'The east gate is barred at night' },
+        { kind: 'knowledge', id: 'hale-knows', subject: 'Hale of Verath', text: 'Marten carries the forged seal' },
+    ] });
+    const latest = reply({ time: 'b', v10Changes: [
+        { kind: 'emotion', id: 'hale-feel', subject: 'Hale of Verath', axes: { angry: 6, scared: 3, happy: 1, pain: 2 } },
+        { kind: 'relationship', id: 'hale-heather', subject: 'Hale of Verath', other: 'Heather', level: 7, change: { delta: 1, reason: 'she kept the secret' } },
+    ] });
+    chatOf({ is_user: true, mes: 'go', extra: {} }, earlier, { is_user: true, mes: 'on', extra: {} }, latest);
+    let config = catalog.normalizeConfig(undefined);
+    for (const id of ['emotions', 'relationships', 'knowledge', 'changes']) config = catalog.setMode(config, id, 'tray');
+    config = catalog.setOn(catalog.setOn(config, 'relationships.level', true), 'relationships.change', true);
+    const saved = { load: async () => ({ records: [] }) };
+    const cards = buildTrayCards(view({ id: 4, rec: latest.extra.roleplay_instructions, saved, records: [], capture: { pending: true, label: 'As of reply 1' } }), config);
+    const byId = id => cards.find(card => card.id === id);
+    const nodes = card => card.headline().flat(4).filter(node => node instanceof Node_);
+    assert.equal(byId('emotions').first, 'Hale of Verath: Angry 6, Scared 3, Pain 2', 'the strongest feelings, highest first');
+    const meters = nodes(byId('emotions')).flatMap(node => node.byClass('ri-c-meterchip'));
+    assert.equal(meters.length, 3);
+    assert.equal(meters[0].byClass('ri-c-bar-fill')[0].style.width, '60%', 'drawn as a bar');
+    assert.ok(meters[0].byClass('ri-c-trend').length, 'Angry moved up 2 since the earlier record');
+    assert.equal(meters[2].getAttribute('data-tone'), '2', 'Pain is a body meter');
+    assert.match(byId('relationships').first, /Hale of Verath → Heather · closeness 7 · \+1 · she kept the secret/);
+    assert.match(byId('knowledge').first, /Marten carries the forged seal/, 'the newest thing learned, from an earlier reply');
+    assert.match(all(nodes(byId('knowledge'))), /reply 1/, 'with the reply it came from');
+    assert.equal(byId('changes').first, 'The east gate is barred at night', 'the newest fact instead of "Facts on record"');
+    assert.match(byId('characters').first, /Hale of Verath \(Protective\)/, 'who is here with their mood');
+    for (const card of cards) {
+        assert.doesNotMatch(card.first || '', /As of reply/, `${card.id} names no reply in its row`);
+        if (card.family === 'story' && !['lore', 'changes'].includes(card.id)) assert.equal(card.asOf, 'As of reply 1', `${card.id} carries the note for the banner`);
+    }
 });
 
 test('a Strip only card keeps its Strip marks and draws no card in Compact or Expanded', () => {

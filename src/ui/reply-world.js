@@ -86,7 +86,7 @@ function emotionBlock(record, { index, updated, on }) {
     const axes = on('axes') ? AXES.filter(key => Number.isInteger(live[key]) && live[key] >= 0 && live[key] <= 10) : [];
     const meters = axes.length ? h('div', { class: 'ri-c-axes' }, axes.map(key => h('div', { class: 'ri-c-axis', 'data-axis': key },
         h('span', { class: 'ri-c-label' }, meterLabel(key)),
-        blockMeter(live[key], { label: meterLabel(key) }),
+        blockMeter(live[key], { label: meterLabel(key), tone: METERS.find(m => m.id === key)?.group === 'Body' ? 2 : undefined }),
         before && Number.isInteger(before[key]) ? changeChip(live[key] - before[key]) : null))) : null;
     return personBlock(pairName(record), [
         record.text && h('p', { class: 'ri-c-text' }, record.text), meters,

@@ -11,6 +11,7 @@
 import { createBookWriter, bookMarkerOf, markerOf, safeBookName, makeBookEntry, GENERATED, STAMP_ID } from './book-writer.js';
 import { hashText, storedMark, swipeOf } from './fold.js';
 import { memoryStore } from './store.js';
+import { EXPORT_MARK, EXPORT_PREFIX, exportMarker } from './authorship.js';
 
 export const STORY_WORLD_PREFIX = 'RI Story World, ';
 export const TRACKER_PREFIX = 'RI Tracker, ';
@@ -106,7 +107,7 @@ const TITLE_KINDS = new Map([...Object.entries(LABEL).map(([kind, label]) => [la
 
 /**
  * A standalone copy for another chat or for play with the extension off (DESIGN 2.2, Export): a book of SillyTavern's own
- * fields with every entry enabled and no marker of ours. SillyTavern has no holder rule, so a secret fires by keyword there;
+ * fields with every entry enabled and no marker of ours on any entry; the book itself carries ri_export (B78). SillyTavern has no holder rule, so a secret fires by keyword there;
  * leaveSecretsOut (on by default) leaves the secrets out. Returns { name, data, file, filename, secretsLeftOut }.
  */
 export function standaloneBook(result, { chatName = '', leaveSecretsOut = true } = {}) {
@@ -133,7 +134,10 @@ export function standaloneBook(result, { chatName = '', leaveSecretsOut = true }
         entry.extensions = {};
         data.entries[uid] = entry;
     });
-    const name = safeBookName(`Story World export, ${chatName}`);
+    // The book (never an entry) carries ri_export with each entry's checksum, so the extension can tell its export from a
+    // book she wrote and an entry she changed in it from one it wrote (B78). SillyTavern ignores a book's extensions.
+    data.extensions = { [EXPORT_MARK]: exportMarker(data.entries, { chat: chatName }) };
+    const name = safeBookName(`${EXPORT_PREFIX}${chatName}`);
     return { name, data, file: JSON.stringify(data, null, 4), filename: `${name}.json`, secretsLeftOut: all.length - entries.length, sentencesLeftOut };
 }
 

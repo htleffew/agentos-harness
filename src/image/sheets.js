@@ -163,6 +163,22 @@ export function editSheet(sheet, changes, { by = 'her', now = Date.now() } = {})
     return sheet;
 }
 
+/**
+ * Whether a sheet linked to Character A, B or C carries its own look line, which replaces the look held for that letter (the one
+ * her LoRA and ratings go with), so the page offers Use the trained look.
+ */
+export const ownLookOverHeld = sheet => !!(sheet?.letter && HELD[sheet.letter] && String(sheet.look || '').trim());
+
+/** Use the trained look: her look line and its short form are cleared, and the edited marks with them, so resolve() falls back to the letter's held look. */
+export function useTrainedLook(sheet, { now = Date.now() } = {}) {
+    if (!ownLookOverHeld(sheet)) throw new Error('This sheet already uses the look held for its letter.');
+    sheet.look = '';
+    sheet.lookShort = '';
+    if (sheet.edited) { delete sheet.edited.look; delete sheet.edited.lookShort; }
+    sheet.changed = now;
+    return sheet;
+}
+
 // ---------- heights ----------
 
 /** A height a card, persona or her own entry states, in cm: "188 cm", "1.88 m", "6'2\"", "6 ft 2", "five foot six". */

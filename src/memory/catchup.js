@@ -431,6 +431,29 @@ export function checkMap(answer, { chat, chunk, result, cast = [], places = [], 
     return { byExchange, chapters: accepted, scene, dropped, working: records };
 }
 
+const filled = o => !!o && typeof o === 'object' && Object.values(o).some(v => (Array.isArray(v) ? v.length : v !== '' && v !== null && v !== undefined));
+
+/**
+ * The tracker a part's last live exchange is stamped with (B77): the part's end scene in the shape capture saves
+ * (sceneFor), beside whatever else the reply's tracker already holds (a rebuild reads replies capture filled, and their
+ * Characters card stays). Null, so the tracker stays as it is, when the part returned no scene or the reply already has a
+ * scene of its own: one capture saved, one she set or corrected (its saved scene or her snapshot edits), or the scene
+ * header line the reply was written with. A scene an earlier catch-up wrote (the reply's capture stamp names catch-up) is
+ * the model's reading, so a rebuild writes it afresh. Older replies of the part keep no scene of their own; sceneAt walks
+ * back from each one to the scene the part before ended on.
+ */
+export function partEndTracker(message, scene, { key, reply = 0 } = {}) {
+    if (!scene || !(scene.place || scene.time || list(scene.present).length)) return null;
+    const rec = message?.extra?.[key];
+    const byCatchUp = message?.extra?.[MEMORY]?.capture?.route === 'catch-up';
+    if (filled(rec?.scene) || filled(rec?.sceneSnapshotEdits) || (!byCatchUp && filled(rec?.tracker?.scene))) return null;
+    const header = parseSceneHeader(message?.mes);
+    if (header?.place || header?.time) return null;
+    const own = sceneFor({ header: null, captured: { place: scene.place, time: scene.time, present: scene.present }, previous: {}, headerReliable: false, reply, previousReply: 0 });
+    const tracker = rec?.tracker && typeof rec.tracker === 'object' ? rec.tracker : {};
+    return { ...tracker, scene: own };
+}
+
 // ---------------------------------------------------------------- rebuild: retire what a model made
 
 const lastOrigin = r => r.versions?.at(-1)?.origin?.type || '';
@@ -766,8 +789,7 @@ export function createCatchUp(deps) {
         const lastLive = live.at(-1);
         for (const ex of live) {
             const message = chat[ex.index];
-            const last = ex === lastLive;
-            const tracker = last && checked.scene ? { scene: sceneFor({ header: null, captured: { place: checked.scene.place, time: checked.scene.time, present: checked.scene.present }, previous: {}, headerReliable: false, reply: replyNumber(chat, ex.index), previousReply: 0 }) } : null;
+            const tracker = ex === lastLive ? partEndTracker(message, checked.scene, { key: d.key, reply: replyNumber(chat, ex.index) }) : null;
             stampMessage(message, { hash: ex.hash, at: d.now(), route: 'catch-up', model: res.model, ops: (checked.byExchange.get(ex.index) || []).length, tracker, key: d.key });
         }
         if (live.length) {

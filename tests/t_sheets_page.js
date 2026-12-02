@@ -3,7 +3,8 @@
 // pictures, so nothing is drawn and no picture of anyone is made. Checks, at each width:
 //   1. The page opens on a person from openPersonPage (the Characters card's Sheet button and Story World use it), with no
 //      sideways scroll and every control at least 24 px.
-//   2. Linking the card to Character A shows its LoRA; her edit of the look line, height and noun is kept.
+//   2. Linking the card to Character A shows its LoRA; her edit of the look line, height and noun is kept. Then (B81) Use
+//      the trained look shows, and a tap clears her look line so A's held look applies again, with nothing sent.
 //   3. Create look opens one small panel with Generate; Generate sends one portrait job per candidate (four by default),
 //      the candidates show, Use this face sends one views job from her pick, the views show and Approve keeps one.
 //   4. Use a picture: a side character's photo under 800 px is refused with a plain message and sends nothing; a large one
@@ -142,6 +143,31 @@ const metrics = page => page.evaluate(() => {
                 const help = await page.locator('[data-ri-sheet] .ri-sheet-fields').innerText();
                 check(`${width}: the page says her look line stays and the height band it draws`, /Capture leaves it as you wrote it/.test(help) && /Drawn as very tall/.test(help), help.replace(/\n/g, ' | ').slice(0, 300));
                 await shot('2-linked-edited');
+
+                // 2b (B81). With her own look line on a sheet linked to A, Use the trained look shows; a tap clears her edit and
+                // A's held look fills the look line again, and the button goes.
+                const trained = page.locator('[data-ri-sheet] button', { hasText: 'Use the trained look' });
+                check(`${width}: her own look line on a sheet linked to A offers Use the trained look`, await trained.count() === 1 && await trained.isVisible());
+                const trainedBox = await trained.boundingBox();
+                check(`${width}: Use the trained look is at least 24 px and inside the page width`, trainedBox && trainedBox.height >= 24 && trainedBox.width >= 24 && trainedBox.x >= 0 && trainedBox.x + trainedBox.width <= width, JSON.stringify(trainedBox));
+                const tPosts = desk.posts.length;
+                await trained.tap();
+                await page.waitForTimeout(400);
+                const back = await page.evaluate(async B => {
+                    const { settings } = await import(`${B}/src/store.js`);
+                    const S = await import(`${B}/src/image/sheets.js`);
+                    const s = Object.values(settings().imageSheets.sheets).find(x => x.kind === 'character');
+                    return { look: s.look, edited: !!s.edited?.look, held: S.HELD.A.look, cm: s.heightCm };
+                }, B);
+                const shown = await page.locator('[data-ri-sheet] textarea').first().inputValue();
+                check(`${width}: the tap clears her look line and its mark, and A's held look shows again`, back.look === '' && !back.edited && shown === back.held, JSON.stringify({ ...back, shown }));
+                check(`${width}: her height stays, and the tap sends nothing to the desk`, back.cm === 191 && desk.posts.length === tPosts, JSON.stringify({ cm: back.cm, posts: desk.posts.length - tPosts }));
+                check(`${width}: with the held look in use, the button is gone`, await page.locator('[data-ri-sheet] button', { hasText: 'Use the trained look' }).count() === 0);
+                const said = await page.locator('#ri-sheet-status').innerText();
+                check(`${width}: the page says the trained look is in use again`, /trained look again/.test(said), said);
+                m = await metrics(page);
+                check(`${width}: no sideways scroll after the tap`, m.sideways <= 0, JSON.stringify(m));
+                await shot('2b-trained-look');
 
                 // 3. Create look on the side character.
                 await page.locator('.ri-sheet-people button', { hasText: 'Mira' }).click();

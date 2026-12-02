@@ -50,14 +50,39 @@ export function sectionHead(text, { icon: name, count } = {}) {
     return h('h4', { class: 'ri-c-head' }, name ? icon(name) : null, h('span', {}, text), count ? h('span', { class: 'ri-c-count' }, String(count)) : null);
 }
 
-/** `▮▮▮▮▯▯`: a block meter. The number follows so a screen reader and a glance both get the figure. */
-export function blockMeter(value, { max = 10, blocks = 10, label = '' } = {}) {
+/**
+ * A meter drawn as a styled bar (B80): a track, a fill as wide as the value, and the figure after it, so a screen reader
+ * and a glance both get the number. `blocks` sets the segments a story style may cut the fill into (`data-steps`);
+ * `tone` 2 draws with the style's second accent (the body meters). The story style draws the track and fill.
+ */
+export function blockMeter(value, { max = 10, blocks = 10, label = '', tone } = {}) {
     const n = Math.max(0, Math.min(max, Math.round(Number(value))));
     if (!Number.isFinite(Number(value))) return null;
-    const filled = Math.round(n / max * blocks);
-    return h('span', { class: 'ri-c-meter', role: 'img', 'aria-label': `${label ? label + ' ' : ''}${n} of ${max}` },
-        h('span', { class: 'ri-c-blocks', 'aria-hidden': 'true' }, '▮'.repeat(filled) + '▯'.repeat(blocks - filled)),
+    const pct = Math.round(n / max * 100);
+    return h('span', { class: 'ri-c-meter', role: 'img', 'aria-label': `${label ? label + ' ' : ''}${n} of ${max}`, 'data-tone': tone ? String(tone) : undefined },
+        h('span', { class: 'ri-c-bar', 'data-steps': String(blocks), 'aria-hidden': 'true' }, h('span', { class: 'ri-c-bar-fill', style: { width: `${pct}%` } })),
         h('span', { class: 'ri-c-figure', 'aria-hidden': 'true' }, `${n}`));
+}
+
+/**
+ * A small named meter for a closed row (B80): the meter's name, its bar, the figure and the change since the last
+ * record as an arrow and number. Used where a row shows the strongest feelings at a glance.
+ */
+export function meterChip(label, value, { max = 10, delta, tone } = {}) {
+    const meter = blockMeter(value, { max, blocks: 10, label, tone });
+    if (!meter) return null;
+    const n = Number(delta);
+    const change = Number.isFinite(n) && n !== 0
+        ? h('span', { class: 'ri-c-trend', 'data-dir': n > 0 ? 'up' : 'down', 'aria-label': `${n > 0 ? 'up' : 'down'} ${Math.abs(n)}` },
+            icon(n > 0 ? 'fa-caret-up' : 'fa-caret-down'), h('span', { 'aria-hidden': 'true' }, String(Math.abs(n)))) : null;
+    return h('span', { class: 'ri-c-meterchip', 'data-tone': tone ? String(tone) : undefined }, h('span', { class: 'ri-c-meterchip-label' }, label), meter, change);
+}
+
+/** A person at a glance (B80): the avatar or initial, the name, and a short mood after it. */
+export function personChip(name, mood = '', src = '') {
+    if (!String(name || '').trim()) return null;
+    return h('span', { class: 'ri-c-personchip' }, avatar(name, src), h('span', { class: 'ri-c-personchip-name' }, name),
+        mood ? h('span', { class: 'ri-c-personchip-mood' }, mood) : null);
 }
 
 /** A change chip: the step capture reported (-5 to +5) with its reason as captured. A step of 0 shows no chip. */

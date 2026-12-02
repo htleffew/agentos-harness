@@ -239,6 +239,58 @@ const fold = (page, id) => page.evaluate(async ({ B, id }) => {
         await page.waitForTimeout(1500);
         assert.equal(await page.locator('#ri-review-list [data-ri-flag]').count(), 0, 'the review list is empty');
 
+        // B78: a clash on an entry the extension wrote leaves the list once, with its reason and Put it back; hers stays.
+        await page.evaluate(async B => {
+            const S = await import(`${B}/src/memory/store.js`);
+            const BW = await import(`${B}/src/memory/book-writer.js`);
+            const st = await import(`${B}/src/st.js`);
+            const mine = { ...structuredClone(BW.ENTRY_DEFAULTS), uid: 0, displayIndex: 0, comment: 'Night', key: ['Night'], content: 'Night is a black mare.' };
+            const theirs = BW.makeBookEntry(1, { id: 'night', comment: 'Fact: Night', key: ['Night'], content: 'Night is a chestnut mare.' }, 'story-world');
+            await st.saveBook('B78 Hale notes', { entries: { 0: mine, 1: theirs } });
+            const side = (uid, text) => ({ ref: `B78 Hale notes#${uid}`, book: 'B78 Hale notes', uid, title: 'Night', text });
+            const story = { ref: 'record:night', record: 'night', title: 'Night', text: 'Night is a dapple-grey mare.', quote: 'the dapple-grey mare' };
+            await S.memoryStore().record([0, 1].map(uid => ({ op: 'flag', origin: { type: 'upkeep', route: 'code' }, reason: 'The story contradicts your entry Night.',
+                record: { kind: 'entry-clash', pair: `B78 Hale notes#${uid}|record:night`, subject: 'Night', a: side(uid, uid ? 'Night is a chestnut mare.' : 'Night is a black mare.'), b: story } })));
+        }, B);
+        // open the page afresh: opening the anchor it already shows does not draw it again
+        await openPage(page, 'memory');
+        body = await openPage(page, 'memory', { anchor: '#ri-review-list' });
+        await page.waitForSelector('[data-ri-review-cleared]', { timeout: 10000 });
+        const flagRows = page.locator('#ri-review-list [data-ri-flag]');
+        const hersRow = flagRows.filter({ hasText: 'Night is a black mare.' }), theirsRow = flagRows.filter({ hasText: 'Night is a chestnut mare.' });
+        const own = { listed: await flagRows.count(), hers: await hersRow.count(), theirs: await theirsRow.count(), chip: await hersRow.locator('.ri-chip').first().textContent() };
+        assert.equal(own.theirs, 0, 'the clash on the entry the extension wrote left the list');
+        const receipt = page.locator('[data-ri-review-cleared]');
+        own.summary = (await receipt.locator('summary').textContent()).trim();
+        await receipt.locator('summary').tap();
+        own.reason = (await receipt.locator('[data-ri-cleared] .ri-help').first().textContent()).trim();
+        await receipt.scrollIntoViewIfNeeded();
+        await shot(page, `memory-review-own-entries-${width}`);
+        assert.equal(own.hers, 1, 'her own clash stays on the list');
+        assert.equal(own.chip.trim(), 'Clash with your entry');
+        assert.equal(own.summary, 'Taken off your list (1): entries the extension wrote');
+        assert.equal(own.reason, 'The extension wrote Night in B78 Hale notes, not you. It carries the extension\'s mark and you have not changed it.');
+        await receipt.getByRole('button', { name: 'Put it back' }).tap();
+        await theirsRow.first().waitFor({ timeout: 10000 });
+        body = page.locator('#ri_root #ri_panel_page');
+        const back = theirsRow.first();
+        assert.equal(await back.getAttribute('data-ri-flag-whose'), 'extension');
+        own.back = { text: (await back.textContent()).replace(/\s+/g, ' '), buttons: await back.getByRole('button').allTextContents() };
+        await back.scrollIntoViewIfNeeded();
+        await shot(page, `memory-review-put-back-${width}`);
+        assert.match(own.back.text, /Clash with an entry the extension wrote/);
+        assert.match(own.back.text, /The extension wrote ?Night is a chestnut mare\./);
+        assert.ok(!/your entry/i.test(own.back.text), 'no "your entry" on a flag about an entry she did not write');
+        assert.deepEqual(own.back.buttons.map(s => s.trim()), ['Edit the entry', 'Keep the entry', 'The story changed', 'Dismiss']);
+        const sideways = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+        assert.ok(sideways <= 0, 'no sideways scroll');
+        out.checks.ownEntries = own;
+        for (const row of [hersRow, theirsRow]) {
+            await row.first().getByRole('button', { name: 'Dismiss' }).tap();
+            await page.waitForTimeout(1200);
+        }
+        assert.equal(await hersRow.count() + await theirsRow.count(), 0, 'both B78 flags are dismissed');
+
         // ---- 3. Story World
         const tree = await page.evaluate(async B => {
             const D = await import(`${B}/src/ui/destinations.js`), R = await import(`${B}/src/ui/page-registry.js`);

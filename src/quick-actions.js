@@ -188,7 +188,13 @@ function publicAction(id, saved) {
     const base = saved?.baseline || actionFields(shipped || saved);
     const current = { ...actionFields(shipped || saved), ...clone(saved || {}) };
     const fields = actionFields(current);
-    const changed = [...new Set([...Object.keys(fields), ...Object.keys(base)])].some(key => JSON.stringify(fields[key]) !== JSON.stringify(base[key]));
+    // A field the editor writes as empty, and a kind the family already implies, count as unchanged (B79: an
+    // older built-in saved from the Library or the bar's sheet with its shipped wording reads as Default).
+    const family = shipped?.family || current.family;
+    const blank = value => value === undefined || value === '' || value === false;
+    const same = key => key === 'kind' ? kindOf({ kind: fields.kind, family }) === kindOf({ kind: base.kind, family })
+        : JSON.stringify(fields[key]) === JSON.stringify(base[key]) || (blank(fields[key]) && blank(base[key]));
+    const changed = [...new Set([...Object.keys(fields), ...Object.keys(base)])].some(key => !same(key));
     const updated = shipped && saved && saved.baselineRevision < shipped.templateRevision;
     const origin = shipped?.origin || current.origin;
     return {
@@ -218,6 +224,32 @@ export function listQuickActions(family = '', { includeHidden = false, allKinds 
     return ids.map(readQuickAction).filter(action => action && (!family || action.family === family)
         && (allKinds || legacyFamilies.has(action.family) && !action.barOnly)
         && (includeHidden || (action.enabled && !action.hidden && !action.removed && !diceHidden(action))));
+}
+
+/**
+ * B79: the standing prompt a bar action sends, as its Generate sheet shows it. `field` is the stored field
+ * the Library editor edits for that kind (Options: Prompt; Swipe and Continue: Direction text; Impersonate:
+ * Prompt, or Direction text when only that one holds wording). `original` is the shipped text of a
+ * built-in, null for her own actions. Kinds with no Generate sheet have no standing prompt here.
+ */
+export function standingPrompt(action) {
+    const kind = kindOf(action);
+    if (!QUICK_ACTION_KINDS[kind]?.sheet) return null;
+    const has = key => !!content(action?.[key]).trim();
+    const field = kind === 'options' ? 'prompt' : kind === 'impersonate' ? (has('prompt') || !has('text') ? 'prompt' : 'text') : 'text';
+    const shipped = builtinById.get(action?.id);
+    return {
+        kind, field,
+        text: kind === 'options' ? content(action?.prompt) || NPC_OPTIONS_PROMPT : content(action?.[field]),
+        original: shipped ? content(shipped[field]) : null,
+        follows: !!action?.source && !has(field),
+    };
+}
+
+/** B79: a copy of the action whose standing prompt is `text`, for one run; nothing is saved. */
+export function withStandingPrompt(action, text) {
+    const prompt = standingPrompt(action);
+    return prompt ? { ...action, [prompt.field]: content(text) } : action;
 }
 
 export function quickActionOwner(action) {

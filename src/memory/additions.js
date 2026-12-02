@@ -13,6 +13,7 @@ import { chatMemory, storedMark, swipeOf } from './fold.js';
 import { ENTRY_DEFAULTS, ST_FIELDS } from './book-writer.js';
 import { moodWord, restates } from './validate.js';
 import { bare, canonicalSubject } from './similarity.js';
+import { withoutLines } from './authorship.js';
 
 export const LEVELS = Object.freeze(['off', 'keywords', 'full']);
 export const LEVEL_LABELS = Object.freeze({ off: 'Off', keywords: 'Keywords only', full: 'Keywords, lines and entries' });
@@ -74,6 +75,9 @@ export function chapterOf(source, chapters = []) {
     return chapters.length + 1;
 }
 
+/** The line appended for a record: one sentence after your text, naming the chapter it holds since. */
+export const lineValue = (sentence, chapter) => ` Since chapter ${chapter}: ${/[.!?]$/.test(sentence) ? sentence : `${sentence}.`}`;
+
 /**
  * The additions one run would make to one book. Pure: nothing is changed.
  *   book: { name, data }; level: 'off' | 'keywords' | 'full'; records: the fold's current records; chapters: chapter records
@@ -85,7 +89,8 @@ export function planAdditions({ book, level, records = [], chapters = [], atClos
     const entries = Object.values(book.data.entries).filter(entry => entry && typeof entry === 'object');
     const live = records.filter(r => !['retired', 'replaced', 'merged', 'suspect'].includes(r.status) && !['chapter', 'condensed', 'arc', 'scene', 'secret'].includes(r.kind) && !r.overrides);
     const done = new Set(log.filter(row => row.book === book.name && row.state !== 'undone').map(row => `${row.kind}|${row.uid ?? ''}|${bare(row.value)}`));
-    const recordDone = new Set(log.filter(row => row.book === book.name && row.source?.record && row.state !== 'undone').map(row => `${row.kind}|${row.source.record}`));
+    // a copy kept current (refreshBook) also stands for the record that holds now, so the same fact is not added twice
+    const recordDone = new Set(log.filter(row => row.book === book.name && row.source?.record && row.state !== 'undone').flatMap(row => [`${row.kind}|${row.source.record}`, ...(row.holder ? [`${row.kind}|${row.holder}`] : [])]));
     const plan = [];
     // Keywords: the names the story uses for the entry's subject, from the alias table.
     for (const entry of entries) {
@@ -119,7 +124,7 @@ export function planAdditions({ book, level, records = [], chapters = [], atClos
             const source = sourceOf(record);
             if (!source) continue;
             const chapter = chapterOf(source, chapters);
-            const value = ` Since chapter ${chapter}: ${/[.!?]$/.test(sentence) ? sentence : `${sentence}.`}`;
+            const value = lineValue(sentence, chapter);
             if (done.has(`line|${entry.uid}|${bare(value)}`)) continue;
             plan.push({ kind: 'line', uid: entry.uid, value, source, chapter });
             recordDone.add(`line|${record.id}`);
@@ -245,6 +250,63 @@ export const foreignFields = data => Object.entries(data?.entries || {}).flatMap
 /** A book with every live addition of `rows` taken back: what you wrote, byte for byte when nothing of yours changed. */
 export const withoutAdditions = (data, rows) => takeBack(data, rows, () => true).data;
 
+// ---------------------------------------------------------------- keeping the extension's own copies current (B78, pure)
+
+/**
+ * Where a record stands now: { record, status } for the record that holds in its place. A replaced or merged record leads
+ * to the record that replaced it or that it merged into; status is that record's status ('current', 'retired', ...), or
+ * 'gone' when the chain ends in nothing.
+ */
+export function holderOf(id, byId) {
+    let record = byId?.get?.(id);
+    for (let hop = 0; record && hop < 20 && ['replaced', 'merged'].includes(record.status); hop++) record = byId.get(record.replacedBy || record.mergedInto);
+    if (!record) return { record: null, status: 'gone' };
+    return { record, status: ['replaced', 'merged'].includes(record.status) ? 'gone' : record.status || 'current' };
+}
+
+/**
+ * The extension's own copies of records in one book, brought in line with the records (B78). An entry or a line the
+ * extension added copies one record. When that record was revised, replaced or merged, the copy takes the text of the
+ * record that holds now; when it was retired, the copy is taken back the way a deleted reply takes it back. Only a copy
+ * still exactly as the extension wrote it changes: one you edited is yours and stays. Story events are not copies of a
+ * record and are left alone. Code only, no model call.
+ *   data: the book; rows: the log rows of this book; byId: the fold's records by id.
+ * Pure over a copy. Returns { data, refreshed: [{ row, value, holder }], removed, kept }.
+ */
+export function refreshBook(data, rows, byId) {
+    const live = rows.filter(row => row.state === 'live');
+    const copies = live.filter(row => ['entry', 'line'].includes(row.kind) && !row.event && row.source?.record && byId.has(row.source.record));
+    const retired = new Set(copies.filter(row => holderOf(row.source.record, byId).status === 'retired').map(row => row.id));
+    const back = takeBack(data, live, row => retired.has(row.id));
+    const out = back.data;
+    const left = live.filter(row => !back.removed.some(r => r.id === row.id));
+    const refreshed = [];
+    for (const row of copies) {
+        if (retired.has(row.id)) continue;
+        const { record, status } = holderOf(row.source.record, byId);
+        if (!record || status !== 'current') continue;
+        const text = String(record.text || '').trim().replace(/\s+/g, ' ');
+        const entry = out.entries?.[row.uid];
+        if (!text || moodWord(text) || !entry) continue;
+        const content = String(entry.content ?? '');
+        if (row.kind === 'entry') {
+            const lines = left.filter(x => x.kind === 'line' && String(x.uid) === String(row.uid));
+            const keys = [].concat(entry.key || []);
+            const untouched = withoutLines(content, lines) === row.value && content.startsWith(row.value) && keys.length === (row.keys || []).length && keys.every((k, i) => k === row.keys[i]);
+            if (!untouched || text === row.value) continue;
+            entry.content = text + content.slice(row.value.length);
+            refreshed.push({ row, value: text, holder: record.id });
+        } else {
+            const value = lineValue(text, row.chapter || 1);
+            const at = content.lastIndexOf(row.value);
+            if (at < 0 || value === row.value) continue;
+            entry.content = content.slice(0, at) + value + content.slice(at + row.value.length);
+            refreshed.push({ row, value, holder: record.id });
+        }
+    }
+    return { data: out, refreshed, removed: back.removed, kept: back.kept };
+}
+
 // ---------------------------------------------------------------- the host side
 
 /**
@@ -293,6 +355,33 @@ export async function reconcileAdditions({ io, meta, chat, undo = [] }) {
     }
     settleLog(log, { removed, kept, undone: undo }, io.now());
     return { removed, kept };
+}
+
+/**
+ * Keep the extension's own copies of records current in every book the log names (B78, refreshBook). Saves each book it
+ * changed and updates the log: a refreshed row takes the new text (so Undo and take-back still find it) and the id of the
+ * record that holds now; a row taken back because its record was retired leaves with that note. Returns
+ * { refreshed, removed, kept }.
+ */
+export async function refreshAdditions({ io, meta, byId }) {
+    const log = additionsLog(meta);
+    const names = new Set(log.filter(row => row.state === 'live' && ['entry', 'line'].includes(row.kind) && !row.event && byId.has(row.source?.record)).map(row => row.book));
+    const refreshed = [], removed = [], kept = [];
+    for (const name of names) {
+        const data = await io.loadBook(name).catch(() => null);
+        if (!data?.entries) continue;
+        const out = refreshBook(data, log.filter(row => row.book === name), byId);
+        if (!out.refreshed.length && !out.removed.length) { kept.push(...out.kept); continue; }
+        await io.saveBook(name, out.data);
+        refreshed.push(...out.refreshed);
+        removed.push(...out.removed);
+        kept.push(...out.kept);
+    }
+    const at = io.now();
+    for (const { row, value, holder } of refreshed) Object.assign(row, { value, holder, refreshed: at });
+    settleLog(log, { removed, kept }, at);
+    for (const row of removed) { const live = log.find(r => r.id === row.id); if (live) live.note = 'its record was retired'; }
+    return { refreshed, removed, kept };
 }
 
 /** Undo one addition from History: it is removed the same way a delete removes it. */

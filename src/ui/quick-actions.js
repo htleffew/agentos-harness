@@ -8,7 +8,8 @@ import { executionDetails } from './execution.js';
 import { executionPreview } from '../execution.js';
 import { impersonationInspector } from './impersonation.js';
 import { kindOf, listQuickActions, loadQuickActionSources, optionsRequest, QUICK_ACTION_KINDS,
-    quickActionOwner, readQuickAction, resolveQuickAction, rollQuickAction, rollQuickActionDie } from '../quick-actions.js';
+    quickActionOwner, readQuickAction, resolveQuickAction, rollQuickAction, rollQuickActionDie, standingPrompt, withStandingPrompt } from '../quick-actions.js';
+import { restoreStandingPrompt, saveStandingPrompt } from './quick-action-fields.js';
 import { mountComposerBar, placeBar, renderBar, renderLookPage, setBarStatus, setHostGenerating, toggleBarHidden } from './composer-bar.js';
 import { openGenerateSheet } from './generate-sheet.js';
 import { cachedOptions, clearOptionsRunning, currentOptionsKey, rememberOptions, showOptions, showOptionsRunning } from './results-sheet.js';
@@ -863,7 +864,7 @@ export function refreshComposerToolbar() {
 }
 
 // The composer bar's jobs (DESIGN.md 4.2, 4.4 and 4.6).
-const bar = { drafts:new Map(), job:null };
+const bar = { drafts:new Map(), promptDrafts:new Map(), job:null };
 
 const barOperation = {options:'playerChoices', impersonate:'playerDraft', swipe:'swipe', continue:'continue'};
 
@@ -1007,16 +1008,38 @@ function showBarFailure(sheet) {
     sheet.showError(job.error,retry,connection);
 }
 
+// B79: the action's standing prompt on its sheet, saved through the Library editor's own path.
+function barPrompt(action) {
+    const saved = readQuickAction(action.id) || action;
+    const prompt = standingPrompt(saved);
+    if (!prompt) return null;
+    return {...prompt, draft:bar.promptDrafts.get(action.id),
+        save:text=>{ const next=saveStandingPrompt(action.id,text); renderBar(); return standingPrompt(next).text; },
+        restore:()=>{ const next=restoreStandingPrompt(action.id); renderBar(); return standingPrompt(next).text; }};
+}
+
 function openBarSheet(action, trigger, saved = kindOf(action) === 'options' ? cachedOptions(action) : null) {
     const kind = kindOf(action);
     const input = openComposer();
     const sheet = openGenerateSheet({kind,action,connection:barConnection(action),draft:bar.drafts.get(action.id) || '',
+        prompt:barPrompt(action),
         returnFocus:document.activeElement===input ? input : trigger,
-        onGenerate:(typed,current)=>generateFromBar(action,typed,current),
+        // A run uses the saved action with any edit to its standing prompt in its place; nothing is saved.
+        onGenerate:(typed,current)=>{
+            const edit=current.promptEdit;
+            current.promptConsumed=edit;
+            const latest=readQuickAction(action.id) || action;
+            const run=generateFromBar(edit===null ? latest : withStandingPrompt(latest,edit),typed,current);
+            // A failed run keeps its edit, so the sheet that Retry opens shows the prompt the run used.
+            if (edit!==null) run.then(()=>{ if (bar.job?.error && bar.job.action.id===action.id) bar.promptDrafts.set(action.id,edit); });
+        },
         onEdit:()=>openBarSettings(action),
-        onClose:text=>{
+        onClose:(text,reason,promptEdit)=>{
             if (text && text!==sheet.consumed) bar.drafts.set(action.id,text);
             else if (!text) bar.drafts.delete(action.id);
+            // An edit for this run only stays as a draft after Close, until a run uses it.
+            if (promptEdit!==null && promptEdit!==undefined && promptEdit!==sheet.promptConsumed) bar.promptDrafts.set(action.id,promptEdit);
+            else bar.promptDrafts.delete(action.id);
         }});
     // A matching results cache opens on the saved options with no request (4.4).
     if (saved?.length) showOptionResults(sheet,action,saved);

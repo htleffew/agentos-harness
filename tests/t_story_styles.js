@@ -142,6 +142,28 @@ test('words in an active World Info book count with a plain card', async () => {
     assert.equal(requests, 0);
 });
 
+test('B80: a pending suggestion is drawn at once, Keep it saves it, and the default still covers a chat after dismissing', async () => {
+    host.characters = [{ name: 'Hale', description: CARDS.parchment }];
+    style.ensureSuggestion();
+    await new Promise(resolve => setTimeout(resolve, 30));
+    assert.equal(style.pendingSuggestion(), 'parchment');
+    assert.equal(style.chatStoryStyle(), '', 'nothing chosen yet');
+    assert.equal(style.effectiveStoryStyle(), 'parchment', 'the first look is the suggested style');
+    assert.equal(style.keepSuggestion(), true);
+    assert.equal(host.chatMetadata.roleplay_instructions.storyStyle, 'parchment', 'Keep it saves the choice with the chat');
+    assert.equal(style.pendingSuggestion(), '', 'the chip is settled');
+    assert.equal(style.keepSuggestion(), false, 'nothing to keep twice');
+});
+
+test('B80: a plain card never overrides the Setup default with Modern minimal', async () => {
+    style.setDefaultStoryStyle('noir');
+    host.characters = [{ name: 'Hale', description: CARDS.modern }];
+    style.ensureSuggestion();
+    await new Promise(resolve => setTimeout(resolve, 30));
+    assert.equal(style.pendingSuggestion(), '', 'no words scored, so nothing waits');
+    assert.equal(style.effectiveStoryStyle(), 'noir', 'the Setup default draws');
+});
+
 test('dismissing the chip keeps the default', async () => {
     host.characters = [{ name: 'Hale', description: CARDS.scifi }];
     style.ensureSuggestion();

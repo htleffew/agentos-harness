@@ -81,9 +81,19 @@ export function setChatStoryStyle(id) {
     return true;
 }
 
-/** The style the tray draws with: the chat's choice, else the Setup default. */
+/**
+ * The style the tray draws with: the chat's choice, else a suggestion still waiting for her, else the Setup default.
+ * B80: a chat with a pending suggestion is drawn in the suggested style at once, so the first look is the right one;
+ * the chip offers Keep it and Change, and dismissing it returns to the default.
+ */
 export function effectiveStoryStyle(cs = chatState(), st = settings()) {
-    return chatStoryStyle(cs) || defaultStoryStyle(st);
+    return chatStoryStyle(cs) || pendingSuggestion(cs) || defaultStoryStyle(st);
+}
+
+/** Keep it: the suggested style becomes this chat's choice. */
+export function keepSuggestion(cs = chatState()) {
+    const style = pendingSuggestion(cs);
+    return style ? setChatStoryStyle(style) : false;
 }
 
 // ---------- the one-time suggestion ----------
@@ -149,7 +159,10 @@ export function ensureSuggestion() {
             const now = chatState();
             if (!now || ctx().getCurrentChatId?.() !== key || now.storyStyleSuggestion) return;
             const differs = style !== effectiveStoryStyle(now);
-            now.storyStyleSuggestion = { style, state: differs && !chatStoryStyle(now) ? 'pending' : 'done' };
+            // B80: a pending suggestion is drawn at once, so only a style the setting words chose may wait; Modern minimal
+            // from no hits or a tie is the absence of a suggestion and leaves her Setup default in place.
+            const scored = style !== DEFAULT_STORY_STYLE;
+            now.storyStyleSuggestion = { style, state: scored && differs && !chatStoryStyle(now) ? 'pending' : 'done' };
             saveChatState();
             changed();
         } catch (error) {

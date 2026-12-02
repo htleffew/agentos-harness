@@ -18,6 +18,10 @@ import { sceneEditor, stateEditor } from './state.js';
 import { JOB_LABELS, restoreRecord, storyChanges, undoChange } from '../memory/upkeep.js';
 import { installParityCards } from './cards/index.js';
 import { installDiceCards } from './cards/roll.js';
+import { changesHeadline, charactersHeadline, emotionsHeadline, knowledgeHeadline, loreHeadline, plotHeadline, relationshipsHeadline } from './cards/headlines.js';
+import { readSecret } from './cards/knowledge.js';
+import { itemsOf } from './cards/shared.js';
+import { threadsAt } from './cards/plot.js';
 
 const fold = value => String(value ?? '').toLocaleLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 const words = value => String(value || '').replace(/[-_]+/g, ' ');
@@ -104,7 +108,9 @@ registerCardRenderer('scene', env => {
         view.strip && h('p', { class: 'ri-tray-help' }, view.strip.source === 'header' ? 'From the reply\'s scene header.' : 'From the story state saved after the reply.'),
         footer(env),
     ];
-    return { first: [place.value, time.value].filter(Boolean).join(' · '), strip, body };
+    // B80: the tray draws place, time, weather and the environment as the scene banner at the top of Compact.
+    const banner = { place: place.value, time: time.value, weather: weather.value, environment: on('environment') ? pick('environment', sc.environment).value : '' };
+    return { first: [place.value, time.value].filter(Boolean).join(' · '), strip, banner, body };
 });
 
 // Characters: each present character with the values the card switches ask for.
@@ -270,7 +276,10 @@ registerCardRenderer('characters', env => {
     const body = () => [shown.map(person => personSection(person, here)),
         more.length ? h('details', { class: 'ri-c-fold ri-c-more' }, h('summary', {}, `${more.length} more ${more.length === 1 ? 'character' : 'characters'}`),
             more.map(person => personSection(person, here))) : null, footer(env)];
-    return { first, names: view.presentNames, body };
+    // B80: the closed row shows who is here, each with a short mood.
+    const inReply = shown.filter(person => !person.absent);
+    const line = guardLine(() => charactersHeadline(id, { people: inReply.length ? [...inReply, ...more] : shown, avatarOf: env.on('avatar') ? avatarSource : () => '', modules: view.modules }));
+    return { first: line?.text || first, headline: line?.nodes, names: view.presentNames, body };
 });
 
 // The saved-record cards: Emotions, Relationships, Knowledge and secrets, Plot.
@@ -279,10 +288,31 @@ for (const cardId of ['emotions', 'relationships', 'knowledge', 'plot']) {
         const { view } = env;
         if (!view.saved) return null;
         const mine = (view.rec.v10Changes || []).filter(record => worldCardKinds[cardId].kinds.includes(record.kind)).length;
-        return { first: mine ? `${mine} recorded this reply` : '',
+        // B80: the closed row carries the card's own headline, never a bare count or "As of reply N".
+        const line = guardLine(() => savedHeadline(cardId, env));
+        return { first: line?.text || (mine ? `${mine} recorded this reply` : ''), headline: line?.nodes,
             load: panel => renderWorldCard(cardId, panel, { load: view.saved.load, modules: view.modules, reply: view.rec, index: env.id,
                 config: env.config, tracker: view.rec.tracker, openSwitch }) };
     });
+}
+
+function guardLine(fn) {
+    try { return fn(); } catch (error) { console.warn('[Roleplay Instructions] card headline', error); return null; }
+}
+
+/** The headline of a saved-record card (B80, cards/headlines.js). */
+function savedHeadline(cardId, env) {
+    const { view, id } = env;
+    const modules = view.modules;
+    if (cardId === 'emotions') return emotionsHeadline(id, { modules });
+    if (cardId === 'relationships') return relationshipsHeadline(id, { modules, tracker: readTracker(view.rec, 'relationships'), on: env.on });
+    if (cardId === 'knowledge') {
+        const saved = readTracker(view.rec, 'knowledge') || {};
+        const secrets = env.on('secrets') ? itemsOf(saved.secrets).map(readSecret).filter(item => item.text) : [];
+        return knowledgeHeadline(id, { modules, secrets });
+    }
+    if (cardId === 'plot') return plotHeadline(id, { modules, threads: threadsAt(id) });
+    return null;
 }
 
 // Story changes: records filed in this reply, threads closed, and facts on record.
@@ -309,7 +339,8 @@ registerCardRenderer('changes', env => {
         }
         panel.append(...footer(env).filter(Boolean));
     };
-    return { first: records[0]?.text || records[0]?.subject || records[0]?.id || memory[0]?.label || 'Facts on record', count: records.length + memory.filter(row => row.counts).length, load };
+    const line = guardLine(() => changesHeadline(id, { modules: view.modules, filed, memory: memory.filter(change => change.counts) }));
+    return { first: line?.text || records[0]?.text || records[0]?.subject || records[0]?.id || memory[0]?.label || '', headline: line?.nodes, count: records.length + memory.filter(row => row.counts).length, load };
 });
 
 function memoryChangeRows(index) {
@@ -358,7 +389,8 @@ for (const id of ['lore', 'sent', 'notes']) {
     registerCardRenderer(id, env => {
         const extra = env.view.extras?.[id];
         if (!extra || !env.on(CARD_FIELD[id])) return null;
-        return { first: extra.first, body: extra.body, warnings: extra.warnings, calls: extra.calls };
+        const line = id === 'lore' && Array.isArray(extra.titles) ? loreHeadline(extra.titles) : null;
+        return { first: extra.first, headline: line?.nodes, body: extra.body, warnings: extra.warnings, calls: extra.calls };
     });
 }
 const CARD_FIELD = { lore: 'entries', sent: 'sent', notes: 'notes' };
@@ -391,7 +423,8 @@ export function buildTrayCards(view, config = trayCardConfig()) {
         if (!part) continue;
         if (asOf && def.family === 'story' && !CARD_FIELD[def.id] && def.id !== 'changes') {
             const body = part.body;
-            part = { ...part, asOf, first: [asOf, part.first].filter(Boolean).join(' · '),
+            // B80: the tray says once, in its scene banner, which reply the story cards describe; each row keeps its own headline.
+            part = { ...part, asOf,
                 ...(typeof body === 'function' ? { body: () => [h('p', { class: 'ri-c-source ri-c-as-of' }, asOf), ...[].concat(body())] } : {}) };
         }
         cards.push({ id: def.id, label: def.label, icon: def.icon, family: def.family, module: def.module || undefined, stripOnly: mode === 'strip' || undefined, ...part });

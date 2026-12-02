@@ -8,7 +8,7 @@
 // opens the panel itself. The finished picture shows under that reply, on the swipe it was drawn for, with no reload.
 import { ctx, isChatOpen, KEY, on, toast } from '../st.js';
 import { chatState, saveChatState, saveSettings, settings } from '../store.js';
-import { sceneAt } from '../state.js';
+import { sceneAt, sceneFromReplyHeader } from '../state.js';
 import { jobFinished, jobStarted, setJobWaiting } from '../job-activity.js';
 import { fold as foldChat } from '../memory/fold.js';
 import { knownNames } from '../memory/event-seeds.js';
@@ -21,12 +21,15 @@ import { newSheet, resolve, sheetFor, sheetStore } from './sheets.js';
 import { POV_SETTINGS, choosePov, chatPovSetting, setChatPov } from './pov.js';
 import { cancelDeskJob, deskCard, deskHold, drawOnDesk, trainOnDesk } from './desk-client.js';
 import {
-    DESK_GAPS, EARLIER_MESSAGES, POV_WORDS, PictureError, RETRY_MS, SHOT_JOB, addPictureTokens, buildPicture, builderPeople, cardFacts, ADULT_SETTINGS, ADULT_WORDS, adultShot, chatAdultSetting, setChatAdult, everyVariationOn, faceFixJob, fixablePeople, keepFaceFix, nextNumber, trainLetter,
+    EARLIER_MESSAGES, POV_WORDS, PictureError, RETRY_MS, SHOT_JOB, addPictureTokens, buildPicture, builderPeople, cardFacts, ADULT_SETTINGS, ADULT_WORDS, adultShot, chatAdultSetting, setChatAdult, everyVariationOn, faceFixJob, fixablePeople, keepFaceFix, nextNumber, trainLetter,
+    PICTURE_RULES, ownScene, peopleSources, pictureScene, sceneGaps,
     pictureJob, pictureOf, planPerson, planPicture, presentFromText, promptFirstOn, readShot, receiptLines, recordFromBuilt, revisePicture,
     sendPicture, shotRequest, storePicture, targetOf, waitNote, waitingPictures,
 } from './scene-picture.js';
 
 const CARD = 'ri-picture-card';
+/** How long a tapped picture waits on the shot call before it stops and asks for Try again. */
+export const SHOT_GIVE_UP_MS = 10 * 60 * 1000;
 const state = { mounted: false, timer: null, running: new Set(), jobs: new Map(), urls: new Map(), panel: null, viewer: null, profiles: null };
 const address = () => settings().imageDesk?.address || '';
 const chatId = () => String(ctx().getCurrentChatId?.() || '');
@@ -80,8 +83,14 @@ function castAt(index) {
     const sheets = names.map(name => resolve(sheetFor(store, name, { story, card, persona }) || newSheet({ kind: 'side', name, story })));
     const isPersona = s => persona && foldName(s.name) === foldName(persona.name);
     const people = sheets.map(s => planPerson(s, { persona: isPersona(s) }));
-    const facts = cardFacts(message?.extra?.[KEY]?.tracker?.characters);
-    return { message, scene, sheets, people, facts, otherNames: known.map(n => n.name) };
+    const tracked = message?.extra?.[KEY]?.tracker?.characters;
+    const facts = cardFacts(tracked);
+    // B77: the place and time this reply's own record holds, and what the shot call reads from the reply when it lacks them.
+    let header = {};
+    try { header = message ? sceneFromReplyHeader(message.mes) : {}; } catch { /* no header */ }
+    const own = ownScene(message?.extra?.[KEY], header);
+    const gaps = sceneGaps({ own, names: sheets.map(s => s.name), tracked });
+    return { message, scene, own, gaps, sheets, people, facts, otherNames: known.map(n => n.name) };
 }
 
 /** One shot call, on the shot job's chain (the desktop's decision model; her answer of 30 November: it waits, no cloud). */
@@ -91,12 +100,18 @@ async function askShot(cast, index) {
         .map(m => ({ user: !!m.is_user, text: String(m.mes) }));
     const piece = o => (o && typeof o === 'object' ? o.item || o.name || o.text || '' : String(o || ''));
     const outfits = cast.sheets.map(s => { const o = cast.facts[foldName(s.name)]?.outfit; return Array.isArray(o) ? o.map(piece).filter(Boolean).join(', ') : piece(o); });
-    const { system, user, schema, codes } = shotRequest({ people: cast.sheets, reply: cast.message?.mes || '', scene: cast.scene, otherNames: cast.otherNames, earlier, outfits });
+    const { system, user, schema, codes, asked, tokens } = shotRequest({ people: cast.sheets, reply: cast.message?.mes || '', scene: cast.scene, otherNames: cast.otherNames, earlier, outfits, ask: cast.gaps });
     const routing = await import('../routing.js');
-    const res = await routing.runChain(routing.chainFor(SHOT_JOB), { job: SHOT_JOB, system, user, schema, tokens: 400, background: false, tap: true, busy: 'wait',
+    const res = await routing.runChain(routing.chainFor(SHOT_JOB), { job: SHOT_JOB, system, user, schema, tokens, background: false, tap: true, busy: 'wait',
         label: 'Picture shot', replies: [index] });
+    // No connection on this device carries any route in the shot chain: waiting would never end (found in the desktop app,
+    // 1 December), so the card says what to set up.
+    const tried = res.attempts || [];
+    if (!res.ok && tried.length && tried.every(a => a.outcome === 'skipped')) {
+        throw new PictureError(`No connection on this device reaches ${tried.map(a => a.label || a.route).join(' or ')}, which frames the picture. Set it up in Setup, Connections, then tap Try again.`);
+    }
     if (!res.ok) throw Object.assign(new Error(res.reason || 'The desktop\'s decision model did not answer.'), { waitingShot: true });
-    return { shot: readShot(res.value, codes), codes, route: res.route, model: res.model };
+    return { shot: readShot(res.value, codes, asked), codes, route: res.route, model: res.model };
 }
 
 /** The request for a cast and a shot: the plan, the builder's people and the built prompt. */
@@ -106,8 +121,12 @@ async function compose(cast, shotInfo, pov, { seed = Math.floor(Math.random() * 
     const shot = adultShot(shotInfo.shot, { setting: chatAdultSetting(ctx().chatMetadata), override: adult });
     const plan = planPicture({ people: cast.people, shot, pov, profiles: p });
     const people = builderPeople(plan, cast.sheets, { facts: cast.facts, shot, codes: shotInfo.codes, profiles: p });
-    const scene = { place: value(cast.scene.where) || value(cast.scene.place) || '', time: value(cast.scene.time) || value(cast.scene.when) || '', weather: value(cast.scene.weather) || '', properNouns: cast.otherNames };
+    // The reply's own place and time, else what the shot call read from it, else what earlier replies carry (B77).
+    const sc = pictureScene({ scene: cast.scene, own: cast.own || {}, shot });
+    const scene = { place: sc.place, time: sc.time, weather: sc.weather, properNouns: cast.otherNames };
+    if (shot.asked) plan.rules = [...plan.rules, PICTURE_RULES.readReply];
     const built = buildPicture({ profiles: p, plan, people, scene, shot, pov, seed, custom: settings().imagePrompts || null });
+    built.sources = { ...sc.sources, ...peopleSources(people, shot, shotInfo.codes || [], cast.scene.presentFrom) };
     return { plan, built };
 }
 
@@ -159,7 +178,7 @@ const replyAt = index => { const m = (ctx().chat || [])[index]; return m && !m.i
  * Picture on a reply: one tap draws at once with the chat's view (or the view given), unless "Show the prompt before
  * drawing" is on, which opens the panel instead.
  */
-export async function tapPicture(index, { pov = null, panel = promptFirst() } = {}) {
+export async function tapPicture(index, { pov = null, panel = promptFirst(), firstAskedAt = null } = {}) {
     if (panel) return openPicturePanel(index);
     const message = replyAt(index);
     if (!message) { toast('warning', 'Pictures are drawn for a reply.'); return null; }
@@ -167,7 +186,8 @@ export async function tapPicture(index, { pov = null, panel = promptFirst() } = 
     if (!address()) { toast('warning', 'Set the image desk\'s address in Setup, Connections, Image desk.'); return null; }
     const view = pov || chatPov();
     const chat = ctx().chat || [];
-    const base = { target: targetOf(message), number: nextNumber(chat), pov: view, askedAt: Date.now(), state: 'framing', error: null };
+    const own = pictureOf(message);
+    const base = { target: targetOf(message), number: firstAskedAt && own?.number ? own.number : nextNumber(chat), pov: view, askedAt: Date.now(), firstAskedAt: firstAskedAt || Date.now(), state: 'framing', error: null };
     keep(message, base);
     state.running.add(keyOf(message));
     try {
@@ -229,11 +249,23 @@ export async function retryWaiting() {
     const waiting = waitingPictures(ctx().chat || []);
     if (!waiting.length) { clearInterval(state.timer); state.timer = null; return; }
     if (!address()) return;
+    let framed = false;
     for (const { index, record } of waiting) {
         const message = (ctx().chat || [])[index];
         if (!message || state.running.has(keyOf(message))) continue;
         // Only the swipe that is showing can be framed again; a waiting desk job goes on its own swipe either way.
-        if (record.state === 'waiting_shot' || record.state === 'framing') { if (pictureOf(message)?.number === record.number) await tapPicture(index, { pov: record.pov, panel: false }); continue; }
+        if (record.state === 'waiting_shot' || record.state === 'framing') {
+            if (pictureOf(message)?.number !== record.number) continue;
+            // A picture stops waiting on the shot call after SHOT_GIVE_UP_MS, and one picture is framed again per pass:
+            // each try reads the whole chat and sends a request, which froze her phone with many waiting (1 December).
+            const since = record.firstAskedAt || record.askedAt || 0;
+            if (Date.now() - since > SHOT_GIVE_UP_MS) {
+                keep(message, { ...record, state: 'failed', error: `The desktop's decision model did not answer for ${Math.round(SHOT_GIVE_UP_MS / 60000)} minutes, so this picture stopped waiting. Tap Try again.` });
+                continue;
+            }
+            if (!framed) { framed = true; await tapPicture(index, { pov: record.pov, panel: false, firstAskedAt: since || Date.now() }); }
+            continue;
+        }
         const r = await follow(message, record);
         if (r && (r.state === 'waiting' || r.state === 'sent')) break;
     }
@@ -578,7 +610,7 @@ function renderSetup(body) {
             saveSettings();
         } }), ' Also draw every variation, for testing'),
         h('p', { class: 'ri-help' }, 'On: each picture is also drawn with every saved variation of its workflow (SNOFS, the two-pass redraw, other settings), on the same seed. The chat shows the usual picture; the rest go to your rating page beside it. Each tap takes a few minutes of the graphics card. Turn it off when testing is done.'),
-        h('p', { class: 'ri-help' }, `The shot call is listed in Background jobs as Picture shot, and waits for your desktop with no cloud route. ${DESK_GAPS.repaint.split(' (')[0]}.`));
+        h('p', { class: 'ri-help' }, 'The shot call is listed in Background jobs as Picture shot, and waits for your desktop with no cloud route. The image desk draws up to four people in one picture.'));
 }
 
 export function mountPictures() {

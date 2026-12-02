@@ -8,4 +8,19 @@
     --ri-style-rule: #2F8077;
     --ri-style-face: var(--ri-font);
     --ri-style-corner: 0;
+    --ri-style-accent-2: #7FC8F2;
+    --ri-style-sheet: linear-gradient(0deg, rgba(127, 242, 225, 0.035) 1px, transparent 1px) 0 0 / 100% 14px, linear-gradient(180deg, #051816 0%, #03100F 100%);
+    --ri-style-banner: linear-gradient(90deg, #0A2723 0%, #061816 70%, #03100F 100%);
+    --ri-style-edge: 1px solid #2F8077;
+    --ri-style-label-variant: normal;
+    --ri-style-label-style: normal;
+    --ri-style-label-spacing: 0.02em;
+    --ri-style-head-weight: 700;
+    --ri-style-track: #0B2A27;
+    --ri-style-fill: linear-gradient(90deg, #3FB86B 0%, #9CF27F 100%);
+    --ri-style-fill-2: linear-gradient(90deg, #3E8FBF 0%, #7FC8F2 100%);
+    --ri-style-segments: repeating-linear-gradient(90deg, transparent 0 4px, #03100F 4px 6px);
+    --ri-style-glow: 0 0 6px rgba(156, 242, 127, 0.45);
+    --ri-style-chip: #072320;
+    --ri-style-line-tint: #061614;
 }

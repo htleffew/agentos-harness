@@ -23,10 +23,10 @@ import { memoryStore, memoryIsOn } from '../memory/store.js';
 import { desktopQueue } from '../memory/queue.js';
 import { recallRuntime } from '../recall.js';
 import { THRESHOLDS } from '../memory/similarity.js';
-import { EVERY } from '../memory/upkeep.js';
+import { EVERY, clearOwnFlags } from '../memory/upkeep.js';
 import { lastRunLine, whenText } from '../job-activity.js';
 import { memorySize } from '../context-budget.js';
-import { reviewList, resolveFlag, ACTION_LABELS, FLAG_KINDS } from '../memory/flags.js';
+import { reviewList, resolveFlag, ownEntryClears, ACTION_LABELS, EXTENSION_ACTION_LABELS, FLAG_KINDS } from '../memory/flags.js';
 import { resolveSeed } from '../memory/event-seeds.js';
 import { storyWorld, FLAG_KIND } from '../memory/story-world-book.js';
 import { isRecallManaged } from '../book-triggers.js';
@@ -154,23 +154,47 @@ export function reviewListView(app) {
         } else if (row.kind === FLAG_KINDS.eventSeed) {
             actions = row.actions.map(a => button(ACTION_LABELS[a] || a, () => run(() => resolveSeed(row, a), a === 'dismiss' ? 'Dismissed.' : 'Added to the book that receives story events.'), { kind: a === 'dismiss' ? 'ghost' : 'primary' }));
         } else {
-            actions = row.actions.map(a => button(ACTION_LABELS[a] || a, () => run(() => resolveFlag(memoryStore(), row, a, {
+            // B78: a flag about an entry the extension wrote never calls it hers
+            const theirs = row.whose === 'extension';
+            const labels = theirs ? EXTENSION_ACTION_LABELS : ACTION_LABELS;
+            actions = row.actions.map(a => button(labels[a] || a, () => run(() => resolveFlag(memoryStore(), row, a, {
                 openBook: async (book) => { if (app.root?.classList.contains('ri-expanded')) await app.setExpanded(false); const { openHostBook } = await import('../chat-books.js'); return openHostBook(book); },
-            }), a === 'dismiss' ? 'Dismissed.' : a === 'keep-mine' ? 'Kept yours.' : a === 'story-changed' ? 'Filed for this chat: the story changed. Your entry stays as you wrote it.' : ''), { kind: a === 'dismiss' ? 'ghost' : '' }));
+            }), a === 'dismiss' ? 'Dismissed.' : a === 'keep-mine' ? (theirs ? 'Kept the entry.' : 'Kept yours.') : a === 'story-changed' ? `Filed for this chat: the story changed. ${theirs ? 'The entry stays as it is.' : 'Your entry stays as you wrote it.'}` : ''), { kind: a === 'dismiss' ? 'ghost' : '' }));
         }
+        const extensionWrote = row.whose === 'extension';
         const kindWord = row.kind === FLAG_KIND ? 'Edit typed into a generated book' : row.kind === FLAG_KINDS.eventSeed ? 'Story event waiting for a book'
-            : row.kind === FLAG_KINDS.locked ? 'Change near a locked record' : 'Clash with your entry';
-        return h('li', { class: 'ri-card ri-tight', 'data-ri-flag': row.entry, 'data-ri-flag-kind': row.kind },
+            : row.kind === FLAG_KINDS.locked ? 'Change near a locked record' : extensionWrote ? 'Clash with an entry the extension wrote' : 'Clash with your entry';
+        return h('li', { class: 'ri-card ri-tight', 'data-ri-flag': row.entry, 'data-ri-flag-kind': row.kind, ...(row.whose ? { 'data-ri-flag-whose': row.whose } : {}) },
             h('div', { class: 'ri-card-top' }, h('strong', {}, row.title || result.flags.find(f => f.entry === row.entry)?.record?.title || 'Untitled'), chip(kindWord, 'ri-chip-warn')),
-            row.mine?.text ? h('div', { class: 'ri-kv' }, h('span', { class: 'ri-k' }, 'Yours'), h('span', { class: 'ri-v' }, row.mine.text)) : null,
+            row.mine?.text ? h('div', { class: 'ri-kv' }, h('span', { class: 'ri-k' }, extensionWrote ? 'The extension wrote' : 'Yours'), h('span', { class: 'ri-v' }, row.mine.text)) : null,
+            extensionWrote && row.whoseNote ? h('div', { class: 'ri-help' }, row.whoseNote) : null,
             row.theirs?.text ? h('div', { class: 'ri-kv' }, h('span', { class: 'ri-k' }, row.kind === FLAG_KIND ? 'You typed' : 'The story'), h('span', { class: 'ri-v' }, row.theirs.text)) : null,
             row.kind === FLAG_KIND ? h('div', { class: 'ri-kv' }, h('span', { class: 'ri-k' }, 'You typed'), h('span', { class: 'ri-v' }, result.flags.find(f => f.entry === row.entry)?.record?.content || '')) : null,
             row.theirs?.quote ? h('div', { class: 'ri-help' }, `"${row.theirs.quote}"`) : null,
             row.reason ? h('div', { class: 'ri-help' }, row.reason) : null,
             h('div', { class: 'ri-row ri-review-actions' }, actions));
     };
+    // B78: flags about entries the extension wrote leave the list once, each with the reason and Put it back.
+    // Each entry flag is checked once per session here; Tidy and upkeep after each reply check too.
+    app.ownFlagsChecked ||= new Set();
+    const unchecked = result.flags.filter(f => [FLAG_KINDS.entryClash, FLAG_KINDS.entryDuplicate, FLAG_KINDS.entryContradiction].includes(f.kind) && !app.ownFlagsChecked.has(f.entry));
+    if (unchecked.length && !app.ownFlagsRunning) {
+        app.ownFlagsRunning = true;
+        clearOwnFlags({ context: c })
+            .then(out => { for (const f of unchecked) app.ownFlagsChecked.add(f.entry); if (out?.cleared) app.render(); })
+            .catch(error => console.warn('[Roleplay Instructions] review list', error))
+            .finally(() => { app.ownFlagsRunning = false; });
+    }
+    const cleared = ownEntryClears(c.chat || [], c.chatMetadata || {}, result).filter(row => row.counts);
+    const receipt = cleared.length ? h('details', { class: 'ri-review-cleared', 'data-ri-review-cleared': '' },
+        h('summary', {}, `Taken off your list (${cleared.length}): entries the extension wrote`),
+        h('p', { class: 'ri-help' }, 'The extension keeps its own entries in line with the story, so these clashes were never yours to fix. Put it back returns one to the list.'),
+        h('ul', { class: 'ri-chat-books' }, cleared.map(row => h('li', { class: 'ri-card ri-tight', 'data-ri-cleared': row.flag },
+            h('strong', {}, row.title || 'Untitled'),
+            h('div', { class: 'ri-help' }, row.reason),
+            h('div', { class: 'ri-row ri-review-actions' }, button('Put it back', () => run(() => memoryStore().revert(row.revert, 'Put back on the review list.'), 'Put back on the review list.'), { kind: 'ghost' })))))) : null;
     return h('div', { class: 'ri-review-list', id: 'ri-review-list' }, status,
-        rows.length ? h('ul', { class: 'ri-chat-books' }, rows.map(rowView)) : h('p', { class: 'ri-muted' }, 'Nothing waits for you.'));
+        rows.length ? h('ul', { class: 'ri-chat-books' }, rows.map(rowView)) : h('p', { class: 'ri-muted' }, 'Nothing waits for you.'), receipt);
 }
 
 // ---------------------------------------------------------------- the page

@@ -6,7 +6,7 @@ import { isChatOpen } from '../st.js';
 import { h } from './dom.js';
 import { registerPage } from './page-registry.js';
 import { renderCardSettings } from './tray-settings.js';
-import { dismissSuggestion, effectiveStoryStyle, ensureSuggestion, onStoryStyleChange, pendingSuggestion, setChatStoryStyle, styleLabel } from '../story-style.js';
+import { defaultStoryStyle, dismissSuggestion, effectiveStoryStyle, ensureSuggestion, keepSuggestion, onStoryStyleChange, pendingSuggestion, setChatStoryStyle, styleLabel } from '../story-style.js';
 import { loadThemeSheets, modelSuggestControl, mountThemes, styleChoices } from './themes.js';
 import { fallbackNote, headerMode, headerSetting, headerState, HEADER_MODES, setHeaderSetting, tryHeaderInReplyAgain } from '../scene-header.js';
 
@@ -249,12 +249,21 @@ function viewSwitch(current, choose) {
             onclick: event => { event.stopPropagation(); choose(value); } }, icon(VIEW_ICONS[value]))));
 }
 
-/** The Strip chip for the one-time suggestion (1.12). It opens the choice. */
-function suggestionChip(toggle) {
+/**
+ * The one-time suggestion (1.12), its own row under the Strip. The tray is already drawn in the suggested style (B80),
+ * so the row offers Keep it and Change; the chip itself opens the choice too.
+ */
+function suggestionRow(toggle, picking) {
     const style = pendingSuggestion();
     if (!style) return null;
     const text = `Story style: ${styleLabel(style)}, suggested`;
-    return h('button', { type: 'button', class: 'ri-tray-style-chip', 'aria-label': `${text}. Open the choice.`, title: text, onclick: event => { event.stopPropagation(); toggle(); } }, text);
+    const stop = fn => event => { event.stopPropagation(); fn(); };
+    return h('div', { class: 'ri-tray-suggest', role: 'group', 'aria-label': 'Suggested story style' },
+        h('button', { type: 'button', class: 'ri-tray-style-chip', 'aria-label': `${text}. Open the choice.`, title: text, onclick: stop(toggle) },
+            icon('fa-feather-pointed'), h('span', {}, text)),
+        h('span', { class: 'ri-tray-suggest-actions' },
+            h('button', { type: 'button', class: 'ri-tray-act ri-tray-style-keep', onclick: stop(() => keepSuggestion()) }, 'Keep it'),
+            h('button', { type: 'button', class: 'ri-tray-act ri-tray-style-change', 'aria-expanded': String(picking), onclick: stop(toggle) }, 'Change')));
 }
 
 /** The picker row: the four styles for this chat, with the suggestion marked. */
@@ -263,7 +272,8 @@ function stylePicker(close) {
     return h('div', { class: 'ri-tray-style-picker' },
         styleChoices(effectiveStoryStyle(), id => { setChatStoryStyle(id); close(); }, { suggested }),
         modelSuggestControl(id => { setChatStoryStyle(id); close(); }),
-        suggested ? h('button', { type: 'button', class: 'ri-tray-link', onclick: () => { dismissSuggestion(); close(); } }, 'Keep the default for this chat') : null);
+        suggested ? h('button', { type: 'button', class: 'ri-tray-link', onclick: () => { dismissSuggestion(); close(); } },
+            `Use my default, ${styleLabel(defaultStoryStyle())}`) : null);
 }
 
 /** The Expanded view's header: the chat's story style and a button that opens the picker. */
@@ -273,10 +283,11 @@ function styleBar(picking, toggle) {
             icon('fa-feather-pointed'), ` Story style: ${styleLabel(effectiveStoryStyle())}`));
 }
 
-function stripRow(marks, { view, choose, open, chip }) {
+function stripRow(marks, { view, choose, open, banner }) {
+    // B80: in Compact the scene banner below carries place, time and people, so the Strip keeps only its marks.
     const summary = [
-        sceneLine(marks.scene),
-        peopleMarks(marks.people),
+        banner ? null : sceneLine(marks.scene),
+        banner ? null : peopleMarks(marks.people),
         marks.changes ? h('span', { class: 'ri-tray-count' }, `${marks.changes} ${marks.changes === 1 ? 'change' : 'changes'}`) : null,
         marks.calls.length ? h('span', { class: 'ri-tray-call', title: marks.calls.join('; '), 'aria-label': marks.calls.join('; ') }) : null,
         marks.warnings.length ? h('span', { class: 'ri-tray-warn', title: marks.warnings.join(' '), 'aria-label': marks.warnings.join(' ') },
@@ -285,8 +296,30 @@ function stripRow(marks, { view, choose, open, chip }) {
     return h('div', { class: 'ri-tray-strip' },
         h('button', { type: 'button', class: 'ri-tray-summary', 'aria-label': view === 'strip' ? 'Open the reply tray' : 'Reply tray',
             onclick: open }, summary.length ? summary : h('span', { class: 'ri-tray-empty' }, 'Reply tray')),
-        chip,
         viewSwitch(view, choose));
+}
+
+/**
+ * The scene banner (B80) at the top of Compact, in the chat's story style: the place large, then the story time and
+ * weather, the environment in a line of its own, and, while capture of this reply is pending, which reply the cards
+ * describe. Tapping it opens the Scene card. The layout follows the presets' scene trackers (Deus Ex Machina's clock,
+ * date and place grid; Pura's Director's place and time summary), drawn with the story style's face and colors.
+ */
+function sceneBanner(scene, card, asOf, select) {
+    const info = { ...(scene || {}), ...Object.fromEntries(Object.entries(card?.banner || {}).filter(([, value]) => value)) };
+    if (!info.place && !info.time) return null;
+    const when = [info.time && h('span', { class: 'ri-tray-banner-time' }, icon('fa-clock'), h('span', {}, info.time)),
+        info.weather && h('span', { class: 'ri-tray-banner-weather' }, icon('fa-cloud-sun-rain'), h('span', {}, info.weather))].filter(Boolean);
+    const body = [
+        h('span', { class: 'ri-tray-scene-text' },
+            h('span', { class: 'ri-tray-banner-place' }, icon('fa-location-dot', 'ri-tray-banner-mark'), h('span', {}, info.place || info.time)),
+            when.length ? h('span', { class: 'ri-tray-banner-when' }, when) : null),
+        info.environment ? h('span', { class: 'ri-tray-banner-env' }, info.environment) : null,
+        asOf ? h('span', { class: 'ri-tray-banner-asof' }, /^As of /.test(asOf) ? `Cards show the story ${asOf.replace(/^As/, 'as')} until this reply is captured.` : asOf) : null,
+    ];
+    if (!card || card.stripOnly) return h('div', { class: 'ri-tray-banner', 'data-source': info.source || undefined }, body);
+    return h('button', { type: 'button', class: 'ri-tray-banner', 'data-source': info.source || undefined, 'aria-label': `Scene: ${[info.place, info.time, info.weather].filter(Boolean).join(', ')}. Open the Scene card.`,
+        onclick: () => select(card.id) }, body);
 }
 
 function headerNote() {
@@ -296,14 +329,28 @@ function headerNote() {
         h('button', { type: 'button', class: 'ri-tray-link', onclick: () => tryHeaderInReplyAgain() }, 'Try in the reply again'));
 }
 
-function compactLines(cards, select) {
-    const lines = cards.filter(card => card.first);
-    if (!lines.length) return null;
-    return h('ul', { class: 'ri-tray-lines' }, lines.map(card => h('li', { 'data-family': card.family || 'story' },
-        h('button', { type: 'button', class: 'ri-tray-line', onclick: () => select(card.id) },
-            icon(card.icon || 'fa-circle', 'ri-tray-line-icon'),
-            h('span', { class: 'ri-tray-line-label' }, card.label),
-            h('span', { class: 'ri-tray-line-value' }, card.first)))));
+/** A closed row's value: the card's own headline nodes (B80), else its first line as text. */
+function lineValue(card) {
+    let nodes = null;
+    if (typeof card.headline === 'function') {
+        try { nodes = [card.headline()].flat(4).filter(Boolean); } catch (error) { console.warn('[Roleplay Instructions] tray headline', error); }
+    }
+    return h('span', { class: 'ri-tray-line-value', 'data-rich': nodes?.length ? 'true' : undefined }, nodes?.length ? nodes : h('span', { class: 'ri-tray-line-text' }, card.first));
+}
+
+/** Compact: the scene banner and one closed row per card, all in the chat's story style (B80). */
+function compactLines(cards, select, { scene, asOf } = {}) {
+    const sceneCard = cards.find(card => card.id === 'scene');
+    const banner = sceneBanner(scene, sceneCard, asOf, select);
+    const lines = cards.filter(card => (card.first || card.headline) && !(banner && card.id === 'scene'));
+    if (!lines.length && !banner) return null;
+    return h('div', { class: 'ri-tray-sheet' }, banner,
+        lines.length ? h('ul', { class: 'ri-tray-lines' }, lines.map(card => h('li', { 'data-family': card.family || 'story', 'data-card': card.id },
+            h('button', { type: 'button', class: 'ri-tray-line', onclick: () => select(card.id), 'aria-label': `${card.label}: ${card.first || ''}`.trim() },
+                icon(card.icon || 'fa-circle', 'ri-tray-line-icon'),
+                h('span', { class: 'ri-tray-line-label' }, card.label),
+                lineValue(card),
+                icon('fa-chevron-right', 'ri-tray-line-go'))))) : null);
 }
 
 function expandedPanel(cards, selectedId, select) {
@@ -324,7 +371,9 @@ function expandedPanel(cards, selectedId, select) {
         }
     };
     fill();
-    return [chips, panel];
+    // B80: the open card's title in the story style, above its body.
+    const title = h('div', { class: 'ri-tray-card-title', 'data-family': selected.family || 'story' }, icon(selected.icon || 'fa-circle'), h('span', {}, selected.label));
+    return [chips, title, panel];
 }
 
 /**
@@ -338,6 +387,7 @@ export function replyTray({ id, latest, cards, modules, previous }) {
     const shown = visibleCards(cards, modules);
     const marks = stripMarks(shown);
     const drawn = shown.filter(card => !card.stripOnly);
+    const asOf = shown.find(card => card.asOf)?.asOf || '';
     const root = h('div', { class: 'ri-tray', 'data-reply': String(id), 'data-latest': latest ? 'true' : undefined,
         role: 'group', 'aria-label': 'Reply tray' });
     applyCardText(root);
@@ -357,12 +407,14 @@ export function replyTray({ id, latest, cards, modules, previous }) {
         const open = () => { if (state.view === 'strip') { state.view = 'compact'; draw(); } };
         const togglePicker = () => { state.picking = !state.picking; draw(); };
         const closePicker = () => { state.picking = false; draw(); };
+        const compact = state.view === 'compact' ? compactLines(drawn, select, { scene: marks.scene, asOf }) : null;
         root.replaceChildren(...[
-            stripRow(marks, { view: state.view, choose, open, chip: latest ? suggestionChip(togglePicker) : null }),
+            stripRow(marks, { view: state.view, choose, open, banner: !!compact?.querySelector?.('.ri-tray-banner') }),
+            latest ? suggestionRow(togglePicker, state.picking) : null,
             state.view === 'expanded' ? styleBar(state.picking, togglePicker) : null,
             state.picking ? stylePicker(closePicker) : null,
             latest && headerMode() === 'tray' ? headerNote() : null,
-            state.view === 'compact' ? compactLines(drawn, select) : null,
+            compact,
             state.view === 'expanded' ? expandedPanel(drawn, state.selected, select) : null,
         ].flat().filter(Boolean));
     };

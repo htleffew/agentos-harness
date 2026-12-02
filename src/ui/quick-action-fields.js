@@ -4,7 +4,8 @@ import { add, button, field, h, insertAtCursor, select, textArea, textInput } fr
 import { executionPreview } from '../execution.js';
 import { knownSets, setInfo } from '../books.js';
 import { statNames } from '../dice.js';
-import { costWords, NPC_OPTIONS_PROMPT, OPTION_LENGTHS, QUICK_ACTION_KINDS, QUICK_ACTION_VARIABLES, kindOf } from '../quick-actions.js';
+import { costWords, NPC_OPTIONS_PROMPT, OPTION_LENGTHS, QUICK_ACTION_KINDS, QUICK_ACTION_VARIABLES, kindOf, readQuickAction, saveQuickAction,
+    standingPrompt } from '../quick-actions.js';
 
 const MODEL = ['options', 'swipe', 'continue', 'impersonate'];
 const DIRECTIVE = ['swipe', 'continue', 'direction'];
@@ -75,6 +76,30 @@ export function draftToAction(draft) {
     if (keep.has('text')) out.barOnly = !String(draft.text || '').trim() && !draft.source;
     else if (draft.barOnly !== undefined) out.barOnly = draft.barOnly;
     return out;
+}
+
+/**
+ * B79: save `text` as the standing prompt of a saved action, through the Library editor's own path
+ * (draftOf, draftError, draftToAction, saveQuickAction), so the bar's sheet and the Library always hold the
+ * same text and the same Undo. Throws the editor's own error words when the save is refused.
+ */
+export function saveStandingPrompt(id, text) {
+    const action = readQuickAction(id);
+    const prompt = action && standingPrompt(action);
+    if (!prompt) throw new Error('This quick action was removed. Open the Library to recover it.');
+    const draft = draftOf(action);
+    draft[prompt.field] = String(text ?? '');
+    const problem = draftError(draft, action.title);
+    if (problem) throw new Error(problem);
+    return saveQuickAction(draftToAction(draft));
+}
+
+/** B79: put a built-in's shipped prompt back, saved the same way. */
+export function restoreStandingPrompt(id) {
+    const action = readQuickAction(id);
+    const prompt = action && standingPrompt(action);
+    if (prompt?.original === null || prompt?.original === undefined) throw new Error('Only a built-in quick action has an original prompt.');
+    return saveStandingPrompt(id, prompt.original);
 }
 
 const OPERATIONS = { options: 'playerChoices', impersonate: 'playerDraft', swipe: 'swipe', continue: 'continue' };

@@ -12,7 +12,8 @@ import { BANDS } from './prompt-builder.js';
 import { deskHeads, deskPhotoFromJob, deskPhotoUrl, uploadDeskPhoto } from './desk-client.js';
 import {
     CANDIDATES_MAX, KINDS, LETTERS, PATH_WORDS, VIEWS, addTrainingPhoto, approveView, createLook, cropBox, editSheet, foldName, heightOf, isCopy,
-    keepFace, keepPerson, landArms, linkSheet, makeViews, newSheet, photoKey, pickFace, resolve, resumeSheet, sheetId, sheetStore, uploadName, uploadRule,
+    keepFace, keepPerson, landArms, linkSheet, makeViews, newSheet, ownLookOverHeld, photoKey, pickFace, resolve, resumeSheet, sheetId, sheetStore, uploadName, uploadRule,
+    useTrainedLook,
 } from './sheets.js';
 import { storyKey } from '../memory/capture.js';
 import { everyVariationOn } from './scene-picture.js';
@@ -132,6 +133,12 @@ function fields(sheet, r, height, redraw) {
     return h('div', { class: 'ri-sheet-fields' },
         field('Skin tone tag, pictures only', 'A word the image model reads for skin tone, in place of colour words. It is never part of the story.', tone),
         field('Look line', sheet.edited?.look ? 'Yours. Capture leaves it as you wrote it.' : sheet.lookAsked ? 'The next capture writes it.' : 'Capture writes it once this person becomes part of the story; your edit stays.', look),
+        // A look line of her own on a sheet linked to A, B or C replaces the look that goes with the letter's LoRA; one tap goes back.
+        ownLookOverHeld(sheet) ? h('div', { class: 'ri-row' }, button('Use the trained look', () => {
+            useTrainedLook(sheet);
+            note(sheet, `${r.name} uses Character ${sheet.letter}'s trained look again.`);
+            redraw();
+        }, { title: `Clears this look line, so ${r.name} is drawn with the look that goes with Character ${sheet.letter}'s LoRA.` })) : null,
         h('div', { class: 'ri-row ri-sheet-row' },
             field('Height in cm', `Drawn as ${height.band}${height.source === 'number' ? '' : height.source === 'default' ? ' until you give a number or a band' : ' from the look line'}.`, cm),
             field('Height band', 'When there is no number.', select([{ value: '', label: 'From the look line' }, ...BANDS.map(b => ({ value: b, label: b }))], sheet.heightBand || '', v => edit({ heightBand: v }), { 'aria-label': `${r.name} height band` }))),

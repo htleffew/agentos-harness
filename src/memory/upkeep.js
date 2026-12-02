@@ -17,8 +17,9 @@ import { MEMORY, chatMemory, fold as foldChat, storedMark, swipeEntries, swipeOf
 import { moodWord, quoteIn } from './validate.js';
 import { REGISTER_RULE } from './story-so-far.js';
 import { bm25, candidatePairs, coverage, identical, pairKey, threshold, bare, contentWords, stem } from './similarity.js';
-import { entryPairs, flagInputs, keptPairs, raisedPairs } from './flags.js';
-import { reconcileAdditions, runAdditions, undoAddition } from './additions.js';
+import { entryPairs, flagInputs, flaggedBooks, keptPairs, ownEntryClearInputs, raisedPairs } from './flags.js';
+import { reconcileAdditions, refreshAdditions, runAdditions, undoAddition } from './additions.js';
+import { entryAuthor } from './authorship.js';
 
 export const MERGE_MAX = 600;
 export const QUEUE_TRIGGER = 8;          // clusters queued before a Tidy run is due
@@ -446,6 +447,7 @@ export async function afterReply({ context, store, force = false } = {}) {
     if (!meta[MEMORY]?.imported || meta[MEMORY].off === true || !settingsMod.settings().enabled) return { skipped: true };
     const s = store || memStore.memoryStore();
     const names = [st.names().char, st.names().user].filter(Boolean);
+    await clearOwnFlags({ context: c, store: s }).catch(() => ({ cleared: 0 }));
     let result = foldChat(c.chat || [], meta);
     const keep = ruledPairs(c.chat || [], meta, result);
     const zero = levelZero(result, { names, keep });
@@ -459,6 +461,8 @@ export async function afterReply({ context, store, force = false } = {}) {
     const chapters = result.current.filter(r => r.kind === 'chapter');
     const atClose = chapters.length > (state.chapters || 0);
     state.chapters = chapters.length;
+    // The extension's own copies of records in your books follow the records first, so they never contradict them (B78).
+    await refreshAdditions({ io: bookIo(st), meta, byId: result.byId }).catch(() => ({ refreshed: [] }));
     const added = await runAdditions({ books: await yourBooks(), io: bookIo(st), meta, records: result.current, chapters, saved: await savedLevels(), atClose }).catch(() => ({ made: [] }));
     const chat = c.chat || [];
     const repliesTo = i => chat.slice(0, i + 1).filter(m => m && !m.is_user && !m.is_system).length;
@@ -482,6 +486,32 @@ async function queueTidy(c, why) {
 }
 
 /**
+ * Take the flags about entries the extension wrote off the review list, once (B78). Each goes with a revert entry whose
+ * reason names the entry, its book and why it is the extension's; the review list shows it under "Taken off your list"
+ * with Put it back. books: [{ name, data }] already loaded (others named by a flag are loaded here). Returns { cleared }.
+ */
+export async function clearOwnFlags({ context, store, books = [] } = {}) {
+    const { st, memStore } = await host();
+    const c = context || st.ctx();
+    const meta = c.chatMetadata || {};
+    if (!meta[MEMORY]?.imported) return { cleared: 0 };
+    const result = foldChat(c.chat || [], meta);
+    const names = flaggedBooks(result);
+    if (!names.length) return { cleared: 0 };
+    const loaded = new Map(books.filter(b => b?.data).map(b => [b.name, b.data]));
+    for (const name of names) if (!loaded.has(name)) loaded.set(name, await st.loadBook(name).catch(() => null));
+    const additions = meta[MEMORY]?.additions || [];
+    const authorOf = (book, uid) => {
+        const data = loaded.get(book);
+        const entry = data?.entries?.[uid];
+        return entry ? entryAuthor({ name: book, data, entry, additions }) : null;
+    };
+    const inputs = ownEntryClearInputs(c.chat || [], meta, result, authorOf);
+    if (inputs.length) await (store || memStore.memoryStore()).record(inputs);
+    return { cleared: inputs.length };
+}
+
+/**
  * Run Tidy now over the queued clusters and the entry pairs. Builds one request per batch, runs the Cleanup chain and
  * commits the changes. runChainFn and books can be given (tests). Returns { ok, counts, refused, route }.
  */
@@ -491,11 +521,13 @@ export async function runTidy({ context, store, runChainFn, books, signal, now =
     const meta = c.chatMetadata || {};
     const s = store || memStore.memoryStore();
     const state = upkeepState(meta);
-    const result = foldChat(c.chat || [], meta);
     const loaded = books || await Promise.all((await yourBooks()).map(async b => ({ name: b.name, data: await st.loadBook(b.name).catch(() => null) })));
+    await clearOwnFlags({ context: c, store: s, books: loaded });
+    const result = foldChat(c.chat || [], meta);
     const kept = keptPairs(c.chat || [], meta, result);
     const raised = raisedPairs(result);
-    const pairs = entryPairs(loaded.filter(b => b.data), result.records, { kept: new Set([...kept, ...raised]) });
+    // Only entries you wrote are paired (B78); the extension's own copies follow the records in code instead (refreshAdditions).
+    const pairs = entryPairs(loaded.filter(b => b.data), result.records, { kept: new Set([...kept, ...raised]), additions: meta[MEMORY]?.additions || [] });
     const run = runChainFn || (options => routing.runChain(routing.chainFor('tidy'), { job: 'tidy', ...options }));
     const quotes = quotesOf(c.chat || [], meta, result);
     const totals = { merge: 0, supersede: 0, keep: 0, flag: 0, refused: 0 };

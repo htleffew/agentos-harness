@@ -152,7 +152,11 @@ function answer(body) {
         if (m.shot) return typeof m.shot === 'string' ? m.shot : JSON.stringify(m.shot);
         const codes = [...all.matchAll(/\b(P\d+), [a-z]+/g)].map(x => x[1]).filter((c, i, a) => a.indexOf(c) === i);
         const places = codes.length === 1 ? ['middle'] : ['left', 'right', 'middle'];
-        return JSON.stringify({ shot: 'medium', shape: 'portrait', camera: 'eye level', action: '', adult: false, people: codes.map((code, i) => ({ code, action: 'standing by the window', expression: 'a calm, thoughtful expression, brow slightly furrowed', gaze: 'looking out of the window', place: places[i] || 'middle', contact: 'apart' })) });
+        // B77: a request that asks for the place, the time or the outfits (the reply's record lacks them) gets them read.
+        const dress = /^outfit, for each person code/m.test(all);
+        return JSON.stringify({ shot: 'medium', shape: 'portrait', camera: 'eye level', action: '', adult: false, people: codes.map((code, i) => ({ code, action: 'standing by the window', expression: 'a calm, thoughtful expression, brow slightly furrowed', gaze: 'looking out of the window', place: places[i] || 'middle', contact: 'apart',
+            ...(dress ? { outfit: 'a rain-soaked oilskin coat over a cream wool jumper', condition: 'soaked through and shivering' } : {}) })),
+            ...(/^location: /m.test(all) ? { location: 'the lamp room at the top of a lighthouse' } : {}), ...(/^time: /m.test(all) ? { time: 'just after dusk' } : {}) });
     }
     // B22: the dice judgment (mode.dice, else no attempt) and the stat sheet call (mode.sheets, else +1 Wits for each named character).
     if (/You set up dice for/.test(all)) return m.dice ?? JSON.stringify({ attempts: [] });

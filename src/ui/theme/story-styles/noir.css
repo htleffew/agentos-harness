@@ -8,4 +8,19 @@
     --ri-style-rule: #6E6E6E;
     --ri-style-face: 'RI Courier Prime', 'Courier New', monospace;
     --ri-style-corner: 0;
+    --ri-style-accent-2: #9DB3C8;
+    --ri-style-sheet: linear-gradient(180deg, #151517 0%, #0F0F10 40%, #0B0B0C 100%);
+    --ri-style-banner: repeating-linear-gradient(135deg, #18181A 0 6px, #141416 6px 12px);
+    --ri-style-edge: 1px solid #6E6E6E;
+    --ri-style-label-variant: normal;
+    --ri-style-label-style: normal;
+    --ri-style-label-spacing: 0.02em;
+    --ri-style-head-weight: 700;
+    --ri-style-track: #262628;
+    --ri-style-fill: linear-gradient(90deg, #8E845F 0%, #C9B98A 100%);
+    --ri-style-fill-2: linear-gradient(90deg, #6F8296 0%, #9DB3C8 100%);
+    --ri-style-segments: repeating-linear-gradient(90deg, transparent 0 5px, #0F0F10 5px 6px);
+    --ri-style-glow: none;
+    --ri-style-chip: #1A1A1C;
+    --ri-style-line-tint: #131315;
 }

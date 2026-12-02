@@ -35,7 +35,7 @@
 .ri-tray-panel .ri-c-choice-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
 .ri-tray-panel .ri-c-choice-head strong { color: var(--ri-style-accent); font-weight: 600; }
 .ri-tray-panel .ri-c-choice-n { display: inline-grid; place-items: center; min-width: 1.6em; height: 1.6em; border: 1px solid var(--ri-style-rule);
-    border-radius: var(--ri-style-corner); font-family: var(--ri-font); font-size: var(--ri-card-label); color: var(--ri-style-muted); }
+    border-radius: var(--ri-style-corner); font-family: var(--ri-style-face); font-size: var(--ri-card-label); color: var(--ri-style-muted); }
 .ri-tray-panel .ri-c-choice .ri-c-text { margin: 2px 0 0; }
 
 .ri-c-cost { display: flex; align-items: center; gap: 6px; margin: 4px 0 0; font-family: var(--ri-font); font-size: var(--ri-card-label); color: var(--ri-call); }

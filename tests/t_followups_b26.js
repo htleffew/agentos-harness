@@ -101,7 +101,8 @@ test('the card shows up to 3 present characters plus every pinned one, pinned fi
     let card = characters(view(2, people));
     assert.deepEqual(sections(card.body()[0]).map(node => node.attrs['data-person']), ['Hale', 'Marten', 'Edren'], 'three, the rest folded');
     assert.match(textOf(card.body()), /2 more characters/);
-    assert.equal(card.first, 'Hale: Hale is thinking +4');
+    // B80: the closed row names who is here (up to three, then a count), each with a mood when one is recorded.
+    assert.equal(card.first, 'Hale, Marten, Edren +2');
     cards.setPinnedCharacter('Joss', true);
     card = characters(view(2, people));
     const drawn = sections(card.body()[0]).map(node => node.attrs['data-person']);

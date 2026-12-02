@@ -18,7 +18,8 @@
 // one extra call per tap (the shot call), listed with her background jobs as "Picture shot" (routing.js JOBS.shot), and
 // everything else (the people codes, the function and model, the prompt, the record, the token) is code. Two requests per
 // picture: the shot call and the desk job. A desk that is off makes the desk job wait; the shot is kept, so the call is
-// not made again.
+// not made again. B77: when the tapped reply's own record lacks the place, the time or someone's outfit (an older reply,
+// from before capture or between catch-up's part ends), the same shot call reads them from the reply too; no call is added.
 //
 // Pure: runs in node (tests/t_shot_call.js, tests/t_scene_picture.js). The page is scene-picture-page.js.
 import { buildImagePrompt, plainWords, pictureToken, reviseImagePrompt } from './prompt-builder.js';
@@ -120,26 +121,98 @@ const REPLY_CHARS = 3000;
 export const EARLIER_MESSAGES = 6;
 const EARLIER_CHARS = 1200;
 
+// ---------- what the reply's own record lacks (B77) ----------
+
+const filledText = v => { const u = v && typeof v === 'object' && !Array.isArray(v) && Object.hasOwn(v, 'v') ? v.v : v; return typeof u === 'string' ? u.trim() : Array.isArray(u) ? u.join(', ').trim() : ''; };
+
+/**
+ * The place and time the tapped reply's own record holds: the scene capture or catch-up saved on it (carried values
+ * count, since capture writes a full scene), her edits, its saved scene, or the scene header it was written with
+ * (`header`, state.js sceneFromReplyHeader). A value inherited from an earlier reply is not its own.
+ */
+export function ownScene(record = {}, header = {}) {
+    const r = record && typeof record === 'object' ? record : {};
+    const first = (...vs) => vs.map(filledText).find(Boolean) || '';
+    return {
+        place: first(r.sceneSnapshotEdits?.where, r.scene?.where, r.scene?.place, r.tracker?.scene?.place, header?.where, header?.place),
+        time: first(r.sceneSnapshotEdits?.time, r.sceneSnapshotEdits?.when, r.scene?.time, r.scene?.when, r.tracker?.scene?.time, header?.time, header?.when),
+    };
+}
+
+/**
+ * What the shot call is asked to read from the reply (B77, her question of 1 December): the place and the time when the
+ * reply's own record has none, and outfit and condition for each person (in the coded order) with no outfit on this
+ * reply's Characters card. `tracked` is the reply's tracker characters list as stored. A reply with a full record asks
+ * for nothing, so its request stays the same.
+ */
+export function sceneGaps({ own = {}, names = [], tracked = [] } = {}) {
+    const items = Array.isArray(tracked) ? tracked : [];
+    const outfit = names.map(name => {
+        const item = items.find(x => x?.name && fold(x.name) === fold(name));
+        const o = unwrap(item?.outfit);
+        return !(Array.isArray(o) ? o.length : typeof o === 'string' && o.trim());
+    });
+    return { place: !own.place, time: !own.time, outfit };
+}
+
+const asksAny = ask => !!(ask && (ask.place || ask.time || ask.outfit?.some(Boolean)));
+
+/** A text from the shot call with each person code put back as that person's noun ("P2's coat" as "the man's coat"). */
+function uncode(text, codes = []) {
+    let s = String(text ?? '');
+    for (const c of [...codes].sort((a, b) => b.code.length - a.code.length)) {
+        s = s.replace(new RegExp(`\\b${c.code}['’]s\\b`, 'g'), `the ${c.noun}'s`).replace(new RegExp(`\\b${c.code}\\b`, 'g'), `the ${c.noun}`);
+    }
+    return s.replace(/\b[Pp]\d+\b/g, '').replace(/\s+/g, ' ').trim();
+}
+
+// The shot call's answer budget. 400 output tokens hold the answer without the reply's own facts (about 70 tokens for
+// one person on the mock, 165 for three). Reading the place and time adds about 25 tokens and each person's outfit and
+// condition about 30 (ticket B77 Notes), so the budget grows by 80 and by 80 a person, over twice what was measured, so a
+// long reading is never cut off. routing.js outputBudget adds its room for reasoning on top.
+export const SHOT_TOKENS = 400;
+export function shotTokens(codes = [], ask = null) {
+    if (!asksAny(ask)) return SHOT_TOKENS;
+    // Every person answers the outfit fields once any one is asked, since the schema has one shape for each person.
+    const dressed = (ask.outfit || []).some(Boolean) ? codes.length : 0;
+    return SHOT_TOKENS + 80 + 80 * dressed;
+}
+
 /** The answer's schema: every field required, so strict providers accept it; readShot() still gives a default for anything missing. */
-export function shotSchema(codes = []) {
-    const person = { type: 'object', additionalProperties: false, required: ['code', 'action', 'expression', 'gaze', 'place', 'contact'], properties: {
+export function shotSchema(codes = [], ask = null) {
+    const dress = !!ask?.outfit?.some(Boolean);
+    const person = { type: 'object', additionalProperties: false, required: ['code', 'action', 'expression', 'gaze', 'place', 'contact', ...(dress ? ['outfit', 'condition'] : [])], properties: {
         code: { type: 'string', enum: codes.length ? codes.map(c => c.code) : ['P1'] },
         action: { type: 'string', description: 'What this person is doing, as a few words that follow "is", such as "handing her a mug".' },
         expression: { type: 'string', description: 'The look on the face of this person in this moment, as the expression and what the face does, such as "an angry expression, brows drawn together and jaw clenched" or "laughing hard with his mouth wide open", or an empty string when the face is not shown.' },
         gaze: { type: 'string', description: 'Where this person looks, such as "looking straight into the camera", "looking up into the camera", "looking down at the table" or "looking at the woman beside him", or an empty string when the eyes are not shown.' },
         place: { type: 'string', enum: [...PLACES] },
         contact: { type: 'string', enum: [...CONTACTS] },
+        ...(dress ? {
+            outfit: { type: 'string', description: ASK_WORDS.outfit },
+            condition: { type: 'string', description: ASK_WORDS.condition },
+        } : {}),
     } };
-    const value = { type: 'object', additionalProperties: false, required: ['shot', 'shape', 'camera', 'action', 'adult', 'people'], properties: {
+    const value = { type: 'object', additionalProperties: false, required: ['shot', 'shape', 'camera', 'action', 'adult', 'people', ...(ask?.place ? ['location'] : []), ...(ask?.time ? ['time'] : [])], properties: {
         shot: { type: 'string', enum: [...SHOTS] },
         shape: { type: 'string', enum: [...SHAPES] },
         camera: { type: 'string', enum: [...CAMERAS] },
         action: { type: 'string', description: 'What the people do together, as a few words that follow "are", such as "talking across the table", or an empty string.' },
         adult: { type: 'boolean' },
         people: { type: 'array', items: person },
+        ...(ask?.place ? { location: { type: 'string', description: ASK_WORDS.location } } : {}),
+        ...(ask?.time ? { time: { type: 'string', description: ASK_WORDS.time } } : {}),
     } };
     return { name: 'picture_shot', strict: true, value };
 }
+
+// What each fact read from the reply holds (B77), in the schema and in the request's closing lines.
+const ASK_WORDS = Object.freeze({
+    location: 'Where the moment happens, as the messages state it, in a few words such as "a farmhouse kitchen" or "the deck of a ship in harbour", or an empty string when they do not say.',
+    time: 'The time of day of the moment, as the messages state it, such as "late evening" or "just after dawn", or an empty string when they do not say.',
+    outfit: 'What this person wears in this moment, as the messages state it, with the state of the clothes they state, such as "a rain-soaked wool coat over a linen shirt", or an empty string when they do not say.',
+    condition: 'The condition of this person in this moment that the messages state, such as "soaked through", "a bandaged left forearm" or "drunk and unsteady", or an empty string when they state none.',
+});
 
 // The standing instructions stay the same on every tap (prompt assembly standard: a stable opening); the people, scene
 // and reply follow in the user turn.
@@ -162,7 +235,7 @@ export const SHOT_SYSTEM = [
  * The shot call's request: the people only as codes and nouns ("P1, woman"), the scene facts, and the newest reply with
  * every name replaced by its code. Returns { system, user, schema, codes }.
  */
-export function shotRequest({ people = [], reply = '', scene = {}, otherNames = [], earlier = [], outfits = [] } = {}) {
+export function shotRequest({ people = [], reply = '', scene = {}, otherNames = [], earlier = [], outfits = [], ask = null } = {}) {
     const codes = peopleCodes(people);
     const coded = t => codedText(t, codes, otherNames);
     const facts = [['Place', scene.where || scene.place], ['Time', scene.time || scene.when], ['Weather', scene.weather], ['Surroundings', scene.environment]]
@@ -172,14 +245,25 @@ export function shotRequest({ people = [], reply = '', scene = {}, otherNames = 
     // Her answer of 1 December: the last three exchanges before the reply, oldest first, each trimmed, names as codes.
     const before = earlier.slice(-EARLIER_MESSAGES).map(m => `${m.user ? 'Her message' : 'Reply'}: ${last(coded(m.text), EARLIER_CHARS)}`).filter(l => !/:\s*$/.test(l));
     const wearing = codes.map((c, i) => [c.code, coded(String(outfits[i] || '').trim())]).filter(([, o]) => o);
+    // B77: the reply's own record lacks these, so the call also reads them from the messages. They close the user turn,
+    // after the reply, so the standing instructions and a reply with a full record keep the same request.
+    const dressed = codes.filter((c, i) => ask?.outfit?.[i]).map(c => c.code);
+    const reads = [
+        ask?.place ? `location: ${ASK_WORDS.location}` : '',
+        ask?.time ? `time: ${ASK_WORDS.time}` : '',
+        dressed.length ? `outfit, for each person code: ${ASK_WORDS.outfit}` : '',
+        dressed.length ? `condition, for each person code: ${ASK_WORDS.condition}` : '',
+    ].filter(Boolean);
     const user = [
         `People in the picture: ${codes.length ? codes.map(c => `${c.code}, ${c.noun}`).join('; ') : 'none'}.`,
         wearing.length ? `Wearing now: ${wearing.map(([c, o]) => `${c}, ${o}`).join('; ')}.` : '',
         facts.length ? `Scene: ${facts.map(([k, v]) => `${k}: ${v}`).join('. ')}.` : '',
         before.length ? `Earlier messages, oldest first:\n${before.join('\n')}` : '',
         `Newest reply:\n${text}`,
+        reads.length ? `The story's record has no ${[ask?.place && 'place', ask?.time && 'time', dressed.length && 'outfit'].filter(Boolean).join(', ')} for this reply, so also give what the newest reply and the earlier messages state now:\n${reads.join('\n')}` : '',
     ].filter(Boolean).join('\n\n');
-    return { system: SHOT_SYSTEM, user, schema: shotSchema(codes), codes };
+    const asked = asksAny(ask) ? { place: !!ask.place, time: !!ask.time, outfit: codes.map((c, i) => !!ask.outfit?.[i]) } : null;
+    return { system: SHOT_SYSTEM, user, schema: shotSchema(codes, asked), codes, asked, tokens: shotTokens(codes, asked) };
 }
 
 const oneOf = (list, v, fallback) => (list.includes(v) ? v : fallback);
@@ -191,7 +275,7 @@ const words = (v, max = 120) => tidy(typeof v === 'string' ? v : '').slice(0, ma
  * Read the shot call's answer against its schema. A missing or out-of-list field takes its default (Claude's call), and
  * `defaults` names every field that did. Each person code the request sent gets an entry, in that order.
  */
-export function readShot(answer, codes = []) {
+export function readShot(answer, codes = [], asked = null) {
     const a = answer && typeof answer === 'object' ? answer : {};
     const defaults = [];
     const pick = (key, list, fallback) => { const v = oneOf(list, a[key], null); if (v === null) { defaults.push(key); return fallback; } return v; };
@@ -212,9 +296,28 @@ export function readShot(answer, codes = []) {
         if (typeof p.action !== 'string') defaults.push(`${c.code}.action`);
         if (typeof p.expression !== 'string') defaults.push(`${c.code}.expression`);
         if (typeof p.gaze !== 'string') defaults.push(`${c.code}.gaze`);
-        return { code: c.code, action: words(p.action), expression: words(p.expression), gaze: words(p.gaze), place: place || placeByOrder(i, codes.length), contact: contact || SHOT_DEFAULTS.contact };
+        const out = { code: c.code, action: words(uncode(p.action, codes)), expression: words(uncode(p.expression, codes)), gaze: words(uncode(p.gaze, codes)), place: place || placeByOrder(i, codes.length), contact: contact || SHOT_DEFAULTS.contact };
+        // B77: what the reply says this person wears and their condition, read only when the record had no outfit for them.
+        if (asked?.outfit?.[i]) {
+            for (const key of ['outfit', 'condition']) {
+                if (typeof p[key] !== 'string') defaults.push(`${c.code}.${key}`);
+                out[key] = words(uncode(p[key], codes), 200);
+            }
+        }
+        return out;
     });
-    return { shot, shape, camera, adult, action: words(a.action), people, defaults };
+    // Every text the shot call writes has its person codes put back as nouns; "looking down at P2" reached a real prompt (1 December).
+    const shotOut = { shot, shape, camera, adult, action: words(uncode(a.action, codes)), people, defaults };
+    // B77: the place and time the reply states, read only when its record had none; empty when the answer left them out.
+    if (asked) {
+        shotOut.asked = asked;
+        for (const [key, on] of [['location', asked.place], ['time', asked.time]]) {
+            if (!on) continue;
+            if (typeof a[key] !== 'string') defaults.push(key);
+            shotOut[key] = words(uncode(a[key], codes), 160);
+        }
+    }
+    return shotOut;
 }
 
 // ---------- adult or not: her override ----------
@@ -252,11 +355,12 @@ export const touching = shot => (shot?.people || []).some(p => p.contact === 'to
 
 const letterOf = lora => String(lora || '').match(/^character-([abc])$/i)?.[1]?.toUpperCase() || null;
 
-// The desk's functions today (C:\image-bench\desk\lib\recipes.mjs FUNCTIONS and deskFunctionFor, read 1 December). A
-// request these cannot take is not sent; the panel says plainly which workflow the desk lacks. Remove an entry when the
-// desk gains that workflow (the ticket's step 5).
+// The casts no desk function draws today (C:\image-bench\desk\lib\recipes.mjs FUNCTIONS and deskFunctionFor, read 1 December,
+// with the regions workflow of 1 December). A request these cannot take is not sent; the panel says in plain words what was
+// not drawn and why. Remove an entry when the desk gains a workflow for it.
 export const DESK_GAPS = Object.freeze({
-    repaint: 'The image desk has no repaint workflow yet for a scene where someone has no photos (Z-Image Turbo for the scene, then FLUX 3 fast for each known face), so nothing was drawn. It comes with the desk part of IG6.',
+    tooMany: 'Nothing was drawn: the image desk draws at most four people in one picture, and this reply has more than four.',
+    noLikeness: 'Nothing was drawn: nobody in this reply has a LoRA, and not everyone has a face photo and a full-body photo, so the image desk has no way to draw them as they look.',
 });
 
 const RULES = {
@@ -265,6 +369,7 @@ const RULES = {
     shotWait: { text: 'The shot call waits for your desktop\'s decision model, with no cloud fallback.', source: 'your answer of 30 November (IG6 question 1)' },
     loraAlone: { text: 'One person with their own LoRA draws alone on Z-Image Base with that LoRA.', source: 'DECISIONS 29 November (O1, your bakeC ratings) and 30 November (A\'s second LoRA, your untU8 ranking)' },
     regional: { text: 'Two people with their own LoRAs, standing apart, draw by Regional LoRA QKV on Z-Image Turbo.', source: 'DECISIONS 30 November, your untU14b ranking' },
+    regions: { text: 'Three or four people, or two where one has no LoRA, draw by Regional LoRA QKV on Z-Image Turbo in one region each from the left: each LoRA in its own person\'s region, and anyone without one from their look line in theirs. Your ratings have not covered it yet, so it is marked untested.', source: 'your answer of 1 December ("Regional, 3 regions (Recommended)"), after a picture with someone who has no photos and no LoRA could not be drawn' },
     touchingPair: { text: 'Two people touching draw on FLUX 3 full with layout boxes, then the face repaint.', source: 'DECISIONS 29 November, your ranking (first in 6 of 8)' },
     adult: { text: 'The shot call said this is an adult scene, so it draws with the desk\'s adult workflow for two (Juggernaut Z with C\'s LoRA).', source: 'your answer of 30 November (IG6 question 3); the desk\'s adult function' },
     adultNone: { text: 'The shot call said this is an adult scene, and the adult workflow draws two people one of whom is C, so this picture draws with the nearest method.', source: 'your answers of 30 November (IG6 questions 2 and 3)' },
@@ -272,7 +377,8 @@ const RULES = {
     beforeLora: { text: 'A persona or main character with photos and no LoRA draws from their photos on FLUX 3 fast, marked before LoRA, until a LoRA exists.', source: 'DECISIONS 28 November, O5' },
     keptFace: { text: 'A side character with a kept face draws from their photos on FLUX 3 fast.', source: 'model-profiles.json, your ratings; DECISIONS 26 November review item 8' },
     words: { text: 'A side character with no photos draws from their look line on Z-Image Turbo.', source: 'model-profiles.json choice.new_person, your ratings' },
-    outfit: { text: 'Each person wears what the Characters card says for this reply, with hidden clothes left out; with no outfit on this reply, the sheet\'s outfit.', source: 'design 9.2; the fallback is Claude\'s call (adapted from A18 Part 2)' },
+    outfit: { text: 'Each person wears what the Characters card says for this reply, with hidden clothes left out; with no outfit on this reply, what the reply states as the shot call read it, else the sheet\'s outfit.', source: 'design 9.2; the reply\'s reading follows your question of 1 December (B77); the sheet fallback is Claude\'s call (adapted from A18 Part 2)' },
+    readReply: { text: 'This reply\'s record had no place, time or outfit for someone, so the shot call also read them from the reply and the three exchanges before it. A condition it read (wet, hurt, tired) shows here and stays out of the prompt; the face\'s look and the clothes carry what shows.', source: 'your question of 1 December (B77); keeping condition out of the prompt is Claude\'s call, after your 27 November ruling on skin words' },
     povFirst: { text: 'Your eyes: the picture is what your persona sees, so your persona is not one of the people drawn.', source: 'DECISIONS 1 December, point of view (IG11)' },
     noScore: { text: 'No check judges the picture; you are the one who judges it, on your rating page.', source: 'DECISIONS 30 November' },
 };
@@ -320,6 +426,10 @@ export function planPicture({ people = [], shot = {}, pov = 'third', profiles })
         return plan({ functionId: 'new_person', job: 'new_person', model: 'zimage_turbo', untested: p.kind !== 'side' }, RULES.words, ...(p.kind !== 'side' ? [RULES.nearest] : []));
     }
     const everyonePhotos = drawn.every(p => p.photos >= 2);
+    if (drawn.length > 4) return plan({ functionId: 'group', job: touch ? 'interaction' : 'group', model: 'zimage_turbo', untested: true, gap: DESK_GAPS.tooMany });
+    // Her answer of 1 December: three or four people with at least one LoRA draw one region each (the desk's regions workflow).
+    const regions = () => plan({ functionId: 'group', job: touch ? 'interaction' : 'group', model: 'zimage_turbo_bf16', untested: true }, RULES.regions, RULES.nearest);
+    if (drawn.length >= 3 && drawn.some(hasBase)) return regions();
     if (drawn.length === 2 && !touch && drawn.every(hasBase) && !shot.adult) {
         const rated = pairLetters === 'AC' || pairLetters === 'BC';
         return plan({ functionId: 'group', job: 'group', model: 'zimage_turbo_bf16', untested: !rated }, RULES.regional, ...(rated ? [] : [RULES.nearest]));
@@ -329,9 +439,12 @@ export function planPicture({ people = [], shot = {}, pov = 'third', profiles })
         return plan({ functionId: 'interaction', job: 'interaction', model: 'flux3', untested: !rated }, RULES.touchingPair, ...(rated ? [] : [RULES.nearest]));
     }
     // The nearest method (her answer to question 2): with everyone's photos, FLUX 3 full with layout boxes, on the desk's
-    // touching workflow; with someone who has none, the repaint method, which the desk has no workflow for yet.
+    // touching workflow. Two people where someone has no photos: both with LoRAs, the two-person Regional QKV workflow; one
+    // with a LoRA, one region each (her answer of 1 December). Nobody with a LoRA and someone with no photos: nothing draws them.
     if (everyonePhotos) return plan({ functionId: 'interaction', job: touch ? 'interaction' : 'group', model: 'flux3', untested: true }, RULES.touchingPair, RULES.nearest);
-    return plan({ functionId: 'interaction', job: touch ? 'interaction' : 'group', model: 'zimage_turbo', untested: true, gap: DESK_GAPS.repaint }, RULES.nearest);
+    if (drawn.length === 2 && drawn.every(hasBase)) return plan({ functionId: 'group', job: touch ? 'interaction' : 'group', model: 'zimage_turbo_bf16', untested: true }, RULES.regional, RULES.nearest);
+    if (drawn.some(hasBase)) return regions();
+    return plan({ functionId: 'group', job: touch ? 'interaction' : 'group', model: 'zimage_turbo', untested: true, gap: DESK_GAPS.noLikeness });
 }
 
 // ---------- the people the builder takes ----------
@@ -390,14 +503,47 @@ export function builderPeople(plan, sheets = [], { facts = {}, shot = {}, codes 
         const said = (shot.people || []).find(x => x.code === code) || {};
         const card = facts[fold(r.name)] || Object.entries(facts).find(([k]) => (r.aliases || []).some(a => fold(a) === k))?.[1] || {};
         const refs = ['face', 'body'].filter(v => r.photos?.[v]?.file).map(view => ({ view, file: r.photos[view].file }));
-        const outfit = (Array.isArray(card.outfit) ? card.outfit.length : card.outfit) ? card.outfit : (r.outfit || '');
-        const person = { name: r.name, aliases: r.aliases || [], noun: r.noun || NOUNS[r.sex] || 'person', sex: r.sex || 'unknown', look: r.look || '', lookShort: r.lookShort || '',
+        // This reply's Characters card first, then what the shot call read from the reply when the card had none (B77),
+        // then the sheet's outfit.
+        const onCard = Array.isArray(card.outfit) ? card.outfit.length : card.outfit;
+        const outfit = onCard ? card.outfit : said.outfit || r.outfit || '';
+        const outfitFrom = onCard ? 'card' : said.outfit ? 'reply' : r.outfit ? 'sheet' : '';
+        const person = { name: r.name, aliases: r.aliases || [], noun: r.noun || NOUNS[r.sex] || 'person', sex: r.sex || 'unknown', look: r.look || '', lookShort: r.lookShort || '', outfitFrom,
             heightCm: r.heightCm ?? null, heightBand: r.heightBand ?? null, toneTag: r.toneTag || '', outfit, doing: said.action || card.doing || '', expression: said.expression || '', gaze: said.gaze || '', holding: card.holding || '', position: said.place === 'middle' ? 'centre' : said.place, refs };
         if (r.lora) person.lora = r.lora;
         // The shot call marked the moment adult: everyone drawn is nude, whatever the card last said they wore.
         if (shot.adult) { person.nude = true; person.nudeWords = nudeWordsFor({ sex: person.sex, lora: r.lora }, shot, profiles); person.outfit = ''; }
         return person;
     });
+}
+
+/**
+ * The builder's scene for a reply (B77): the place and time of the reply's own record, else what the shot call read from
+ * the reply, else what the scene carries from earlier replies. `sources` says where each came from ({ text, from }, from
+ * 'record', 'reply', 'earlier' or '') for the receipt. scene: sceneAt for the reply; own: ownScene; shot: readShot's answer.
+ */
+export function pictureScene({ scene = {}, own = {}, shot = {} } = {}) {
+    const carried = { place: filledText(scene.where) || filledText(scene.place), time: filledText(scene.time) || filledText(scene.when) };
+    // A reply with its own place keeps the value the scene reads for it (sceneAt's order), so its picture is as before.
+    const pick = (key, read) => (own[key] ? { text: carried[key] || own[key], from: 'record' } :read ? { text: read, from: 'reply' } : carried[key] ? { text: carried[key], from: 'earlier' } : { text: '', from: '' });
+    const place = pick('place', shot.location), time = pick('time', shot.time);
+    return { place: place.text, time: time.text, weather: filledText(scene.weather), sources: { place, time } };
+}
+
+/**
+ * Where a picture's people and their clothes came from, for the receipt (B77): who is present (the scene record, or names
+ * the reply uses), and each drawn person's outfit (this reply's card, the reply as the shot call read it, or the sheet)
+ * with the condition the shot call read.
+ */
+export function peopleSources(people = [], shot = {}, codes = [], presentFrom = 'record') {
+    return {
+        people: presentFrom === 'reply' ? 'reply' : 'record',
+        outfits: people.map(p => {
+            const at = codes.findIndex(c => fold(c.name) === fold(p.name));
+            const said = (shot.people || []).find(x => x.code === codes[at]?.code) || {};
+            return { name: p.name, text: p.nude ? '' : typeof p.outfit === 'string' ? p.outfit : (p.outfit || []).map(o => (typeof o === 'string' ? o : o?.item || '')).filter(Boolean).join(', '), from: p.nude ? '' : p.outfitFrom || '', condition: said.condition || '' };
+        }),
+    };
 }
 
 /** The builder's shot from the shot call's answer: framing, shape, the joint action and the camera; in first person the framing is the point of view. */
@@ -435,6 +581,7 @@ export function revisePicture(built, text) {
     const out = reviseImagePrompt(built, text);
     out.pov = built.pov;
     out.plan = built.plan;
+    if (built.sources) out.sources = built.sources;
     return out;
 }
 
@@ -547,6 +694,7 @@ export function recordFromBuilt(built, body) {
         workflow: built.workflow?.label || null, settings: built.settings, seed: built.seed ?? null, size: [built.width, built.height],
         loras: (built.loras || []).map(l => ({ file: l.file, strength: l.strength, trigger: l.trigger })), prompt: built.prompt, edited: !!built.edited,
         builtPrompt: built.builtPrompt || null, summary: built.summary, pov: built.pov || 'third', adult: built.adult || null, plan: built.plan || null, warnings: built.warnings || [], body,
+        ...(built.sources ? { sources: built.sources } : {}),
     };
 }
 
@@ -675,6 +823,20 @@ export function receiptLines(record = {}) {
             const said = [p.action, p.expression, p.gaze, [p.place, p.contact].filter(Boolean).join(', ')].filter(Boolean).join('; ');
             if (said) lines.push([who, said]);
         });
+    }
+    // Where the scene's facts came from when the reply's record lacked them (B77).
+    const src = record.sources;
+    if (src) {
+        if (src.people === 'reply') lines.push(['People', `named in the reply, which has no scene record of who is present`]);
+        for (const [label, s] of [['Place', src.place], ['Time', src.time]]) {
+            if (s?.from === 'reply') lines.push([label, `${s.text}, read from the reply by the shot call`]);
+            else if (s?.from === 'earlier') lines.push([label, `${s.text}, carried from an earlier reply`]);
+        }
+        for (const o of src.outfits || []) {
+            if (o.from === 'reply') lines.push([`${o.name} wears`, `${o.text}, read from the reply by the shot call`]);
+            else if (o.from === 'sheet') lines.push([`${o.name} wears`, `${o.text}, from the character sheet (the reply's record has none)`]);
+            if (o.condition) lines.push([`${o.name}'s condition`, `${o.condition}, read from the reply by the shot call; left out of the prompt`]);
+        }
     }
     if (record.adult) lines.push(['Adult scene', `${record.adult.on ? 'yes' : 'no'}, ${ADULT_DECIDED[record.adult.source] || ADULT_DECIDED.agent}`]);
     if (plan.untested || record.receipt?.untested) lines.push(['Untested', 'Your ratings have not covered this pairing on this method yet.']);

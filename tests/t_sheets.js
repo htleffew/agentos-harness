@@ -92,6 +92,31 @@ test('A, B and C link to their LoRA ids and album photos; Persona A is drawn as 
     assert.equal(S.resolve(st.sheets[card.id]).lora, null);
 });
 
+// B81: a sheet linked to A, B or C with a look line of her own offers Use the trained look, which clears her edit so the
+// letter's held look applies again.
+test('Use the trained look clears her look line on a sheet linked to A, B or C, and the held look applies again', () => {
+    const st = S.sheetStore({});
+    const persona = S.linkSheet(st, { kind: 'persona', avatar: 'me.png', name: 'Heather', letter: 'C' });
+    assert.equal(S.ownLookOverHeld(persona), false, 'no look of her own: nothing to offer');
+    S.editSheet(persona, { look: 'a woman in her twenties with short black hair and green eyes', lookShort: 'short black hair' });
+    assert.equal(S.ownLookOverHeld(persona), true);
+    assert.match(S.resolve(persona).look, /short black hair/, 'her edit wins over the held look');
+    S.useTrainedLook(persona, { now: 5 });
+    assert.deepEqual([persona.look, persona.lookShort, persona.edited.look, persona.edited.lookShort, persona.changed], ['', '', undefined, undefined, 5]);
+    const r = S.resolve(persona);
+    assert.equal(r.look, S.HELD.C.look, 'Character C\'s held look again');
+    assert.ok(!/black/.test(r.lookShort), 'the short look follows the held look too');
+    assert.equal(S.ownLookOverHeld(persona), false);
+    assert.throws(() => S.useTrainedLook(persona), /already uses the look held for its letter/);
+    // A capture can write a look again afterwards, since the sheet is no longer marked hers.
+    S.editSheet(persona, { look: 'brown eyes' }, { by: 'capture' });
+    assert.equal(persona.look, 'brown eyes');
+    // A side character with no letter, or a card with its own sheet, has no trained look to go back to.
+    const side = S.newSheet({ kind: 'side', name: 'Jory', story: 's' });
+    S.editSheet(side, { look: 'a wiry young man' });
+    assert.equal(S.ownLookOverHeld(side), false);
+});
+
 test('the sheet lists eye-level, high-angle and low-angle views, looking up, down, to each side and back over the shoulder', () => {
     const angles = new Set(S.VIEWS.map(v => v.angle));
     assert.deepEqual([...angles].sort(), ['eye level', 'high angle', 'low angle']);

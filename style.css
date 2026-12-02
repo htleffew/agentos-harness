@@ -437,7 +437,6 @@ button.ri-glance-card:hover { border-color: var(--ri-style-accent); }
 
 /* Meters, gauges and change chips. */
 .ri-tray-panel .ri-c-meter, .ri-tray-panel .ri-c-gauge { display: inline-flex; align-items: center; gap: 6px; }
-.ri-tray-panel .ri-c-blocks { font-family: var(--ri-font); font-size: var(--ri-card-label); letter-spacing: 1px; color: var(--ri-style-accent); }
 .ri-tray-panel .ri-c-figure { font-size: var(--ri-card-label); color: var(--ri-style-ink); font-variant-numeric: tabular-nums; }
 .ri-tray-panel .ri-c-rail { display: inline-block; width: 7em; height: 6px; background: var(--ri-style-rule); border-radius: var(--ri-style-corner); overflow: hidden; }
 .ri-tray-panel .ri-c-fill { display: block; height: 100%; background: var(--ri-style-accent); }
@@ -505,7 +504,6 @@ button.ri-glance-card:hover { border-color: var(--ri-style-accent); }
 .ri-tray-panel .ri-c-emblem { flex-wrap: wrap; min-width: 0; }
 .ri-tray-panel .ri-c-emblem .ri-c-label { min-width: 0; flex: none; }
 .ri-tray-panel .ri-c-faculty { grid-template-columns: repeat(auto-fit, minmax(11em, 1fr)); }
-.ri-tray-panel .ri-c-emblem .ri-c-blocks { letter-spacing: 0; }
 .ri-cardset-modes .ri-bar-btn[aria-pressed="true"] { border-color: var(--ri-select-line); color: var(--ri-select); box-shadow: inset 0 -2px 0 var(--ri-select-line); }
 
 /* B26 */

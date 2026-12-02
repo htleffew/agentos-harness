@@ -5,7 +5,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-    CAMERAS, CONTACTS, PLACES, SHAPES, SHOTS, SHOT_DEFAULTS, SHOT_SYSTEM, codedText, peopleCodes, presentFromText, readShot, sendPicture, shotRequest, shotSchema, targetOf,
+    CAMERAS, CONTACTS, PLACES, SHAPES, SHOTS, SHOT_DEFAULTS, SHOT_SYSTEM, SHOT_TOKENS, codedText, ownScene, peopleCodes, presentFromText, readShot, sceneGaps, sendPicture, shotRequest, shotSchema, targetOf,
 } from '../src/image/scene-picture.js';
 import { JOBS, RECOMMENDED_CHAINS } from '../src/routing.js';
 
@@ -126,4 +126,88 @@ test('an older reply with no scene record: who is present is read from the reply
     // Each name once, accents and case folded, and a name inside another word does not count.
     assert.deepEqual(presentFromText({ text: 'HALE and hale again. Martens of the guild.', card: 'Hale', persona: 'Mira', people, fromCard: false }), ['Hale']);
     assert.deepEqual(presentFromText({ text: 'Rain on the window.', card: 'Hale', persona: 'Mira', people }), []);
+});
+
+// ---------------------------------------------------------------- B77: what the reply's own record lacks
+
+const NAMES = PEOPLE.map(p => p.name);
+
+test('B77: the gaps are what the reply\'s own record lacks; a reply with no record of its own has every gap', () => {
+    const full = { tracker: { scene: { place: { v: 'The Gilded Hound', from: 4 }, time: 'evening' }, characters: [{ name: 'Lena Vasquez', outfit: [{ item: 'a green dress' }] }, { name: 'Hale', outfit: 'a captain\'s coat' }] } };
+    const own = ownScene(full, {});
+    assert.deepEqual(own, { place: 'The Gilded Hound', time: 'evening' }, 'capture\'s carried value counts: capture writes a full scene');
+    assert.deepEqual(sceneGaps({ own, names: NAMES, tracked: full.tracker.characters }), { place: false, time: false, outfit: [false, false] });
+    // An older reply: no record at all.
+    const none = sceneGaps({ own: ownScene(undefined, {}), names: NAMES, tracked: undefined });
+    assert.deepEqual(none, { place: true, time: true, outfit: [true, true] });
+    // Her edit, the reply's saved scene and its header line count as its own.
+    assert.equal(ownScene({ sceneSnapshotEdits: { where: 'The north quay' } }, {}).place, 'The north quay');
+    assert.equal(ownScene({}, { where: 'The north quay', time: 'dusk' }).time, 'dusk');
+    // A card entry with an empty outfit is a gap for that person only.
+    assert.deepEqual(sceneGaps({ own, names: NAMES, tracked: [{ name: 'Lena Vasquez', outfit: '' }, { name: 'hale', outfit: 'a coat' }] }).outfit, [true, false]);
+});
+
+test('B77: a reply with a full record keeps the same request; a gap adds the fields, required for strict providers, and more answer room', () => {
+    const base = shotRequest({ people: PEOPLE, reply: REPLY, scene: SCENE, otherNames: ['Marten', 'The Gilded Hound'] });
+    const full = shotRequest({ people: PEOPLE, reply: REPLY, scene: SCENE, otherNames: ['Marten', 'The Gilded Hound'], ask: { place: false, time: false, outfit: [false, false] } });
+    assert.equal(full.user, base.user);
+    assert.deepEqual(full.schema, base.schema);
+    assert.equal(full.tokens, SHOT_TOKENS);
+    assert.equal(full.asked, null);
+    const gap = shotRequest({ people: PEOPLE, reply: REPLY, scene: SCENE, otherNames: ['Marten', 'The Gilded Hound'], ask: { place: true, time: true, outfit: [false, true] } });
+    assert.equal(gap.system, base.system, 'the standing instructions stay the same (a stable opening)');
+    assert.ok(gap.user.startsWith(base.user), 'the asks close the user turn, after the reply');
+    assert.match(gap.user, /record has no place, time, outfit for this reply/);
+    assert.match(gap.user, /location: Where the moment happens/);
+    assert.match(gap.user, /outfit, for each person code/);
+    const v = gap.schema.value;
+    assert.ok(v.required.includes('location') && v.required.includes('time'));
+    assert.deepEqual(v.required.sort(), Object.keys(v.properties).sort(), 'every field required');
+    const person = v.properties.people.items;
+    assert.deepEqual(person.required.sort(), Object.keys(person.properties).sort());
+    assert.ok(person.properties.outfit && person.properties.condition);
+    assert.ok(gap.tokens > SHOT_TOKENS, `answer room ${gap.tokens}`);
+    // Place alone: no person fields, and no outfit line.
+    const placeOnly = shotRequest({ people: PEOPLE, reply: REPLY, scene: {}, ask: { place: true, time: false, outfit: [false, false] } });
+    assert.ok(!placeOnly.schema.value.properties.people.items.properties.outfit && !placeOnly.schema.value.properties.time);
+    assert.doesNotMatch(placeOnly.user, /outfit/);
+    assert.deepEqual(gap.asked, { place: true, time: true, outfit: [false, true] });
+});
+
+test('B77: no story name reaches a request that asks for the place, time and outfits', () => {
+    const r = shotRequest({ people: PEOPLE, reply: REPLY, scene: SCENE, otherNames: ['Marten', 'The Gilded Hound'], earlier: [{ user: true, text: 'Lena hangs her wet cloak by the Gilded Hound\'s fire.' }], ask: { place: true, time: true, outfit: [true, true] } });
+    for (const name of ['Lena', 'Vasquez', 'Hale', 'Marten', 'Gilded', 'Hound']) {
+        assert.ok(!r.user.includes(name), `${name} stays out: ${r.user}`);
+        assert.ok(!JSON.stringify(r.schema).includes(name));
+    }
+});
+
+test('B77: readShot reads the place, time, outfits and conditions it asked for, and defaults each one missing to empty', () => {
+    const codes = peopleCodes(PEOPLE);
+    const asked = { place: true, time: true, outfit: [true, false] };
+    const s = readShot({ shot: 'medium', shape: 'portrait', camera: 'eye level', action: '', adult: false, location: 'a taproom by the docks', time: 'late evening',
+        people: [{ code: 'P1', action: 'sitting', expression: '', gaze: '', place: 'left', contact: 'apart', outfit: 'a rain-soaked cloak over P2\'s borrowed shirt', condition: 'soaked through' }, { code: 'P2', action: 'standing', expression: '', gaze: '', place: 'right', contact: 'apart' }] }, codes, asked);
+    assert.equal(s.location, 'a taproom by the docks');
+    assert.equal(s.time, 'late evening');
+    assert.equal(s.people[0].outfit, 'a rain-soaked cloak over the man\'s borrowed shirt', 'a code in the answer goes back to the noun, never a name');
+    assert.equal(s.people[0].condition, 'soaked through');
+    assert.ok(!('outfit' in s.people[1]), 'nothing read for a person whose card had an outfit');
+    assert.deepEqual(s.defaults, []);
+    assert.deepEqual(s.asked, asked);
+    const empty = readShot({ shot: 'medium', people: [{ code: 'P1' }] }, codes, asked);
+    assert.deepEqual([empty.location, empty.time, empty.people[0].outfit, empty.people[0].condition], ['', '', '', '']);
+    for (const f of ['location', 'time', 'P1.outfit', 'P1.condition']) assert.ok(empty.defaults.includes(f), f);
+    const plain = readShot({ shot: 'medium', people: [] }, codes);
+    assert.ok(!('location' in plain) && !('asked' in plain), 'a request that asked nothing reads nothing more');
+});
+
+test('a person code in any text the shot call writes comes back as that person\'s noun, never as P1 or P2', () => {
+    const codes = peopleCodes(PEOPLE);
+    const s = readShot({ shot: 'medium', shape: 'portrait', camera: 'eye level', action: 'P1 takes P2\'s hand', adult: false,
+        people: [{ code: 'P1', action: 'holding P2\'s hand', expression: 'a steady look at P2', gaze: 'looking down at P2', place: 'left', contact: 'touching' },
+            { code: 'P2', action: 'holding P1\'s hand', expression: '', gaze: 'looking up at P1', place: 'right', contact: 'touching' }] }, codes);
+    assert.equal(s.action, 'the woman takes the man\'s hand');
+    assert.deepEqual(s.people.map(p => [p.action, p.gaze]), [['holding the man\'s hand', 'looking down at the man'], ['holding the woman\'s hand', 'looking up at the woman']]);
+    assert.equal(s.people[0].expression, 'a steady look at the man');
+    assert.doesNotMatch(JSON.stringify(s.people.map(p => [p.action, p.expression, p.gaze])), /\bP\d/);
 });

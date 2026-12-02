@@ -43,6 +43,97 @@ export function fitBottom(element, bottomY) {
     element.style.bottom = `${Math.round(offset * 100) / 100}px`;
 }
 
+/** B79: the help line under the standing prompt, by its state. Pure, so it can be tested without a page. */
+export function promptNote({ kind, saved = '', edited = false, follows = false, original = null, justSaved = false } = {}) {
+    if (justSaved) return 'Saved as this action’s prompt. The Library shows the same text.';
+    if (edited) return 'Edited. Generate uses your edit for this run only, unless you save it.';
+    if (follows) return 'Empty, so it follows its World Info book entry.';
+    if (!String(saved).trim()) {
+        if (kind === 'impersonate') return 'Empty, so Impersonate uses its prompt in Setup, Prompts.';
+        return `Empty, so this is a plain ${kind === 'continue' ? 'continue' : 'swipe'}. Write a standing direction to keep with it.`;
+    }
+    if (original !== null && saved === original) return 'The built-in prompt.';
+    if (original !== null) return 'Your saved prompt. Restore the original puts the built-in text back.';
+    return 'Your saved prompt.';
+}
+
+/**
+ * B79: the action's standing prompt, folded to three lines, editable for this run or saved as the action's
+ * prompt through the Library's own store. `prompt` is { field, text, original, follows, kind, draft,
+ * save(text) -> saved text, restore() -> saved text }.
+ */
+function promptBlock(prompt, id) {
+    let saved = prompt.text;
+    let justSaved = false;
+    const boxId = `${id}-prompt`;
+    const box = h('textarea', { class: 'ri-gsheet-prompt-box', id: boxId, rows: 3, 'data-folded': 'true', enterkeyhint: 'done',
+        'aria-label': 'The prompt this action sends', value: prompt.draft ?? saved,
+        placeholder: prompt.kind === 'impersonate' ? 'Uses the Impersonate prompt in Setup, Prompts.' : 'Nothing added to this run.' });
+    const fold = h('button', { type: 'button', class: 'ri-bar-btn ri-bar-btn-text ri-gsheet-fold', 'data-ri-prompt-fold': '', 'aria-expanded': 'false', 'aria-controls': boxId,
+        onclick: () => setFolded(box.dataset.folded !== 'true') }, 'Show all');
+    const note = h('p', { class: 'ri-gsheet-prompt-note', 'data-ri-prompt-note': '', role: 'status' });
+    const problem = h('p', { class: 'ri-gsheet-error', role: 'alert', hidden: true });
+    const runOnly = h('button', { type: 'button', class: 'ri-bar-btn', 'data-ri-prompt-run-only': '', 'aria-pressed': 'true',
+        onclick: () => { runOnly.setAttribute('aria-pressed', 'true'); setFolded(true); } }, 'Use for this run only');
+    const save = h('button', { type: 'button', class: 'ri-bar-btn', 'data-ri-prompt-save': '', onclick: () => {
+        try {
+            saved = prompt.save(box.value);
+            box.value = saved;
+            justSaved = true;
+            problem.hidden = true;
+        } catch (error) {
+            problem.textContent = error?.message || String(error);
+            problem.hidden = false;
+        }
+        refresh();
+    } }, 'Save as this action’s prompt');
+    const undo = h('button', { type: 'button', class: 'ri-bar-btn', 'data-ri-prompt-undo': '', onclick: () => { box.value = saved; justSaved = false; refresh(); grow(); } }, 'Undo my edit');
+    const restore = h('button', { type: 'button', class: 'ri-bar-btn', 'data-ri-prompt-restore': '', onclick: () => {
+        try {
+            saved = prompt.restore();
+            box.value = saved;
+            justSaved = false;
+            problem.hidden = true;
+        } catch (error) {
+            problem.textContent = error?.message || String(error);
+            problem.hidden = false;
+        }
+        refresh();
+        grow();
+    } }, 'Restore the original');
+    const choices = h('div', { class: 'ri-gsheet-prompt-actions', role: 'group', 'aria-label': 'What to do with this edit' }, runOnly, save, undo);
+    const restoreRow = h('div', { class: 'ri-gsheet-prompt-actions' }, restore);
+    function grow() {
+        if (box.dataset.folded === 'true') { box.style.height = ''; return; }
+        box.style.height = 'auto';
+        box.style.height = `${box.scrollHeight + 2}px`;
+    }
+    function setFolded(folded) {
+        box.dataset.folded = String(folded);
+        fold.setAttribute('aria-expanded', String(!folded));
+        fold.textContent = folded ? 'Show all' : 'Fold';
+        grow();
+    }
+    function refresh() {
+        const edited = box.value !== saved;
+        if (edited) justSaved = false;
+        choices.hidden = !edited;
+        restoreRow.hidden = edited || prompt.original === null || saved === prompt.original;
+        note.textContent = promptNote({ kind: prompt.kind, saved, edited, follows: prompt.follows && !box.value.trim(), original: prompt.original, justSaved });
+    }
+    box.addEventListener('input', () => { refresh(); grow(); });
+    refresh();
+    const element = h('div', { class: 'ri-gsheet-prompt', 'data-ri-prompt': '' },
+        h('div', { class: 'ri-gsheet-prompt-head' }, h('label', { class: 'ri-gsheet-label', for: boxId }, 'The prompt this action sends'), fold),
+        box, note, problem, choices, restoreRow);
+    return {
+        element, box,
+        get edited() { return box.value !== saved; },
+        get text() { return box.value; },
+        setDisabled(off) { for (const node of [box, runOnly, save, undo, restore]) node.disabled = !!off; },
+    };
+}
+
 let current = null;
 // Our own history.back() after a Close lands as a popstate later; it must not close the next sheet.
 let ownBacks = 0;
@@ -60,8 +151,9 @@ export const generateSheetOpen = () => current;
  * @param {(text:string)=>void} [options.onClose] receives the box text, which the caller keeps as the draft
  * @param {()=>void} [options.onEdit] opens the quick action's settings
  * @param {HTMLElement} [options.returnFocus]
+ * @param {object} [options.prompt] B79: the action's standing prompt (see promptBlock); the sheet shows it above the box
  */
-export function openGenerateSheet({ kind, action, connection = '', draft = '', onGenerate, onClose, onEdit, returnFocus }) {
+export function openGenerateSheet({ kind, action, connection = '', draft = '', onGenerate, onClose, onEdit, returnFocus, prompt }) {
     current?.close({ reason: 'replaced' });
     const text = sheetText(kind, action, connection);
     const doc = globalThis.document;
@@ -78,6 +170,7 @@ export function openGenerateSheet({ kind, action, connection = '', draft = '', o
     const error = h('p', { class: 'ri-gsheet-error', role: 'alert', hidden: true });
     const results = h('div', { class: 'ri-gsheet-results', 'data-ri-results-mount': '', hidden: true, 'aria-live': 'polite' });
     const title = h('h2', { class: 'ri-gsheet-title', id: titleId, tabIndex: -1 }, text.title);
+    const standing = prompt ? promptBlock(prompt, titleId) : null;
     const close = h('button', { type: 'button', class: 'ri-bar-btn ri-bar-btn-text', 'data-ri-close': '', onclick: () => sheet.close({ reason: 'close' }) }, 'Close');
     const element = h('section', { class: 'ri-gsheet', role: 'dialog', 'aria-modal': 'false', 'aria-labelledby': titleId, 'data-kind': kind },
         h('div', { class: 'ri-gsheet-grab', 'aria-hidden': 'true' }),
@@ -88,6 +181,7 @@ export function openGenerateSheet({ kind, action, connection = '', draft = '', o
         h('div', { class: 'ri-gsheet-body' },
             h('p', { class: 'ri-gsheet-saved' }, h('span', {}, text.saved),
                 onEdit && h('button', { type: 'button', class: 'ri-bar-icon', 'aria-label': `Edit ${text.title}`, onclick: () => { sheet.close({ reason: 'edit' }); onEdit(); } }, icon('fa-pencil'))),
+            standing?.element,
             h('label', { class: 'ri-gsheet-label', for: `${titleId}-box` }, text.boxLabel),
             box,
             error,
@@ -128,6 +222,8 @@ export function openGenerateSheet({ kind, action, connection = '', draft = '', o
         kind, action, element, box, results, generateButton: generate,
         closed: false,
         get text() { return box.value; },
+        /** B79: the edited standing prompt for this run, or null when it is unchanged. */
+        get promptEdit() { return standing?.edited ? standing.text : null; },
         generate() {
             if (generate.disabled) return;
             const typed = box.value;
@@ -137,6 +233,7 @@ export function openGenerateSheet({ kind, action, connection = '', draft = '', o
         setBusy(busy, label) {
             generate.disabled = !!busy;
             box.disabled = !!busy;
+            standing?.setDisabled(busy);
             if (label) generate.firstChild.textContent = label;
             else generate.firstChild.textContent = text.generate;
         },
@@ -168,7 +265,7 @@ export function openGenerateSheet({ kind, action, connection = '', draft = '', o
                 globalThis.history.back();
             }
             if (reason !== 'replaced' && returnFocus?.isConnected) returnFocus.focus({ preventScroll: true });
-            onClose?.(box.value, reason);
+            onClose?.(box.value, reason, standing?.edited ? standing.text : null);
         },
     };
     doc.body.append(element);

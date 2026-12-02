@@ -397,10 +397,40 @@
     font: 500 var(--ri-type-body) / 1.4 var(--ri-font);
 }
 .ri-gsheet-box:focus-visible { outline: 2px solid var(--ri-focus); outline-offset: 2px; }
+/* B79: the action's standing prompt, folded to three lines with Show all. */
+.ri-gsheet-prompt { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.ri-gsheet-prompt-head { display: flex; align-items: center; justify-content: space-between; gap: var(--ri-gap); }
+.ri-gsheet-prompt-head .ri-gsheet-label { margin-bottom: 0; }
+.ri-gsheet-prompt-box {
+    display: block;
+    width: 100%;
+    resize: none;
+    padding: 6px 8px;
+    background: var(--ri-surface);
+    color: var(--ri-text);
+    border: 1px solid var(--ri-line);
+    border-radius: var(--ri-radius);
+    font: 500 var(--ri-type-body) / 1.4 var(--ri-font);
+    overflow-wrap: anywhere;
+}
+.ri-gsheet-prompt-box[data-folded="true"] { height: calc(var(--ri-type-body) * 4.2 + 14px); overflow-y: auto; }
+.ri-gsheet-prompt-box:focus-visible { outline: 2px solid var(--ri-focus); outline-offset: 2px; }
+.ri-gsheet-prompt-note { margin: 0; font-size: var(--ri-type-help); color: var(--ri-text-muted); }
+.ri-gsheet-prompt-actions { display: flex; flex-wrap: wrap; gap: var(--ri-gap); }
+.ri-gsheet-prompt-actions[hidden] { display: none; }
+/* With Options results the sheet shows the option cards; the prompt folds away with her box (results-sheet.css). */
+.ri-gsheet[data-results="true"] .ri-gsheet-prompt { display: none; }
+.ri-gsheet-prompt-actions .ri-bar-btn { flex: 1 1 auto; white-space: normal; text-align: center; }
+.ri-gsheet-prompt-actions .ri-bar-btn[aria-pressed="true"] { border-color: var(--ri-focus); }
+/* B79: on touch every control in the Generate sheet is at least 44 px (the lead's ticket, 1 December). */
+@media (pointer: coarse) {
+    .ri-gsheet .ri-bar-btn, .ri-gsheet .ri-bar-icon, .ri-gsheet-box, .ri-gsheet-prompt-box { min-height: max(44px, var(--ri-hit-size)); }
+    .ri-gsheet .ri-bar-icon { min-width: max(44px, var(--ri-hit-size)); flex-basis: max(44px, var(--ri-hit-size)); }
+}
 .ri-gsheet-actions { display: flex; align-items: center; justify-content: flex-end; gap: var(--ri-gap); flex-wrap: wrap; }
 .ri-gsheet-error { margin: 0; display: flex; gap: 6px; align-items: flex-start; color: var(--ri-problem); font-size: var(--ri-type-help); }
 .ri-gsheet-results { display: flex; flex-direction: column; gap: 8px; overflow-y: auto; }
-.ri-gsheet-results[hidden] { display: none; }
+.ri-gsheet-results[hidden], .ri-gsheet-error[hidden] { display: none; }
 /* With results the whole sheet takes the Results sheet height setting (40% by default) and scrolls; text keeps its size. */
 .ri-gsheet[data-results="true"] { height: calc(var(--ri-vv-height, 100vh) * var(--ri-sheet-height) / 100); }
 .ri-gsheet[data-results="true"] .ri-gsheet-body { flex: 1 1 auto; min-height: 0; }

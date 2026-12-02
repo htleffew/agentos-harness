@@ -39,6 +39,18 @@ A message you hide stays hidden when a chapter is undone. While a chapter covers
 
 A built-in can be edited; Restore default prompt puts its shipped wording back, and hiding one keeps it out of the lists until you show it again.
 
+### Editing a prompt from the bar
+
+The Generate sheet that opens from a bar icon shows the prompt that action sends, under **The prompt this action sends**, above the box for this run's words. It starts folded to three lines; **Show all** opens the whole prompt and **Fold** closes it again. For Options it is the action's Prompt; for Swipe and Continue it is the Direction text; for Impersonate it is the Prompt, or the Direction text when only that holds wording. A plain Swipe or Continue has an empty prompt, so it runs SillyTavern's own swipe or continue until you write one.
+
+1. Tap the icon on the bar, then tap into the prompt and change it.
+2. **Use for this run only** keeps your edit for the next Generate and saves nothing; the action keeps its saved prompt. Closing the sheet keeps the edit as a draft until a run uses it.
+3. **Save as this action's prompt** saves it as the action's prompt, the same as saving it in [Quick actions, Library](page:quick-library), so the Library shows the same text and its **Undo** takes it back.
+4. **Undo my edit** puts the saved prompt back in the box.
+5. On a built-in action whose saved prompt you changed, **Restore the original** puts the shipped prompt back and keeps your other settings.
+
+Generate sends the prompt in the box with your words for this run in the same request, in the order a saved prompt goes: the prompt first and your words after it.
+
 ### Press and hold
 
 Press and hold on a bar icon shows what it runs, its cost words and its connection, with Edit. A tap opens the Generate sheet ([Words this guide uses](help:glossary)) for Options, Swipe, Continue and Impersonate, and runs Action check, Review and Direction at once.

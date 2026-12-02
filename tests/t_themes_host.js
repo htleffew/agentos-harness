@@ -117,7 +117,9 @@ const REPLY = 'Hale pushes the door open and the hall beyond is dark. "Stay clos
     // ---- the choice: chip, Expanded header, Setup ----
     await newChat(CARDS.noir);
     await reply();
-    assert.equal(await trayStyle(), 'modern', 'before a choice the tray follows the default');
+    // B80: a pending suggestion is the first look; nothing is saved as her choice until she keeps or picks one.
+    await page.waitForFunction(sel => document.querySelector(sel)?.dataset.riStoryStyle === 'noir', tray, { timeout: 8000 });
+    assert.equal(await chatStyle(), '', 'before a choice the tray draws the suggestion, and nothing is chosen yet');
     await tap(page.locator(`${tray} .ri-tray-style-chip`));
     assert.ok(await page.locator(`${tray} .ri-style-grid`).isVisible(), 'the chip opens the choice');
     await shot('picker-open', '#chat .last_mes');

@@ -83,6 +83,8 @@ The last four apply only to older chats still on the earlier memory, where Setti
 
 The review list shows each item that waits for you: a clash between the story and your own entry, an edit typed into a generated book, a story event waiting for a book, or a change near a locked record. Each item has its buttons, such as Keep mine, Edit my entry, The story changed, File as my edit, Add to book and Dismiss.
 
+Only entries you wrote are checked against the story. Entries the extension wrote are left out: the Story World, Tracker and carry-over books, a Story World export, and the entries and lines it added to your books under Story may add to this book. Its own entries and lines follow the story in code instead: when the record they copy changes, they take the new text, and when it is retired they come out. An entry of its own that you edited counts as yours. Clashes found on its entries before this change are under **Taken off your list**, each with the reason and **Put it back**; one you put back reads "The extension wrote", with Edit the entry and Keep the entry.
+
 ## Model calls and cost
 
 - Filing after each reply, Tidy, chapters that close on their own and catch-up run as background jobs on the routes set in [Setup, Background jobs](page:background-jobs). They are metered: a paid route's cost counts toward the monthly ceiling in [Setup, Connections, Spend](page:spend).
