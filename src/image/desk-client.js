@@ -138,7 +138,9 @@ export async function drawOnDesk(address, body, { fetchImpl, onNote, pollMs = 20
     const base = deskAddress(address);
     if (!base) throw new Error('Set the image desk\'s address in Setup, Connections, Image desk.');
     const view = await call(base, '/api/desk/jobs', { fetchImpl, method: 'POST', body, signal });
-    return followOnDesk(address, view.id, { fetchImpl, onNote, pollMs, timeoutMs, signal, view });
+    // The desk's answer to the post names the test arms it queued beside this job (extras); later polls do not repeat them.
+    const extras = Array.isArray(view.extras) ? view.extras : [];
+    return { ...await followOnDesk(address, view.id, { fetchImpl, onNote, pollMs, timeoutMs, signal, view }), extras };
 }
 
 /**

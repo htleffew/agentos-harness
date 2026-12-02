@@ -12,9 +12,10 @@ import { BANDS } from './prompt-builder.js';
 import { deskHeads, deskPhotoFromJob, deskPhotoUrl, uploadDeskPhoto } from './desk-client.js';
 import {
     CANDIDATES_MAX, KINDS, LETTERS, PATH_WORDS, VIEWS, addTrainingPhoto, approveView, createLook, cropBox, editSheet, foldName, heightOf, isCopy,
-    keepFace, keepPerson, linkSheet, makeViews, newSheet, photoKey, pickFace, resolve, resumeSheet, sheetId, sheetStore, uploadName, uploadRule,
+    keepFace, keepPerson, landArms, linkSheet, makeViews, newSheet, photoKey, pickFace, resolve, resumeSheet, sheetId, sheetStore, uploadName, uploadRule,
 } from './sheets.js';
 import { storyKey } from '../memory/capture.js';
+import { everyVariationOn } from './scene-picture.js';
 
 export const PAGE_ID = 'person';
 const state = { selected: '', busy: new Set(), notes: new Map(), body: null };
@@ -87,7 +88,7 @@ function render(body) {
     // A job that was on its way when the page last closed: follow it again.
     if (address() && !state.busy.has(sheet.id) && [...(sheet.candidates || []), sheet.viewsJob].some(j => j && ['sent', 'waiting'].includes(j.state))) {
         state.busy.add(sheet.id);
-        resumeSheet(sheet, { address: address(), onChange: () => save() }).then(changed => { if (changed && state.body === body) render(body); }).finally(() => state.busy.delete(sheet.id));
+        resumeSheet(sheet, { address: address(), everyVariation: everyVariationOn(settings()), onChange: () => save() }).then(changed => { if (changed && state.body === body) render(body); }).finally(() => state.busy.delete(sheet.id));
     }
 }
 
@@ -217,11 +218,14 @@ async function runViews(sheet, photo, redraw, from) {
     note(sheet, 'Sending the sheet views to the image desk.');
     redraw();
     try {
-        await makeViews(sheet, photo, { address: address(), from, onChange: () => save(), onNote: words => { if (words) { note(sheet, words); setJobWaiting(id, words.replace(/\.$/, '')); } } });
+        await makeViews(sheet, photo, { address: address(), from, everyVariation: everyVariationOn(settings()), onChange: () => save(), onNote: words => { if (words) { note(sheet, words); setJobWaiting(id, words.replace(/\.$/, '')); } } });
         const ok = sheet.viewsJob.state === 'done';
-        note(sheet, ok ? 'The sheet views are drawn. Approve each one you want on the sheet; they are on your rating page too.' : sheet.viewsJob.state === 'waiting' ? `${sheet.viewsJob.error} The views draw when the desk answers.` : sheet.viewsJob.error);
+        const arms = sheet.viewsJob.arms?.length || 0;
+        note(sheet, ok ? `The sheet views are drawn. Approve each one you want on the sheet; they are on your rating page too.${arms ? ` ${arms} angle test pictures for the high and low cells are still drawing.` : ''}` : sheet.viewsJob.state === 'waiting' ? `${sheet.viewsJob.error} The views draw when the desk answers.` : sheet.viewsJob.error);
         jobFinished(id, { ok, text: `Sheet views for ${sheet.name}`, reason: sheet.viewsJob.error || '' });
     } finally { state.busy.delete(sheet.id); save(); redraw(); }
+    // The angle test arms fill the high and low cells as each one finishes.
+    if (sheet.viewsJob?.arms?.length) landArms(sheet, { address: address(), onChange: () => { save(); redraw(); } }).catch(() => {});
 }
 
 /** Use a picture: the size rule, the upload, the face crop she confirms, then the training pool or the sheet views. */

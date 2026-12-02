@@ -400,9 +400,12 @@ export function portraitJob(sheet, { seed, batch, names = [] }) {
 }
 
 /** The four sheet views from one photo on the desk (her face pick, her upload or a kept face). */
-export function viewsJob(sheet, photo, { names = [] } = {}) {
+export function viewsJob(sheet, photo, { names = [], everyVariation = false } = {}) {
     if (!photo) throw new Error('The sheet views start from a photo on the desk.');
-    return { source: 'ri', function: SHEET_FUNCTION, seed: null, request: { ...baseRequest(sheet, names), stage: 'views', photo } };
+    const body = { source: 'ri', function: SHEET_FUNCTION, seed: null, request: { ...baseRequest(sheet, names), stage: 'views', photo } };
+    // While her testing setting is on, the desk adds its angle arms (fal and Anygles) for the high and low cells.
+    if (everyVariation) body.variations = 'all';
+    return body;
 }
 
 /** The seeds of one Create look tap: count different seeds from one start. */
@@ -471,17 +474,50 @@ export async function createLook(sheet, { address, count, start, names = [], dra
 }
 
 /** The sheet views from one photo: one job; each view lands on the sheet with its address, waiting for her approval. */
-export async function makeViews(sheet, photo, { address, names = [], draw = drawOnDesk, onChange = () => {}, onNote = () => {}, from = null }) {
-    const body = viewsJob(sheet, photo, { names });
-    sheet.viewsJob = { state: 'sent', job: null, photo, from, error: '' };
+export async function makeViews(sheet, photo, { address, names = [], everyVariation = false, draw = drawOnDesk, onChange = () => {}, onNote = () => {}, from = null }) {
+    const body = viewsJob(sheet, photo, { names, everyVariation });
+    sheet.viewsJob = { state: 'sent', job: null, photo, from, error: '', arms: [] };
     onChange(sheet);
+    const keepArms = ids => { if (ids?.length && !sheet.viewsJob.arms.length) sheet.viewsJob.arms = ids.map(job => ({ job, state: 'sent' })); };
     try {
-        const r = await draw(address, body, { onNote: (words, view) => { if (view?.id && !sheet.viewsJob.job) { sheet.viewsJob.job = view.id; onChange(sheet); } onNote(words); } });
+        const r = await draw(address, body, { onNote: (words, view) => {
+            if (view?.id && !sheet.viewsJob.job) sheet.viewsJob.job = view.id;
+            keepArms(view?.extras);
+            onChange(sheet); onNote(words);
+        } });
+        keepArms(r.extras);
         landViews(sheet, r);
     } catch (err) {
         Object.assign(sheet.viewsJob, { state: err?.unreachable ? 'waiting' : 'failed', error: err?.message || String(err) });
     }
     onChange(sheet);
+    // The angle arms land on their own time (landArms); the views are hers to approve without waiting for them.
+    return sheet;
+}
+
+/**
+ * The desk's angle arms beside a views job (her testing setting): each finished arm puts its picture in the cell its
+ * receipt names (testArm.view, highup or lowdown). The first arm to land fills an empty cell; another goes to its backups.
+ */
+export async function landArms(sheet, { address, follow = followOnDesk, onChange = () => {} }) {
+    const arms = (sheet.viewsJob?.arms || []).filter(a => ['sent', 'waiting'].includes(a.state));
+    await Promise.all(arms.map(async a => {
+        try { landArm(sheet, a, await follow(address, a.job, {})); }
+        catch (err) { Object.assign(a, { state: err?.unreachable ? 'waiting' : 'failed', error: err?.message || String(err) }); }
+        onChange(sheet);
+    }));
+    return sheet;
+}
+
+/** One finished arm onto the sheet, in the cell its receipt names; a receipt with no cell is kept as done and lands nothing. */
+export function landArm(sheet, arm, result) {
+    const at = VIEWS.find(v => v.id === result.receipt?.testArm?.view);
+    if (!at) { Object.assign(arm, { state: 'done', view: null }); return sheet; }
+    const drawn = { job: result.job?.id || arm.job, index: 0, url: `${result.pictureUrl.replace(/\/\d+$/, '')}/0`, photo: null, approved: false, arm: result.receipt.testArm.model || '' };
+    const old = sheet.views[at.id];
+    if (!old?.job) sheet.views[at.id] = { ...drawn, backups: [] };
+    else old.backups = [...(old.backups || []), drawn].slice(-6);
+    Object.assign(arm, { state: 'done', view: at.id });
     return sheet;
 }
 
@@ -556,7 +592,7 @@ export function addTrainingPhoto(sheet, { photo, original = photo, use, width, h
 export const isCopy = (sheet, original) => (sheet.training || []).some(p => p.key === photoKey(original)) || (sheet.uploads || []).some(u => u.key === photoKey(original));
 
 /** Resume every job a sheet still waits on (a reload, or the desk answering again). Returns the sheets changed. */
-export async function resumeSheet(sheet, { address, follow = followOnDesk, draw = drawOnDesk, names = [], onChange = () => {} }) {
+export async function resumeSheet(sheet, { address, follow = followOnDesk, draw = drawOnDesk, names = [], everyVariation = false, onChange = () => {} }) {
     let changed = false;
     for (const c of sheet.candidates || []) {
         if (!['sent', 'waiting'].includes(c.state)) continue;
@@ -573,7 +609,8 @@ export async function resumeSheet(sheet, { address, follow = followOnDesk, draw 
     const vj = sheet.viewsJob;
     if (vj && ['sent', 'waiting'].includes(vj.state)) {
         try {
-            const r = vj.job ? await follow(address, vj.job, {}) : await draw(address, viewsJob(sheet, vj.photo, { names }), {});
+            const r = vj.job ? await follow(address, vj.job, {}) : await draw(address, viewsJob(sheet, vj.photo, { names, everyVariation }), {});
+            if (!vj.arms?.length && r.extras?.length) vj.arms = r.extras.map(job => ({ job, state: 'sent' }));
             landViews(sheet, r);
         } catch (err) {
             Object.assign(vj, err?.status === 404 ? { job: null, state: 'waiting', error: err.message } : { state: err?.unreachable ? 'waiting' : 'failed', error: err?.message || String(err) });
@@ -581,5 +618,6 @@ export async function resumeSheet(sheet, { address, follow = followOnDesk, draw 
         changed = true;
         onChange(sheet);
     }
+    if (vj?.arms?.some(a => ['sent', 'waiting'].includes(a.state))) { await landArms(sheet, { address, follow, onChange }); changed = true; }
     return changed;
 }

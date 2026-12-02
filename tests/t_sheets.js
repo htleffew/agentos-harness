@@ -319,6 +319,42 @@ test('Create look sends one portrait job per seed, she picks a face, and the vie
     } finally { desk.server.close(); }
 });
 
+test('with her testing setting on, a views job asks for the angle arms, and each arm lands in the high or low cell its receipt names', async () => {
+    const st = S.sheetStore({});
+    const s = S.linkSheet(st, { kind: 'character', avatar: 'a.png', name: 'Bram', letter: 'B' });
+    assert.equal(S.viewsJob(s, 'desk/p.png', {}).variations, undefined, 'off: no arms asked for');
+    assert.equal(S.viewsJob(s, 'desk/p.png', { everyVariation: true }).variations, 'all');
+    const base = 'http://desk/api/desk/picture';
+    const sent = [];
+    const draw = async (address, body, { onNote } = {}) => {
+        sent.push(body);
+        onNote?.('Waiting for the graphics card.', { id: 'v1', extras: ['a1', 'a2', 'a3'] });
+        return { job: { id: 'v1' }, receipt: { files: ['f0'], steps: [{ kind: 'draw', id: 'facefront', files: ['f0'] }] }, pictureUrl: `${base}/v1`, extras: ['a1', 'a2', 'a3'] };
+    };
+    const arms = { a1: { view: 'highup', model: 'fal' }, a2: { view: 'lowdown', model: 'fal' }, a3: { view: 'highup', model: 'anygles' } };
+    const follow = async (address, id) => ({ job: { id }, receipt: { testArm: arms[id] }, pictureUrl: `${base}/${id}` });
+    await S.makeViews(s, 'desk/p.png', { address: 'x', everyVariation: true, draw });
+    assert.equal(sent[0].variations, 'all');
+    assert.deepEqual(s.viewsJob.arms.map(a => a.job), ['a1', 'a2', 'a3'], 'the arm job ids from the desk are kept on the sheet');
+    assert.equal(s.views.facefront.job, 'v1', 'the views land without waiting for the arms');
+    assert.equal(s.views.highup, undefined);
+    await S.landArms(s, { address: 'x', follow });
+    assert.deepEqual([s.views.highup.job, s.views.highup.url, s.views.highup.arm, s.views.highup.approved], ['a1', `${base}/a1/0`, 'fal', false]);
+    assert.equal(s.views.lowdown.job, 'a2');
+    assert.deepEqual(s.views.highup.backups.map(b => [b.job, b.arm]), [['a3', 'anygles']], 'the second arm for a cell is its backup');
+    assert.ok(s.viewsJob.arms.every(a => a.state === 'done'));
+    // A reload does not land them twice.
+    await S.landArms(s, { address: 'x', follow: () => { throw new Error('followed again'); } });
+    assert.equal(s.views.highup.backups.length, 1);
+    // A desk that is down leaves an arm waiting for the next open of the page.
+    const t = S.linkSheet(st, { kind: 'character', avatar: 'b.png', name: 'Cass', letter: 'C' });
+    await S.makeViews(t, 'desk/q.png', { address: 'x', everyVariation: true, draw });
+    await S.landArms(t, { address: 'x', follow: async () => { throw Object.assign(new Error('The image desk did not answer.'), { unreachable: true }); } });
+    assert.ok(t.viewsJob.arms.every(a => a.state === 'waiting'));
+    assert.equal(await S.resumeSheet(t, { address: 'x', follow }), true, 'resume lands the waiting arms');
+    assert.equal(t.views.lowdown.job, 'a2');
+});
+
 test('an unreachable desk leaves each candidate waiting with a plain message, and the resume sends it once the desk answers', async () => {
     const port = await freePort();
     const st = S.sheetStore({});
