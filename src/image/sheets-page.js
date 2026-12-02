@@ -106,8 +106,12 @@ function personSection(sheet, entry, cast, redraw) {
         out.append(field(sheet.kind === 'persona' ? 'This persona is' : 'This card is',
             sheet.kind === 'persona' ? 'Pick a letter to draw this persona with that character\'s LoRA and photos. You chose Character C for Persona A.' : 'Pick a letter to draw this card with that character\'s LoRA and photos.',
             select(options, sheet.letter || '', v => { linkSheet(store(), { kind: sheet.kind, avatar: sheet.avatar, name: sheet.name, letter: v }); redraw(); }, { 'aria-label': `${r.name} is` })));
-    } else if (!sheet.kept && !sheet.significance) {
-        out.append(h('div', { class: 'ri-row' }, button('Keep this person', () => { keepPerson(store(), { name: sheet.name, aliases: sheet.aliases, story: sheet.story }); redraw(); },
+    } else {
+        // A side character can be one of hers too: B in A's chat, or a group member (her question of 1 December).
+        const options = [{ value: '', label: 'Its own sheet' }, ...LETTERS.map(l => ({ value: l, label: `Character ${l}` }))];
+        out.append(field('This person is', 'Pick a letter to draw this person with that character\'s LoRA and photos.',
+            select(options, sheet.letter || '', v => { editSheet(sheet, { letter: v }); redraw(); }, { 'aria-label': `${r.name} is` })));
+        if (!sheet.kept && !sheet.significance && !sheet.letter) out.append(h('div', { class: 'ri-row' }, button('Keep this person', () => { keepPerson(store(), { name: sheet.name, aliases: sheet.aliases, story: sheet.story }); redraw(); },
             { title: 'Keeps them: their look line is written with the next capture, and they are offered a LoRA.' })));
     }
     out.append(fields(sheet, r, h_, redraw), photos(sheet, r, redraw), actions(sheet, r, cast, redraw));

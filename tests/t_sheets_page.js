@@ -199,6 +199,21 @@ const metrics = page => page.evaluate(() => {
                 const cj = desk.posts.slice(c0);
                 check(`${width}: confirming sends one views job from her photo`, cj.length === 1 && cj[0].request.stage === 'views' && /^desk\/sheet-[0-9a-f]{8}-\d+\.png$/.test(cj[0].request.photo), JSON.stringify(cj.map(b => b.request.photo)));
                 await shot('8-views-from-photo');
+
+                // 6. A side character can be one of hers: link Mira to Character B, then back to her own sheet.
+                const sideLink = page.getByLabel('Mira is');
+                await sideLink.selectOption('B');
+                await page.waitForTimeout(300);
+                const sideChips = await page.locator('[data-ri-sheet] .ri-card-top').innerText();
+                const sideStored = await page.evaluate(async B => { const { settings } = await import(`${B}/src/store.js`); return Object.values(settings().imageSheets.sheets).find(s => s.kind === 'side' && s.name === 'Mira')?.letter; }, B);
+                check(`${width}: a side character linked to Character B shows B's LoRA and keeps the letter`, /Has a LoRA \(Character B\)/i.test(sideChips) && sideStored === 'B', sideChips.replace(/\n/g, ' | '));
+                const box = await page.getByLabel('Mira is').boundingBox();
+                check(`${width}: the side link control is on screen`, box && box.x >= 0 && box.x + box.width <= width + 1, JSON.stringify(box));
+                await page.getByLabel('Mira is').scrollIntoViewIfNeeded();
+                await shot('9-side-linked-b');
+                await page.getByLabel('Mira is').selectOption('');
+                await page.waitForTimeout(300);
+                check(`${width}: Its own sheet takes the letter off again`, !/Character B/.test(await page.locator('[data-ri-sheet] .ri-card-top').innerText()));
                 check(`${width}: no page errors`, !errors.length, errors.join(' | '));
             } finally {
                 await browser.close();
