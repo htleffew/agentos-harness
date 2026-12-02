@@ -522,6 +522,31 @@ const fold = (page, id) => page.evaluate(async ({ B, id }) => {
         await page.locator('#ri-behavior-books').scrollIntoViewIfNeeded();
         await shot(page, 'world-info-behavior');
 
+        // ---- 5b. Books and memory: each ordinary book has Delete book everywhere (after a confirm); generated books do not.
+        await page.evaluate(async () => {
+            const c = SillyTavern.getContext();
+            await c.saveWorldInfo('Spare notes', { entries: { 0: { uid: 0, key: ['spare'], keysecondary: [], comment: 'Spare', content: 'A spare note.', constant: false, selective: false, disable: false } } }, true);
+            await c.updateWorldInfoList?.();
+        });
+        await page.evaluate(async B => { await (await import(`${B}/src/st.js`)).refreshWorldList(); }, B);
+        await openPage(page, 'memory');
+        body = await openPage(page, 'books-memory');
+        const spare = body.locator('[data-ri-book="Spare notes"]');
+        await spare.waitFor({ timeout: 20000 });
+        const del = spare.getByRole('button', { name: 'Delete book everywhere' });
+        assert.equal(await del.count(), 1, 'an ordinary book has Delete book everywhere');
+        const box = await del.boundingBox();
+        const hit = await page.evaluate(() => parseFloat(getComputedStyle(document.querySelector('#ri_root .ri-btn')).minHeight) || 0);
+        assert.ok(box.height >= hit - 0.5 && box.x >= 0 && box.x + box.width <= width + 1, `the Delete button meets the target size setting (${hit} px) and is on screen: ${JSON.stringify(box)}`);
+        for (const g of await body.locator('[data-ri-book-kind="generated"]').all()) assert.equal(await g.getByRole('button', { name: 'Delete book everywhere' }).count(), 0, 'a generated book has no Delete here');
+        await spare.scrollIntoViewIfNeeded();
+        await shot(page, 'books-memory-delete');
+        await del.click();
+        await page.locator('dialog[open] .popup-button-ok').click();
+        await spare.waitFor({ state: 'detached', timeout: 20000 });
+        assert.ok(!(await page.evaluate(async B => (await import(`${B}/src/st.js`)).worldNames(), B)).includes('Spare notes'), 'the book is gone from SillyTavern');
+        out.checks.booksMemoryDelete = true;
+
         // ---- 6c. The message menu entries, and Memory from this reply
         await page.evaluate(async B => { const { app } = await import(`${B}/src/ui/panel.js`); await app.setExpanded(false); (await import(`${B}/src/ui/message-menu.js`)).refreshMessageMenu(); }, B);
         const firstReply = await page.evaluate(() => SillyTavern.getContext().chat.findIndex((m, i) => i > 0 && !m.is_user));

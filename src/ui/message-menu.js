@@ -5,6 +5,7 @@
 import { ctx, isReply } from '../st.js';
 import { chatState, settings } from '../store.js';
 import { promptFirstOn } from '../image/scene-picture.js';
+import { isNotice } from './message-select.js';
 
 // IG6: a scene picture on her tap. Picture draws at once; See prompt first opens the prompt panel before it draws, and
 // leaves the menu while her "Show the prompt before drawing" setting is on, since Picture then opens the panel itself
@@ -21,6 +22,16 @@ export const MENU_ENTRIES = Object.freeze([
     Object.freeze({ id: 'picture', label: 'Picture', icon: 'fa-image', call: 'extra', run: id => picture(id, false) }),
     Object.freeze({ id: 'picture-prompt', label: 'See prompt first', icon: 'fa-file-pen', call: 'extra', hideWhenPromptFirst: true, run: id => picture(id, true) }),
 ]);
+
+// B75: Select messages starts hiding and showing several messages at once, with this one ticked. It runs in code, and
+// every message gets it (the player's, hidden ones), except SillyTavern's own notices, which Hide and Show skip.
+export const SELECT_ENTRY = Object.freeze({ id: 'select', label: 'Select messages', icon: 'fa-list-check',
+    run: id => import('./message-select.js').then(m => m.startSelection(id)) });
+
+/** The Select messages entry for a message: every message but SillyTavern's own notices, while the extension is on. */
+export function selectEntryFor(message, { enabled = true } = {}) {
+    return enabled && message && !isNotice(message) ? [SELECT_ENTRY] : [];
+}
 
 /** Close the chapter at this reply: one Writer call, as Write a chapter now makes. */
 async function closeChapterAt(id) {
@@ -55,7 +66,7 @@ function entryNode(entry) {
 }
 
 async function open(control) {
-    const entry = MENU_ENTRIES.find(item => item.id === control.dataset.riEntry);
+    const entry = [...MENU_ENTRIES, SELECT_ENTRY].find(item => item.id === control.dataset.riEntry);
     const id = Number(control.closest('.mes')?.getAttribute('mesid'));
     if (!entry || !Number.isInteger(id)) return;
     if (entry.run) return entry.run(id);
@@ -91,7 +102,8 @@ export function refreshMessageMenu() {
     for (const node of document.querySelectorAll('#chat .mes[mesid]')) {
         const holder = node.querySelector('.extraMesButtons');
         if (!holder) continue;
-        const want = entriesFor(chat[Number(node.getAttribute('mesid'))], state);
+        const message = chat[Number(node.getAttribute('mesid'))];
+        const want = [...entriesFor(message, state), ...selectEntryFor(message, state)];
         const have = [...holder.querySelectorAll(':scope > .ri-mes-button')];
         if (have.map(item => item.dataset.riEntry).join() === want.map(entry => entry.id).join()) continue;
         for (const item of have) item.remove();

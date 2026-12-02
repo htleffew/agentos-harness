@@ -50,8 +50,15 @@ export function removeChatBook(name, { everywhere = false } = {}) {
     if (isGenerating()) throw new Error('Wait for the current reply to finish.');
     const host = ctx(), root = chatState();
     return enqueue(async()=>{
-        if (!root || chatState()!==root) throw new Error('The open chat changed.');
         if (isGenerating()) throw new Error('Wait for the current reply to finish.');
+        if (everywhere && !root && !chatState()) {
+            // Books and memory with no chat open: delete the book and its sets; there is no chat to detach it from.
+            await deleteBook(name);
+            for (const id of Object.keys(settings().sets)) if (setInfo(id).book===name) delete settings().sets[id];
+            saveSettings();
+            return;
+        }
+        if (!root || chatState()!==root) throw new Error('The open chat changed.');
         if (everywhere) await deleteBook(name);
         await detachBook(name,root,host);
         if (everywhere) {

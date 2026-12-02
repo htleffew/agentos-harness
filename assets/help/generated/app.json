@@ -674,6 +674,11 @@
    },
    {
     "kind": "setting",
+    "label": "Skin tone tag, pictures only",
+    "help": "A word the image model reads for skin tone, in place of colour words. It is never part of the story."
+   },
+   {
+    "kind": "setting",
     "label": "Look line",
     "help": "Capture writes it once this person becomes part of the story; your edit stays."
    },
@@ -1479,6 +1484,10 @@
   "quick-bar": [
    {
     "kind": "section",
+    "label": "Pin a quick action · 23"
+   },
+   {
+    "kind": "section",
     "label": "Pin a quick action · 22"
    },
    {
@@ -1518,6 +1527,10 @@
    {
     "kind": "section",
     "label": "Picture · 1"
+   },
+   {
+    "kind": "section",
+    "label": "Select messages · 1"
    }
   ],
   "sent": [],
@@ -2719,6 +2732,11 @@
    "kind": "picture",
    "name": "Picture",
    "call": "extra"
+  },
+  {
+   "kind": "select",
+   "name": "Select messages",
+   "call": "code"
   }
  ],
  "builtinQuickActions": [
@@ -2856,6 +2874,11 @@
    "id": "builtin:picture:scene",
    "kind": "picture",
    "title": "Picture"
+  },
+  {
+   "id": "builtin:select:messages",
+   "kind": "select",
+   "title": "Select messages"
   },
   {
    "id": "builtin:steer:conflict",

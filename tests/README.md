@@ -101,7 +101,9 @@ These scripts drive a local SillyTavern with headless Chrome and a mock model, o
 | `t_memory_offers_host.js` | browser | FIXOFFERS |
 | `t_meter_steps.js` | node | B40 |
 | `t_message_menu.js` | node | B4 |
-| `t_message_menu_touch.js` | browser | B4 |
+| `t_message_menu_touch.js` | browser | B4 (B75: Select messages last on every message, the player's too) |
+| `t_message_select.js` | node (`node --test`): which ticked messages Hide and Show change, the ones already hidden or shown, SillyTavern's notices (an `extra.type` notice or a tool call) skipped and counted, the note and the count, and the Select messages menu entry and quick action kind, both in code | B75 |
+| `t_message_select_page.js` | browser (523 x 1021 and 1006 x 909 with touch; screenshots to `RI_EVIDENCE`): Select messages from a message's menu with it ticked and from the bar's More list with none; a tap on a message or its box ticks it; All, None, Hide, Show and Done; the notice left as it is and counted; one chat save per Hide or Show; 44 px controls, nothing covered, no sideways scroll; two hidden messages left out of the next reply request on the mock log; Escape and a chat change end selection | B75 |
 | `t_misc.js` | browser | legacy |
 | `t_module_ownership.js` | browser | B39 |
 | `t_native.js` | browser | legacy |

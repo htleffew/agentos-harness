@@ -1043,6 +1043,12 @@ const barRunner = {
                 await barPicture(trigger);
                 return;
             }
+            if (kind === 'select') {
+                // B75: tick messages to hide or show them together; nothing is ticked until she taps.
+                const { startSelection } = await import('./message-select.js');
+                startSelection();
+                return;
+            }
             if (kind === 'check') {
                 // B22: a named roll for the next message; for that attempt it replaces what detection sets (src/dice.js).
                 const dc = Number(action.difficulty);

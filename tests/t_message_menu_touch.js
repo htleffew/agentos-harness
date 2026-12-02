@@ -95,9 +95,10 @@ async function run(browser, tag, viewport) {
     out.checks.entries = { replies: entries.filter(item => !item.user).length, players: entries.filter(item => item.user).length };
     // MB10: a chat whose memory lives in chat data also gets Close the chapter here and Memory from this reply
     const chatMemory = await page.evaluate(() => !!SillyTavern.getContext().chatMetadata?.ri_memory?.imported);
-    const want = chatMemory ? 'sent,correct,close-chapter,memory-reply,picture,picture-prompt' : 'sent,correct,picture,picture-prompt';
+    // B75: Select messages comes last on every message, the player's too.
+    const want = chatMemory ? 'sent,correct,close-chapter,memory-reply,picture,picture-prompt,select' : 'sent,correct,picture,picture-prompt,select';
     assert.ok(entries.filter(item => !item.user).every(item => item.entries.join() === want), `every AI reply has the entries ${want}`);
-    assert.ok(entries.filter(item => item.user).every(item => item.entries.length === 0), 'no entry on the player\'s messages');
+    assert.ok(entries.filter(item => item.user).every(item => item.entries.join() === 'select'), 'only Select messages on the player\'s messages');
 
     // 3. An older reply: open SillyTavern's menu by touch and use each entry.
     const older = entries.filter(item => !item.user).at(-4);

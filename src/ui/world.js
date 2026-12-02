@@ -23,7 +23,7 @@ import { LEVELS, LEVEL_LABELS, levelOf } from '../memory/additions.js';
 import { savedLevels, setBookLevel } from '../memory/upkeep.js';
 import { bookMarkerOf } from '../memory/book-writer.js';
 import { isGeneratedName, hostGeneratedBooks, STORY_WORLD_PREFIX, TRACKER_PREFIX } from '../memory/story-world-book.js';
-import { chatBooks } from '../chat-books.js';
+import { chatBooks, removeChatBook } from '../chat-books.js';
 import { ctx, worldNames, loadBook, inputBox } from '../st.js';
 import { lastRunLine, trackJob } from '../job-activity.js';
 
@@ -578,7 +578,20 @@ function bookCard(app, row, refresh) {
         field('Story may add to this book', row.levelAllowed ? '' : 'The extension writes this book from the records.', level),
         h('div', { class: 'ri-row' }, button('Export', async () => {
             try { await exportBehaviorBook(row.name); } catch (error) { toast('error', error.message); }
-        }, { kind: 'ghost', title: 'Download the book as a standard World Info file.' })));
+        }, { kind: 'ghost', title: 'Download the book as a standard World Info file.' }),
+        row.inChat && row.kind !== 'generated' && button('Remove from this chat', () => changeBook(row, false, refresh), { kind: 'ghost' }),
+        row.kind !== 'generated' && button('Delete book everywhere', () => changeBook(row, true, refresh), { kind: 'danger' })),
+        row.kind === 'generated' ? h('p', { class: 'ri-help' }, 'The extension writes this book. Delete it under Generated books below once its chat is gone.') : null);
+}
+
+/** Remove a book from the open chat, or delete it everywhere after a confirm, as World Info books does. */
+async function changeBook(row, everywhere, refresh) {
+    try {
+        if (everywhere && !await confirmBox(`Delete “${row.name}” everywhere? Every chat that uses it loses the book; export it first for a copy.`)) return;
+        await removeChatBook(row.name, { everywhere });
+        toast('success', everywhere ? `“${row.name}” was deleted.` : `“${row.name}” was removed from this chat.`);
+    } catch (error) { toast('error', error.message); }
+    refresh();
 }
 
 /** Story, World Info, Books and memory: every World Info book, its kind and both switches, behavior books, generated books. */
@@ -596,7 +609,7 @@ export function renderWorldInfoMemory(body, app) {
         for (const name of worldNames()) {
             const data = await loadBook(name).catch(() => null);
             if (!data?.entries) continue;
-            rows.push(bookRow(name, data, { kinds, managed: isRecallManaged, saved, roles: roles.get(name) || [] }));
+            rows.push({ ...bookRow(name, data, { kinds, managed: isRecallManaged, saved, roles: roles.get(name) || [] }), inChat: roles.has(name) });
         }
         const order = { reference: 0, 'carry-over': 1, behavior: 2, generated: 3 };
         rows.sort((a, b) => order[a.kind] - order[b.kind] || a.name.localeCompare(b.name));

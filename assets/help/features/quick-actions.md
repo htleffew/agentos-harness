@@ -13,10 +13,22 @@ A quick action is a saved tap. The quick action bar above the message box holds 
 - **Action check** rolls a die for an attempt and runs in code. It leaves the bar while the Dice feature is off in [Setup, Features](page:v10).
 - **Review** opens what was sent with the newest reply and runs in code.
 - **Picture** draws the newest reply's moment on your image desk ([Scene pictures](page:scene-pictures)); it is 1 model call, extra request (the Picture shot), and its icon carries the amber dot.
+- **Select messages** puts a tick box on every message so you can hide or show several at once, and runs in code. Each message's menu has Select messages too, which starts with that message ticked.
 
 ### The bar to start with
 
-The bar starts with NPC options, Swipe, Continue, Review and Bring in conflict. Impersonate, Action check and Picture are also built in for the bar.
+The bar starts with NPC options, Swipe, Continue, Review and Bring in conflict. Impersonate, Action check, Picture and Select messages are also built in for the bar.
+
+### Hiding and showing messages
+
+A hidden message stays in the chat, greyed with SillyTavern's hidden mark, and SillyTavern leaves it out of what it sends to the model.
+
+1. Tap **Select messages** in a message's menu, or in the bar's More list.
+2. Tap a message or its box to tick it; tap again to untick. **All** ticks every message in the chat and **None** clears the ticks. The bar above the message box shows how many are ticked.
+3. Tap **Hide** or **Show**. A note under the bar says what changed, for example "Hid 12 messages. 3 were already hidden." SillyTavern's own notices, such as narrator lines, stay as they are, and the note counts them.
+4. Tap **Done** or press Escape to put the boxes away. Opening another chat puts them away too.
+
+A message you hide stays hidden when a chapter is undone. While a chapter covers a message, the chapter can still go to the model in that message's place after you show it.
 
 ### Built-in quick actions
 
