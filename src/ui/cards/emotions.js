@@ -1,5 +1,5 @@
 // Emotions, Turn psychology (DESIGN 6.2, from Deus Psychological States): per character, the side of them the moment
-// brings out, how they read it, the feeling it stirred, what it made them do and where they end the turn. The axes
+// brings out, how they read it, the feeling it stirred, what it made them do and where they end the turn. The meters
 // above it are the saved emotion records (reply-world.js); these rows are capture's per-character values for the reply.
 import { rows } from '../card-templates.js';
 import { section, subject, subjectRows, trackerOf } from './shared.js';

@@ -1,5 +1,6 @@
 // A stream can stop in the middle of a JSON value. Expose only complete top-level
 // members. Final validation and persistence still use the ordinary update reader.
+import { liveAxes } from './memory/meters.js';
 const BEGIN = /<story_update\b([^>]*)>/i;
 const VERSION = /(?:^|\s)v\s*=\s*(?:"2"|'2'|2)(?=\s|$)/i;
 const SKIP = /\s*/y;
@@ -82,7 +83,7 @@ export function streamUpdate(text, playerName = '') {
                 if (!record.kind || !record.text || !record.id) return [];
                 if (record.kind==='emotion') {
                     if (!record.subject || normalize(record.subject)===player) return [];
-                    record.axes = Object.fromEntries(Object.entries(item.axes || {}).filter(([,n])=>Number.isInteger(n) && n>=0 && n<=10));
+                    record.axes = Object.fromEntries(Object.entries(liveAxes(item.axes) || {}).filter(([,n])=>Number.isInteger(n) && n>=0 && n<=10));
                 }
                 return [record];
             }),detail:count(update.get('changes').length,'change','changes'),

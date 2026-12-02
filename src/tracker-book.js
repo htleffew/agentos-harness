@@ -18,6 +18,7 @@
 import { createBookWriter, markerOf, safeBookName, STAMP_ID } from './memory/book-writer.js';
 import { hostStoryWorld, TRACKER_PREFIX } from './memory/story-world-book.js';
 import { MEMORY } from './memory/fold.js';
+import { liveAxes } from './memory/meters.js';
 import { TRACKER_CARDS, SIZE_CAPS, placeTracker, tokensOf } from './memory/inject.js';
 import { replyNumber, onCapture, enabledFields } from './memory/capture.js';
 import { cardById, orderedCards, normalizeConfig, fieldOn } from './cards/catalog.js';
@@ -87,7 +88,8 @@ function linesOf(cardId, values, enabled, { skip = new Set(), fields = null } = 
     const lines = [];
     for (const [fieldId, raw] of Object.entries(values || {})) {
         if (fieldId === 'name' || !enabled.has(`${cardId}.${fieldId}`)) continue;
-        const text = valueText(raw);
+        // B76: the meters as live values, so an old reply's tenderness or yearning never reaches the book
+        const text = valueText(cardId === 'emotions' && fieldId === 'axes' ? liveAxes(raw) : raw);
         if (text && !skip.has(text.toLowerCase())) { lines.push(`${labelOf(cardId, fieldId)}: ${text}`); fields?.push([fieldId, text]); }
     }
     return lines;

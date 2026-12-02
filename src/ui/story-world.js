@@ -12,6 +12,7 @@ import { memoryStore } from '../memory/store.js';
 import { historyRows, undoChange, restoreRecord, JOB_LABELS } from '../memory/upkeep.js';
 import { storyWorld } from '../memory/story-world-book.js';
 import { setMeterByHand, AXES, METER_MIN, METER_MAX } from '../memory/capture.js';
+import { METERS, CARRIED_FROM, axisCell, meterLabel } from '../memory/meters.js';
 import { latestTracker } from '../tracker-book.js';
 import { readTemperament, setTemperament, SPEED_KEYS, SPEED_DEFAULT } from '../memory/temperament.js';
 import { isPaused, endsWhenOf, setThreadEnds, setThreadPaused } from '../memory/thread-state.js';
@@ -83,11 +84,12 @@ export function metersOf(tracker, name) {
     const find = card => (Array.isArray(tracker?.[card]) ? tracker[card].find(x => fold_(x?.name) === fold_(name)) : null);
     const out = [];
     const emotion = find('emotions');
-    for (const axis of AXES) if (Number.isFinite(Number(emotion?.axes?.[axis]))) out.push({ card: 'emotions', field: 'axes', axis, label: axis[0].toUpperCase() + axis.slice(1), value: Number(emotion.axes[axis]) });
+    // B76: the eight meters by plain name; an old fury or dread reads as Angry or Scared, tenderness and yearning not at all
+    for (const axis of AXES) { const cell = axisCell(emotion?.axes, axis); if (cell !== undefined && cell !== null && Number.isFinite(Number(cell))) out.push({ card: 'emotions', field: 'axes', axis, label: meterLabel(axis), value: Number(cell) }); }
     const rel = find('relationships');
     if (Number.isFinite(Number(rel?.level))) out.push({ card: 'relationships', field: 'level', axis: '', label: 'Relationship level', value: Number(rel.level) });
     const locks = new Set(tracker?.locks || []);
-    return out.map(m => ({ ...m, locked: [...locks].some(id => id.includes(m.card) && id.includes(m.field) && (!m.axis || id.includes(m.axis)) && id.toLowerCase().includes(fold_(name))) }));
+    return out.map(m => ({ ...m, locked: [...locks].some(id => id.includes(m.card) && id.includes(m.field) && (!m.axis || id.includes(m.axis) || (CARRIED_FROM[m.axis] && id.includes(CARRIED_FROM[m.axis]))) && id.toLowerCase().includes(fold_(name))) }));
 }
 
 // ---------------------------------------------------------------- the host side
@@ -159,7 +161,7 @@ function meterRow(app, r, tracker) {
 
 /** How fast each of a person's meters moves (B48): capture files it once; she sets it here, from guarded to volatile. */
 export const SPEED_WORDS = Object.freeze([[0.5, 'Guarded'], [0.75, 'Slow'], [1, 'Usual'], [1.25, 'Quick'], [1.5, 'Volatile']]);
-const SPEED_LABELS = Object.freeze({ tenderness: 'Tenderness', fury: 'Fury', dread: 'Dread', yearning: 'Yearning', level: 'Relationship' });
+const SPEED_LABELS = Object.freeze({ ...Object.fromEntries(METERS.map(m => [m.id, m.label])), level: 'Relationship' });
 /** The nearest plain word for a speed. */
 export const speedWord = speed => SPEED_WORDS.reduce((best, row) => (Math.abs(row[0] - speed) < Math.abs(best[0] - speed) ? row : best))[0];
 

@@ -88,8 +88,8 @@ export const CARDS = Object.freeze([
     ], { today: true, module: 'state' }),
 
     c('emotions', 'Emotions', 'fa-heart', 'story', 'How strongly each character feels, with the change since the last reply.', [
-        s('axes', 'Emotional axes', [
-            f('axes', 'Axes', 'meter', { today: true }),
+        s('axes', 'Feelings and body', [
+            f('axes', 'Meters', 'meter', { today: true }),
             f('outward', 'Outward behavior', 'text', { today: true }),
             f('counterweight', 'Coexisting feeling', 'text', { today: true }),
         ], { today: true, kinds: ['emotion'] }),

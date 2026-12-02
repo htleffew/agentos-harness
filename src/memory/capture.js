@@ -18,6 +18,7 @@ import { sameStoryDay } from '../story-clock.js';
 import { firedForCapture } from './fired-entries.js';
 import { captureRollLines } from './rolls.js';
 import { temperamentMap, speedOf, scaleStep, SPEED_KEYS } from './temperament.js';
+import { AXES, CARRIED_FROM, axisCell, meterMeanings } from './meters.js';
 import { applyLooks, lookRequests, markSignificant, sheetStore } from '../image/sheets.js';
 
 export const BATCH_EVERY = 5;
@@ -64,7 +65,7 @@ export function fieldsByCard(fields) {
     return out;
 }
 
-// Meters move in steps (B40, her ruling of 25 November): the answer carries how far each emotion axis and relationship
+// Meters move in steps (B40, her ruling of 25 November): the answer carries how far each meter (B76) and relationship
 // level moved, -5 to +5 with 0 the default, and the reason in the reply's own words or a character's action. Code adds
 // the step to the value of the previous reply and holds it between 0 and 10 (applySteps below).
 export const STEP_MIN = -5;
@@ -72,7 +73,7 @@ export const STEP_MAX = 5;
 export const METER_MIN = 0;
 export const METER_MAX = 10;
 export const METER_START = 5;
-export const AXES = Object.freeze(['tenderness', 'fury', 'dread', 'yearning']);
+export { AXES };
 const STEP_VALUES = Object.freeze(Array.from({ length: STEP_MAX - STEP_MIN + 1 }, (_, i) => STEP_MIN + i));
 
 /** One movement. The provider's form lists the allowed steps; the form code reads with accepts any number and clamps it. */
@@ -221,12 +222,13 @@ export const CAPTURE_RULES = [
     'durable_change is false for: answers to the player\'s questions that repeat stored facts, travel, arrivals, crossings and who is present (the scene keeps those), time passing, weather and scenery, routine actions, small talk, and descriptions of what is already known. Most replies change nothing lasting. When it is false, ops is [].',
     'Step 2, ops: one entry per lasting change, at most 12. op "add" files a new record with a new short lowercase id of words and hyphens. op "revise" gives an existing record a new text and keeps its id. op "supersede" files a new record whose newer state replaces an older one; put the older id in target. op "complete" ends an open thread; put its id in target and say how it ended in outcome. op "retire" says a record no longer holds; put its id in target.',
     'Reuse an existing id when the fact is already filed. Do not file what a stored record already says.',
-    'kind is one of fact, person, trait, place, item, secret, relationship, emotion, reputation, achievement, thread. A thread has thread_type Open, Plotline, Track, Seed, Detail, Pending, Plan or Elsewhere. A secret lists its holders, the characters who know it; a false belief is a secret with believes set to what the holder wrongly believes. An item names its holder and what changed in details. A relationship names the other person in details (field "other"). An emotion gives axes: for each of tenderness, fury, dread and yearning, a step from -5 to 5 for how far the newest reply moved it (0 when it moved nothing) and a reason, a quote from the reply or an action a character takes in it.',
+    'kind is one of fact, person, trait, place, item, secret, relationship, emotion, reputation, achievement, thread. A thread has thread_type Open, Plotline, Track, Seed, Detail, Pending, Plan or Elsewhere. A secret lists its holders, the characters who know it; a false belief is a secret with believes set to what the holder wrongly believes. An item names its holder and what changed in details. A relationship names the other person in details (field "other"). An emotion gives axes: for each meter, a step from -5 to 5 for how far the newest reply moved it (0 when it moved nothing) and a reason, a quote from the reply or an action a character takes in it.',
     'quote: copy the exact words from the newest exchange, 200 characters or fewer, that show the change. text: one plain sentence of 300 characters or fewer.',
     'Write text like an incident report: who did what, when, where, how many, on what terms and with what result. Keep names, numbers, places, distances, deadlines and agreements exact. Leave out emotions, inner thoughts, opinions, motives and mood; a feeling enters only as an action or as a line a character spoke.',
-    'A claim files the same way whether a character speaks it or the narration states it, about the speaker or about anyone else: a trait or fact on the person or thing it describes, with text stating the claim itself ("Mira dislikes tea"). When a spoken line carries it, set speaker to who said it and quote that line. A claim the story shows to be a lie, and a secret only some characters know, are secret records: holders lists who knows it and believes holds what a deceived character takes as true. When a later line, spoken or narrated, contradicts a stored record, use op supersede with the older id in target. A feeling a character states aloud moves that person\'s emotion axes and files no trait.',
+    'A claim files the same way whether a character speaks it or the narration states it, about the speaker or about anyone else: a trait or fact on the person or thing it describes, with text stating the claim itself ("Mira dislikes tea"). When a spoken line carries it, set speaker to who said it and quote that line. A claim the story shows to be a lie, and a secret only some characters know, are secret records: holders lists who knows it and believes holds what a deceived character takes as true. When a later line, spoken or narrated, contradicts a stored record, use op supersede with the older id in target. A feeling a character states aloud moves that person\'s meters and files no trait.',
     'A Plotline or Pending thread carries ends_when: one plain line naming what has to happen for the thread to end ("when Hale learns who sent the letter"). Each stored thread lists its ends when line. When the newest reply makes that line true, use op complete for that thread with a quote from the reply; otherwise the thread stays open. When the story sets an open thread aside, use op revise with thread_state "paused"; when the story returns to a paused thread, use op revise with thread_state "open". A revise repeats the thread\'s text.',
-    'temperament: on an op add that files a person for the first time, rate how fast that person\'s feelings move from how the story introduces them: for each of tenderness, fury, dread, yearning and level (their relationship level) a number from 0.5 (guarded, moves slowly) to 1.5 (volatile, moves fast), 1 for typical. Every other op leaves temperament null.',
+    'temperament: on an op add that files a person for the first time, rate how fast that person\'s meters move from how the story introduces them: for each meter and level (their relationship level) a number from 0.5 (guarded, moves slowly) to 1.5 (volatile, moves fast), 1 for typical. Every other op leaves temperament null.',
+    `Meters: each tracked character has eight, each 0 to 10. ${meterMeanings()}.`,
     'decisions.scene_ended: true when the reply moves the story to a new time or place or closes the scene. decisions.out_of_character: true when the player message is an aside to the writer outside the story.',
     'time.elapsed: the minutes of story time the reply\'s events took, counting any jump ("an hour later" is 60). time.cue: the reply\'s own words that state that time, copied exactly; null when the reply states no time.',
 ].join('\n');
@@ -235,7 +237,7 @@ const STATE_RULE = 'state: the values of the listed fields for the newest reply,
 const HEADER_RULE = 'The reply opens with a scene header line. Copy place, time and who is present from it; report weather from the prose when it changes after the header.';
 const DUE_RULE = 'Pending threads listed as due during the time skip fell due while the story jumped ahead. Use op complete, op revise or no op for each, by what the newest reply shows.';
 const dueOf = rec => { const b = rec?.v10SceneBreak; return b && b.ruled !== true && Array.isArray(b.due) ? b.due.filter(d => d && String(d.text || '').trim()) : []; };
-const STEP_RULE = 'Meters and levels report movement. Each emotion axis (tenderness, fury, dread, yearning) and each relationship level is { step, reason }: step is a whole number from -5 to 5 for how far the newest reply moved it, 0 when it moved nothing; reason is a quote from the reply or an action a character takes in it. Code keeps the running value.';
+const STEP_RULE = 'Meters and levels report movement. Each meter and each relationship level is { step, reason }: step is a whole number from -5 to 5 for how far the newest reply moved it, 0 when it moved nothing; reason is a quote from the reply or an action a character takes in it. Code keeps the running value.';
 // The Recording prompts she can edit on the Prompts page (B60). They sit with the stable rules, after them and before the
 // field list, so they change the prefix only when she edits one or switches a module.
 const RECORDING_RULE = 'Recording guidance from the player\'s settings. Follow it within the answer form above:';
@@ -380,7 +382,7 @@ export function previousMeter(chat, index, key, card, name, field, axis = '') {
         const item = items.find(x => !name || foldName(x?.name) === foldName(name));
         if (!item) continue;
         const cell = plain(item[field]);
-        const value = axis ? finite(cell?.[axis]) : finite(cell);
+        const value = axis ? finite(axisCell(cell, axis)) : finite(cell);
         if (value !== null) return clampMeter(value);
     }
     return null;
@@ -388,7 +390,8 @@ export function previousMeter(chat, index, key, card, name, field, axis = '') {
 
 /** The chat's starting value for a subject's meter, from chat data (`ri_memory.meterStart[card][name][axis]`), else 5. */
 export function meterStart(meta, card, name, field, axis = '') {
-    const at = meta?.[MEMORY]?.meterStart?.[card]?.[foldName(name)]?.[axis || field];
+    const starts = meta?.[MEMORY]?.meterStart?.[card]?.[foldName(name)];
+    const at = axis ? axisCell(starts, axis) : starts?.[field];
     return finite(at) === null ? METER_START : clampMeter(finite(at));
 }
 
@@ -415,7 +418,9 @@ export function applySteps(state, fields, { chat = [], index = 0, key = '', meta
             const mine = ownItems(f.card).find(x => !name || foldName(x?.name) === foldName(name));
             const settle = (cell, axis) => {
                 const id = lockId(f.card, name, f.field, axis);
-                const held = locks.has(id) ? finite(axis ? plain(mine?.[f.field])?.[axis] : mine?.[f.field]) : null;
+                // a value she locked on fury or dread before B76 holds Angry or Scared
+                const oldId = CARRIED_FROM[axis] ? lockId(f.card, name, f.field, CARRIED_FROM[axis]) : '';
+                const held = locks.has(id) || (oldId && locks.has(oldId)) ? finite(axis ? axisCell(plain(mine?.[f.field]), axis) : mine?.[f.field]) : null;
                 const read = readStep(cell);
                 if (read.note) notes.push(`${f.card}.${f.field}${axis ? `.${axis}` : ''}${name ? ` (${name})` : ''}: ${read.note}`);
                 if (held !== null) return { value: clampMeter(held), step: 0, reason: '' };
@@ -456,7 +461,7 @@ export function stepOps(ops, { records = [], chat = [], index = 0, key = '', met
             if (!Object.hasOwn(op.axes, axis)) continue;
             const read = readStep(op.axes[axis]);
             if (read.note) notes.push(`ops.axes.${axis} (${op.subject || op.id}): ${read.note}`);
-            const base = finite(before?.axes?.[axis]) ?? previousMeter(chat, index, key, 'emotions', op.subject, 'axes', axis) ?? meterStart(meta, 'emotions', op.subject, 'axes', axis);
+            const base = finite(axisCell(before?.axes, axis)) ?? previousMeter(chat, index, key, 'emotions', op.subject, 'axes', axis) ?? meterStart(meta, 'emotions', op.subject, 'axes', axis);
             axes[axis] = clampMeter(base + scaleStep(read.step, speedOf(temperaments, op.subject, axis)));
         }
         return { ...op, axes };

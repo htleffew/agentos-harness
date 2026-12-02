@@ -8,6 +8,7 @@ import { dialogueAttributions, thoughtAttributions } from './dialogue.js';
 import { separateReply } from './reply-format.js';
 import { validStoryMinute, validElapsed } from './story-clock.js';
 import { promptText, roastVoiceText, withPromptVariant } from './prompts.js';
+import { AXES, axisCell, meterMeanings } from './memory/meters.js';
 // V10's canonical update contract and chat-local configuration.
 import { ctx, KEY, names, loadBook, saveBook, refreshWorldList, worldNames, isGenerating, isReply } from './st.js';
 import { chatState, settings, saveChatState } from './store.js';
@@ -47,7 +48,8 @@ export const WRITING_PROFILES = {
 };
 export const writingProfileText = key => Object.hasOwn(WRITING_PROFILES,key) ? promptText(WRITING_PROFILES[key]) : '';
 export const OPENING = 'Write a rich opening of roughly 350–650 words. Establish the place, who is present and what is already in motion through concrete action and dialogue. Follow the selected point of view, tense and voice. Use normal paragraphs and quoted dialogue, with natural alternation between narration and speech. Default to close third-person past from the viewpoint NPC unless the shared profile specifies otherwise. Describe action in prose and identify speakers through ordinary narration or a speech verb. If using viewpoint NPC thoughts, mark them with asterisks. Leave player thoughts and decisions open. End at a natural opportunity to respond.';
-export const AXES = ['tenderness', 'fury', 'dread', 'yearning'];
+// B76: the eight meters of src/memory/meters.js (happy, angry, sad, scared, energy, pain, arousal, intoxication).
+export { AXES };
 export const KIND_MODULE = { fact:'state', profile:'state', knowledge:'knowledge', emotion:'emotions', relationship:'relationships', arc:'plots', seed:'plots', agenda:'plots', event:'worldEvents' };
 export const RECORD_KINDS = Object.keys(KIND_MODULE);
 export const PLOT_KINDS = ['arc','seed','agenda','event'];
@@ -390,8 +392,14 @@ export function normalizeRecord(input, { modules, rows, snapshot, evidence, cloc
     if (kind === 'emotion') {
         record.target = safeText(input.target ?? previous?.target,90);
         if (!manual && previous?.target && normalize(record.target)!==normalize(previous.target)) return null;
-        record.axes = { ...previous?.axes };
-        for (const key of AXES) if (Number.isInteger(input.axes?.[key]) && input.axes[key] >= 0 && input.axes[key] <= 10) record.axes[key] = input.axes[key];
+        // the previous record's tenderness and yearning stay in its own history, not in the live meters (B76)
+        record.axes = {};
+        for (const key of AXES) {
+            const before = axisCell(previous?.axes, key);
+            if (Number.isInteger(before)) record.axes[key] = before;
+            const next = axisCell(input.axes, key);
+            if (Number.isInteger(next) && next >= 0 && next <= 10) record.axes[key] = next;
+        }
         record.outward = safeText(input.outward ?? previous?.outward,180);
         record.counterweight = safeText(input.counterweight ?? previous?.counterweight,180);
     }
@@ -694,7 +702,7 @@ export function updateContract(modules, opening = false, { fieldsOnly = false } 
         ['state', modules.state && `${promptText('structuredPortrayal')} Use development:true for lasting growth. A fact may link to a plot record and reference a known baseEntry and baseRelation (extends or updates-present).`],
         ['relationships', modules.relationships && `For a relationship use subject and other, with optional perspective. ${promptText('structuredRelationships')}`],
         ['knowledge', modules.knowledge && `For knowledge include basis: observed, reported, rumor or belief; private defaults to true. ${promptText('structuredKnowledge')}`],
-        ['emotions', modules.emotions && `For emotion include axes (tenderness, fury, dread, yearning, each 0–10 or omitted), optional outward behavior, target and counterweight. ${promptText('structuredEmotions')}`],
+        ['emotions', modules.emotions && `For emotion include axes, each 0 to 10 or omitted: ${meterMeanings()}. Add optional outward behavior, target and counterweight. ${promptText('structuredEmotions')}`],
         ['plots', (modules.plots || modules.worldEvents) && `For plot and event records use status open or done. ${promptText('structuredOutcomes')}`],
         ['plots', modules.plots && 'For arcs, seeds and agendas, optional fields are parent (arc ID), requires (record IDs), due (absolute story minute), location and payoff. An agenda can include established whereabouts and a travel object with from, to, departed (exact story minute), and minutes (minimum duration), when timing and travel are established.'],
         ['worldEvents', modules.plots && modules.worldEvents && `Use schedule:true with optional weight and spacing in replies. ${promptText('structuredSchedule')}`],

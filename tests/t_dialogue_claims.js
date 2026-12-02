@@ -119,14 +119,14 @@ test('a feeling stated aloud moves the Emotions card and files no trait', () => 
     const prose = '"I\'m scared," Mira said, and gripped the rail.';
     const res = check([
         op({ op: 'add', id: 'mira-scared', subject: 'Mira', text: 'Mira is scared.', quote: "I'm scared" }),
-        op({ op: 'add', id: 'mira-dread', kind: 'emotion', subject: 'Mira', text: 'Mira said she is scared.', quote: "I'm scared", axes: { dread: 7 } }),
+        op({ op: 'add', id: 'mira-fear', kind: 'emotion', subject: 'Mira', text: 'Mira said she is scared.', quote: "I'm scared", axes: { scared: 7 } }),
     ], prose);
     assert.deepEqual(res.inputs.map(i => i.record.kind), ['emotion']);
     assert.match(res.dropped[0].why, /mood language/);
-    assert.equal(res.inputs[0].record.axes.dread, 7);
-    // The request asks for the step on the emotion axes.
+    assert.equal(res.inputs[0].record.axes.scared, 7);
+    // The request asks for the step on the meters.
     const req = C.buildCaptureRequest({ exchanges: [{ player: 'x', prose, reply: 1 }], fields: [] });
-    assert.match(req.system, /moves that person's emotion axes and files no trait/);
+    assert.match(req.system, /moves that person's meters and files no trait/);
 });
 
 test('capture makes one model call for the reply: the answer files the claims with no second request', async () => {

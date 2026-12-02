@@ -4,8 +4,8 @@
 // calls a model.
 //
 // Conditions read what capture already stored on the replies of the showing swipes:
-//   field    a card field of a subject (an emotion axis, a relationship level, a faculty) is at least or at most a number
-//   step     an emotion axis or a relationship level moved by a step of B40 (-5 to +5) in the newest captured reply
+//   field    one of a character's eight meters (B76) is at least or at most a number
+//   step     one of a character's meters moved by a step of B40 (-5 to +5) in the newest captured reply
 //   due      a Pending thread is due within a story time (its due time read against the story clock)
 //   replies  the reply being written is reply N or later
 // Effects:
@@ -22,6 +22,7 @@
 import { ctx, KEY, LOG, isReply, on } from './st.js';
 import { chatState, saveChatState, settings, saveSettings } from './store.js';
 import { fold, swipeOf } from './memory/fold.js';
+import { METERS, axisCell } from './memory/meters.js';
 
 export const RULES = 'ri_rules';
 export const PROMPT_KEY = 'ri_story_rules';
@@ -29,19 +30,20 @@ export const STEP_MIN = -5;
 export const STEP_MAX = 5;
 const PER_SUBJECT = new Set(['emotions', 'relationships', 'characters']);
 
-/** The numbers a condition can read: card fields with a value from 0 to 10, and the faculties capture writes whole. */
-export const NUMBERS = Object.freeze([
-    { id: 'emotions.axes.tenderness', card: 'emotions', field: 'axes', axis: 'tenderness', label: 'Tenderness', steps: true, max: 10 },
-    { id: 'emotions.axes.fury', card: 'emotions', field: 'axes', axis: 'fury', label: 'Fury', steps: true, max: 10 },
-    { id: 'emotions.axes.dread', card: 'emotions', field: 'axes', axis: 'dread', label: 'Dread', steps: true, max: 10 },
-    { id: 'emotions.axes.yearning', card: 'emotions', field: 'axes', axis: 'yearning', label: 'Yearning', steps: true, max: 10 },
-    { id: 'relationships.level', card: 'relationships', field: 'level', label: 'Relationship level', steps: true, max: 10 },
-    { id: 'characters.ego', card: 'characters', field: 'ego', label: 'Ego', steps: false, max: 20 },
-    { id: 'characters.nerve', card: 'characters', field: 'nerve', label: 'Nerve', steps: false, max: 20 },
-    { id: 'characters.faculty_body', card: 'characters', field: 'faculty_body', label: 'Body (faculty)', steps: false, max: 20 },
-    { id: 'characters.faculty_psyche', card: 'characters', field: 'faculty_psyche', label: 'Psyche (faculty)', steps: false, max: 20 },
-]);
+/**
+ * The numbers a condition can read: the eight meters of src/memory/meters.js, each 0 to 10 (B76). Her list of 1 December
+ * named the eight; Ego, Nerve, Body (faculty) and Psyche (faculty) were not in it, and on the relationship level her
+ * answer the same day was "Drop it from rules". Capture still keeps the level for the Story World page.
+ */
+export const NUMBERS = Object.freeze(METERS.map(m => Object.freeze({ id: `emotions.axes.${m.id}`, card: 'emotions', field: 'axes', axis: m.id, label: m.label, group: m.group, meaning: m.meaning, steps: true, max: 10 })));
 export const numberById = id => NUMBERS.find(n => n.id === id) || null;
+
+/** Values a rule saved before B76 reads that now carry another name: fury reads Angry, dread reads Scared. */
+export const RENAMED = Object.freeze({ 'emotions.axes.fury': 'emotions.axes.angry', 'emotions.axes.dread': 'emotions.axes.scared' });
+/** Values a rule saved before B76 reads that the extension no longer tracks for rules. */
+export const RETIRED = Object.freeze(new Set(['emotions.axes.tenderness', 'emotions.axes.yearning', 'relationships.level',
+    'characters.ego', 'characters.nerve', 'characters.faculty_body', 'characters.faculty_psyche']));
+export const STALE_NOTE = 'This rule reads a value the extension no longer tracks';
 
 export const CONDITIONS = Object.freeze({
     field: 'A card value vs a number',
@@ -73,13 +75,17 @@ const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 export function normalRule(r = {}) {
     const w = r.when || {};
     const kind = CONDITIONS[w.kind] ? w.kind : 'field';
-    const number = numberById(w.number) || NUMBERS[0];
+    const reads = RENAMED[w.number] || w.number;
+    // a rule on a value no longer tracked keeps what it read, never fires and waits for Edit or Delete (B76)
+    const stale = (kind === 'field' || kind === 'step') && RETIRED.has(reads);
+    const number = numberById(reads) || NUMBERS[0];
     const when = { kind };
     if (kind === 'field' || kind === 'step') {
-        when.number = kind === 'step' && !number.steps ? NUMBERS[0].id : number.id;
+        when.number = stale ? reads : kind === 'step' && !number.steps ? NUMBERS[0].id : number.id;
         when.subject = clean(w.subject).slice(0, 80);
+        if (stale) when.stale = true;
     }
-    if (kind === 'field') { when.op = w.op === 'atMost' ? 'atMost' : 'atLeast'; when.value = whole(w.value, 0, number.max, 7); }
+    if (kind === 'field') { when.op = w.op === 'atMost' ? 'atMost' : 'atLeast'; when.value = whole(w.value, 0, stale ? 20 : number.max, 7); }
     if (kind === 'step') { const v = whole(w.value, STEP_MIN, STEP_MAX, 2); when.value = v === 0 ? 1 : v; }
     if (kind === 'due') { when.amount = whole(w.amount, 1, 999, 1); when.unit = UNITS[w.unit] ? w.unit : 'hours'; }
     if (kind === 'replies') when.value = whole(w.value, 1, 9999, 10);
@@ -97,18 +103,32 @@ export function normalRule(r = {}) {
 /** A blank rule, as the Add rule button makes it. */
 export const blankRule = () => normalRule({});
 
-const subjectWords = (subject, number) => {
-    if (number.card === 'relationships') return subject ? `the relationship level of ${subject}` : 'any relationship level';
-    return subject ? `${subject}'s ${number.label.toLowerCase()}` : `anyone's ${number.label.toLowerCase()}`;
-};
+/** True for a rule that reads a value the extension no longer tracks: it never fires. */
+export const isStale = rule => !!normalRule(rule).when.stale;
 
-/** The condition in words: "When Marla's fury is at least 7". */
+/**
+ * Rewrite saved rules in place on load: a rule on fury reads Angry and one on dread reads Scared (B76). Returns true when
+ * a rule changed, so the caller saves.
+ */
+export function migrateRules(list) {
+    let changed = false;
+    for (const r of Array.isArray(list) ? list : []) {
+        const to = r?.when && RENAMED[r.when.number];
+        if (to) { r.when.number = to; changed = true; }
+    }
+    return changed;
+}
+
+const subjectWords = (subject, label) => (subject ? `${subject}'s ${label} meter` : `anyone's ${label} meter`);
+
+/** The condition in words: "When Marla's Angry meter is at least 7". */
 export function whenWords(rule) {
     const w = normalRule(rule).when;
     if (w.kind === 'replies') return `When the reply count reaches ${w.value}`;
     if (w.kind === 'due') return `When a Pending thread is due within ${plural(w.amount, w.unit.replace(/s$/, ''))} of story time`;
+    if (w.stale) return `When a value the extension no longer tracks ${w.kind === 'step' ? 'moves' : `is ${w.op === 'atMost' ? 'at most' : 'at least'} ${w.value}`}`;
     const number = numberById(w.number);
-    const who = subjectWords(w.subject, number);
+    const who = subjectWords(w.subject, number.label);
     if (w.kind === 'step') return `When ${who} ${w.value > 0 ? 'rises' : 'falls'} by ${Math.abs(w.value)} or more in one reply`;
     return `When ${who} is ${w.op === 'atMost' ? 'at most' : 'at least'} ${w.value}`;
 }
@@ -131,7 +151,7 @@ export function repeatWords(rule) {
 export const ruleSentence = rule => `${whenWords(rule)}, ${thenWords(rule)}, ${repeatWords(rule)}.`;
 
 /** Event item ids a rule holds out of rolls until it fires. */
-export const heldIds = rules => new Set((rules || []).map(normalRule).filter(r => r.on && r.then.kind !== 'direction' && r.then.item).map(r => r.then.item));
+export const heldIds = rules => new Set((rules || []).map(normalRule).filter(r => r.on && !r.when.stale && r.then.kind !== 'direction' && r.then.item).map(r => r.then.item));
 
 // ---------------------------------------------------------------- what the chat holds (pure)
 
@@ -188,9 +208,10 @@ export function readings(tracker, number) {
         if (!isObject(item)) continue;
         const name = PER_SUBJECT.has(number.card) ? clean(plain(item.name) ?? item.pair) : '';
         const cell = plain(item[number.field]);
-        const value = number.axis ? finite(isObject(cell) ? cell[number.axis] : null) : finite(cell);
+        // an old reply's fury or dread reads as Angry or Scared (B76)
+        const value = number.axis ? finite(axisCell(cell, number.axis) ?? null) : finite(cell);
         const moved = item[`${number.field}_steps`];
-        const stepRaw = number.axis ? moved?.[number.axis]?.step : moved?.step;
+        const stepRaw = number.axis ? axisCell(moved, number.axis)?.step : moved?.step;
         const step = finite(stepRaw);
         if (value !== null || step !== null) out.push({ name, value, step: step === null ? 0 : step });
     }
@@ -304,10 +325,11 @@ export function checkCondition(rule, view) {
         const left = hit.due - view.minute;
         return { met: true, why: `"${hit.text}" is ${left <= 0 ? 'due now' : `due in ${fmtTime(left)}`}` };
     }
+    if (w.stale) return { met: false, why: STALE_NOTE };
     const number = numberById(w.number);
     const list = readings(view.tracker, number).filter(x => !w.subject || fold1(x.name) === fold1(w.subject));
     for (const x of list) {
-        const who = number.card === 'relationships' ? (x.name || 'the pair') : x.name ? `${x.name}'s ${number.label.toLowerCase()}` : number.label;
+        const who = x.name ? `${x.name}'s ${number.label} meter` : `the ${number.label} meter`;
         if (w.kind === 'step') {
             if (w.value > 0 ? x.step >= w.value : x.step <= w.value) return { met: true, why: `${who} moved ${x.step > 0 ? '+' : ''}${x.step}${x.value !== null ? ` to ${x.value}` : ''}` };
         } else if (x.value !== null && (w.op === 'atMost' ? x.value <= w.value : x.value >= w.value)) {
@@ -343,7 +365,7 @@ export function decide(rules, view, chat, end) {
     const fired = [];
     const states = {};
     for (const rule of (rules || []).map(normalRule)) {
-        if (!rule.on) continue;
+        if (!rule.on || rule.when.stale) continue;
         const { met, why } = checkCondition(rule, view);
         states[rule.id] = met;
         if (!met) continue;
@@ -398,12 +420,14 @@ export function chatRules() {
     const cs = chatState();
     if (!cs) return [];
     if (!Array.isArray(cs.storyRules)) cs.storyRules = [];
+    if (migrateRules(cs.storyRules)) saveChatState();
     return cs.storyRules;
 }
 /** The rules kept with story event sets, by set id. */
 export function setRules() {
     const st = settings();
     if (!isObject(st.storyRules)) st.storyRules = {};
+    if (Object.values(st.storyRules).map(migrateRules).some(Boolean)) saveSettings();
     return st.storyRules;
 }
 /** Every rule in force in this chat: its own, then those of the sets that are on in it. Each carries where it is kept. */

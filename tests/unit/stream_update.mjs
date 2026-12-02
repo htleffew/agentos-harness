@@ -24,9 +24,9 @@ const cast = [
 const records = [
     {kind:'fact',id:'ferry',text:'The ferry left',evidence:'Visible prose'},
     {kind:'fact',id:'missing',text:'Unchecked',evidence:'Other prose'},
-    {kind:'emotion',id:'mira',subject:'Mira',text:'Hurrying',axes:{fury:5,dread:99},evidence:'Visible prose'},
+    {kind:'emotion',id:'mira',subject:'Mira',text:'Hurrying',axes:{fury:5,dread:99,tenderness:4},evidence:'Visible prose'},
 ];
 const arrived = streamUpdate(opening+JSON.stringify({v:2,characters:cast,changes:records}),'Sam');
 assert.deepEqual(arrived[0].value,[{name:'Mira',fields:{mind:'Find the ferry'}}]);
 assert.deepEqual(arrived[1].value.map(record=>record.id),['ferry','mira']);
-assert.deepEqual(arrived[1].value[1].axes,{fury:5});
+assert.deepEqual(arrived[1].value[1].axes,{angry:5}); // B76: fury carries over as angry, tenderness leaves

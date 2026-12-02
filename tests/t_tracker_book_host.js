@@ -34,7 +34,7 @@ const captureState = (place, names, extra = {}) => ({
     state: {
         scene: { place, time: 'Day 3, Thursday, 21:40', weather: 'rain, cold', present: names },
         characters: [{ name: names[0], doing: 'Wiping the same cup', mind: 'Counting exits' }, { name: names[1], doing: 'Reading the ledger', mind: 'Weighing the offer' }, { name: 'Dorn', doing: 'Asleep upstairs', mind: 'Nothing' }],
-        emotions: [{ name: names[0], axes: { tenderness: { step: -3, reason: 'he lowered his voice' }, fury: { step: -4, reason: 'he put the blade away' }, dread: { step: -1, reason: 'the door stayed shut' }, yearning: { step: -5, reason: 'she walked out' } }, outward: 'Calm', counterweight: 'Relief' }],
+        emotions: [{ name: names[0], axes: { happy: { step: -3, reason: 'he lowered his voice' }, angry: { step: -4, reason: 'he put the blade away' }, scared: { step: -1, reason: 'the door stayed shut' }, sad: { step: -5, reason: 'she walked out' } }, outward: 'Calm', counterweight: 'Relief' }],
         relationships: [{ name: `${names[0]} and ${names[1]}`, pair: `${names[0]} and ${names[1]}`, level: 3 }],
         ...extra,
     },
@@ -120,7 +120,7 @@ const captureState = (place, names, extra = {}) => ({
         const hits = (all.match(/Place: The Gilded Hound, taproom/g) || []).length;
         const tracker = msgs.findIndex(t => /Place: The Gilded Hound, taproom/.test(t));
         const recall = msgs.findIndex(t => /<recall>/.test(t));
-        check('the final request carries each tracker value once', hits === 1 && (all.match(/Counting exits/g) || []).length === 1 && (all.match(/tenderness 2/g) || []).length === 1, `${hits} hits of the place`);
+        check('the final request carries each tracker value once', hits === 1 && (all.match(/Counting exits/g) || []).length === 1 && (all.match(/happy 2/g) || []).length === 1, `${hits} hits of the place`);
         check('the tracker entries are the depth-1 block, with the recall block before them', tracker >= 0 && (recall < 0 || tracker >= recall) && (recall < 0 || tracker - recall <= 1), `recall at ${recall}, tracker at ${tracker}`);
         const recallText = msgs[recall] || '';
         check('the recall block holds no scene line, emotion or relationship record', !/<scene>/.test(recallText) && !/Wiping the same cup/.test(recallText), recallText.slice(0, 200));

@@ -1,11 +1,13 @@
 // B48: temperament on every person record. A speed per meter axis and per relationship level, 0.5 (guarded) to 1.5
 // (volatile), 1 when none is filed. Capture infers it once, in the call it already makes, the first time it files the
 // person; applySteps multiplies each step by it. Her edit goes through setTemperament and later captures leave it alone.
+// B76: one speed per meter of src/memory/meters.js; a speed filed for fury or dread before B76 reads as Angry or Scared.
+import { AXES, CARRIED_FROM } from './meters.js';
 
 export const SPEED_MIN = 0.5;
 export const SPEED_MAX = 1.5;
 export const SPEED_DEFAULT = 1;
-export const SPEED_KEYS = Object.freeze(['tenderness', 'fury', 'dread', 'yearning', 'level']);
+export const SPEED_KEYS = Object.freeze([...AXES, 'level']);
 
 const fold = value => String(value ?? '').toLocaleLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 const clampSpeed = n => Math.round(Math.max(SPEED_MIN, Math.min(SPEED_MAX, n)) * 100) / 100;
@@ -15,7 +17,7 @@ export function readTemperament(raw) {
     if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
     const out = {};
     for (const key of SPEED_KEYS) {
-        const v = raw[key];
+        const v = raw[key] ?? raw[CARRIED_FROM[key]];
         if (v === null || v === undefined || v === '') continue;
         const n = Number(v);
         if (Number.isFinite(n)) out[key] = clampSpeed(n);
@@ -23,9 +25,9 @@ export function readTemperament(raw) {
     return Object.keys(out).length ? out : null;
 }
 
-/** The speed for one axis ('tenderness', 'fury', 'dread', 'yearning') or the relationship 'level'; 1 when not filed. */
+/** The speed for one meter ('happy', 'angry' and so on) or the relationship 'level'; 1 when not filed. */
 export function speedFor(temperament, key) {
-    const n = Number(temperament?.[key]);
+    const n = Number(temperament?.[key] ?? temperament?.[CARRIED_FROM[key]]);
     return Number.isFinite(n) ? clampSpeed(n) : SPEED_DEFAULT;
 }
 

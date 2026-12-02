@@ -10,6 +10,7 @@ import { roastVoiceEditor } from './prompts.js';
 import { slot, home, homeLink } from './homes.js';
 import { listRecords, writeRecord, baseEntries, kindsFor, canAddRecord } from '../records.js';
 import { impersonationInspector } from './impersonation.js';
+import { axisCell, meterLabel } from '../memory/meters.js';
 import { promptComparison, variationEditor } from './prompt-variations.js';
 import { promptOwner } from '../prompt-variations.js';
 import { renderChatBooks, storyWorldSection } from './chat-books.js';
@@ -372,8 +373,8 @@ function editRecord(original, save, cancel, kinds) {
             root.append(string('target','Feeling toward'),string('counterweight','Coexisting feeling'));
             const scores = h('div',{class:'ri-grid2'});
             for (const axis of AXES) {
-                axes[axis] = h('input',{type:'number',min:0,max:10,value:original?.axes?.[axis] ?? '', 'aria-label':axis});
-                scores.append(scoped(axis,axes[axis]));
+                axes[axis] = h('input',{type:'number',min:0,max:10,value:axisCell(original?.axes,axis) ?? '', 'aria-label':meterLabel(axis)});
+                scores.append(scoped(meterLabel(axis),axes[axis]));
             }
             root.append(scores,string('outward','Outward behavior'));
         }

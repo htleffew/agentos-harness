@@ -2,6 +2,7 @@
 // on record. Each reads the story records as they stood at one reply (rewound on a private copy, so the viewer
 // never changes the book) and draws them through the shared templates (card-templates.js).
 import { AXES, KIND_MODULE, readRecord } from '../v10.js';
+import { METERS, liveAxes, meterLabel } from '../memory/meters.js';
 import { WORLD_KINDS } from '../world.js';
 import { readReplyWorld } from '../reply-world.js';
 import { button, h } from './dom.js';
@@ -12,7 +13,6 @@ import { cardById, fieldOn, notRequested, sectionOn } from '../cards/catalog.js'
 import { threadsAt } from './cards/plot.js';
 
 const knowledgeFields = ['knows', 'believes', 'suspects', 'wrong'];
-const axeLabels = { tenderness: 'Tenderness', fury: 'Fury', dread: 'Dread', yearning: 'Yearning' };
 const words = value => String(value || '').replace(/[-_]+/g, ' ');
 const join = (values, format = String) => Array.isArray(values) ? values.map(format).join(', ') : '';
 const fold = value => String(value ?? '').toLocaleLowerCase().trim();
@@ -55,7 +55,7 @@ export function previousAxes(record, index, chat = ctx().chat || []) {
         const earlier = chat[at]?.extra?.[KEY];
         if (!isReply(chat[at]) || earlier?.stateStale) continue;
         const match = (earlier?.v10Changes || []).find(item => item.id === record.id && item.kind === record.kind && item.axes);
-        if (match) return match.axes;
+        if (match) return liveAxes(match.axes);
     }
     return null;
 }
@@ -81,15 +81,23 @@ function personBlock(title, body, chips) {
 
 function emotionBlock(record, { index, updated, on }) {
     const before = previousAxes(record, index);
-    const axes = on('axes') ? AXES.filter(key => Number.isInteger(record.axes?.[key]) && record.axes[key] >= 0 && record.axes[key] <= 10) : [];
+    // B76: the eight meters by plain name; an old fury or dread reads as Angry or Scared
+    const live = liveAxes(record.axes) || {};
+    const axes = on('axes') ? AXES.filter(key => Number.isInteger(live[key]) && live[key] >= 0 && live[key] <= 10) : [];
     const meters = axes.length ? h('div', { class: 'ri-c-axes' }, axes.map(key => h('div', { class: 'ri-c-axis', 'data-axis': key },
-        h('span', { class: 'ri-c-label' }, axeLabels[key]),
-        blockMeter(record.axes[key], { label: axeLabels[key] }),
-        before && Number.isInteger(before[key]) ? changeChip(record.axes[key] - before[key]) : null))) : null;
+        h('span', { class: 'ri-c-label' }, meterLabel(key)),
+        blockMeter(live[key], { label: meterLabel(key) }),
+        before && Number.isInteger(before[key]) ? changeChip(live[key] - before[key]) : null))) : null;
     return personBlock(pairName(record), [
         record.text && h('p', { class: 'ri-c-text' }, record.text), meters,
         rows([on('outward') && row('Outward behavior', record.outward), on('counterweight') && row('Coexisting feeling', record.counterweight)]),
     ], [{ text: updated ? 'Recorded this reply' : 'Earlier record', tone: updated ? 'mint' : undefined }, ...recordChips(record)]);
+}
+
+/** The one-line meaning of each meter, folded under the Emotions card (B76). */
+export function meterGuide() {
+    return h('details', { class: 'ri-c-fold', 'data-meter-guide': '' }, h('summary', {}, 'What the meters mean'),
+        h('ul', { class: 'ri-changes' }, METERS.map(m => h('li', { 'data-meter-meaning': m.id }, `${m.label}: ${m.meaning}.`))));
 }
 
 // ---------- Relationships ----------
@@ -202,6 +210,7 @@ export async function renderWorldCard(cardId, panel, env) {
         const parts = [];
         if (cardId === 'emotions' && sectionOn(config, cardId, 'axes')) {
             parts.push(...records.map(record => emotionBlock(record, { index, updated: updated.has(record.id), on })));
+            if (records.length && on('axes')) parts.push(meterGuide());
         } else if (cardId === 'relationships' && sectionOn(config, cardId, 'pairs')) {
             parts.push(...records.map(record => relationshipBlock(record, { on, tracker: env.tracker?.relationships })));
         } else if (cardId === 'knowledge' && sectionOn(config, cardId, 'knows')) {

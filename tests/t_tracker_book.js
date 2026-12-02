@@ -70,7 +70,8 @@ test('one book per chat holds one entry per enabled card and one per present cha
     const scene = bodyOf(data).find(entry => entry.comment === 'Scene');
     record('an entry holds the values with their field labels', /Place: The Gilded Hound, taproom/.test(scene.content) && /Present: Hale, Marten/.test(scene.content), scene.content);
     const hale = bodyOf(data).find(entry => entry.comment === 'Emotions: Hale');
-    record('a meter reads as plain words', /tenderness 2/.test(hale.content) && !/\{/.test(hale.content), hale.content);
+    // B76: this reply was captured before the eight meters, so fury and dread read as angry and scared and tenderness and yearning leave
+    record('a meter reads as plain words', /Meters: angry 1, scared 4/.test(hale.content) && !/tenderness|yearning|fury|dread/.test(hale.content) && !/\{/.test(hale.content), hale.content);
     record('a card with no values has no entry', !got.some(title => /Inventory/.test(title)));
 });
 

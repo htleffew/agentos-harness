@@ -66,7 +66,7 @@ const fold = (page, id) => page.evaluate(async ({ B, id }) => {
         L.mode({ capture: answer([
             { op: 'add', id: 'hale', target: [], kind: 'person', subject: 'Hale', text: 'Hale is the gate warden of Elerian Keep.', quote: 'Reply' },
             { op: 'add', id: 'gate-bar', target: [], kind: 'fact', subject: 'Elerian Keep gate', attribute: 'bar', text: 'The gate of Elerian Keep is barred with an iron beam.', quote: 'Reply' },
-        ], undefined, { emotions: [{ name: 'Hale', axes: { tenderness: 1, fury: 0, dread: 1, yearning: 0 } }] }) });
+        ], undefined, { emotions: [{ name: 'Hale', axes: { happy: 1, angry: 0, scared: 1, sad: 0 } }] }) });
         await L.send(page, 'I check the gate with Hale.');
         await page.waitForFunction(() => !document.querySelector('#chat .ri-tray-loading'), null, { timeout: 30000 });
         L.mode({ capture: answer([
@@ -251,7 +251,7 @@ const fold = (page, id) => page.evaluate(async ({ B, id }) => {
         assert.equal(tree.facts, 'story-world');
         assert.equal(tree.plots, 'story-world');
 
-        // The Emotions card's values on the newest reply, as capture writes them while that card is on.
+        // The Emotions card's values on the newest reply as a reply captured before B76 holds them: the four old axes.
         await page.evaluate(() => {
             const c = SillyTavern.getContext();
             const m = c.chat[c.chat.length - 1];
@@ -262,25 +262,34 @@ const fold = (page, id) => page.evaluate(async ({ B, id }) => {
         await body.locator('[data-ri-filter="people"]').waitFor({ timeout: 15000 });
         for (const f of ['people', 'facts', 'plot', 'secrets', 'chapters', 'retired', 'needs']) assert.equal(await body.locator(`[data-ri-filter="${f}"]`).count(), 1, `filter ${f}`);
         await shot(page, 'story-world-people');
-        // Temperament on the person row
+        // B76: the old reply's fury and dread show as Angry and Scared; tenderness and yearning do not show
+        {
+            const meters = await body.locator('[data-ri-record="hale"] [data-ri-meter]').evaluateAll(els => els.map(e => [e.dataset.riMeter, e.querySelector('span')?.textContent, e.querySelector('input')?.value]));
+            out.checks.oldMeters = meters;
+            assert.deepEqual(meters.filter(m => m[0].startsWith('emotions')), [['emotions.axes.angry', 'Angry', '1'], ['emotions.axes.scared', 'Scared', '3']], JSON.stringify(meters));
+            assert.doesNotMatch(await body.locator('[data-ri-record="hale"]').innerText(), /tenderness|yearning|fury|dread/i);
+        }
+        // Temperament on the person row: a speed for each of the eight meters and the relationship
         const temper = body.locator('[data-ri-temperament="hale"]');
         await temper.locator('summary').tap();
-        await temper.locator('select[aria-label="Hale Fury speed"]').selectOption('1.5');
+        assert.deepEqual(await temper.locator('select').evaluateAll(els => els.map(e => e.getAttribute('aria-label'))),
+            ['Happy', 'Angry', 'Sad', 'Scared', 'Energy', 'Pain', 'Arousal', 'Intoxication', 'Relationship'].map(k => `Hale ${k} speed`));
+        await temper.locator('select[aria-label="Hale Angry speed"]').selectOption('1.5');
         await page.waitForTimeout(1200);
-        assert.equal((await fold(page, 'hale')).temperament?.fury, 1.5, 'temperament set through setTemperament');
+        assert.equal((await fold(page, 'hale')).temperament?.angry, 1.5, 'temperament set through setTemperament');
         body = page.locator('#ri_root #ri_panel_page');
         await body.locator('[data-ri-temperament="hale"] summary').tap();
         await body.locator('[data-ri-temperament="hale"]').scrollIntoViewIfNeeded();
         await shot(page, 'story-world-temperament');
         // A meter set by hand
-        const meter = body.locator('[data-ri-record="hale"] [data-ri-meter="emotions.axes.dread"] input');
-        assert.equal(await meter.count(), 1, 'the person row shows the dread meter');
+        const meter = body.locator('[data-ri-record="hale"] [data-ri-meter="emotions.axes.scared"] input');
+        assert.equal(await meter.count(), 1, 'the person row shows the Scared meter');
         {
             await meter.fill('6'); await meter.dispatchEvent('change');
             await page.waitForTimeout(1200);
-            const set = await page.evaluate(async B => { const T = await import(`${B}/src/tracker-book.js`); const t = T.latestTracker(SillyTavern.getContext().chat).tracker; return { dread: t.emotions?.find(x => x.name === 'Hale')?.axes?.dread, locks: t.locks || [] }; }, B);
+            const set = await page.evaluate(async B => { const T = await import(`${B}/src/tracker-book.js`); const t = T.latestTracker(SillyTavern.getContext().chat).tracker; return { scared: t.emotions?.find(x => x.name === 'Hale')?.axes?.scared, locks: t.locks || [] }; }, B);
             out.checks.meter = set;
-            assert.equal(set.dread, 6, 'the meter holds her value');
+            assert.equal(set.scared, 6, 'the meter holds her value');
             assert.ok(set.locks.length >= 1, 'and is locked');
         }
         body = page.locator('#ri_root #ri_panel_page');

@@ -8,9 +8,10 @@ import { chatState } from '../store.js';
 import { knownSets, setName, loadSet, entriesOf } from '../books.js';
 import { isEvent, readEvent } from '../events.js';
 import {
-    CONDITIONS, EFFECTS, REPEATS, NUMBERS, STEP_MIN, STEP_MAX, numberById, normalRule, blankRule, ruleSentence,
+    CONDITIONS, EFFECTS, REPEATS, NUMBERS, STEP_MIN, STEP_MAX, STALE_NOTE, numberById, normalRule, blankRule, ruleSentence,
     chatRules, setRules, saveRules, subjectsSeen, upcoming, firedLines, rulesOf, onRulesChange,
 } from '../story-rules.js';
+import { METER_GROUPS } from '../memory/meters.js';
 
 export const PAGE_ID = 'story-rules';
 export const LINK_PAGE_ID = 'story-rules-link';
@@ -57,18 +58,35 @@ async function setItems(id) {
 
 // ---------------------------------------------------------------- one rule's pickers
 
+/** The value list: the eight meters as "Happy (0 to 10)", grouped under Feelings and Body (B76). */
+function meterSelect(value, onChange) {
+    const el = h('select', { class: 'ri-input', 'aria-label': 'Card value', onchange: () => onChange(el.value) },
+        METER_GROUPS.map(group => h('optgroup', { label: group }, NUMBERS.filter(n => n.group === group)
+            .map(n => h('option', { value: n.id, selected: n.id === value }, `${n.label} (0 to 10)`)))));
+    el.value = String(value);
+    return el;
+}
+
+/** A rule that reads a value the extension no longer tracks: the note, Edit (start the condition again) and Delete. */
+function staleFields(rule, change, remove) {
+    return h('div', { class: 'ri-note', 'data-rule-stale': '' },
+        h('p', {}, `${STALE_NOTE}. It never fires.`),
+        h('div', { class: 'ri-row ri-row-tight' },
+            button('Edit', () => change(r => { r.when = { kind: 'field' }; }), { kind: 'primary' }),
+            button('Delete', remove, { kind: 'ghost' })));
+}
+
 function conditionFields(rule, change) {
     const w = rule.when;
     const out = [field('When', '', select(opts(CONDITIONS), w.kind, v => change(r => { r.when = { kind: v }; }), { 'aria-label': 'Condition' }))];
     if (w.kind === 'field' || w.kind === 'step') {
-        const numbers = NUMBERS.filter(n => w.kind === 'field' || n.steps);
         const number = numberById(w.number);
         const names = isChatOpen() ? subjectsSeen(ctx().chat, number.card) : [];
         if (w.subject && !names.includes(w.subject)) names.unshift(w.subject);
-        out.push(field('Value', 'A card value capture keeps from 0 to 10. Faculties are whole numbers as capture writes them.',
-            select(numbers.map(n => ({ value: n.id, label: `${n.card === 'emotions' ? 'Emotion, ' : n.card === 'characters' ? 'Character, ' : ''}${n.label}` })), w.number, v => change(r => { r.when.number = v; r.when.subject = ''; }), { 'aria-label': 'Card value' })));
-        out.push(field(number.card === 'relationships' ? 'Pair' : 'Whose', 'Names come from this chat\'s cards.',
-            select([{ value: '', label: number.card === 'relationships' ? 'Any pair' : 'Anyone' }, ...names.map(n => ({ value: n, label: n }))], w.subject, v => change(r => { r.when.subject = v; }), { 'aria-label': 'Whose value' })));
+        out.push(field('Value', `${number.label}: ${number.meaning}. Capture keeps each meter from 0 to 10.`,
+            meterSelect(w.number, v => change(r => { r.when.number = v; r.when.subject = ''; }))));
+        out.push(field('Whose', 'Names come from this chat\'s cards.',
+            select([{ value: '', label: 'Anyone' }, ...names.map(n => ({ value: n, label: n }))], w.subject, v => change(r => { r.when.subject = v; }), { 'aria-label': 'Whose value' })));
         if (w.kind === 'field') {
             out.push(field('Compared', '', select([{ value: 'atLeast', label: 'is at least' }, { value: 'atMost', label: 'is at most' }], w.op, v => change(r => { r.when.op = v; }), { 'aria-label': 'Comparison' })),
                 field('Number', '', select(range(0, number.max), w.value, v => change(r => { r.when.value = Number(v); }), { 'aria-label': 'Number' })));
@@ -146,10 +164,12 @@ export function renderStoryRulesPage(body, app) {
             else sentence.textContent = ruleSentence(next[index]);
         };
         const sentence = h('p', { class: 'ri-rule-sentence', 'data-rule-sentence': '' }, ruleSentence(rule));
+        const remove = () => { const next = listFor(scope); next.splice(index, 1); save(next); redraw(); };
+        if (rule.when.stale) return h('div', { class: 'ri-card', 'data-story-rule': rule.id }, sentence, staleFields(rule, change, remove));
         return h('div', { class: 'ri-card', 'data-story-rule': rule.id },
             h('div', { class: 'ri-row' }, toggle(rule.on, v => change(r => { r.on = v; }, false), 'Rule on'), sentence),
             conditionFields(rule, change), effectFields(rule, change),repeatFields(rule, change),
-            h('div', { class: 'ri-row ri-row-tight' }, button('Remove rule', () => { const next = listFor(scope); next.splice(index, 1); save(next); redraw(); }, { kind: 'ghost' })));
+            h('div', { class: 'ri-row ri-row-tight' }, button('Remove rule', remove, { kind: 'ghost' })));
     });
     const next = isChatOpen() ? upcoming() : null;
     const ready = next?.fired?.length ? h('div', { class: 'ri-note', 'data-story-rules-next': '' }, h('strong', {}, 'With the next reply'),
@@ -167,7 +187,7 @@ export function renderStoryRulesPage(body, app) {
 /** The link row on Story, Characters. */
 export function renderStoryRulesLink(body, app) {
     body.append(h('div', { class: 'ri-note ri-home-link', 'data-home-link': PAGE_ID },
-        h('span', {}, 'Story rules that act on emotions, relationships and faculties are set in Direction, Random sets.'),
+        h('span', {}, 'Story rules that act on the characters\' feeling and body meters are set in Direction, Random sets.'),
         button('Open Direction, Random sets', async () => {
             try {
                 const panel = app || (await import('./panel.js')).app;
@@ -182,9 +202,9 @@ export function installStoryRulesUi() {
     installed = true;
     registerPage({ id: PAGE_ID, group: 'direction', tab: 'random-sets', label: 'Story rules', order: 2,
         help: 'Rules that send a private direction or let an event item roll when a card value, a Pending thread or the reply count meets a condition.',
-        aliases: 'story rules tracker values meter step emotion relationship level pending thread due reply count condition trigger', render: renderStoryRulesPage });
+        aliases: 'story rules tracker values meter step emotion feelings body happy angry sad scared energy pain arousal intoxication pending thread due reply count condition trigger', render: renderStoryRulesPage });
     registerPage({ id: LINK_PAGE_ID, group: 'story', tab: 'characters', label: 'Story rules', order: 99,
-        help: 'Where the story rules on character values are set.', aliases: 'story rules', render: renderStoryRulesLink });
+        help: 'Where the story rules on character meters are set.', aliases: 'story rules', render: renderStoryRulesLink });
     let timer = null;
     onRulesChange(() => {
         clearTimeout(timer);

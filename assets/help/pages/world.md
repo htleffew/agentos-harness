@@ -27,7 +27,7 @@ The record list takes the filter's name and count. **Add record** opens an empty
 - **Pin** makes the record always a candidate for [Recall](help:glossary), the records chosen for each reply; **Unpin** releases it.
 - **Restore** brings a retired record back into force.
 - **History and sources** lists each version with its reply and quote, and **Undo** on a change that can be taken back.
-- A person shows meters for Tenderness, Fury, Dread, Yearning (0 to 10) and Relationship level. Typing a value sets it on the newest reply and locks it.
+- A person shows meters for Happy, Angry, Sad, Scared, Energy, Pain, Arousal and Intoxication (0 to 10) and Relationship level. Typing a value sets it on the newest reply and locks it.
 - **Temperament** sets how far one reply moves each meter. Guarded moves it 0.5 times as far as usual, Slow 0.75 times, Usual 1 time (the start), Quick 1.25 times and Volatile 1.5 times.
 - A plot thread shows **Ends when**, the event that closes it, and **Paused**, which holds the thread until you switch it back.
 

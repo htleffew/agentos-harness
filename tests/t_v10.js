@@ -58,10 +58,10 @@ const chatRequests = () => L.requests().filter(request=>!/You keep the records o
             scene:{where:'Dock',present:'Seraphina',time:'11:55 PM',date:'Day 1',weather:'Light rain',minutes:120},
             characters:[{name:'Seraphina',mind:'Reach the bridge',heart:'Disappointed',body:'Ready to walk',psyche:'Still hopeful',evidence:'We just missed it'}],
             changes:[{kind:'fact',id:'ferry-gone',text:'The ferry left the dock.',evidence:'The ferry is gone.'},
-                {kind:'emotion',id:'seraphina-mood',subject:'Seraphina',text:'Frustrated',axes:{fury:5},evidence:'I saw the ferry depart,'}],
+                {kind:'emotion',id:'seraphina-mood',subject:'Seraphina',text:'Frustrated',axes:{angry:5},evidence:'I saw the ferry depart,'}],
             roast:'The dock has excellent timing, which is to say none.'
         }),capture:cap(add('fact','ferry-gone','The ferry left the dock.','The ferry is gone.'),
-            add('emotion','seraphina-mood','Frustrated','I saw the ferry depart,',{subject:'Seraphina',axes:{fury:5}}))});
+            add('emotion','seraphina-mood','Frustrated','I saw the ferry depart,',{subject:'Seraphina',axes:{angry:5}}))});
         await page.evaluate(()=>globalThis.jQuery('#stream_toggle').prop('checked',true).trigger('change'));
         // B10 replaced the streaming progress card and the cards under each reply with the reply tray. Its loading
         // Strip, arrival chips, views and exits are covered by tests/t_reply_tray.js and the B10 touch pass; the old
@@ -106,7 +106,7 @@ const chatRequests = () => L.requests().filter(request=>!/You keep the records o
         assert.equal(state.rec.v10Lore.find(x=>x.role==='Base World').confirmed,true);
         assert.equal(state.rec.v10Lore.find(x=>x.role==='Guidelines').confirmed,true);
         assert(state.rec.v10Lore.every(entry=>!Object.hasOwn(entry,'text')));
-        assert.equal(state.records.length,2); assert.equal(state.records.find(x=>x.kind==='emotion').axes.fury,5);
+        assert.equal(state.records.length,2); assert.equal(state.records.find(x=>x.kind==='emotion').axes.angry,5);
         assert(Object.values(state.speakers).some(x=>x.name==='Seraphina'));
         const latest=page.locator('#chat .last_mes');
         // B10 moved the scene header into the reply tray's Strip (place, time and weather); the old header box is gone.

@@ -12,6 +12,7 @@
 // a quoted line is dropped, except on the Emotion and Relationship kinds, which hold that state by design.
 
 import { isFirstFiling, readTemperament } from './temperament.js';
+import { AXES, axisCell } from './meters.js';
 
 export const KINDS = Object.freeze(['fact', 'person', 'trait', 'place', 'item', 'secret', 'relationship', 'emotion', 'reputation', 'achievement', 'thread']);
 export const THREAD_TYPES = Object.freeze(['Open', 'Plotline', 'Track', 'Seed', 'Detail', 'Pending', 'Plan', 'Elsewhere']);
@@ -227,8 +228,9 @@ export function recordOf(op, { id, base = null }) {
         if (key && value !== undefined && value !== '' && !['id', 'kind', 'status', 'text', 'subject'].includes(key)) rec[key] = clip(value, 200);
     }
     if (op.believes) rec.believes = clip(op.believes, 200);
-    // An Emotion record keeps its four axes, each 0 to 10 (the Emotions card reads them).
-    if (kind === 'emotion' && op.axes && typeof op.axes === 'object') rec.axes = Object.fromEntries(['tenderness', 'fury', 'dread', 'yearning'].filter(a => Number.isFinite(Number(op.axes[a]))).map(a => [a, Math.max(0, Math.min(10, Math.round(Number(op.axes[a]))))]));
+    // An Emotion record keeps its eight meters (B76), each 0 to 10 (the Emotions card reads them); an old fury or dread
+    // carries over as angry or scared.
+    if (kind === 'emotion' && op.axes && typeof op.axes === 'object') rec.axes = Object.fromEntries(AXES.filter(a => Number.isFinite(Number(axisCell(op.axes, a)))).map(a => [a, Math.max(0, Math.min(10, Math.round(Number(axisCell(op.axes, a)))))]));
     return rec;
 }
 

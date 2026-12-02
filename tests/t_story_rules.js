@@ -13,8 +13,9 @@ const P = await import('../src/pacing.js');
 const KEY = 'roleplay_instructions';
 const user = (mes = 'hi') => ({ is_user: true, mes, name: 'Heather' });
 const reply = (tracker = null, extra = {}) => ({ is_user: false, name: 'Hale', mes: 'x', swipe_id: 0, swipes: ['x'], swipe_info: [{ extra: {} }], extra: { [KEY]: { ...(tracker ? { tracker } : {}), ...extra } } });
-const rel = (level, step = 0) => ({ relationships: [{ name: 'Hale and Heather', level, level_steps: { step, reason: 'r' } }] });
-const fury = (value, step = 0) => ({ emotions: [{ name: 'Marla', axes: { tenderness: 5, fury: value, dread: 5, yearning: 5 }, axes_steps: { fury: { step, reason: 'r' } } }] });
+const angry = (value, step = 0) => ({ emotions: [{ name: 'Marla', axes: { happy: 5, angry: value, sad: 5, scared: 5 }, axes_steps: { angry: { step, reason: 'r' } } }] });
+// a reply captured before B76: the four old axes
+const oldFury = (value, step = 0) => ({ emotions: [{ name: 'Marla', axes: { tenderness: 9, fury: value, dread: 5, yearning: 9 }, axes_steps: { fury: { step, reason: 'r' } } }] });
 
 /** Run a chat forward: at each reply, decide with the chat before it and store the firing, as the host side does. */
 function play(rules, trackers) {
@@ -33,28 +34,28 @@ function play(rules, trackers) {
 }
 
 test('a rule is only pickers and the effect wording, and normalRule reads every value through its picker range', () => {
-    const r = R.normalRule({ when: { kind: 'field', number: 'emotions.axes.fury', subject: 'Marla', op: 'atLeast', value: 99, formula: 'x>1' }, then: { kind: 'direction', text: 'Marla snaps.' }, repeat: { kind: 'every', every: 0 } });
+    const r = R.normalRule({ when: { kind: 'field', number: 'emotions.axes.angry', subject: 'Marla', op: 'atLeast', value: 99, formula: 'x>1' }, then: { kind: 'direction', text: 'Marla snaps.' }, repeat: { kind: 'every', every: 0 } });
     assert.equal(r.when.value, 10);
     assert.equal(r.when.formula, undefined);
     assert.equal(r.repeat.every, 1);
     assert.deepEqual(Object.keys(R.EFFECTS), ['direction', 'add', 'available']);
-    assert.equal(R.ruleSentence(r), 'When Marla\'s fury is at least 10, send the private direction "Marla snaps.", at most every 1 reply.');
-    const step = R.normalRule({ when: { kind: 'step', number: 'characters.ego', value: 0 } });
-    assert.equal(step.when.number, 'emotions.axes.tenderness', 'a step needs a value that moves in steps');
+    assert.equal(R.ruleSentence(r), 'When Marla\'s Angry meter is at least 10, send the private direction "Marla snaps.", at most every 1 reply.');
+    const step = R.normalRule({ when: { kind: 'step', number: 'no.such.value', value: 0 } });
+    assert.equal(step.when.number, 'emotions.axes.happy', 'an unknown value reads the first meter');
     assert.equal(step.when.value, 1);
 });
 
 test('conditions: a card field against a number, a B40 step, a Pending thread due, the reply count', () => {
-    const field = { when: { kind: 'field', number: 'relationships.level', op: 'atLeast', value: 7 } };
-    assert.equal(R.checkCondition(field, { tracker: rel(8) }).met, true);
-    assert.equal(R.checkCondition(field, { tracker: rel(6) }).met, false);
-    assert.equal(R.checkCondition({ when: { ...field.when, op: 'atMost', value: 6 } }, { tracker: rel(6) }).met, true);
-    assert.match(R.checkCondition(field, { tracker: rel(8) }).why, /Hale and Heather is 8/);
-    const up = { when: { kind: 'step', number: 'emotions.axes.fury', subject: 'Marla', value: 3 } };
-    assert.equal(R.checkCondition(up, { tracker: fury(8, 3) }).met, true);
-    assert.equal(R.checkCondition(up, { tracker: fury(8, 2) }).met, false);
-    assert.equal(R.checkCondition({ when: { ...up.when, value: -2 } }, { tracker: fury(3, -4) }).met, true);
-    assert.equal(R.checkCondition({ when: { ...up.when, subject: 'Hale' } }, { tracker: fury(8, 5) }).met, false, 'another subject does not count');
+    const field = { when: { kind: 'field', number: 'emotions.axes.angry', op: 'atLeast', value: 7 } };
+    assert.equal(R.checkCondition(field, { tracker: angry(8) }).met, true);
+    assert.equal(R.checkCondition(field, { tracker: angry(6) }).met, false);
+    assert.equal(R.checkCondition({ when: { ...field.when, op: 'atMost', value: 6 } }, { tracker: angry(6) }).met, true);
+    assert.match(R.checkCondition(field, { tracker: angry(8) }).why, /Marla's Angry meter is 8/);
+    const up = { when: { kind: 'step', number: 'emotions.axes.angry', subject: 'Marla', value: 3 } };
+    assert.equal(R.checkCondition(up, { tracker: angry(8, 3) }).met, true);
+    assert.equal(R.checkCondition(up, { tracker: angry(8, 2) }).met, false);
+    assert.equal(R.checkCondition({ when: { ...up.when, value: -2 } }, { tracker: angry(3, -4) }).met, true);
+    assert.equal(R.checkCondition({ when: { ...up.when, subject: 'Hale' } }, { tracker: angry(8, 5) }).met, false, 'another subject does not count');
     const due = { when: { kind: 'due', amount: 2, unit: 'hours' } };
     assert.equal(R.checkCondition(due, { minute: 600, threads: [{ text: 'The ransom', due: 700 }] }).met, true);
     assert.equal(R.checkCondition(due, { minute: 600, threads: [{ text: 'The ransom', due: 800 }] }).met, false);
@@ -84,20 +85,20 @@ test('Pending threads come from the fold with their due minute', () => {
 });
 
 test('repeat: once, each time it becomes true (false to true only), at most every N replies', () => {
-    const levels = [8, 8, 6, 8, 8, 6, 8].map(l => rel(l));
-    const base = { when: { kind: 'field', number: 'relationships.level', op: 'atLeast', value: 7 }, then: { kind: 'direction', text: 'd' } };
+    const levels = [8, 8, 6, 8, 8, 6, 8].map(l => angry(l));
+    const base = { when: { kind: 'field', number: 'emotions.axes.angry', subject: 'Marla', op: 'atLeast', value: 7 }, then: { kind: 'direction', text: 'd' } };
     // the condition at reply n reads the values captured on the reply before it, so the first reply reads nothing
     const once = R.normalRule({ ...base, id: 'once', repeat: { kind: 'once' } });
     assert.deepEqual(play([once], levels).out.map(x => x.length), [0, 1, 0, 0, 0, 0, 0]);
     const rises = R.normalRule({ ...base, id: 'rises', repeat: { kind: 'rises' } });
     // reply 1 has no values (false), reply 2 reads 8: false to true fires; 3 reads 8: stays true; 4 reads 6: false;
     // 5 reads 8: fires; 6 reads 8; 7 reads 6
-    assert.deepEqual(play([rises], [...levels, rel(8)]).out.map(x => x.length), [0, 1, 0, 0, 1, 0, 0, 1]);
+    assert.deepEqual(play([rises], [...levels, angry(8)]).out.map(x => x.length), [0, 1, 0, 0, 1, 0, 0, 1]);
     const strict = R.normalRule({ ...base, id: 'strict', repeat: { kind: 'rises' } });
-    const chat = [reply(), user(), reply(rel(9)), user()];
+    const chat = [reply(), user(), reply(angry(9)), user()];
     assert.equal(R.decide([strict], R.ruleView(chat, {}, 4), chat, 4).fired.length, 0, 'no stored state: it waits for a false');
     const every = R.normalRule({ ...base, id: 'every', repeat: { kind: 'every', every: 2 } });
-    assert.deepEqual(play([every], [8, 8, 8, 8, 8].map(l => rel(l))).out.map(x => x.length), [0, 1, 0, 1, 0]);
+    assert.deepEqual(play([every], [8, 8, 8, 8, 8].map(l => angry(l))).out.map(x => x.length), [0, 1, 0, 1, 0]);
     const off = R.normalRule({ ...base, id: 'off', on: false });
     assert.deepEqual(play([off], levels).out.flat(), []);
 });
@@ -145,10 +146,52 @@ test('itemFits holds an item a rule names until the rule fires', () => {
 });
 
 test('the direction goes out as one private block; firings read in words for the Sent card', () => {
-    const fired = R.decide([R.normalRule({ id: 'x', when: { kind: 'field', number: 'emotions.axes.fury', subject: 'Marla', op: 'atLeast', value: 7 }, then: { kind: 'direction', text: 'Marla throws the cup.' } })],
-        { reply: 4, tracker: fury(8) }, [reply()], 1).fired;
+    const fired = R.decide([R.normalRule({ id: 'x', when: { kind: 'field', number: 'emotions.axes.angry', subject: 'Marla', op: 'atLeast', value: 7 }, then: { kind: 'direction', text: 'Marla throws the cup.' } })],
+        { reply: 4, tracker: angry(8) }, [reply()], 1).fired;
     assert.match(R.directionText(fired), /Marla throws the cup\./);
-    assert.deepEqual(R.firedLines(fired), ['When Marla\'s fury is at least 7 (Marla\'s fury is 8): send the private direction "Marla throws the cup.", once in this chat.']);
+    assert.deepEqual(R.firedLines(fired), ['When Marla\'s Angry meter is at least 7 (Marla\'s Angry meter is 8): send the private direction "Marla throws the cup.", once in this chat.']);
     assert.equal(R.directionText([]), '');
     assert.doesNotMatch(R.firedLines(fired).join(' ') + R.directionText(fired), /[–—]/);
+});
+
+test('B76: the value list is the eight meters in two groups, each 0 to 10 with its meaning', () => {
+    assert.deepEqual(R.NUMBERS.map(n => n.label), ['Happy', 'Angry', 'Sad', 'Scared', 'Energy', 'Pain', 'Arousal', 'Intoxication']);
+    assert.deepEqual(R.NUMBERS.map(n => n.group), ['Feelings', 'Feelings', 'Feelings', 'Feelings', 'Body', 'Body', 'Body', 'Body']);
+    assert.ok(R.NUMBERS.every(n => n.max === 10 && n.steps && n.meaning));
+    assert.ok(!R.NUMBERS.some(n => /level|ego|nerve|faculty/.test(n.id)), 'no relationship level or faculty');
+});
+
+test('B76: old rules carry over; fury and dread are rewritten on load, retired values never fire', () => {
+    const saved = [
+        { id: 'f', when: { kind: 'field', number: 'emotions.axes.fury', subject: 'Marla', op: 'atLeast', value: 7 }, then: { kind: 'direction', text: 'Marla snaps.' } },
+        { id: 'd', when: { kind: 'step', number: 'emotions.axes.dread', subject: 'Marla', value: 2 }, then: { kind: 'direction', text: 'd' } },
+        { id: 't', when: { kind: 'field', number: 'emotions.axes.tenderness', subject: 'Marla', op: 'atLeast', value: 1 }, then: { kind: 'available', set: 'S', cat: 'c', item: 'held' } },
+        { id: 'y', when: { kind: 'field', number: 'emotions.axes.yearning', op: 'atLeast', value: 1 }, then: { kind: 'direction', text: 'y' } },
+        { id: 'l', when: { kind: 'field', number: 'relationships.level', op: 'atLeast', value: 1 }, then: { kind: 'direction', text: 'l' } },
+        { id: 'e', when: { kind: 'field', number: 'characters.ego', op: 'atLeast', value: 15 }, then: { kind: 'direction', text: 'e' } },
+        { id: 'p', when: { kind: 'step', number: 'characters.faculty_psyche', value: 2 }, then: { kind: 'direction', text: 'p' } },
+    ];
+    assert.equal(R.migrateRules(saved), true);
+    assert.equal(saved[0].when.number, 'emotions.axes.angry');
+    assert.equal(saved[1].when.number, 'emotions.axes.scared');
+    assert.equal(R.migrateRules(saved), false, 'a second load changes nothing');
+    const rules = saved.map(R.normalRule);
+    assert.deepEqual(rules.map(r => !!r.when.stale), [false, false, true, true, true, true, true]);
+    assert.equal(rules[2].when.number, 'emotions.axes.tenderness', 'a stale rule keeps what it read until Edit or Delete');
+    assert.equal(rules[5].when.value, 15, 'a stale faculty rule keeps its number');
+    assert.match(R.ruleSentence(rules[2]), /^When a value the extension no longer tracks is at least 1,/);
+    assert.equal(R.checkCondition(rules[2], { tracker: oldFury(9) }).met, false);
+    assert.deepEqual([...R.heldIds(rules)], [], 'a stale rule holds no item out of rolls');
+    // an old chat's reply: fury reads as Angry; tenderness and yearning feed nothing
+    const view = { reply: 3, tracker: { ...oldFury(8, 3), relationships: [{ name: 'Hale and Heather', level: 9 }], characters: [{ name: 'Marla', ego: 20 }] } };
+    const { fired, states } = R.decide(rules, view, [reply()], 1);
+    assert.deepEqual(fired.map(f => f.id), ['f']);
+    assert.match(fired[0].why, /Marla's Angry meter is 8/);
+    assert.deepEqual(Object.keys(states), ['f', 'd'], 'stale rules are not checked');
+    assert.equal(R.checkCondition({ when: { kind: 'step', number: 'emotions.axes.angry', subject: 'Marla', value: 3 } }, { tracker: oldFury(8, 3) }).met, true, 'an old fury step reads as an Angry step');
+    // Edit starts the condition again on the first meter
+    const edited = R.normalRule({ ...rules[2], when: { kind: 'field' } });
+    assert.equal(edited.when.stale, undefined);
+    assert.equal(edited.when.number, 'emotions.axes.happy');
+    assert.doesNotMatch(rules.map(R.ruleSentence).join(' '), /tenderness|fury|dread|yearning|ego|psyche/i);
 });
