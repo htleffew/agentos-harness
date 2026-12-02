@@ -28,7 +28,12 @@ export function brokenKind(chat, index) {
     return '';
 }
 
+// Clearing redraws the composer bar, which held a 181 ms frame on every chat change in a profile (1 December), so a clear
+// with no note showing does nothing.
+let showing = false;
 async function setNote(notice) {
+    if (!notice && !showing) return;
+    showing = !!notice;
     try { (await import('./ui/composer-bar.js')).setBarNotice(notice, SLOT); } catch { /* no bar in this host */ }
 }
 const clear = () => setNote(null);

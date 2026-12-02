@@ -1150,7 +1150,6 @@ export function installBankHooks() {
         later('preset-renamed');
     });
     on('SETTINGS_LOADED_AFTER', () => later('settings-loaded'));
-    on('CHAT_CHANGED', () => later('chat-changed'));
     globalThis.document?.addEventListener?.('click', event => {
         if (event.target?.closest?.('#update_oai_preset')) for (const delay of [400, 1500, 4000]) setTimeout(() => later('preset-saved'), delay);
     }, true);

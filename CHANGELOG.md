@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Opening a chat no longer re-reads and re-indexes the whole preset library (a 500 ms frame on the desktop on every chat change, several times longer on her phone); preset changes still refresh it through their own events. Clearing the broken-reply note no longer redraws the composer bar when no note is showing.
 - A freeze recorder (her report of 1 December that the phone still freezes): every slow frame of 100 ms or more, with the scripts that ran in it, and every extension event handler that takes 50 ms or more go to her image desk once a minute, so the cause on her own phone can be read. Nothing is shown in the app.
 - Phone freezing (her report of 1 December): a picture stuck waiting on the shot call stops after 10 minutes and asks for Try again, and only one waiting picture is framed again each minute (each try reads the whole chat). Settings are filled with their defaults once, where every read used to fill them again; that was the top cost when a long chat opened in a profile of desktop TauriTavern. A person code from the shot call (P1, P2) no longer reaches the picture prompt: every text it writes has the code put back as the noun.
 - A picture whose shot route no connection on this device carries says so on its card at once, naming the route and pointing to Setup, Connections; it used to wait for the desktop forever (found in a real test in desktop TauriTavern, 1 December).
