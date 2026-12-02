@@ -387,6 +387,8 @@ export function builderShot(shot = {}, pov = 'third') {
 export function buildPicture({ profiles, plan, people, scene = {}, shot = {}, pov = 'third', seed = null, custom = null }) {
     const built = buildImagePrompt({ profiles, model: plan.model, job: plan.job, functionId: plan.functionId, custom, seed, scene, people, shot: builderShot(shot, pov) });
     built.pov = pov;
+    // Adult or not, and who decided it (her choice, the chat, or the shot call), for the receipt.
+    built.adult = { on: !!shot.adult, source: shot.adultSource || 'agent' };
     built.plan = { functionId: plan.functionId, job: plan.job, model: plan.model, untested: plan.untested, beforeLora: plan.beforeLora, gap: plan.gap, rules: plan.rules,
         // Who was drawn, left to right as the builder lays them out (by place, then order), so Fix a face can name a face from the left.
         people: people.map((p, i) => ({ name: p.name, rank: RANK[p.position] ?? 1.5, i })).sort((a, b) => a.rank - b.rank || a.i - b.i).map(p => ({ name: p.name })) };
@@ -515,7 +517,7 @@ export function recordFromBuilt(built, body) {
         shot: built.shot, shape: built.shape, model: built.model, modelLabel: built.modelLabel, functionId: built.plan?.functionId || built.functionId,
         workflow: built.workflow?.label || null, settings: built.settings, seed: built.seed ?? null, size: [built.width, built.height],
         loras: (built.loras || []).map(l => ({ file: l.file, strength: l.strength, trigger: l.trigger })), prompt: built.prompt, edited: !!built.edited,
-        builtPrompt: built.builtPrompt || null, summary: built.summary, pov: built.pov || 'third', plan: built.plan || null, warnings: built.warnings || [], body,
+        builtPrompt: built.builtPrompt || null, summary: built.summary, pov: built.pov || 'third', adult: built.adult || null, plan: built.plan || null, warnings: built.warnings || [], body,
     };
 }
 
@@ -624,6 +626,8 @@ export function addPictureTokens(prompt = []) {
 }
 
 /** The receipt's lines in plain words: what drew it and every rule that shaped it, with its source. No score. */
+const ADULT_DECIDED = Object.freeze({ picture: 'your choice for this picture', chat: 'this chat\'s setting', agent: 'the shot call\'s reading' });
+
 export function receiptLines(record = {}) {
     const lines = [];
     const plan = record.plan || {};
@@ -632,6 +636,18 @@ export function receiptLines(record = {}) {
     lines.push(['Function', record.functionId]);
     lines.push(['Shot', [record.shot, record.shape, record.size?.join(' by ')].filter(Boolean).join(', ')]);
     lines.push(['View', POV_WORDS[record.pov] || POV_WORDS.third]);
+    // What the shot call read from the reply, and who decided adult or not (her ask of 1 December: the variables on the receipt).
+    const sa = record.shotAnswer;
+    if (sa) {
+        lines.push(['Camera', [sa.shot, sa.camera].filter(Boolean).join(', ')]);
+        if (sa.action) lines.push(['Together', sa.action]);
+        (sa.people || []).forEach((p, i) => {
+            const who = record.castNames?.[i] || `Person ${i + 1}`;
+            const said = [p.action, p.expression, p.gaze, [p.place, p.contact].filter(Boolean).join(', ')].filter(Boolean).join('; ');
+            if (said) lines.push([who, said]);
+        });
+    }
+    if (record.adult) lines.push(['Adult scene', `${record.adult.on ? 'yes' : 'no'}, ${ADULT_DECIDED[record.adult.source] || ADULT_DECIDED.agent}`]);
     if (plan.untested || record.receipt?.untested) lines.push(['Untested', 'Your ratings have not covered this pairing on this method yet.']);
     if (plan.beforeLora) lines.push(['Before LoRA', 'Drawn from photos until a LoRA exists.']);
     if (record.loras?.length) lines.push(['LoRAs', record.loras.map(l => `${l.file || l.trigger}${l.strength != null ? ` at ${l.strength}` : ''}`).join('; ')]);

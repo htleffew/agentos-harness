@@ -175,6 +175,8 @@ const waitState = async (page, i, states, ms = 30000) => {
                 const v = await page.evaluate(() => { const e = document.querySelector('.ri-picture-viewer'); const b = e.getBoundingClientRect(); return { h: Math.round(b.height), ih: innerHeight, w: Math.round(b.width), iw: innerWidth, receipt: e.querySelector('details')?.textContent || '' }; });
                 check(`${width}: the viewer fills the screen (100dvh)`, Math.abs(v.h - v.ih) <= 1 && Math.abs(v.w - v.iw) <= 1, JSON.stringify({ h: v.h, ih: v.ih, w: v.w, iw: v.iw }));
                 check(`${width}: the receipt lists the rules with their sources and no score`, /Rules that shaped this picture/.test(v.receipt) && /your answer of 30 November/.test(v.receipt) && /Character C - one person/.test(v.receipt) && !/score/i.test(v.receipt), v.receipt.slice(0, 400));
+                check(`${width}: the receipt shows what the shot call read: camera, each person's action, expression, gaze and place, and who decided adult`,
+                    /Camera/.test(v.receipt) && /a calm, thoughtful expression/.test(v.receipt) && /looking out of the window/.test(v.receipt) && /Adult sceneno, the shot call's reading/.test(v.receipt.replace(/\s+/g, ' ').replace('Adult scene no', 'Adult sceneno')), v.receipt.slice(0, 600));
                 const vb = await page.locator('.ri-picture-viewer button').allTextContents();
                 check(`${width}: the viewer offers Redraw, See the prompt, Fix a face and Keep for training`, ['Redraw', 'See the prompt', 'Fix a face', 'Keep for training'].every(t => vb.includes(t)), vb.join(' | '));
                 m = await metrics(page, '.ri-picture-viewer');

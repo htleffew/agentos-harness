@@ -354,6 +354,19 @@ test('her word ban on skin and body, and the skin tone tag for pictures only', a
     assert.match(description(store.sheets[side.id]), /, West African ethnicity$/, 'a new portrait carries the tag');
 });
 
+test('the receipt shows what the shot call read and who decided adult', () => {
+    const { lines } = receiptLines({ shot: 'medium', pov: 'third', castNames: ['Aren', 'Cass'], adult: { on: true, source: 'picture' },
+        shotAnswer: { shot: 'medium', camera: 'from below', action: 'arguing', people: [
+            { action: 'pointing at her', expression: 'an angry expression, brows drawn together', gaze: 'looking at the woman', place: 'left', contact: 'apart' },
+            { action: '', expression: '', gaze: '', place: 'right', contact: 'apart' }] } });
+    const get = k => lines.find(([key]) => key === k)?.[1];
+    assert.equal(get('Camera'), 'medium, from below');
+    assert.equal(get('Together'), 'arguing');
+    assert.equal(get('Aren'), 'pointing at her; an angry expression, brows drawn together; looking at the woman; left, apart');
+    assert.equal(get('Cass'), 'right, apart');
+    assert.equal(get('Adult scene'), 'yes, your choice for this picture');
+});
+
 test('Keep for training names the one character a picture can train, and nobody for a picture of two', () => {
     const one = { state: 'done', jobId: 'j1', plan: { people: [{ name: 'Cass' }] } };
     const sheets = [{ name: 'Cass', letter: 'C' }, { name: 'Aren', lora: 'character-a' }, { name: 'Tam' }];

@@ -163,7 +163,7 @@ export async function tapPicture(index, { pov = null, panel = promptFirst() } = 
         const shotInfo = await askShot(cast, index);
         const { built } = await compose(cast, shotInfo, view);
         state.running.delete(keyOf(message));
-        return await send(message, built, { ...base, shotAnswer: shotInfo.shot, codes: shotInfo.codes.map(c => c.code) });
+        return await send(message, built, { ...base, shotAnswer: shotInfo.shot, codes: shotInfo.codes.map(c => c.code), castNames: shotInfo.codes.map(c => c.name) });
     } catch (err) {
         state.running.delete(keyOf(message));
         if (err?.waitingShot) { keep(message, { ...base, state: 'waiting_shot', error: err.message }); startRetry(); return null; }
@@ -195,7 +195,7 @@ export async function redrawPicture(index, { pov = null, prompt = null } = {}) {
     try {
         let { built } = await compose(cast, { shot: old.shotAnswer, codes }, view, { adult: old.adultChoice || null });
         if (prompt && prompt.trim() !== built.prompt) built = revisePicture(built, prompt);
-        const base = { target: targetOf(message), number: nextNumber(ctx().chat || []), pov: view, adultChoice: old.adultChoice || null, askedAt: Date.now(), shotAnswer: old.shotAnswer, codes: old.codes };
+        const base = { target: targetOf(message), number: nextNumber(ctx().chat || []), pov: view, adultChoice: old.adultChoice || null, askedAt: Date.now(), shotAnswer: old.shotAnswer, codes: old.codes, castNames: old.castNames || [] };
         // The old job, if it is still queued or drawing, is no longer wanted: free the card for this one.
         if (old.jobId && (old.state === 'sent' || old.state === 'waiting')) cancelDeskJob(address(), old.jobId).catch(() => {});
         return await send(message, built, base);
@@ -407,7 +407,7 @@ export async function openPicturePanel(index, { fromRecord = false } = {}) {
         const text = box.value;
         closePanel();
         const edited = text.trim() !== built.prompt ? revisePicture(built, text) : built;
-        const base = { target: targetOf(message), number: nextNumber(ctx().chat || []), pov, adultChoice: adult, askedAt: Date.now(), shotAnswer: shotInfo.shot, codes: (shotInfo.codes || []).map(c => c.code || c) };
+        const base = { target: targetOf(message), number: nextNumber(ctx().chat || []), pov, adultChoice: adult, askedAt: Date.now(), shotAnswer: shotInfo.shot, codes: (shotInfo.codes || []).map(c => c.code || c), castNames: (shotInfo.codes || []).map(c => c.name || '') };
         await send(message, edited, base);
     });
     try {
