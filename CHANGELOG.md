@@ -1,6 +1,8 @@
 # Changelog
 
 ## Unreleased
+- Initial preset indexing runs in short background tasks. Opening Presets or sending a reply still reads the current complete bank.
+- The Presets page omits the stray `null` line when the optional Works alongside section is empty.
 - The tray rows wrap to two lines where they used to cut off mid-word, Noir labels are no longer underlined like links, and the writing check no longer calls every reply "Opening repeated": it starts after the scene header line each reply begins with (her look at the tray, 1 December).
 - Opening a chat no longer re-reads and re-indexes the whole preset library (a 500 ms frame on the desktop on every chat change, several times longer on her phone); preset changes still refresh it through their own events. Clearing the broken-reply note no longer redraws the composer bar when no note is showing.
 - A freeze recorder (her report of 1 December that the phone still freezes): every slow frame of 100 ms or more, with the scripts that ran in it, and every extension event handler that takes 50 ms or more go to her image desk once a minute, so the cause on her own phone can be read. Nothing is shown in the app.

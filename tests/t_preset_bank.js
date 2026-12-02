@@ -435,7 +435,44 @@ test('preset events refresh the bank', async () => {
     assert.ok(b);
 });
 
-test('190 fixture presets index in under 2 seconds and a one-preset change rehashes only that preset', () => {
+test('cold background indexing yields and publishes only the current complete bank', { timeout: 4000 }, async () => {
+    reset();
+    bank.installBankHooks();
+    const nextTask = () => new Promise(resolve => setTimeout(resolve, 0));
+    const clock = Object.getOwnPropertyDescriptor(globalThis, 'performance');
+    let time = 0;
+    Object.defineProperty(globalThis, 'performance', { configurable: true, value: { now: () => (time += 9) } });
+    const seen = [];
+    let finished;
+    const off = bank.onBankChange(reason => { seen.push(reason); if (reason === 'settings-loaded') finished?.(); });
+    try {
+        bank.resetBank();
+        await host.eventSource.emit(eventTypes.SETTINGS_LOADED_AFTER);
+        await nextTask();
+        assert.equal(bank.currentBank(), null, 'the first timer must return control before publishing');
+        stored.Beta.prompts.find(entry => entry.identifier === 'b-prose').content = 'Latest text from the preset manager.';
+        const opened = bank.refreshOnOpen();
+        const betaKey = keyIn(opened, 'Beta', 'b-prose');
+        assert.equal(opened.cards.get(betaKey).text, 'Latest text from the preset manager.');
+        await nextTask();
+        assert.equal(bank.currentBank(), opened, 'the earlier background build must not replace the opened bank');
+        assert.deepEqual(seen, ['open']);
+
+        bank.resetBank();
+        const ready = new Promise(resolve => { finished = resolve; });
+        await host.eventSource.emit(eventTypes.SETTINGS_LOADED_AFTER);
+        await ready;
+        const automatic = bank.currentBank();
+        assert.deepEqual([...automatic.cards.keys()], [...opened.cards.keys()]);
+        assert.equal(automatic.cards.get(betaKey).text, 'Latest text from the preset manager.');
+        assert.deepEqual(seen, ['open', 'settings-loaded']);
+    } finally {
+        off();
+        Object.defineProperty(globalThis, 'performance', clock);
+    }
+});
+
+test('190 fixture presets index in under 2 seconds and a one-preset change rehashes only that preset', { timeout: 6000 }, async () => {
     const library = fixtureLibrary();
     const blocks = library.reduce((n, entry) => n + entry.data.prompts.length, 0);
     const textBlocks = library.reduce((n, entry) => n + entry.data.prompts.filter(p => !p.marker).length, 0);
@@ -462,6 +499,31 @@ test('190 fixture presets index in under 2 seconds and a one-preset change rehas
     assert.ok(card.changedAt > 0);
     if (process.env.RI_BANK_TIMING) writeFileSync(process.env.RI_BANK_TIMING, JSON.stringify({ presets: presetsIndexed, blocks, textBlocks, chars, ms, indexMs: b.stats.ms,
         hashed: b.stats.hashed, refreshMs: once.stats.ms, refreshHashed: once.stats.hashed, rehashed: once.stats.rehashed, node: process.version }, null, 2));
+
+    bank.resetBank();
+    bank.installBankHooks();
+    let readsDuringBuild = 0;
+    let lastTick = performance.now();
+    let longestGap = 0;
+    const timer = setInterval(() => {
+        const tick = performance.now();
+        if (!bank.currentBank()) readsDuringBuild++;
+        longestGap = Math.max(longestGap, tick - lastTick);
+        lastTick = tick;
+    }, 0);
+    let scanned;
+    const ready = new Promise(resolve => { scanned = resolve; });
+    const off = bank.onBankChange(reason => { if (reason === 'settings-loaded') scanned(); });
+    try {
+        await host.eventSource.emit(eventTypes.SETTINGS_LOADED_AFTER);
+        await ready;
+        assert.ok(readsDuringBuild > 1, 'other timers must run while the cold index is incomplete');
+        assert.deepEqual([...bank.currentBank().cards.keys()], [...once.cards.keys()]);
+        console.log(`# background bank: ${readsDuringBuild} timer ticks before publish, longest gap ${longestGap.toFixed(1)} ms`);
+    } finally {
+        clearInterval(timer);
+        off();
+    }
 });
 
 test('no block is excluded or reordered without her tap', () => {

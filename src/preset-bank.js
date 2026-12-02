@@ -258,7 +258,7 @@ function safeTags(nameTags, card, source) {
  *   nameTags  (block, presetName) => feature keys, for blocks the library does not tag
  *   tags      { [card key]: feature keys } her own tags
  */
-export function indexBank(input = {}, prev = null) {
+function* indexBankSteps(input, prev) {
     const started = globalThis.performance?.now?.() ?? now();
     const context = { at: now() };
     const sids = input.sids || {};
@@ -282,6 +282,7 @@ export function indexBank(input = {}, prev = null) {
     const rehashed = [];
     const results = [];
     for (const entry of listed) {
+        yield;
         let sid = own(sids, entry.name);
         let fresh = null;
         if (!sid) {
@@ -303,12 +304,14 @@ export function indexBank(input = {}, prev = null) {
             prev?.sources?.get(SOURCE_COMPANION)?.name === companionEntry.name ? prev.sources.get(SOURCE_COMPANION) : null, context));
     }
     for (const result of results) {
+        yield;
         hashed += result.hashed;
         if (result.hashed) rehashed.push(result.source.name);
         tagSource(result.source, input.library || null, input.nameTags, input.tags, input.tagStamp);
         sources.set(result.source.key, result.source);
     }
     for (const record of Object.values(input.imports || {})) {
+        yield;
         if (!record?.id || !Array.isArray(record.blocks)) continue;
         const key = importSource(record.id);
         const result = indexSource({ key, kind: 'import', name: record.name || record.file || 'Imported file', data: importData(record) }, prev?.sources?.get(key) || null, context);
@@ -319,14 +322,26 @@ export function indexBank(input = {}, prev = null) {
         tagSource(result.source, null, input.nameTags, input.tags, input.tagStamp);
         sources.set(key, result.source);
     }
-    const ri = riSource(input.ri || [], prev?.sources?.get(SOURCE_RI), context);
+    const cards = new Map();
+    for (const source of sources.values()) {
+        yield;
+        for (const card of source.cards) cards.set(card.key, card);
+    }
+    const featureCards = typeof input.ri === 'function' ? input.ri() : input.ri;
+    const ri = riSource(featureCards || [], prev?.sources?.get(SOURCE_RI), context);
     hashed += ri.hashed;
     sources.set(SOURCE_RI, ri.source);
-    const cards = new Map();
-    for (const source of sources.values()) for (const card of source.cards) cards.set(card.key, card);
+    for (const card of ri.source.cards) cards.set(card.key, card);
     const ms = (globalThis.performance?.now?.() ?? now()) - started;
     return { v: BANK_VERSION, sources, cards, sids, renames, at: context.at,
         removed: [...vanished.keys()], stats: { sources: sources.size, cards: cards.size, hashed, rehashed, ms } };
+}
+
+export function indexBank(input = {}, prev = null) {
+    const build = indexBankSteps(input, prev);
+    let step;
+    do { step = build.next(); } while (!step.done);
+    return step.value;
 }
 
 /** An imported file's blocks in the shape of a preset with no prompt order: every block waits in the bank for her tap. */
@@ -1061,13 +1076,18 @@ let companionFile = null;
 const pendingRenames = [];
 const listeners = new Set();
 export const onBankChange = fn => { listeners.add(fn); return () => listeners.delete(fn); };
-function notify(reason) { for (const fn of listeners) { try { fn(reason); } catch (error) { console.warn('Roleplay Instructions bank listener failed.', error); } } }
+function notify(reason, finishedInBackground = false) { for (const fn of listeners) { try { fn(reason, finishedInBackground); } catch (error) { console.warn('Roleplay Instructions bank listener failed.', error); } } }
 export const currentBank = () => current;
 /** Use this library map for tags and edition keys (tests, or a host that loaded it already). */
-export function useBankLibrary(data) { library = data || null; tagsVersion++; if (current) for (const source of current.sources.values()) source.recognized = undefined; }
+export function useBankLibrary(data) {
+    library = data || null;
+    tagsVersion++;
+    if (current) for (const source of current.sources.values()) source.recognized = undefined;
+    else if (hooked) later('library');
+}
 /** Use this companion preset data when the list holds none (tests, or the shipped file). */
 export const useCompanionFile = data => { companionFile = data || null; };
-export const resetBank = () => { current = null; history.clear(); pendingRenames.length = 0; hashCalls = 0; memo.clear(); };
+export const resetBank = () => { refreshRevision++; current = null; history.clear(); pendingRenames.length = 0; hashCalls = 0; memo.clear(); };
 export const hashCount = () => hashCalls;
 
 /** Hashes stacks and versions recorded for each source id, so a rename found after a reload still matches. */
@@ -1111,24 +1131,64 @@ function followRenames(renames) {
  * a changed source shows on their cards through stackPlan, and a removed source keeps its cards with their last text.
  */
 export function refreshBank(reason = 'refresh') {
+    refreshRevision++;
     const st = stores();
     const before = JSON.stringify(st.bankSources);
     const input = hostInput();
     input.renamed = pendingRenames.splice(0);
     input.knownHashes = knownHashes();
-    current = indexBank(input, current);
+    return publishBank(indexBank(input, current), st, before, reason);
+}
+
+function publishBank(bank, st, before, reason, finishedInBackground = false) {
+    current = bank;
     followRenames(current.renames);
     if (JSON.stringify(st.bankSources) !== before || current.renames.length) saveSettings();
-    notify(reason);
+    notify(reason, finishedInBackground);
     return current;
 }
 /** The refresh each time the bank page opens, the fallback that works on every host. */
 export const refreshOnOpen = () => refreshBank('open');
 
 let scheduled = null;
+let refreshRevision = 0;
+const BANK_SLICE_MS = 8;
+
+async function refreshInBackground(reason, revision) {
+    if (revision !== refreshRevision) return;
+    if (current) { refreshBank(reason); return; }
+
+    const st = stores();
+    const before = JSON.stringify(st.bankSources);
+    const input = hostInput();
+    input.sids = { ...input.sids };
+    input.ri = () => riCards(activePreset());
+    input.renamed = [...pendingRenames];
+    input.knownHashes = knownHashes();
+    const build = indexBankSteps(input, null);
+    while (revision === refreshRevision) {
+        const until = performance.now() + BANK_SLICE_MS;
+        do {
+            const step = build.next();
+            if (step.done) {
+                if (st !== stores()) return;
+                pendingRenames.splice(0, input.renamed.length);
+                st.bankSources = step.value.sids;
+                publishBank(step.value, st, before, reason, true);
+                return;
+            }
+        } while (performance.now() < until);
+        await new Promise(resolve => setTimeout(resolve, 0));
+    }
+}
+
 function later(reason, delay = 0) {
+    const revision = ++refreshRevision;
     clearTimeout(scheduled);
-    scheduled = setTimeout(() => { scheduled = null; try { refreshBank(reason); } catch (error) { console.warn('Roleplay Instructions could not refresh the block bank.', error); } }, delay);
+    scheduled = setTimeout(() => {
+        scheduled = null;
+        refreshInBackground(reason, revision).catch(error => console.warn('Roleplay Instructions could not refresh the block bank.', error));
+    }, delay);
 }
 
 let hooked = false;
@@ -1153,7 +1213,7 @@ export function installBankHooks() {
     globalThis.document?.addEventListener?.('click', event => {
         if (event.target?.closest?.('#update_oai_preset')) for (const delay of [400, 1500, 4000]) setTimeout(() => later('preset-saved'), delay);
     }, true);
-    loadLibrary().then(data => { if (data && !library) { useBankLibrary(data); later('library'); } }).catch(() => {});
+    loadLibrary().then(data => { if (data && !library) useBankLibrary(data); }).catch(() => {});
     if (!companionFile) {
         fetch(new URL('../presets/Roleplay Instructions V10.json', import.meta.url).href).then(response => response.ok ? response.json() : null)
             .then(data => { if (data?.prompts) { companionFile = data; later('companion'); } }).catch(() => {});

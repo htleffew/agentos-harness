@@ -114,6 +114,7 @@ These scripts drive a local SillyTavern with headless Chrome and a mock model, o
 | `t_pace.js` | browser | legacy 5.5 |
 | `t_page_moves.js` | browser | B6 |
 | `t_preset_bank.js` | node | B29 |
+| `t_preset_bank_startup.js` | node, Presets startup with a test library and a chat switch before publication | B29, phone startup |
 | `t_preset_bank_ri.js` | node | B31 |
 | `t_preset_both.js` | node | B24, B36b |
 | `t_preset_checks.js` | node | B33 |

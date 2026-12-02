@@ -1,7 +1,7 @@
 // Setup, Presets (DESIGN.md 7): the preset card, the block bank and stack, Works alongside, a read-only document view,
 // its regex scripts and saved loadouts.
 // The page registers through B1's page registry, so it appears in today's panel and in B5's shell alike.
-import { h, button } from './dom.js';
+import { add, h, button } from './dom.js';
 import { registerPage } from './page-registry.js';
 import { home } from './homes.js';
 import { ctx, on, confirmBox } from '../st.js';
@@ -10,9 +10,9 @@ import { FEATURES, plainName, activeProfile } from '../preset-library.js';
 import { profileStatus, profileValues, syncProfile, onProfileChange } from '../preset-profiles.js';
 import { listLoadouts, saveLoadoutFromContext, updateLoadoutFromContext, renameLoadout, deleteLoadout, loadoutName } from '../preset-loadouts.js';
 import { ensureLibrary, libraryStatus, switchContext, workingPlan, onGenerationStarted, onPromptBuilt, onGenerationDone,
-    onPresetSelected, syncOwners, onSwitchChange } from '../preset-workbench.js';
+    onPresetSelected, syncOwnersIfIndexed, onSwitchChange } from '../preset-workbench.js';
 import { featureState } from '../preset-bank.js';
-import { installBankHooks } from '../preset-bank.js';
+import { installBankHooks, onBankChange } from '../preset-bank.js';
 import { bankAndStack } from './preset-bank.js';
 
 export const PAGE_ID = 'presets';
@@ -212,8 +212,8 @@ export function renderPresetsPage(body, app) {
         body.append(host);
         return;
     }
-    host.append(h('p', { class: 'ri-help', role: 'status', id: 'ri-presets-status' }, state.status),
-        presetCard(context, app, rerender), home('feature-owner', bankAndStack(app)), alongsideList(context), documentView(context), regexScripts(context), loadoutsSection(rerender));
+    add(host, [h('p', { class: 'ri-help', role: 'status', id: 'ri-presets-status' }, state.status),
+        presetCard(context, app, rerender), home('feature-owner', bankAndStack(app)), alongsideList(context), documentView(context), regexScripts(context), loadoutsSection(rerender)]);
     body.append(host);
 }
 
@@ -240,7 +240,8 @@ export function mountPresetsPage() {
     on('OAI_PRESET_CHANGED_AFTER', () => { state.status = ''; onPresetSelected(); syncProfile('preset'); });
     for (const name of ['CHATCOMPLETION_MODEL_CHANGED', 'CHATCOMPLETION_SOURCE_CHANGED']) on(name, () => syncProfile('model'));
     onProfileChange(() => { if (document.getElementById('ri-presets-page')) redraw?.(); });
-    on('CHAT_CHANGED', () => syncOwners());
+    on('CHAT_CHANGED', () => syncOwnersIfIndexed());
+    onBankChange((_reason, finishedInBackground) => { if (finishedInBackground) syncOwnersIfIndexed(); });
     onSwitchChange(() => document.dispatchEvent(new CustomEvent('ri-preset-switch-change')));
 }
 try { mountPresetsPage(); } catch (error) { console.warn('Roleplay Instructions could not add Setup, Presets.', error); }

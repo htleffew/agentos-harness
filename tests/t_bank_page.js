@@ -240,6 +240,9 @@ const WORDING = 'B32 WORDING: track who owes whom a favour, in one line per pair
         const otherItem = s1.plan.find(item => item.name === 'Other prose');
         assert.ok(otherItem?.on, 'the stored stack holds the card, on');
         results.checks.sameFrame = sameTask;
+        const strayText = await page.locator('#ri-presets-page').evaluate(root =>
+            [...root.childNodes].filter(node => node.nodeType === Node.TEXT_NODE && node.textContent.trim()).map(node => node.textContent));
+        assert.deepEqual(strayText, [], 'optional preset sections leave no visible text node when absent');
         await shot('3-bank-tap');
         // Every card on the page carries the three parts.
         const parts = await page.evaluate(() => [...document.querySelectorAll('#ri-bank-page .ri-bk-card')].filter(el => !el.querySelector('.ri-bk-fill'))

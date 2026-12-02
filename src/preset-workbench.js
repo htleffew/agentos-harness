@@ -243,7 +243,7 @@ const notify = () => { for (const fn of listeners) { try { fn(); } catch (error)
 export function ensureLibrary() {
     if (libraryState !== 'idle') return;
     libraryState = 'loading';
-    loadLibrary().then(data => { library = data; libraryState = data ? 'ready' : 'missing'; useBankLibrary(data); syncOwners(); notify(); });
+    loadLibrary().then(data => { library = data; libraryState = data ? 'ready' : 'missing'; useBankLibrary(data); syncOwnersIfIndexed(); notify(); });
 }
 export const libraryStatus = () => libraryState;
 export function useLibrary(data) { library = data; libraryState = data ? 'ready' : 'missing'; recognized.clear(); useBankLibrary(data); }
@@ -361,6 +361,11 @@ export function syncOwners(context = switchContext(), work = undefined) {
         if (owners[key] !== value) { setModuleOwner(context.preset, key, value); changed = true; }
     }
     return changed;
+}
+
+/** Background events can wait for the bank. Request assembly calls syncOwners directly. */
+export function syncOwnersIfIndexed(context) {
+    return currentBank() ? syncOwners(context) : false;
 }
 
 /** Remove inserted prompts a crash left in the live arrays, and put back the flags and text the journal recorded. */
@@ -639,6 +644,6 @@ export function onPresetSelected() {
     const context = switchContext();
     // Selecting a loadout puts its saved stack back exactly (B35); a stack she edited since is replaced until she updates it.
     if (context?.marker?.stack) restoreLoadoutStack(context.preset, context.data, { force: true });
-    syncOwners(context);
+    syncOwnersIfIndexed(context);
     notify();
 }
