@@ -3,6 +3,7 @@ import { storyRevision } from './history-source.js';
 import { ctx, KEY, isReply, isStory, sub } from './st.js';
 import { playerContribution as authoredContribution } from './quick-action-chat.js';
 import { promptText } from './prompts.js';
+import { parseSceneHeader } from './scene-header.js';
 
 const WINDOW = 5;
 const WORD = /[\p{L}\p{N}]+(?:['’][\p{L}\p{N}]+)*/gu;
@@ -104,7 +105,10 @@ function strictTerms(prose, avoid) {
         .filter(([key]) => key && text.includes(` ${key} `));
 }
 const sentenceWords = prose => prose.split(/(?<=[.!?])\s+/).map(phrase).filter(text => words(text).length >= 7);
-const firstSeven = prose => words(prose).slice(0, 7).join(' ');
+// The scene header the model writes as each reply's first line (DECISIONS 23 November) names the same place and time reply
+// after reply, so the opening check starts after it; it made "Opening repeated" fire on every reply (1 December).
+const afterHeader = prose => (parseSceneHeader(prose) ? String(prose).replace(/^\s*[^\n]*\n?/, '') : String(prose));
+const firstSeven = prose => words(afterHeader(prose)).slice(0, 7).join(' ');
 const endsWithQuestion = prose => /\?[”"'’*\])]*\s*$/.test(prose);
 
 function localMatches(row, rows, avoid) {

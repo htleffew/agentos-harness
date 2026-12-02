@@ -131,3 +131,18 @@ test('new names use narrative and prior evidence without flagging canon', () => 
     assert.deepEqual(flaggedNpcNames('Voss stood by the window.',{},{established:['Voss']}),[]);
     assert.deepEqual(flaggedNpcNames('Captain Voss stood by the window.',{},{established:['Voss']}),[]);
 });
+
+test('a scene header line repeated at the top of every reply is not a repeated opening', async () => {
+    const { SCENE_SYMBOLS } = await import('../../src/scene-header.js');
+    const { place: P, time: T } = SCENE_SYMBOLS;
+    const header = `**${P} Garrison Yard, Elerian Keep** · ${T} Leafturn 28, 344, 21:22`;
+    const bodies = ['Hale pulled the gate bar down and swore at the rain on the stones.', 'The quartermaster counted the barrels twice before he would sign for them.', 'Heather crossed the gravel with a lantern held out in front of her.'];
+    const chat = [];
+    for (const body of bodies) { chat.push(story('I wait.', true)); chat.push(story(`${header}\n\n${body}`)); }
+    const kinds = chat => (prepareProseDiagnostics(chat, { mode: 'normal', avoid: '' })?.nudge || []).map(n => n.kind);
+    assert.ok(!kinds(chat).includes('opening'), JSON.stringify(kinds(chat)));
+    // The same opening words after the header still count.
+    const same = [];
+    for (let i = 0; i < 3; i++) { same.push(story('I wait.', true)); same.push(story(`${header}\n\nHale pulled the gate bar down and swore at it, ${i}.`)); }
+    assert.ok(kinds(same).includes('opening'), JSON.stringify(kinds(same)));
+});
