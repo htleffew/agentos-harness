@@ -406,3 +406,30 @@ test('B67: a job shown in the bar says it waits for its connection, with its pla
     activity.connectionWaits(Q.connectionQueues());
     assert.equal(activity.activityView(Date.now() + 5000).running.find(item => item.id === id).waiting, '');
 });
+
+test('the image desk goes before background jobs: a background job waits while the desk draws, a tapped call does not, and the reply hold is heard', { timeout: 30000 }, async () => {
+    reset({ delayMs: 20 });
+    let drawing = true;
+    routing.setDesktopGate(async () => drawing);
+    try {
+        const started = Date.now();
+        const tapped = await runChain([DESKTOP], { job: 'carryOver', user: 'ORDER tap', background: false });
+        assert.ok(tapped.ok && Date.now() - started < 2000, 'a tapped call goes while the desk draws');
+        const background = runChain([DESKTOP], { job: 'capture', user: 'ORDER capture' });
+        await sleep(1500);
+        assert.equal(rows().filter(r => markOf(r) === 'capture').length, 0, 'the background job is still in line for the desk');
+        drawing = false;
+        const done = await background;
+        assert.ok(done.ok && done.route === 'desktop', done.reason);
+        const entry = logEntries().find(item => /Capture/i.test(item.what));
+        assert.ok(entry.details.some(line => /^Waiting for the image desk, which is drawing: pictures go before background jobs\./.test(line)), entry.details.join(' | '));
+        assert.equal(Object.values(routeHealth()).some(h => h.down), false, 'nothing set aside');
+    } finally { routing.setDesktopGate(null); }
+    // Her reply on a connection: each watcher hears it start and end.
+    const heard = [];
+    const stop = Q.watchReplyHolds((key, on) => { heard.push([key, on]); });
+    Q.holdForReply(LINE);
+    Q.releaseReply(LINE);
+    stop();
+    assert.deepEqual(heard, [[LINE, true], [LINE, false]]);
+});

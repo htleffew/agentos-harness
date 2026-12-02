@@ -288,6 +288,12 @@ export function pauseConnection(pause, until, why = 'rate limited') {
     emit();
 }
 
+// Who hears that a chat reply started or ended (the image desk holds the card for a reply on the desktop, her order of
+// 1 December: the reply, then pictures, then background jobs). Each watcher gets (key, on); a watcher that fails is ignored.
+const replyWatchers = new Set();
+export function watchReplyHolds(fn) { replyWatchers.add(fn); return () => replyWatchers.delete(fn); }
+const tellReply = (key, on) => { for (const fn of replyWatchers) { try { Promise.resolve(fn(key, on)).catch(() => {}); } catch { /* a watcher never stops the reply */ } } };
+
 /** The chat reply started on a connection: it holds the whole connection until it ends. */
 export function holdForReply(key) {
     if (!key) return;
@@ -297,6 +303,7 @@ export function holdForReply(key) {
     timer.unref?.();
     line.reply = { since: now(), timer };
     emit();
+    tellReply(key, true);
 }
 
 /** The chat reply ended (or stopped): the connection goes to the first in line. */
@@ -307,6 +314,7 @@ export function releaseReply(key) {
         if (!line?.reply) continue;
         clearTimeout(line.reply.timer);
         line.reply = null;
+        tellReply(name, false);
         grantNext(name);
     }
 }

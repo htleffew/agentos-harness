@@ -215,6 +215,12 @@ export const deskPhotoUrl = (address, photo) => `${deskAddress(address)}/api/des
 /** Put a picture the desk drew on its character's training list on the rating page, or take it off. Resolves { img, on }. */
 export const trainOnDesk = (address, id, { file = 0, on = true } = {}, opts = {}) => call(deskAddress(address), `/api/desk/jobs/${encodeURIComponent(id)}/train`, { ...opts, method: 'POST', body: { file, on } });
 
+/** Whether the desk holds the graphics card now (drawing: a picture is drawing or more wait). Resolves { held, drawing, holders }. */
+export const deskCard = (address, opts = {}) => call(deskAddress(address), '/api/desk/card', { ...opts, timeoutMs: opts.timeoutMs ?? 3000 });
+
+/** Hold the card for her chat reply on the desktop, or let it go (her order of 1 December: the reply, then pictures, then background jobs). */
+export const deskHold = (address, on, opts = {}) => call(deskAddress(address), '/api/desk/hold', { ...opts, method: 'POST', body: { on, minutes: 5 }, timeoutMs: opts.timeoutMs ?? 3000 });
+
 /** Cancel a job that has not started drawing. */
 export const cancelDeskJob = (address, id, opts = {}) => call(deskAddress(address), `/api/desk/jobs/${encodeURIComponent(id)}/cancel`, { ...opts, method: 'POST', body: {} });
 

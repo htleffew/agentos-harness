@@ -19,7 +19,7 @@ import { INTERCEPTOR } from '../hide.js';
 import { loadProfiles } from './prompt-builder.js';
 import { newSheet, resolve, sheetFor, sheetStore } from './sheets.js';
 import { POV_SETTINGS, choosePov, chatPovSetting, setChatPov } from './pov.js';
-import { cancelDeskJob, drawOnDesk, trainOnDesk } from './desk-client.js';
+import { cancelDeskJob, deskCard, deskHold, drawOnDesk, trainOnDesk } from './desk-client.js';
 import {
     DESK_GAPS, POV_WORDS, PictureError, RETRY_MS, SHOT_JOB, addPictureTokens, buildPicture, builderPeople, cardFacts, ADULT_SETTINGS, ADULT_WORDS, adultShot, chatAdultSetting, setChatAdult, everyVariationOn, faceFixJob, fixablePeople, keepFaceFix, nextNumber, trainLetter,
     pictureJob, pictureOf, planPerson, planPicture, promptFirstOn, readShot, receiptLines, recordFromBuilt, revisePicture,
@@ -582,6 +582,20 @@ export function mountPictures() {
     }, 60);
     for (const name of ['CHAT_CHANGED', 'MESSAGE_SWIPED', 'MESSAGE_DELETED', 'MESSAGE_RECEIVED', 'MESSAGE_UPDATED', 'MESSAGE_EDITED', 'CHARACTER_MESSAGE_RENDERED', 'MORE_MESSAGES_LOADED']) on(name, refresh);
     on('GENERATION_STARTED', wrapInterceptor);
+    // Her order of 1 December on the desktop's graphics card: her chat reply, then pictures, then background jobs. A reply on
+    // the desktop holds the desk (it finishes the picture it is drawing and starts no new one until the reply ends), and a
+    // background job's desktop step waits while the desk draws (routing.js setDesktopGate). With no desk set, neither applies.
+    let card = { at: 0, drawing: false };
+    import('../routing.js').then(r => r.setDesktopGate(async () => {
+        if (!address()) return false;
+        if (Date.now() - card.at < 2000) return card.drawing;
+        try { card = { at: Date.now(), drawing: !!(await deskCard(address())).drawing }; } catch { card = { at: Date.now(), drawing: false }; }
+        return card.drawing;
+    })).catch(() => {});
+    import('../connection-queue.js').then(q => q.watchReplyHolds((key, on) => {
+        if (!address() || !String(key).startsWith('address:')) return null;
+        return deskHold(address(), on).catch(() => {});
+    })).catch(() => {});
     wrapInterceptor();
     if (isChatOpen()) refresh();
 }

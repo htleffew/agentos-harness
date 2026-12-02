@@ -28,6 +28,14 @@ export const DESKTOP_BACKGROUND_MS = 60 * 1000;
 // this job on and the next job tries it again; three failures in a row pause it for 60 s at most.
 export const MAIN_PAUSE_MS = 60 * 1000;
 export const MAIN_FAILS_IN_A_ROW = 3;
+// Her order of 1 December, when the image desk shares the desktop's graphics card: her chat reply, then pictures, then
+// background jobs. The image page sets the gate: it answers whether the desk is drawing now. While it is, a background job's
+// desktop step waits in line for it (time in line never counts), and a desktop step that timed out while the desk drew is
+// sent again once it is done, where it would have been set aside for 10 minutes.
+let desktopGate = null;
+export function setDesktopGate(fn) { desktopGate = typeof fn === 'function' ? fn : null; }
+export const DESK_POLL_MS = 3000;
+const deskDrawing = async () => { try { return !!(desktopGate && await desktopGate()); } catch { return false; } };
 
 /**
  * B70: the output limit one background step sends: the answer's tokens plus room for reasoning (twice the answer, 1,024
@@ -901,6 +909,14 @@ export async function runChain(chain, { job = 'capture', system = '', user = '',
             const pause = restModel && !conn.endsWith(restModel) ? `${conn}#${restModel}` : conn;
             const restName = `${connectionName(conn)}${pause !== conn ? ` (${restModel})` : ''}`;
             for (let resend = 0; ; resend++) {
+                if (!tapped && localTarget(target)) {
+                    let toldDesk = false;
+                    while (await deskDrawing()) {
+                        if (!toldDesk) { toldDesk = true; updateLog(entry, { details: ['Waiting for the image desk, which is drawing: pictures go before background jobs. The time limit starts when it is sent.'] }); }
+                        await new Promise(r => setTimeout(r, DESK_POLL_MS));
+                        if (signal?.aborted) break chainLoop;
+                    }
+                }
                 const paid = stepCostClass(item, target) === 'paid';
                 const estimate = paid ? catalogCost(item.price, Math.ceil((system.length + user.length) / 4), tokens) ?? 0 : 0;
                 if (paid && !canSpend(estimate)) { ceilingSkipped = true; note({ ...base, outcome: 'skipped', reason: 'the monthly spend ceiling is reached' }); continue chainLoop; }
@@ -1035,7 +1051,9 @@ export async function runChain(chain, { job = 'capture', system = '', user = '',
                         let diagnosis = '';
                         // B64: a local server that answered its probe (or a job) in the last minute and then ran past the limit is
                         // slow on this request, not down: this job moves on and the next job still tries it.
-                        const slowNotDown = outcome === 'timeout' && localStep && Math.max(state.probedAt, state.lastOk) >= started - PROBE_FRESH_MS;
+                        const deskDrew = outcome === 'timeout' && localStep && !cancelled && await deskDrawing();
+                        const slowNotDown = outcome === 'timeout' && localStep && (deskDrew || Math.max(state.probedAt, state.lastOk) >= started - PROBE_FRESH_MS);
+                        if (deskDrew && resend < MAX_RESENDS) again = true;
                         const mainStep = target.kind === 'main';
                         let mainNote = '';
                         // B67: a rate limit rests the connection where it used to set the route aside for 10 minutes. With a
@@ -1119,7 +1137,8 @@ export async function runChain(chain, { job = 'capture', system = '', user = '',
                         if (mainStep && /^No message generated\.?$/i.test(message.trim())) message = 'No message generated: the answer came back empty, as it does when a reasoning model spends its whole output limit reasoning';
                         // B71: what set the route aside, so a later job that skips it can say why (a usage limit reads apart from a busy route).
                         if (!cancelled && state.downUntil > clock()) state.cause = { outcome, reason: message.slice(0, 300) };
-                        note({ ...base, outcome, reason: slowNotDown ? `${message.replace(/\.$/, '')}; it answered its probe, so only this job moves on`
+                        note({ ...base, outcome, reason: deskDrew ? `${message.replace(/\.$/, '')}; the image desk was drawing, so ${again ? 'it waits for the desk and sends again' : 'this job moves on and the route stays in use'}`
+                            : slowNotDown ? `${message.replace(/\.$/, '')}; it answered its probe, so only this job moves on`
                             : mainNote || rateNote ? `${message.replace(/\.$/, '')}${rateNote || mainNote}` : message, ms, diagnosis,
                             ...(usageLimit ? { usageLimit: true } : {}),
                             ...(finish ? { finish } : {}), retries: [...retriesOf(answered), ...(Array.isArray(error?.retries) ? error.retries : [])] });
