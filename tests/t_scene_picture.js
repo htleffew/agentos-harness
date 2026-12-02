@@ -11,7 +11,7 @@ import {
     targetOf, tokenOf, waitingPictures, faceFixJob, fixablePeople, keepFaceFix, nudeWordsFor, trainLetter, everyVariationOn, adultShot, chatAdultSetting, setChatAdult,
 } from '../src/image/scene-picture.js';
 import { profileMismatches } from '../src/image/desk-client.js';
-import { HELD, linkSheet, resolve, newSheet, editSheet, sheetStore } from '../src/image/sheets.js';
+import { HELD, applyLooks, description, linkSheet, resolve, newSheet, editSheet, sheetStore } from '../src/image/sheets.js';
 
 const profiles = JSON.parse(readFileSync(new URL('../src/image/model-profiles.json', import.meta.url), 'utf8'));
 
@@ -322,6 +322,36 @@ test('every variation goes with each picture while she tests, and stops when she
     const built = buildPicture({ profiles, plan: p, people: builderPeople(p, [LENA], { codes: [{ code: 'P1' }] }), scene: {}, shot: {}, pov: 'third', seed: 4 });
     assert.equal(pictureJob(built, { profiles, everyVariation: true }).variations, 'all');
     assert.ok(!('variations' in pictureJob(built, { profiles })));
+});
+
+test('her word ban on skin and body, and the skin tone tag for pictures only', async () => {
+    const { screenBody } = await import('../src/image/prompt-builder.js');
+    assert.equal(screenBody('small, dark nipples').text, 'small nipples');
+    assert.equal(screenBody('pale skin, thick thighs and rosy cheeks').text, 'thighs and cheeks');
+    assert.equal(screenBody('a curvaceous, full-figured woman with olive skin tone').text, 'a woman');
+    assert.equal(screenBody('long thick wavy hair and a short ash-blond and light brown beard').text, 'long thick wavy hair and a short ash-blond and light brown beard', 'hair keeps its words');
+    assert.equal(screenBody('a light blue dress').text, 'a light blue dress', 'clothes keep theirs');
+    assert.deepEqual([HELD.A.toneTag, HELD.B.toneTag, HELD.C.toneTag], ['Nordic', 'Mediterranean', 'British Isles']);
+    assert.deepEqual(profiles.workflows.list.training_caption.tones, { A: 'Nordic', B: 'Mediterranean', C: 'British Isles' }, 'the caption workflow carries the same tags');
+    // In a picture: the tag after the look, her nude words screened.
+    const p = planPicture({ people: [planPerson(LENA)], shot: { adult: true }, profiles });
+    const shot = { shot: 'full_body', camera: 'eye level', adult: true, people: [{ code: 'P1', place: 'middle' }] };
+    const built = buildPicture({ profiles, plan: p, people: builderPeople(p, [LENA], { codes: [{ code: 'P1' }], shot, profiles }), scene: {}, shot, pov: 'third', seed: 9 });
+    assert.match(built.prompt, /British Isles ethnicity/);
+    assert.match(built.prompt, /small nipples/);
+    assert.doesNotMatch(built.prompt, /dark nipples/);
+    // Capture suggests a tag for a new person; a colour is not kept, and her own tag stays.
+    const store = sheetStore({});
+    const side = newSheet({ kind: 'side', name: 'Tam', story: 's' });
+    store.sheets[side.id] = side;
+    const asked = [{ id: side.id, name: 'Tam' }];
+    applyLooks(store, [{ name: 'Tam', look: 'a woman in her forties, short grey hair', sex: 'female', noun: 'woman', toneTag: 'olive' }], asked);
+    assert.equal(store.sheets[side.id].toneTag, '', 'a colour is not a tag');
+    store.sheets[side.id].lookAsked = true;
+    store.sheets[side.id].edited = {};
+    applyLooks(store, [{ name: 'Tam', look: 'a woman in her forties, short grey hair', sex: 'female', noun: 'woman', toneTag: 'West African' }], asked);
+    assert.equal(store.sheets[side.id].toneTag, 'West African');
+    assert.match(description(store.sheets[side.id]), /, West African ethnicity$/, 'a new portrait carries the tag');
 });
 
 test('Keep for training names the one character a picture can train, and nobody for a picture of two', () => {

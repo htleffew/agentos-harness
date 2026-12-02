@@ -284,7 +284,7 @@ test('Create look sends one portrait job per seed, she picks a face, and the vie
         assert.deepEqual(desk.bodies.map(b => b.seed), [5000, 5101, 5202, 5303], 'different seeds');
         for (const b of desk.bodies) {
             assert.deepEqual([b.source, b.function, b.request.stage, b.request.sex, b.request.person], ['ri', 'new_character_sheet', 'portrait', 'male', 'Bram']);
-            assert.equal(b.request.prompt, S.HELD.B.look, 'the look line is the description');
+            assert.equal(b.request.prompt, `${S.HELD.B.look}, ${S.HELD.B.toneTag} ethnicity`, 'the look line and the skin tone tag are the description');
             assert.ok(b.request.names.includes('Bram') && b.request.names.includes('Hale'));
             assert.equal(b.request.batch, desk.bodies[0].request.batch, 'one batch per tap, for her rating page');
         }
@@ -295,7 +295,7 @@ test('Create look sends one portrait job per seed, she picks a face, and the vie
         assert.equal(s.facePick.photo, 'desk/sheets/job3_0.png');
         await S.makeViews(s, s.facePick.photo, { address: desk.address, draw });
         const v = desk.bodies.at(-1);
-        assert.deepEqual([v.request.stage, v.request.photo, v.request.prompt], ['views', 'desk/sheets/job3_0.png', S.HELD.B.look]);
+        assert.deepEqual([v.request.stage, v.request.photo, v.request.prompt], ['views', 'desk/sheets/job3_0.png', `${S.HELD.B.look}, ${S.HELD.B.toneTag} ethnicity`]);
         assert.deepEqual(Object.keys(s.views), ['facefront', 'facethreequarter', 'faceprofile', 'fullfront']);
         assert.equal(s.views.fullfront.index, 0, 'the receipt lists the last step first');
         assert.match(s.views.facefront.url, /\/api\/desk\/picture\/job5\/3$/);

@@ -122,7 +122,10 @@ function fields(sheet, r, height, redraw) {
     noun.addEventListener('change', () => edit({ noun: noun.value }));
     const cm = h('input', { type: 'number', inputmode: 'numeric', min: 50, max: 260, class: 'text_pole ri-input-num', value: sheet.heightCm ?? '', 'aria-label': `${r.name} height in centimetres` });
     cm.addEventListener('change', () => edit({ heightCm: cm.value }));
+    const tone = textInput(r.toneTag || '', () => {}, { 'aria-label': `${r.name} skin tone tag`, placeholder: 'Nordic, Mediterranean, British Isles' });
+    tone.addEventListener('change', () => edit({ toneTag: tone.value }));
     return h('div', { class: 'ri-sheet-fields' },
+        field('Skin tone tag, pictures only', 'A word the image model reads for skin tone, in place of colour words. It is never part of the story.', tone),
         field('Look line', sheet.edited?.look ? 'Yours. Capture leaves it as you wrote it.' : sheet.lookAsked ? 'The next capture writes it.' : 'Capture writes it once this person becomes part of the story; your edit stays.', look),
         h('div', { class: 'ri-row ri-sheet-row' },
             field('Height in cm', `Drawn as ${height.band}${height.source === 'number' ? '' : height.source === 'default' ? ' until you give a number or a band' : ' from the look line'}.`, cm),

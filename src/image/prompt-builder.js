@@ -112,6 +112,35 @@ export function cleanLook(look, { names = [], strict = false, who = 'a person', 
     return { text: tidy(dropped.length ? kept.join(', ') : s), dropped };
 }
 
+// ---------- her word ban on skin and body (her answers of 1 December) ----------
+
+// Her words: ban "light", "blush", "rosy", "thick", "curvaceous" and "full figure", and colour words for skin or a body part,
+// since they derail most models; skin tone is said by a tag for pictures (the sheet's toneTag). Her answer on reach: skin and
+// body only, so hair, eyes, beards, clothes and the scene keep their words ("thick wavy hair", "a light blue dress").
+const BODY_WORDS = 'skin|complexion|body|build|figure|frame|physique|waist|hips?|thighs?|legs?|arms?|breasts?|chest|nipples?|areolae?|backside|buttocks|bottom|belly|stomach|abs|shoulders?|cheeks?|lips|neck|torso';
+const SKIN_COLOURS = 'pale|fair|light|dark|olive|tan|tanned|bronze|bronzed|brown|black|white|pink|rosy|red|ruddy|golden|porcelain|ivory|ebony|caramel|honey|creamy|milky|peachy?|sun-kissed|swarthy|blushing|blushed';
+const BANNED_BODY = 'thick|curvaceous|blush|rosy|light';
+// A colour or a banned word that describes the skin or a body part within the next two words, with a comma after it.
+const BODY_SCREEN = new RegExp(`\\b(?:${SKIN_COLOURS}|${BANNED_BODY})\\b(?:\\s*,)?\\s*(?=(?:[a-z-]+\\s+){0,2}(?:${BODY_WORDS})\\b)`, 'gi');
+// One adjective left before its body part with a comma between ("small, nipples" after "dark" goes) joins it again.
+const LONE_ADJECTIVE = new RegExp(`(^|,\\s*)([a-z-]+),\\s+(?=(?:${BODY_WORDS})\\b)`, 'gi');
+const SKIN_CLAUSE = new RegExp(`\\b(?:(?:${SKIN_COLOURS})[\\s-]+)+(?:skin|complexion)(?:\\s+tone)?\\b`, 'gi');
+const FULL_FIGURE = /\b(?:full[- ]figured?|curvaceous)\b\s*,?\s*/gi;
+
+/** Her word ban on one look line, body phrase or nude phrase: returns { text, dropped }. Hair, eyes and clothes are untouched. */
+export function screenBody(text) {
+    const dropped = [];
+    const take = m => { dropped.push(m.replace(/^[,\s]+|[,\s]+$/g, '')); return ''; };
+    let s = String(text ?? '');
+    const before = s;
+    s = s.replace(SKIN_CLAUSE, take).replace(FULL_FIGURE, take).replace(BODY_SCREEN, take);
+    if (s !== before) s = s.replace(LONE_ADJECTIVE, '$1$2 ');
+    // Tidy what a removal leaves: doubled spaces, a comma with nothing after it, and a "with" or "and" left hanging.
+    s = s.replace(/\s{2,}/g, ' ').replace(/\s+,/g, ',').replace(/,\s*(?=,|$)/g, '').replace(/^\s*,\s*/, '')
+        .replace(/\s+(?:with|and|of|in)\s*(?=,|$)/gi, '').replace(/,\s*(?=,|$)/g, '').trim();
+    return { text: s, dropped: dropped.filter(Boolean) };
+}
+
 const FACE_PARTS = /\b(face|faced|jaw|jawline|nose|cheeks?|cheekbones|lips|mouth|chin|brows?|eyebrows|forehead|ears?)\b/i;
 /** The short face description for reference models: the references show the face, so face-shape clauses go. */
 export function shortLook(text) {
@@ -233,18 +262,26 @@ function prepare(people, { names, strict, refModel, profile, practice, profiles 
         const who = p.noun ? plainNoun(p.noun) : `person ${i + 1}`;
         const lora = loraFor(p, profile, who, notes);
         if (lora && names.some(n => n.toLowerCase() === lora.trigger.toLowerCase())) throw new ImagePromptError(`The LoRA trigger of ${who} is a story name; give the LoRA its own trigger word.`);
-        const { text: lookClean, dropped } = cleanLook(p.look || '', { names, strict, who, practice });
+        const { text: lookKept, dropped } = cleanLook(p.look || '', { names, strict, who, practice });
         for (const d of dropped) notes.push(`Dropped "${d.clause}" from the look line of ${who}: ${profile.label} draws ${d.words.join(', ')} exaggerated (her ratings, IG8 item 5).`);
+        // Her word ban on skin and body (1 December) on the look, the body words and the nude words; the tone tag says skin tone.
+        const banned = [];
+        const screen = t => { const r = screenBody(t); banned.push(...r.dropped); return r.text; };
+        const lookClean = screen(lookKept);
         const height = personHeight({ ...p, look: lookClean });
         const lookHasHeight = HEIGHT_IN_LOOK.test(lookClean);
         const makeup = p.makeup === 'none' ? 'a bare face' : p.makeup ? plainWords(p.makeup, names) : '';
         const outfit = outfitText(p.outfit, names), doing = plainWords(p.doing, names), holding = plainWords(p.holding, names);
-        const body = bodyWords(profiles, p, profile.family);
+        const body = screen(bodyWords(profiles, p, profile.family));
+        const nudeWords = p.nude === true ? screen(plainWords(p.nudeWords || '', names)) : '';
+        if (banned.length) notes.push(`Left out of ${who}'s words under her ban on skin and body words: ${[...new Set(banned)].map(w => `"${w}"`).join(', ')}.`);
+        // The skin tone tag (her words: "purely tags used only for the model generation"), never a colour.
+        const toneTag = screen(plainWords(p.toneTag || '', names));
         return {
-            body,
+            body, toneTag,
             index: i, base: nounBase(plainNoun(p.noun)).toLowerCase(), noun: plainNoun(p.noun).toLowerCase(), sex: p.sex,
             look: lookClean, lookShort: p.lookShort ? cleanLook(p.lookShort, { names, strict, who, practice }).text : shortLook(lookClean),
-            height, bandText: lookHasHeight ? '' : bandWords(height.band, p.sex), makeup, outfit, doing, holding, expression: plainWords(p.expression || '', names), gaze: plainWords(p.gaze || '', names), nude: p.nude === true, nudeWords: p.nude === true ? plainWords(p.nudeWords || '', names) : '',
+            height, bandText: lookHasHeight ? '' : bandWords(height.band, p.sex), makeup, outfit, doing, holding, expression: plainWords(p.expression || '', names), gaze: plainWords(p.gaze || '', names), nude: p.nude === true, nudeWords,
             refs: (p.refs || []).filter(r => r && r.file), known: (p.refs || []).some(r => r && r.file), position: p.position, lora, bareFace: p.makeup === 'none',
         };
     });
@@ -263,7 +300,7 @@ function prepare(people, { names, strict, refModel, profile, practice, profiles 
         const dress = p.nude ? ['nude', p.nudeWords] : [p.outfit ? `wearing ${p.outfit}` : ''];
         // The look on the face goes after the person and before the clothes, where her LoRA captions put "neutral expression"
         // and Z-Image's creator example puts expression and gaze (DECISIONS 1 December, expression).
-        p.block = tidy([p.lora ? `${p.lora.trigger} ${p.base}` : '', look, p.body ? `with ${p.body}` : '', p.makeup, p.bandText, p.expression, p.gaze, ...dress].filter(Boolean).join(', '));
+        p.block = tidy([p.lora ? `${p.lora.trigger} ${p.base}` : '', look, p.toneTag ? `${p.toneTag} ethnicity` : '', p.body ? `with ${p.body}` : '', p.makeup, p.bandText, p.expression, p.gaze, ...dress].filter(Boolean).join(', '));
     });
     return { people: prepped, notes };
 }

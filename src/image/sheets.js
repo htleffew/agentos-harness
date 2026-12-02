@@ -14,7 +14,7 @@
 // The significance test, heights, the look rules, the upload size rules and every desk job body are code.
 //
 // Pure: runs in node (tests/t_sheets.js). The person page is sheets-page.js.
-import { BANDS, TYPICAL_CM, personHeight, plainWords, shortLook } from './prompt-builder.js';
+import { BANDS, TYPICAL_CM, personHeight, plainWords, screenBody, shortLook } from './prompt-builder.js';
 // The desk calls load on first use: desk-client.js registers its Setup page when a page is present, which reads the model
 // profiles, and capture.js imports this file, so a static import would add that read to every page that loads capture.
 const drawOnDesk = (...a) => import('./desk-client.js').then(m => m.drawOnDesk(...a));
@@ -69,15 +69,16 @@ export const TRAIN_MIN_PX = 250;
  * wavy dark brown hair and short dark stubble; C is 5'2" (157 cm) with warm brown eyes and no freckles. C's look keeps her
  * hair and eyes only, since her photos or her LoRA carry her body, and it names no hair colour, since her LoRA or photos
  * draw her (her answer on C's hair, 1 December). A's build is her brief's frame words (u22 W2, her note "slightly too
- * muscular build"); B's build waits on her u22 ratings. heightCm sets each person's height band and the eye-line between
+ * muscular build"); B's build waits on her u22 ratings. toneTag is her skin tone tag for pictures only (her words of 1 December:
+ * "purely tags used only for the model generation"), never a story fact. heightCm sets each person's height band and the eye-line between
  * two people.
  */
 export const HELD = Object.freeze({
-    A: { letter: 'A', lora: 'character-a', sex: 'male', noun: 'man', heightCm: 198, photos: { face: 'Character A face.png', body: 'Character A full body.png' },
+    A: { letter: 'A', lora: 'character-a', sex: 'male', noun: 'man', heightCm: 198, toneTag: 'Nordic', photos: { face: 'Character A face.png', body: 'Character A full body.png' },
         look: 'a man in his thirties, tall, with broad shoulders, a full chest, a moderate waist and softly defined abs, blue-gray eyes, long thick wavy ash-blond hair past his shoulders in partial braids and a short ash-blond and light brown beard and mustache' },
-    B: { letter: 'B', lora: 'character-b', sex: 'male', noun: 'man', photos: { face: 'Character B face.png', body: 'Character B full body.png' },
+    B: { letter: 'B', lora: 'character-b', sex: 'male', noun: 'man', toneTag: 'Mediterranean', photos: { face: 'Character B face.png', body: 'Character B full body.png' },
         look: 'a man in his thirties, tall with an athletic build, hazel-green eyes, thick medium-length naturally wavy dark brown hair and short dark stubble' },
-    C: { letter: 'C', lora: 'character-c', sex: 'female', noun: 'woman', heightCm: 157, photos: { face: 'Character C face.png', body: 'Character C full body.png' },
+    C: { letter: 'C', lora: 'character-c', sex: 'female', noun: 'woman', heightCm: 157, toneTag: 'British Isles', photos: { face: 'Character C face.png', body: 'Character C full body.png' },
         look: 'warm brown eyes and long thick wavy hair', hairAndEyesOnly: true },
 });
 export const LETTERS = Object.keys(HELD);
@@ -107,7 +108,7 @@ export function newSheet({ kind = 'side', name, aliases = [], avatar = '', story
     if (!KINDS[kind]) throw new Error(`A sheet is for a ${Object.keys(KINDS).join(', ')}.`);
     if (!String(name || '').trim()) throw new Error('A sheet needs the person\'s name.');
     return { id: sheetId({ kind, avatar, story, name }), kind, name: String(name).trim(), aliases: [...new Set(aliases.map(a => String(a).trim()).filter(Boolean))],
-        avatar, story, letter: LETTERS.includes(letter) ? letter : null, noun: '', sex: '', heightCm: null, heightBand: null, look: '', lookShort: '',
+        avatar, story, letter: LETTERS.includes(letter) ? letter : null, noun: '', sex: '', heightCm: null, heightBand: null, toneTag: '', look: '', lookShort: '',
         edited: {}, photos: {}, facePick: null, bodyPick: null, lora: null, loraOffer: false, significance: null, lookAsked: false, kept: false,
         training: [], candidates: [], views: {}, created: now, changed: now };
 }
@@ -118,7 +119,7 @@ export function resolve(sheet) {
     const held = sheet.letter ? HELD[sheet.letter] : null;
     const pick = (k, fallback) => (sheet[k] !== null && sheet[k] !== undefined && sheet[k] !== '' ? sheet[k] : fallback);
     const look = held?.hairAndEyesOnly && !sheet.edited?.look ? hairAndEyes(pick('look', held.look)) : pick('look', held?.look || '');
-    const out = { ...sheet, noun: pick('noun', held?.noun || ''), sex: pick('sex', held?.sex || ''), look, lora: pick('lora', held?.lora || null), heightCm: pick('heightCm', held?.heightCm ?? null) };
+    const out = { ...sheet, noun: pick('noun', held?.noun || ''), sex: pick('sex', held?.sex || ''), look, lora: pick('lora', held?.lora || null), heightCm: pick('heightCm', held?.heightCm ?? null), toneTag: pick('toneTag', held?.toneTag || '') };
     out.photos = { ...(held ? { face: { file: held.photos.face, from: 'album' }, body: { file: held.photos.body, from: 'album' } } : {}), ...approvedPhotos(sheet) };
     out.lookShort = sheet.lookShort || (look ? shortLook(look) : '');
     out.beforeLora = !out.lora && Object.keys(out.photos).length > 0;
@@ -146,7 +147,7 @@ export function hairAndEyes(text) {
 
 /** Change a sheet's own fields; the ones she typed are marked hers, so a later capture leaves them. */
 export function editSheet(sheet, changes, { by = 'her', now = Date.now() } = {}) {
-    const allowed = ['look', 'lookShort', 'noun', 'sex', 'heightCm', 'heightBand', 'aliases', 'lora', 'letter', 'name'];
+    const allowed = ['look', 'lookShort', 'noun', 'sex', 'heightCm', 'heightBand', 'toneTag', 'aliases', 'lora', 'letter', 'name'];
     for (const [k, v] of Object.entries(changes || {})) {
         if (!allowed.includes(k)) throw new Error(`A sheet has no field ${k}.`);
         if (by !== 'her' && sheet.edited?.[k]) continue;
@@ -349,6 +350,9 @@ export function lookRequests(store, story = '') {
  * characters with every story name taken out, a sex of female, male or unknown, and a noun of one to three words. Her
  * edits stay as she wrote them. Returns { stored: [id], dropped: [{ name, why }] }.
  */
+// A tone tag that names a colour is not kept (her word ban of 1 December says skin tone by ethnicity or region).
+const TONE_COLOUR = /\b(pale|fair|light|dark|olive|tan|tanned|brown|black|white|pink|red|golden|ivory|ebony|caramel|honey|peach)\b/i;
+
 export function applyLooks(store, answer, asked, { names = [], now = Date.now() } = {}) {
     const stored = [], dropped = [];
     for (const a of Array.isArray(answer) ? answer : []) {
@@ -362,6 +366,9 @@ export function applyLooks(store, answer, asked, { names = [], now = Date.now() 
         if (['female', 'male'].includes(a.sex) && !sheet.edited?.sex) sheet.sex = a.sex;
         const noun = tidy(String(a.noun || '')).toLowerCase();
         if (noun && noun.split(/\s+/).length <= 3 && !sheet.edited?.noun) sheet.noun = noun;
+        // Her skin tone tag for pictures (1 December): a few words, never a colour; her own tag stays.
+        const tag = tidy(String(a.toneTag || ''));
+        if (tag && tag.split(/\s+/).length <= 3 && !TONE_COLOUR.test(tag) && !sheet.edited?.toneTag && !sheet.toneTag) sheet.toneTag = tag;
         const cm = heightFromText(a.look);
         if (cm && !sheet.edited?.heightCm && sheet.heightCm == null) sheet.heightCm = cm;
         sheet.lookAsked = false;
@@ -375,7 +382,9 @@ export function applyLooks(store, answer, asked, { names = [], now = Date.now() 
 /** The description the sheet's workflow gets: the look line with every story name taken out. */
 export function description(sheet, names = []) {
     const r = resolve(sheet);
-    const text = plainWords(r.look, [r.name, ...(r.aliases || []), ...names]);
+    const said = screenBody(plainWords(r.look, [r.name, ...(r.aliases || []), ...names])).text;
+    // Her skin tone tag goes with the description, so a new portrait and its sheet views carry it (pictures only).
+    const text = said && r.toneTag ? `${said}, ${r.toneTag} ethnicity` : said;
     if (!text) throw new Error(`${r.name} has no look line yet. Write one on this page, or let the next capture write it.`);
     return text;
 }

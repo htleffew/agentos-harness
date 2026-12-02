@@ -72,8 +72,9 @@ test('on Qwen and HiDream a look line loses its exaggerated clauses with a note,
     assert.match(h.notes[0], /Dropped "a weathered face" from the look line of the woman: HiDream-O1-Image \(full\) draws weathered exaggerated/);
     assert.doesNotMatch(h.prompt, /weathered|ruddy/);
     const f = buildImagePrompt({ profiles, model: 'flux3', job: 'new_person', scene: { place: 'a garden' }, shot: {}, people: [woman] });
-    assert.deepEqual(f.notes, []);
-    assert.match(f.prompt, /a weathered face, ruddy cheeks/);
+    // Her word ban of 1 December takes the colour off a body part on every model, and says so; clothes keep their colours.
+    assert.deepEqual(f.notes, ['Left out of the woman\'s words under her ban on skin and body words: "ruddy".']);
+    assert.match(f.prompt, /a weathered face, cheeks, brown eyes/);
     assert.match(f.prompt, /wearing a tan coat/);
     assert.throws(() => buildImagePrompt({ profiles, model: 'hidream', job: 'new_person', scene: {}, shot: {}, options: { strict: true },
         people: [{ noun: 'the woman', look: 'a woman with freckles' }] }), /"freckles"/);
@@ -169,7 +170,7 @@ test('the training caption rules ask for the hairstyle and part and the camera a
     assert.match(rules, /If the person has freckles, name them, and if their hair is copper, name the copper hair\./);
     assert.ok(!/freckle, mole/.test(rules), 'freckles are no longer on the never-name list');
     assert.match(rules, /^You write one training caption/);
-    assert.match(rules, /Start with the trigger word you are given, exactly as given\./);
+    assert.match(rules, /Start with the trigger word you are given, exactly as given, then the skin tone tag you are given, exactly as given\./);
     assert.ok(/^[\x20-\x7e]+$/.test(rules), 'plain ASCII for the caption model');
 });
 

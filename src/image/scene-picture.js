@@ -363,7 +363,7 @@ export function builderPeople(plan, sheets = [], { facts = {}, shot = {}, codes 
         const refs = ['face', 'body'].filter(v => r.photos?.[v]?.file).map(view => ({ view, file: r.photos[view].file }));
         const outfit = (Array.isArray(card.outfit) ? card.outfit.length : card.outfit) ? card.outfit : (r.outfit || '');
         const person = { name: r.name, aliases: r.aliases || [], noun: r.noun || NOUNS[r.sex] || 'person', sex: r.sex || 'unknown', look: r.look || '', lookShort: r.lookShort || '',
-            heightCm: r.heightCm ?? null, heightBand: r.heightBand ?? null, outfit, doing: said.action || card.doing || '', expression: said.expression || '', gaze: said.gaze || '', holding: card.holding || '', position: said.place === 'middle' ? 'centre' : said.place, refs };
+            heightCm: r.heightCm ?? null, heightBand: r.heightBand ?? null, toneTag: r.toneTag || '', outfit, doing: said.action || card.doing || '', expression: said.expression || '', gaze: said.gaze || '', holding: card.holding || '', position: said.place === 'middle' ? 'centre' : said.place, refs };
         if (r.lora) person.lora = r.lora;
         // The shot call marked the moment adult: everyone drawn is nude, whatever the card last said they wore.
         if (shot.adult) { person.nude = true; person.nudeWords = nudeWordsFor({ sex: person.sex, lora: r.lora }, shot, profiles); person.outfit = ''; }
