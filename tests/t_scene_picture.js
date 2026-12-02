@@ -332,7 +332,7 @@ test('her word ban on skin and body, and the skin tone tag for pictures only', a
     assert.equal(screenBody('long thick wavy hair and a short ash-blond and light brown beard').text, 'long thick wavy hair and a short ash-blond and light brown beard', 'hair keeps its words');
     assert.equal(screenBody('a light blue dress').text, 'a light blue dress', 'clothes keep theirs');
     assert.deepEqual([HELD.A.toneTag, HELD.B.toneTag, HELD.C.toneTag], ['Nordic', 'Mediterranean', 'British Isles']);
-    assert.deepEqual(profiles.workflows.list.training_caption.tones, { A: 'Nordic', B: 'Mediterranean', C: 'British Isles' }, 'the caption workflow carries the same tags');
+    assert.doesNotMatch(profiles.workflows.list.training_caption.request + profiles.workflows.list.training_caption.rules, /tone/i, 'her answer: the tag stays out of training captions');
     // In a picture: the tag after the look, her nude words screened.
     const p = planPicture({ people: [planPerson(LENA)], shot: { adult: true }, profiles });
     const shot = { shot: 'full_body', camera: 'eye level', adult: true, people: [{ code: 'P1', place: 'middle' }] };

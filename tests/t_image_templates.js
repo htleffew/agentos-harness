@@ -274,7 +274,7 @@ test('every workflow names a model or variant, its characters\' LoRAs exist, and
         assert.ok(text, id);
         if (r.size) assert.ok(r.size[0] % 16 === 0 && r.size[1] % 16 === 0, `${id}: size`);
     }
-    assert.equal(Object.keys(R.list).length, 12, 'make_api workflows 1 to 3 are one workflow for three characters, then workflows 4 to 14 (13 and 14 are IG6\'s one person from photos and face fix)');
+    assert.equal(Object.keys(R.list).length, 13, 'make_api workflows 1 to 3 are one workflow for three characters, then workflows 4 to 15 (13 and 14 are IG6\'s one person from photos and face fix, 15 the Krea 2 test arm of 1 December)');
     // Workflow 12, her ruling of 30 November ("Z-Image portrait, Krea sheet"): each sheet view names its own model, seed and size.
     const nc = R.list.new_character;
     assert.equal(nc.model, 'zimage_base');

@@ -149,11 +149,11 @@ test('each job draws on the model of the desk workflow it routes to: one person 
     const two = buildImagePrompt({ profiles: SHIPPED, job: 'group', scene: { place: 'a city street', time: 'evening' }, people: [at(C, { position: 'left' }), at(A, { position: 'right' })], shot: { framing: 'medium' } });
     assert.deepEqual([two.model, two.settings.unet, two.loras.map(l => l.id)], ['zimage_turbo_bf16', 'z_image_turbo_bf16.safetensors', ['character-c', 'character-a']]);
     // DECISIONS 1 December: C carries her body in every picture, here in Z-Image's clause form, and no prompt names freckles.
-    assert.match(two.prompt, /On the left, the woman: zkc7 woman, brown eyes and long thick wavy dark burgundy hair, with a soft, delicate build, large breasts, a narrow waist and a full backside, of about average height/);
+    assert.match(two.prompt, /On the left, the woman: zkc7 woman, brown eyes and long thick wavy dark burgundy hair, with a soft hourglass figure with large breasts, of about average height/);
     assert.ok(!/freckle/i.test(two.prompt));
     assert.doesNotMatch(two.prompt, /zka7 man[^.]*delicate build/, 'A carries no body words of hers');
     assert.equal(P_bodyWords(SHIPPED, { lora: 'character-c' }, 'krea2'), '', 'Krea words it as a sentence of its own, recorded for its template');
-    assert.match(SHIPPED.practice.herBody['character-c'].byFamily.krea2.text, /^The woman has a soft, delicate build/);
+    assert.match(SHIPPED.practice.herBody['character-c'].byFamily.krea2.text, /^The woman has a soft hourglass figure/);
     assert.deepEqual(SHIPPED.practice.herBody['character-c'].nudeOnly, ['small, dark nipples', 'trimmed pubic hair']);
     assert.match(two.prompt, /On the right, the man: zka7 man, a man in his thirties/);
     assert.deepEqual(profileMismatches(two, SHIPPED), []);
@@ -170,7 +170,7 @@ test('the training caption rules ask for the hairstyle and part and the camera a
     assert.match(rules, /If the person has freckles, name them, and if their hair is copper, name the copper hair\./);
     assert.ok(!/freckle, mole/.test(rules), 'freckles are no longer on the never-name list');
     assert.match(rules, /^You write one training caption/);
-    assert.match(rules, /Start with the trigger word you are given, exactly as given, then the skin tone tag you are given, exactly as given\./);
+    assert.match(rules, /Start with the trigger word you are given, exactly as given\./);
     assert.ok(/^[\x20-\x7e]+$/.test(rules), 'plain ASCII for the caption model');
 });
 
@@ -351,7 +351,7 @@ test('the LoRA practice cards name the front triggers, the optional words and th
     assert.deepEqual([kt.sizes.portrait, kt.sizes.cinema], [[768, 1344], [1344, 768]]);
     assert.ok(!/inside the 1k to 2k Krea gives for Turbo/.test(kt.sizeSource) && /ComfyUI's docs read it per side/.test(kt.sizeSource));
     const body = profiles.practice.herBody['character-c'];
-    assert.equal(body.words, 'a soft, delicate build, large breasts, a narrow waist and a full backside');
+    assert.equal(body.words, 'a soft hourglass figure with large breasts', 'her words of 1 December');
     assert.match(body.byFamily.krea2.source, /one SNOFS example of ten/);
     assert.match(body.byFamily.zimage.source, /^We chose/);
     for (const form of Object.values(body.byFamily)) assert.match(form.source, /^We chose/);
