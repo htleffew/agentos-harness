@@ -2,6 +2,7 @@
 // so the same code runs in desktop SillyTavern and in TauriTavern.
 
 import { geminiSchema, geminiSource, geminiModel, schemaRejected } from './gemini-schema.js';
+import { timed } from './perf.js';
 
 export const KEY = 'roleplay_instructions';
 export const LOG = '[Roleplay Instructions]';
@@ -17,7 +18,7 @@ export function eventTypes() {
 export function on(name, fn) {
     const type = eventTypes()[name];
     if (!type) return false;
-    ctx().eventSource.on(type, fn);
+    ctx().eventSource.on(type, timed(name, fn));
     return true;
 }
 

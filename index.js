@@ -6,6 +6,7 @@ import { mountReplyProgress } from './src/ui/reply-progress.js';
 import { refreshUnderReplies } from './src/ui/sent.js';
 import { applyPronouns, settings } from './src/store.js';
 import { isChatOpen, on, LOG } from './src/st.js';
+import { startPerfRecorder } from './src/perf.js';
 import { startDesktopQueue } from './src/memory/queue.js';
 import { startMemory } from './src/memory/import.js';
 import { startChapters } from './src/chapters.js';
@@ -38,6 +39,7 @@ import './src/image/scene-picture-page.js';
         mountQuickActions();
         for (const name of ['CHARACTER_MESSAGE_RENDERED', 'USER_MESSAGE_RENDERED', 'MORE_MESSAGES_LOADED']) on(name, () => setTimeout(refreshUnderReplies, 50));
         on('CHAT_CHANGED', () => setTimeout(refreshUnderReplies, 300));
+        try { startPerfRecorder({ address: () => settings().imageDesk?.address || '' }); } catch (e) { console.warn(LOG, 'freeze recorder did not start', e); }
         try { startDesktopQueue(); } catch (e) { console.warn(LOG, 'background queue did not start', e); }
         installGeneratedBookGuard().catch(e => console.warn(LOG, 'generated book guard did not start', e));
         // Option banks: the shipped lists, then her book when it exists. Rolls read both from memory.
