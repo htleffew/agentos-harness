@@ -33,6 +33,15 @@ const REPLY = '**◆ Garrison Yard, Elerian Keep** · ◷ Leafturn 28, 348, 6:40
         await page.locator(tray).first().screenshot({ path: path.join(OUT, file) });
         results.shots.push(file);
     };
+    const fullCompactShot=async style=>{
+        const original=page.viewportSize();
+        const height=await page.locator(tray).evaluate(node=>Math.ceil(node.getBoundingClientRect().height)+450);
+        try {
+            await page.setViewportSize({...original,height:Math.max(original.height,height)});
+            await page.locator(tray).evaluate(node=>node.scrollIntoView({block:'center'}));
+            await page.locator(tray).screenshot({path:path.join(OUT,`blend-${WIDTH}-${style}.png`)});
+        } finally { await page.setViewportSize(original); }
+    };
     await L.setupApi(page);
     await page.evaluate(async BASE => {
         const S = await import(`${BASE}/src/store.js`);
@@ -80,7 +89,8 @@ const REPLY = '**◆ Garrison Yard, Elerian Keep** · ◷ Leafturn 28, 348, 6:40
         ];
         latest.tracker = {
             scene: { environment: 'Wet straw, torchlight on the wall, the gate bell ringing the hour', ambient: ['stable hands', 'two sentries'] },
-            characters: [{ name: 'Hale', doing: 'checking the girth straps', heart: 'wary' }, { name: 'Marten', doing: 'passing the flask', heart: 'cheerful' }],
+            characters: [{ name: 'Hale', doing: 'checking the girth straps', heart: 'wary', outfit:'Green riding coat, left sleeve pinned.' },
+                { name: 'Marten', doing: 'passing the flask', heart: 'cheerful', outfit:'Rain-darkened cape.' }],
             knowledge: { secrets: ['The steward forged the muster roll | owner: Marten | known: Hale'] },
         };
         latest.v10Lore = ['Elerian Keep', 'The Marcher Lords', 'Garrison customs', 'Leafturn', 'The east gate', 'Horses of the march'].map((title, uid) => ({ title, book: 'Elerian Keep', uid, role: 'Base World', confirmed: true }));
@@ -129,7 +139,8 @@ const REPLY = '**◆ Garrison Yard, Elerian Keep** · ◷ Leafturn 28, 348, 6:40
     const touchAndLayout = async label => {
         const out = await page.evaluate(sel => {
             const root = document.querySelector(sel);
-            const small = [...root.querySelectorAll('button, summary, a, [role="tab"]')].filter(el => el.offsetParent && el.getBoundingClientRect().height < 44)
+            const compact=root.dataset.view==='compact';
+            const small = [...root.querySelectorAll('button, summary, a, [role="tab"]')].filter(el => el.offsetParent && (el.getBoundingClientRect().height < 44 || compact && el.getBoundingClientRect().width < 44))
                 .map(el => `${el.className || el.tagName} ${Math.round(el.getBoundingClientRect().height)}`);
             const edge = root.getBoundingClientRect().right + 1;
             const past = [...root.querySelectorAll('*')].filter(el => el.offsetParent && !el.closest('.ri-tray-chips') && el.getBoundingClientRect().right > edge)
@@ -138,11 +149,13 @@ const REPLY = '**◆ Garrison Yard, Elerian Keep** · ◷ Leafturn 28, 348, 6:40
             const form = document.querySelector('#send_form').getBoundingClientRect();
             const at = document.elementFromPoint(form.left + form.width / 2, form.top + Math.min(20, form.height / 2));
             const covered = !!at?.closest('.ri-tray');
-            return { small, wide, covered };
+        return { small, wide, covered, trayWidth:Math.round(root.getBoundingClientRect().width),
+            targetMin:Math.min(...[...root.querySelectorAll('button,summary')].filter(el=>el.offsetParent).map(el=>{const r=el.getBoundingClientRect();return Math.round(compact ? Math.min(r.width,r.height) : r.height);})) };
         }, tray);
         assert.deepEqual(out.small, [], `${label}: every control is at least 44 px tall`);
         assert.equal(out.wide, false, `${label}: nothing scrolls sideways`);
         assert.equal(out.covered, false, `${label}: the tray never covers the composer`);
+        (results.layout ||= []).push({label,...out});
     };
 
     // ---- the closed rows: real headlines, story faces, no filler ----
@@ -165,7 +178,29 @@ const REPLY = '**◆ Garrison Yard, Elerian Keep** · ◷ Leafturn 28, 348, 6:40
     assert.match(row('knowledge').value, /steward forged the muster roll/, 'Knowledge: the newest secret');
     assert.match(row('plot').value, /Reach the ford/, 'Plot: the active thread');
     assert.match(row('changes').value, /second bell/, 'Story changes: the latest change');
-    assert.match(row('characters').value, /Hale.*wary.*Marten.*cheerful/, 'Characters: who is here with their mood');
+    const hale=page.locator(`${tray} .ri-blend-person[data-cast-name="Hale"]`);
+    const marten=page.locator(`${tray} .ri-blend-person[data-cast-name="Marten"]`);
+    assert.match(await hale.locator('summary').innerText(), /Hale[\s\S]*wary[\s\S]*Energy 3 · Scared 4/);
+    assert.match(await marten.locator('summary').innerText(), /Marten[\s\S]*cheerful/);
+    await hale.locator('.ri-blend-outfit').waitFor();
+    assert.match(await hale.innerText(), /Green riding coat/);
+    assert.equal(await hale.locator('[data-meter]').count(),8);
+    assert.equal(await hale.locator('[data-meter="angry"] .ri-blend-delta').textContent(),'+2');
+    assert.equal(await hale.locator('[data-meter="energy"] .ri-blend-delta').textContent(),'-3');
+    assert.equal(await hale.locator('[data-meter="arousal"] .ri-blend-score').textContent(),'0');
+    const beforeCastTaps = L.requests().length;
+    await hale.locator('summary').tap();
+    await marten.locator('summary').tap();
+    await marten.locator('.ri-blend-outfit').waitFor();
+    assert.equal(await hale.locator('.ri-blend-outfit').isVisible(),false);
+    await page.locator(`${tray} .ri-blend-panels [data-card="plot"] button`).tap();
+    await page.locator(`${tray}[data-selected="plot"] .ri-tray-panel`).waitFor();
+    await view('compact');
+    assert.equal(await marten.locator('.ri-blend-outfit').isVisible(),true);
+    assert.equal(await hale.locator('.ri-blend-outfit').isVisible(),false);
+    await marten.locator('summary').tap();
+    await hale.locator('summary').tap();
+    assert.equal(L.requests().length, beforeCastTaps, 'cast and story panel taps make no model requests');
     assert.match(row('lore').value, /6.*Elerian Keep/, 'World Info: count and entries');
     for (const item of rows) {
         assert.doesNotMatch(item.value, /^As of reply \d+$/, `${item.card} is never the filler alone`);
@@ -184,6 +219,17 @@ const REPLY = '**◆ Garrison Yard, Elerian Keep** · ◷ Leafturn 28, 348, 6:40
         await setStyle(style);
         await view('compact');
         await touchAndLayout(`${style} compact`);
+        if (style==='parchment') {
+            const colors=await page.locator(`${tray} [data-card="lore"] .ri-c-chip`).first().evaluate(el=>{
+                const rgb=key=>getComputedStyle(el)[key].match(/[\d.]+/g).slice(0,3).map(Number);
+                return {ink:rgb('color'),paper:rgb('backgroundColor')};
+            });
+            const lum=rgb=>rgb.map(k=>{const n=k/255;return n<=.04045?n/12.92:((n+.055)/1.055)**2.4}).reduce((s,n,i)=>s+n*[.2126,.7152,.0722][i],0);
+            const pair=[lum(colors.ink),lum(colors.paper)].sort((a,b)=>a-b);
+            results.chipContrast=(pair[1]+.05)/(pair[0]+.05);
+            assert.ok(results.chipContrast>=4.5,'World Info chips remain readable on light paper');
+        }
+        await fullCompactShot(style);
         await shot(`${style}-closed`);
         await view('expanded');
         const names = await page.evaluate(async ({ BASE, ids }) => { const C = await import(`${BASE}/src/cards/catalog.js`); return ids.map(id => C.cardById(id)?.label || id); }, { BASE: B, ids: OPEN });
@@ -201,6 +247,15 @@ const REPLY = '**◆ Garrison Yard, Elerian Keep** · ◷ Leafturn 28, 348, 6:40
         ok(`${style}: closed and every card open`);
     }
 
+    await view('compact');
+    await page.evaluate(async ({B,tray})=>{
+        const {settings}=await import(`${B}/src/store.js`);
+        Object.assign(settings().tray,{cardText:'comfortable',cardTextScale:130});
+        document.querySelector(tray).dataset.stamp='';
+        (await import(`${B}/src/ui/sent.js`)).refreshUnderReplies();
+    },{B,tray});
+    await page.waitForFunction(sel=>document.querySelector(sel)?.style.getPropertyValue('--ri-card-text-scale')==='1.3',tray);
+    await touchAndLayout('comfortable text at 130%');
     // ---- the suggestion: drawn at once, Keep it and Change ----
     await view('compact');
     await setStyle('noir', { pending: true });

@@ -570,7 +570,7 @@
    },
    {
     "kind": "section",
-    "label": "Portrayal · Seraphina"
+    "label": "Portrayal · Example character"
    },
    {
     "kind": "section",
@@ -578,7 +578,7 @@
    },
    {
     "kind": "setting",
-    "label": "Pronouns for Seraphina (the character)",
+    "label": "Pronouns for Example character (the character)",
     "help": "Versions use these wherever they have a pronoun label, so one instruction set works with any character.",
     "value": "they / them"
    },
@@ -730,7 +730,7 @@
    },
    {
     "kind": "section",
-    "label": "Seraphina Character"
+    "label": "Example character Character"
    },
    {
     "kind": "section",
@@ -2555,6 +2555,11 @@
    {
     "kind": "setting",
     "label": "Notes",
+    "value": "on"
+   },
+   {
+    "kind": "setting",
+    "label": "Meters",
     "value": "on"
    }
   ],

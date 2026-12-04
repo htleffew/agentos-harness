@@ -5,16 +5,142 @@ import assert from 'node:assert/strict';
 import http from 'node:http';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
+import { regionFromPoints } from '../src/image/region-editor.js';
 import {
     DESK_GAPS, PICTURE_KEY, POV_WORDS, RATING_SET, addPictureTokens, allPictures, buildPicture, builderPeople, builderShot, cardFacts, nextNumber, pictureJob,
     pictureOf, planPerson, planPicture, promptFirstOn, readShot, receiptLines, recordFromBuilt, revisePicture, sendPicture, stillThere, storePicture,
     targetOf, tokenOf, waitingPictures, faceFixJob, fixablePeople, keepFaceFix, nudeWordsFor, trainLetter, everyVariationOn, adultShot, chatAdultSetting, setChatAdult,
-    pictureScene, peopleSources,
+    pictureScene, peopleSources, comparePictures, pictureReceipt, pictureVersions, pendingComparison, setPendingComparison, savePictureComparison,
 } from '../src/image/scene-picture.js';
 import { profileMismatches } from '../src/image/desk-client.js';
-import { HELD, applyLooks, description, linkSheet, resolve, newSheet, editSheet, sheetStore } from '../src/image/sheets.js';
+import { applyLooks, description, linkSheet, resolve, newSheet, editSheet, sheetStore } from '../src/image/sheets.js';
+import { FIXTURE_CAST, fixtureProfiles, seedPictureFixture } from './image_fixtures.js';
 
-const profiles = JSON.parse(readFileSync(new URL('../src/image/model-profiles.json', import.meta.url), 'utf8'));
+const settings = seedPictureFixture();
+globalThis.SillyTavern = { getContext: () => ({ extensionSettings: { roleplay_instructions: settings } }) };
+const profiles = fixtureProfiles(JSON.parse(readFileSync(new URL('../src/image/model-profiles.json', import.meta.url), 'utf8')));
+
+test('an area edit can finish on a hidden swipe and restore its original picture and receipt', () => {
+    const region = regionFromPoints({ x: 50, y: 70 }, { x: 2, y: 3 }, 100, 80);
+    assert.deepEqual(region, { x: 2, y: 3, width: 48, height: 67 });
+    assert.equal(regionFromPoints({ x: 6, y: 10 }, { x: 6, y: 11 }, 100, 80), null);
+    const message = { mes: 'first', swipes: ['first', 'second'], swipe_id: 0, swipe_info: [{}, {}], extra: {} };
+    const source = storePicture(message, { target: targetOf(message), jobId: 'source', pictureUrl: '/source', receipt: { graphHash: 'first' } });
+    message.swipe_id = 1;
+    message.mes = 'second';
+    message.extra = {};
+    const other = storePicture(message, { target: targetOf(message), jobId: 'other', pictureUrl: '/other' });
+    const request = { fromJob: 'source', region, prompt: 'Change the scarf to blue.' };
+    const area = { kind: 'area', body: { request } };
+    assert.equal(pendingComparison(setPendingComparison(message, source, 'edited', area)).jobId, 'edited');
+    assert.equal(setPendingComparison(message, source, 'older-failure'), null);
+    const result = { jobId: 'edited', pictureUrl: '/edited', receipt: { graphHash: 'second' } };
+    const comparison = savePictureComparison(message, source, area, result);
+    assert.equal(comparison.jobId, 'source');
+    assert.equal(pendingComparison(comparison), null);
+    assert.deepEqual(pictureOf(message), other);
+    message.swipe_id = 0;
+    message.mes = 'first';
+    message.extra = structuredClone(message.swipe_info[0].extra);
+    const [edited] = pictureVersions(pictureOf(message));
+    assert.deepEqual(edited.receipt.areaEdit, request);
+    storePicture(message, comparePictures(pictureOf(message), edited, true));
+    const [original] = pictureVersions(pictureOf(message));
+    assert.deepEqual(original.receipt, source.receipt);
+    storePicture(message, comparePictures(pictureOf(message), original, true));
+    assert.equal(pictureOf(message).pictureUrl, '/source');
+    assert.equal(pictureVersions(pictureOf(message))[0].receipt.graphHash, 'second');
+    message.swipes[0] = message.mes = 'changed text';
+    assert.equal(savePictureComparison(message, source, area, result), null);
+});
+
+test('a redraw stays on its swipe after reload and keeps the saved prompt and receipt', () => {
+    const message = { mes: 'first', swipes: ['first', 'second'], swipe_id: 0, swipe_info: [{}, {}], extra: {} };
+    const body = { function: 'one_known', seed: 14, request: { prompt: 'A person at the porch.' } };
+    const source = storePicture(message, { target: targetOf(message), jobId: 'source', body, pictureUrl: '/source', keepForTraining: true });
+    const redraw = { kind: 'redraw', body: { ...body, request: { prompt: 'A person at the porch holding a lantern.' } } };
+    setPendingComparison(message, source, 'redrawn', redraw);
+    message.swipe_id = 1;
+    message.mes = 'second';
+    message.extra = {};
+    storePicture(message, { target: targetOf(message), jobId: 'other', pictureUrl: '/other' });
+    const reopened = structuredClone(message);
+    assert.equal(savePictureComparison(reopened, source, redraw, { jobId: 'stale' }), null);
+    const saved = savePictureComparison(reopened, source, redraw,
+        { jobId: 'redrawn', pictureUrl: '/redrawn', receipt: { graphHash: 'redraw-graph' } });
+    assert.equal(pictureOf(reopened).jobId, 'other');
+    assert.equal(saved.jobId, 'source');
+    assert.equal(saved.keepForTraining, true);
+    assert.equal(pendingComparison(saved), null);
+    const [version] = pictureVersions(saved);
+    assert.equal(version.versionLabel, 'Redraw');
+    assert.deepEqual(version.body, redraw.body);
+    assert.equal(version.seed, 14);
+    assert.equal(version.prompt, redraw.body.request.prompt);
+    assert.equal(version.receipt.graphHash, 'redraw-graph');
+    assert.equal(version.keepForTraining, false);
+});
+
+test('a face fix finishes on its source version while a different version is showing', () => {
+    const message = { mes: 'At the porch.', extra: {} };
+    const body = { request: { prompt: 'A person at the porch.' } };
+    const source = storePicture(message, { target: targetOf(message), jobId: 'source', body, pictureUrl: '/source' });
+    const comparison = { kind: 'face', name: 'Lena', body: { request: { fromJob: 'source', refs: ['face.png'] } } };
+    const earlier = { ...source, jobId: 'earlier', pictureUrl: '/earlier' };
+    storePicture(message, comparePictures(source, earlier, true));
+    const started = setPendingComparison(message, source, 'fixed', comparison);
+    assert.equal(started.jobId, 'earlier');
+    assert.deepEqual(pendingComparison(pictureVersions(started)[0]), { ...comparison, jobId: 'fixed' });
+    assert.equal(setPendingComparison(message, source, 'duplicate', comparison), null);
+    const saved = savePictureComparison(message, source, comparison,
+        { jobId: 'fixed', pictureUrl: '/fixed', receipt: { graphHash: 'face-graph' } });
+    assert.equal(saved.jobId, 'earlier');
+    const [original, fixed] = pictureVersions(saved);
+    assert.equal(pendingComparison(original), null);
+    assert.equal(fixed.versionLabel, 'Fixed face');
+    assert.deepEqual(fixed.fixedFrom, { jobId: 'source', pictureUrl: '/source', name: 'Lena' });
+    assert.deepEqual(fixed.body, body);
+    assert.equal(fixed.receipt.graphHash, 'face-graph');
+});
+
+test('a saved area edit still resumes from its previous record shape', () => {
+    const message = { mes: 'At the porch.', extra: {} };
+    const body = { request: { fromJob: 'source', region: { x: 1, y: 2, width: 30, height: 40 }, prompt: 'Change the scarf to blue.' } };
+    const source = storePicture(message, { target: targetOf(message), jobId: 'source', pendingAreaEdit: { jobId: 'area', body } });
+    const pending = pendingComparison(source);
+    assert.deepEqual(pending, { jobId: 'area', kind: 'area', body });
+    const saved = savePictureComparison(message, source, pending, { jobId: 'area', pictureUrl: '/area', receipt: { graphHash: 'mask-graph' } });
+    assert.equal(pendingComparison(saved), null);
+    assert.deepEqual(pictureVersions(saved)[0].receipt.areaEdit, body.request);
+});
+
+test('older face edits can restore their original desk picture and compare it again', () => {
+    const legacy = { state: 'done', jobId: 'fix', pictureUrl: '/fix', fixedFrom: { jobId: 'orig', pictureUrl: '/orig', name: 'Rowan' } };
+    const [original] = pictureVersions(legacy);
+    assert.equal(original.jobId, 'orig');
+    assert.equal(original.pictureUrl, '/orig');
+    assert.equal(original.receipt, null);
+    const restored = comparePictures(legacy, original, true);
+    assert.equal(restored.jobId, 'orig');
+    assert.deepEqual(restored.versions.map(v => v.jobId), ['fix']);
+    assert.deepEqual(pictureVersions(comparePictures(restored, restored.versions[0], true)).map(v => v.jobId), ['orig']);
+});
+
+test('Picture sends the first-person view to the writer and keeps only the subject in the desk cast', () => {
+    const cast = [planPerson(ME), planPerson(HALE)];
+    const plan = planPicture({ people: cast, shot: {}, profiles, pov: 'first' });
+    const people = builderPeople(plan, [ME, HALE]);
+    const viewer = { ...builderPeople({ people: [cast[0]] }, [ME, HALE])[0], holding: 'a teacup' };
+    const built = buildPicture({ profiles, plan, people, viewer, scene: { place: 'a kitchen' }, pov: 'first', seed: 18 });
+    const req = pictureJob(built, { profiles }).request;
+    assert.equal(req.view.eyes.who, 'persona');
+    assert.ok(req.view.parts.includes('hands'));
+    assert.match(req.prompt, /first-person point of view.*hands.*teacup/i);
+    assert.doesNotMatch(req.prompt, /Rowan|short black hair/);
+    assert.deepEqual(req.scene.people.map(p => p.character), ['character-a']);
+    assert.ok(!JSON.stringify(req.refs).includes('rowan'));
+    assert.deepEqual(built.plan.people, [{ name: 'Hale' }]);
+});
 
 // Made-up people: a card linked to Character C, her persona linked to A, B, a persona with photos and no LoRA, side characters.
 const sheet = (name, o = {}) => { const s = newSheet({ kind: o.kind || 'side', name, letter: o.letter || null, story: 's' }); if (o.edit) editSheet(s, o.edit); if (o.facePick) s.facePick = o.facePick; if (o.bodyPick) s.bodyPick = o.bodyPick; return resolve(s); };
@@ -26,6 +152,65 @@ const MIRA = sheet('Mira', { edit: { look: 'a woman in her forties with a wiry b
 const KEPT = sheet('Tobin', { edit: { look: 'a man in his sixties with a white beard', sex: 'male', noun: 'man' }, facePick: { photo: 'desk/tobin_face.png', job: 'j' }, bodyPick: { photo: 'desk/tobin_body.png', job: 'j' } });
 const plan = (sheets, shot = {}, pov = 'third', personaName = 'Rowan') => planPicture({ people: sheets.map(s => planPerson(s, { persona: s.name === personaName })), shot, pov, profiles });
 const touch = { people: [{ code: 'P1', contact: 'touching' }, { code: 'P2', contact: 'touching' }] };
+
+test('the known character keeps his identity and wardrobe while abdominal detail follows the visible outfit', () => {
+    const selected = plan([HALE]);
+    const prompt = (outfit, doing = '', frame = {}) => {
+        const [person] = builderPeople(selected, [HALE]);
+        const built = buildPicture({ profiles, plan: selected, people: [{ ...person, outfit, doing }], shot: { shot: 'medium', ...frame } });
+        return pictureJob(built, { profiles }).request;
+    };
+    const covered = prompt('a brown cardigan over a white collared shirt', 'shelving books');
+    assert.doesNotMatch(covered.prompt, /\babs\b/i);
+    assert.match(covered.prompt, /grey eyes.*short curly hair.*broad build/);
+    assert.match(covered.prompt, /brown cardigan over a white collared shirt/);
+    assert.equal(covered.scene.people[0].character, 'character-a');
+    assert.equal(covered.loras[0].file, profiles.models.zimage_base.loras['character-a'].file);
+    for (const outfit of ['', 'an open cardigan over a buttoned shirt', 'an open-collar shirt']) {
+        assert.doesNotMatch(prompt(outfit).prompt, /\babs\b/i);
+    }
+    assert.match(prompt('shirtless').prompt, /softly defined abs/);
+    assert.match(prompt('an unbuttoned shirt').prompt, /softly defined abs/);
+    assert.match(prompt('a white shirt', 'opening his shirt').prompt, /softly defined abs/);
+    assert.doesNotMatch(prompt('shirtless', '', { shot: 'close' }).prompt, /\babs\b/i);
+    assert.doesNotMatch(prompt('shirtless', '', { camera: 'from behind' }).prompt, /\babs\b/i);
+    const missing = structuredClone(profiles);
+    delete missing.models.zimage_base.loras['character-a'];
+    const known = { ...planPerson(HALE), photos: 0, facePhoto: null };
+    assert.match(planPicture({ people: [known], profiles: missing }).gap, /identity LoRA or approved reference photo/);
+});
+
+test('only a confirmed clothed hug selects the rated pair recipe and its own identities', () => {
+    const shot = { ...touch, action: 'hugging each other', contactAction: 'hug', adult: false };
+    const bc = [BRAM, LENA].map(s => planPerson(s));
+    const ac = [HALE, LENA].map(s => planPerson(s));
+    const select = (people, options = {}) => planPicture({ people, shot, pov: 'third', profiles, ...options });
+    const selected = select(bc);
+    assert.deepEqual([selected.model, selected.recipe], ['krea2_turbo', 'krea-two-face-contact']);
+    const built = buildPicture({ profiles, plan: selected, people: builderPeople(selected, [BRAM, LENA]), shot, scene: { place: 'a brick courtyard' }, seed: 17 });
+    const body = pictureJob(built, { profiles });
+    assert.equal(body.recipe, selected.recipe);
+    assert.deepEqual(body.request.refs, [FIXTURE_CAST.B.photos.face, FIXTURE_CAST.C.photos.face]);
+    assert.deepEqual(body.request.slots.map(s => s.view), ['face', 'face']);
+    assert.deepEqual(body.request.scene.people.map(p => p.character), ['character-b', 'character-c']);
+    assert.equal(body.request.contactAction, 'hug');
+    assert.match(body.request.prompt, /hugging each other/i);
+    assert.match(body.request.prompt, /brick courtyard/i);
+    assert.doesNotMatch(body.request.prompt, /\bthe the\b/i);
+    assert.doesNotMatch(body.request.prompt, /Bram|Lena/);
+    assert.equal(pictureJob(revisePicture(built, 'The two people hug in a rainy courtyard.'), { profiles }).recipe, selected.recipe);
+    for (const alt of [{ ...shot, contactAction: 'other' }, { ...shot, contactAction: 'unknown' }, { ...touch, action: 'hugging' },
+        { ...shot, adult: true }, { ...shot, people: [{ contact: 'apart' }, { contact: 'touching' }] }]) {
+        assert.notEqual(select(bc, { shot: alt }).recipe, selected.recipe);
+    }
+    assert.notEqual(select([{ ...bc[0], facePhoto: null }, bc[1]]).recipe, selected.recipe);
+    assert.notEqual(select([{ ...bc[0], facePhoto: bc[1].facePhoto }, bc[1]]).recipe, selected.recipe);
+    const first = select([bc[0], { ...bc[1], kind: 'persona' }], { pov: 'first' });
+    assert.deepEqual([first.model, first.people.length], ['zimage_base', 1]);
+    assert.equal(select(ac).model, 'flux3');
+    assert.ok(select(ac).rules.some(r => /separate face references/.test(r.text)));
+    assert.equal(select(ac, { shot: { ...shot, contactAction: 'none', people: [{ contact: 'apart' }, { contact: 'apart' }] } }).model, 'zimage_turbo_bf16');
+});
 
 test('the function and model for each pairing the desk has', () => {
     const lena = plan([LENA]);
@@ -41,6 +226,21 @@ test('the function and model for each pairing the desk has', () => {
     assert.ok(adult.rules.some(r => /adult workflow/.test(r.text)));
 });
 
+test('a touching photo pair keeps the established character IDs without loading their training LoRAs', () => {
+    for (const partner of [HALE, BRAM]) {
+        const sheets = [partner, LENA];
+        const pair = plan(sheets, touch);
+        const people = builderPeople(pair, sheets, { shot: touch, profiles });
+        const built = buildPicture({ profiles, plan: pair, people, shot: touch, scene: { place: 'a kitchen' }, seed: 24 });
+        const request = pictureJob(built, { profiles }).request;
+        assert.equal(request.model, 'flux3');
+        assert.deepEqual(request.scene.people.map(p => p.character), sheets.map(s => s.lora));
+        assert.deepEqual(request.scene.people.map(p => p.lora), [null, null]);
+        assert.deepEqual(request.loras, []);
+        assert.deepEqual(request.refs, sheets.flatMap(s => [s.photos.face.file, s.photos.body.file]));
+    }
+});
+
 test('a persona before LoRA, a side character from words and one with a kept face', () => {
     const me = plan([ME]);
     assert.deepEqual([me.functionId, me.model, me.beforeLora, me.gap], ['one_known', 'flux3_distilled', true, ''], 'from her photos on FLUX 3 fast, marked before LoRA, on the photo workflow the desk gained in IG6');
@@ -50,7 +250,7 @@ test('a persona before LoRA, a side character from words and one with a kept fac
     assert.deepEqual([kept.model, kept.beforeLora, kept.gap], ['flux3_distilled', false, '']);
 });
 
-test('pairings no workflow covers draw with the nearest method, marked untested (her answer of 30 November)', () => {
+test('pairings without a specific workflow use the nearest method and are marked untested', () => {
     const ab = plan([HALE, BRAM]);
     assert.deepEqual([ab.model, ab.untested], ['zimage_turbo_bf16', true], 'A and B apart: Regional QKV, a pairing her ratings never covered');
     const bc = plan([BRAM, LENA], touch);
@@ -62,7 +262,7 @@ test('pairings no workflow covers draw with the nearest method, marked untested 
     const adultOne = plan([LENA], { adult: true });
     assert.deepEqual([adultOne.model, adultOne.untested], ['zimage_base', true], 'an adult scene for one has no adult workflow yet');
     assert.ok(adultOne.rules.some(r => /nearest method/.test(r.text)));
-    for (const p of [ab, bc, three, mixed]) assert.ok(p.rules.some(r => /untested/.test(r.text) && /30 November/.test(r.source)));
+    for (const p of [ab, bc, three, mixed]) assert.ok(p.rules.some(r => /untested/.test(r.text) && r.source === 'Picture workflow selection'));
 });
 
 // B81: her Picture tap of 1 December (Hale as A, her persona as C, Jory with no photos and no LoRA) and her answer "Regional,
@@ -70,11 +270,11 @@ test('pairings no workflow covers draw with the nearest method, marked untested 
 const HER = sheet('Heather', { kind: 'persona', letter: 'C' });
 const JORY = sheet('Jory', { edit: { look: 'a wiry young man with a shaved head and a scar on his chin', sex: 'male', noun: 'man' } });
 
-test('three people with a LoRA among them draw one region each, untested, with the rule naming her answer of 1 December', () => {
+test('three people with a LoRA among them draw one region each with an untested workflow receipt', () => {
     for (const [sheets, shot] of [[[HALE, HER, JORY], {}], [[HALE, HER, JORY], touch], [[JORY, HALE, MIRA, KEPT], {}]]) {
         const p = plan(sheets, shot, 'third', 'Heather');
         assert.deepEqual([p.functionId, p.model, p.untested, p.gap], ['group', 'zimage_turbo_bf16', true, ''], sheets.map(s => s.name).join(', '));
-        assert.ok(p.rules.some(r => /one region each/.test(r.text) && /1 December/.test(r.source) && /Regional, 3 regions/.test(r.source)));
+        assert.ok(p.rules.some(r => /one region each/.test(r.text) && r.source === 'Mixed-cast regional workflow'));
         assert.ok(!p.rules.some(r => /Two people with their own LoRAs/.test(r.text)));
     }
     // In her own eyes the persona is not drawn: Hale and Jory, one with a LoRA, one without.
@@ -97,11 +297,11 @@ test('the job for three people sends each person\'s region data: LoRA id, file a
     assert.deepEqual([body.function, body.variations, body.request.model], ['group', 'all', 'zimage_turbo_bf16']);
     const people = body.request.scene.people;
     assert.deepEqual(people.map(x => [x.character, x.lora, x.loraTrigger]), [
-        ['character-a', profiles.models.zimage_base.loras['character-a'].file, 'zka7'],
-        ['character-c', profiles.models.zimage_base.loras['character-c'].file, 'zkc7'],
+        ['character-a', profiles.models.zimage_base.loras['character-a'].file, 'fixture_a'],
+        ['character-c', profiles.models.zimage_base.loras['character-c'].file, 'fixture_c'],
         [null, null, null]]);
     assert.match(people[2].look, /shaved head/, 'the person with no LoRA goes by his look words');
-    assert.match(body.request.prompt, /zka7 man.*zkc7 woman.*shaved head/s, 'left to right, each LoRA person opening with their trigger');
+    assert.match(body.request.prompt, /fixture_a man.*fixture_c woman.*shaved head/s, 'left to right, each LoRA person opening with their trigger');
     for (const s of sheets) assert.ok(!body.request.prompt.includes(s.name), s.name);
 });
 
@@ -143,11 +343,10 @@ test('each person wears this reply\'s outfit, hidden clothes left out; with none
     for (const n of ['Lena', 'Hale']) assert.ok(!built.prompt.includes(n), n);
 });
 
-test('B77: a reply with no record draws the place, time and outfit the shot call read from it; the card and the reply\'s own place still come first', () => {
+test('a saved legacy shot still supplies details when its old reply has no scene record', () => {
     const codes = [{ code: 'P1', name: 'Mira', noun: 'woman' }];
-    const asked = { place: true, time: true, outfit: [true] };
-    const shot = readShot({ shot: 'medium', shape: 'portrait', camera: 'eye level', action: '', adult: false, location: 'a farmhouse kitchen', time: 'late evening',
-        people: [{ code: 'P1', action: 'kneading dough', expression: '', gaze: '', place: 'middle', contact: 'apart', outfit: 'a flour-dusted apron over a green dress', condition: 'a bandaged left forearm' }] }, codes, asked);
+    const shot = { shot: 'medium', shape: 'portrait', camera: 'eye level', action: '', adult: false, location: 'a farmhouse kitchen', time: 'late evening',
+        people: [{ code: 'P1', action: 'kneading dough', expression: '', gaze: '', place: 'middle', contact: 'apart', outfit: 'a flour-dusted apron over a green dress', condition: 'a bandaged left forearm' }] };
     const p = plan([MIRA]);
     const people = builderPeople(p, [MIRA], { facts: {}, shot, codes });
     assert.equal(people[0].outfit, 'a flour-dusted apron over a green dress');
@@ -159,13 +358,13 @@ test('B77: a reply with no record draws the place, time and outfit the shot call
     assert.match(built.prompt, /flour-dusted apron over a green dress/);
     assert.match(built.prompt, /farmhouse kitchen/);
     assert.match(built.prompt, /late evening/);
-    assert.doesNotMatch(built.prompt, /bandaged/, 'a condition stays out of the prompt');
+    assert.match(built.prompt, /bandaged left forearm/);
     assert.doesNotMatch(built.prompt, /Mira/);
     // The receipt says where each came from.
     const record = { ...recordFromBuilt({ ...built, sources: { ...sc.sources, ...peopleSources(people, shot, codes, 'reply') }, plan: p }, {}), shotAnswer: shot, castNames: ['Mira'] };
     const lines = receiptLines(record).lines.map(([k, v]) => `${k}: ${v}`);
     for (const want of ['People: named in the reply', 'Place: a farmhouse kitchen, read from the reply by the shot call', 'Time: late evening, read from the reply by the shot call',
-        'Mira wears: a flour-dusted apron over a green dress, read from the reply by the shot call', 'Mira\'s condition: a bandaged left forearm, read from the reply by the shot call; left out of the prompt']) {
+        'Mira wears: a flour-dusted apron over a green dress, read from the reply by the shot call', 'Mira\'s condition: a bandaged left forearm']) {
         assert.ok(lines.some(l => l.startsWith(want)), `${want}\n${lines.join('\n')}`);
     }
     // The card's outfit on this reply and the reply's own place come first; a reading left empty falls back to what earlier replies carry.
@@ -310,6 +509,11 @@ test('Show the prompt before drawing is off by default, with this chat\'s choice
 
 // ---------- against a fake desk ----------
 
+test('a cleared held object never appears in the Picture prompt', () => {
+    const facts = cardFacts([{ name: 'Lena', holding: { v: 'none', from: 3 } }]);
+    assert.equal(facts.lena.holding, '');
+});
+
 test('a fake desk: the job body, the waiting note, an unreachable desk and the picture address', async () => {
     const posts = [];
     let polls = 0;
@@ -347,32 +551,36 @@ test('a fake desk: the job body, the waiting note, an unreachable desk and the p
     assert.match(down.error, /did not answer/);
 });
 
-test('an adult moment draws everyone nude, with her nude wording only for the parts the shot shows', () => {
-    const P = { practice: { herBody: { 'character-c': { nudeOnly: ['small, dark nipples', 'trimmed pubic hair'] } } } };
+test('an adult moment uses optional private wording for the visible areas', () => {
+    const P = { practice: { adultMale: ['natural pubic hair'], herBody: { 'character-c': { nudeOnly: ['a scar below the breast', 'light pubic hair'] } } } };
     const man = { sex: 'male', lora: 'character-a' }, c = { sex: 'female', lora: 'character-c' }, other = { sex: 'female', lora: null };
-    assert.equal(nudeWordsFor(man, { shot: 'full_body', camera: 'eye level' }, P), 'a man with a large erect circumcised penis and natural pubic hair');
-    assert.equal(nudeWordsFor(c, { shot: 'full_body', camera: 'eye level' }, P), 'small, dark nipples, trimmed pubic hair');
-    assert.equal(nudeWordsFor(c, { shot: 'medium', camera: 'eye level' }, P), 'small, dark nipples', 'half body: no groin words');
+    assert.equal(nudeWordsFor(man, { shot: 'full_body', camera: 'eye level' }, { practice: {} }), '');
+    assert.equal(nudeWordsFor(man, { shot: 'full_body', camera: 'eye level' }, P), 'natural pubic hair');
+    assert.equal(nudeWordsFor(c, { shot: 'full_body', camera: 'eye level' }, P), 'a scar below the breast, light pubic hair');
+    assert.equal(nudeWordsFor(c, { shot: 'medium', camera: 'eye level' }, P), 'a scar below the breast', 'half body: no groin words');
     assert.equal(nudeWordsFor(man, { shot: 'medium', camera: 'eye level' }, P), '', 'half body: no penis words');
     assert.equal(nudeWordsFor(c, { shot: 'close', camera: 'eye level' }, P), '', 'head and shoulders: none');
     assert.equal(nudeWordsFor(man, { shot: 'full_body', camera: 'from behind' }, P), '', 'from behind: none (DECISIONS 1 December)');
     assert.equal(nudeWordsFor(other, { shot: 'full_body', camera: 'eye level' }, P), '', 'a woman with no body words of her own gets none');
-    // The card's outfit drops, and the builder writes nude and the words.
+    // A deliberate picture override takes precedence over the reply wardrobe.
     const p = planPicture({ people: [planPerson(HALE), planPerson(LENA)], shot: { adult: true, people: [{ code: 'P1', contact: 'touching' }, { code: 'P2', contact: 'touching' }] }, profiles });
-    const shot = { shot: 'full_body', camera: 'eye level', adult: true, people: [{ code: 'P1', place: 'left' }, { code: 'P2', place: 'right' }] };
+    const shot = { shot: 'full_body', camera: 'eye level', adult: true, adultSource: 'picture', people: [{ code: 'P1', place: 'left' }, { code: 'P2', place: 'right' }] };
     const people = builderPeople(p, [HALE, LENA], { facts: { hale: { outfit: 'a coat' } }, shot, codes: [{ code: 'P1' }, { code: 'P2' }], profiles });
     assert.ok(people.every(x => x.nude === true && x.outfit === ''), JSON.stringify(people.map(x => [x.nude, x.outfit])));
+    const automatic = { ...shot, adultSource: 'agent' };
+    const tracked = builderPeople(p, [HALE, LENA], { facts: { hale: { outfit: 'a coat', condition: 'a bandaged left forearm', doing: 'reading a map' } },
+        shot: { ...automatic, people: [{ code: 'P1', action: 'waving a bare arm', outfit: 'a vest', condition: 'uninjured' }] }, codes: [{ code: 'P1' }, { code: 'P2' }], profiles });
+    assert.deepEqual([tracked[0].outfit, tracked[0].doing, tracked[0].condition], ['a coat', 'reading a map', 'a bandaged left forearm']);
+    assert.throws(() => buildPicture({ profiles, plan: p, people: tracked, shot: automatic }), /reply records clothes for Hale/);
 });
 
-test('A, B and C carry her brief\'s words and their heights; C names no hair colour', () => {
-    assert.equal(HELD.A.heightCm, 198);
-    assert.equal(HELD.C.heightCm, 157);
-    assert.match(HELD.A.look, /blue-gray eyes, long thick wavy ash-blond hair past his shoulders in partial braids/);
-    assert.doesNotMatch(HELD.A.look, /muscular/, 'her note: slightly too muscular build');
-    assert.match(HELD.B.look, /hazel-green eyes, thick medium-length naturally wavy dark brown hair/);
-    assert.doesNotMatch(HELD.C.look, /burgundy|red|copper|auburn/);
-    const c = resolve(linkSheet(sheetStore({}), { kind: 'persona', avatar: 'c.png', name: 'Cass', letter: 'C' }));
-    assert.equal(c.heightCm, 157, 'a linked sheet takes the height');
+test('linked sheets take their look, height and references from the local profile', () => {
+    for (const letter of ['A', 'B', 'C']) {
+        const sheet = resolve(newSheet({ kind: 'character', name: `Person ${letter}`, letter }));
+        assert.equal(sheet.look, FIXTURE_CAST[letter].look);
+        assert.equal(sheet.heightCm, FIXTURE_CAST[letter].heightCm ?? null);
+        assert.equal(sheet.photos.face.file, FIXTURE_CAST[letter].photos.face);
+    }
 });
 
 test('each person\'s expression from the shot call goes after their look and before their clothes', () => {
@@ -385,7 +593,7 @@ test('each person\'s expression from the shot call goes after their look and bef
     assert.ok(readShot({ people: [{ code: 'P1' }] }, [{ code: 'P1' }]).defaults.includes('P1.expression'), 'a missing expression is a default, read as none');
     const p = planPicture({ people: [planPerson(HALE), planPerson(LENA)], shot, profiles });
     const built = buildPicture({ profiles, plan: p, people: builderPeople(p, [HALE, LENA], { facts: { hale: { outfit: 'a grey coat' } }, shot, codes, profiles }), scene: {}, shot, pov: 'third', seed: 3 });
-    assert.match(built.prompt, /a tense, guarded expression, looking up into the camera, wearing a grey coat/);
+    assert.match(built.prompt, /a tense, guarded expression\. The man is looking up into the camera\. The man is wearing a grey coat/);
     assert.equal((built.prompt.match(/expression/g) || []).length, 1, 'no words for a face the shot call left empty');
 });
 
@@ -403,12 +611,30 @@ test('adult or not: her choice for the picture wins, then the chat setting, then
 });
 
 test('every variation goes with each picture while she tests, and stops when she turns it off', () => {
-    assert.equal(everyVariationOn({}), true, 'on until she turns it off');
+    assert.equal(everyVariationOn({}), false, 'a regular tap makes one picture');
+    assert.equal(everyVariationOn({ imagePicture: { everyVariation: true } }), true);
     assert.equal(everyVariationOn({ imagePicture: { everyVariation: false } }), false);
     const p = planPicture({ people: [planPerson(LENA)], shot: {}, profiles });
     const built = buildPicture({ profiles, plan: p, people: builderPeople(p, [LENA], { codes: [{ code: 'P1' }] }), scene: {}, shot: {}, pov: 'third', seed: 4 });
-    assert.equal(pictureJob(built, { profiles, everyVariation: true }).variations, 'all');
+    const comparison = pictureJob(built, { profiles, everyVariation: true });
+    assert.equal(comparison.variations, 'all');
+    assert.equal(comparison.comparisonRequested, true);
+    assert.ok(!('comparisonRequested' in pictureJob(built, { profiles })));
     assert.ok(!('variations' in pictureJob(built, { profiles })));
+});
+
+test('a group picture omits missing wardrobe and named single-actor text from its shared action', () => {
+    const people = [
+        { name: 'Rae Vale', position: 'left', outfit: 'not specified', doing: 'holding a mug' },
+        { name: 'Morgan Lake', position: 'middle', outfit: [{ item: 'unknown' }, { item: 'a green coat' }], doing: 'reading a chart' },
+        { name: 'Robin Dale', position: 'right', doing: 'smiling' },
+    ];
+    const built = buildPicture({ profiles, plan: { model: 'zimage_turbo_bf16', job: 'group' }, people,
+        scene: { place: 'a dock' }, shot: { action: 'Rae watches from the wheelhouse' }, seed: 12 });
+    assert.doesNotMatch(built.prompt, /not specified|wearing unknown|on the left on the left|in the middle in the middle|people are watches/i);
+    assert.match(built.prompt, /wearing a green coat/i);
+    assert.match(built.prompt, /holding a mug/i);
+    assert.match(built.prompt, /reading a chart/i);
 });
 
 test('her word ban on skin and body, and the skin tone tag for pictures only', async () => {
@@ -418,13 +644,14 @@ test('her word ban on skin and body, and the skin tone tag for pictures only', a
     assert.equal(screenBody('a curvaceous, full-figured woman with olive skin tone').text, 'a woman');
     assert.equal(screenBody('long thick wavy hair and a short ash-blond and light brown beard').text, 'long thick wavy hair and a short ash-blond and light brown beard', 'hair keeps its words');
     assert.equal(screenBody('a light blue dress').text, 'a light blue dress', 'clothes keep theirs');
-    assert.deepEqual([HELD.A.toneTag, HELD.B.toneTag, HELD.C.toneTag], ['Nordic', 'Mediterranean', 'British Isles']);
+    assert.deepEqual(['A', 'B', 'C'].map(letter => resolve(newSheet({ name: 'Fixture', letter })).toneTag),
+        ['A', 'B', 'C'].map(letter => FIXTURE_CAST[letter].toneTag));
     assert.doesNotMatch(profiles.workflows.list.training_caption.request + profiles.workflows.list.training_caption.rules, /tone/i, 'her answer: the tag stays out of training captions');
     // In a picture: the tag after the look, her nude words screened.
     const p = planPicture({ people: [planPerson(LENA)], shot: { adult: true }, profiles });
     const shot = { shot: 'full_body', camera: 'eye level', adult: true, people: [{ code: 'P1', place: 'middle' }] };
     const built = buildPicture({ profiles, plan: p, people: builderPeople(p, [LENA], { codes: [{ code: 'P1' }], shot, profiles }), scene: {}, shot, pov: 'third', seed: 9 });
-    assert.match(built.prompt, /British Isles ethnicity/);
+    assert.match(built.prompt, /Central European ethnicity/);
     assert.match(built.prompt, /small nipples/);
     assert.doesNotMatch(built.prompt, /dark nipples/);
     // Capture suggests a tag for a new person; a colour is not kept, and her own tag stays.

@@ -342,7 +342,7 @@ function riEditor(feature) {
         hint('This edits the stored prompt Setup, Prompts also shows. Saved wording goes in as its own card, on, and the shipped card turns off, one tap from back on.'),
         ids.length ? slot(ids, '', { bare: true, onChange: () => queueDraw() }) : hint('This feature has no stored prompt to edit here.'),
         // The commentator voice has one home, in Setup, Features; this card edits only the Roast prompt, the same stored prompt that home shows.
-        feature === 'roast' ? homeLink(appRef, 'roast-voice', 'The commentator voice is set in Setup, Features, beside this prompt.') : null);
+        feature === 'roast' ? homeLink(appRef, 'roast-voice', 'The commentator voice is set in {page}, beside this prompt.') : null);
 }
 
 // ----------------------------------------------------------------------------------------------------------------------

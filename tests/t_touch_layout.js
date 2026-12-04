@@ -173,9 +173,9 @@ async function riSurfaces(browser, viewport) {
     await page.evaluate(async BASE => (await import(`${BASE}/src/ui/panel.js`)).app.setExpanded(true), BASE);
     await page.waitForSelector('.ri-shell-head', { timeout: 15000 });
     await page.waitForTimeout(400);
-    await tapBox(page, await box(page, '[data-ri-tab="setup"]'));
-    run.menu = { tab: await page.evaluate(() => document.querySelector('[data-ri-tab][aria-current="page"]')?.dataset.riTab), head: await box(page, '.ri-shell-head') };
-    assert.equal(run.menu.tab, 'setup', `${run.size} a tap on Setup opens it`);
+    await tapBox(page, await box(page, '[data-ri-feature="pictures"]'));
+    run.menu = { tab: await page.evaluate(() => document.querySelector('[data-ri-feature][aria-current="page"]')?.dataset.riFeature), head: await box(page, '.ri-shell-head') };
+    assert.equal(run.menu.tab, 'pictures', `${run.size} a tap on Pictures opens it`);
     assert.ok(run.menu.head.x >= 0 && run.menu.head.x + run.menu.head.w <= viewport.width + 1, `${run.size} the menu header is on screen`);
     run.shots.menu = await shot('menu');
 

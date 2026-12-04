@@ -65,7 +65,8 @@ async function auditDisclosures(body) {
         const tree=await page.evaluate(async B=>{
             const {buildTree}=await import(`${B}/src/ui/destinations.js`);
             const {registeredPages}=await import(`${B}/src/ui/page-registry.js`);
-            return buildTree(registeredPages()).map(top=>({id:top.id,nested:top.nested.map(item=>({id:item.id,label:item.label,pages:item.pages.filter(p=>!p.sub).map(p=>({id:p.id,label:p.label}))}))}));
+            const {buildDock}=await import(`${B}/src/ui/feature-dock.js`);
+            return buildDock(buildTree(registeredPages())).map(group=>({id:group.id,label:group.label,pages:group.pages.filter(p=>!p.sub).map(p=>({id:p.id,label:p.label}))}));
         },L.BASE);
         const visited=[];
         const widths=Object.hasOwn(process.env,'RI_PANEL_WIDTHS')
@@ -76,20 +77,17 @@ async function auditDisclosures(body) {
             await page.setViewportSize({width,height:width<1000 ? portraitHeight : 909});
             let opened=0;
             const firstPage=visited.length;
-            for (const top of tree) {
-                await root.locator(`[data-ri-tab="${top.id}"]`).tap();
-                for (const nested of top.nested) {
-                    await root.locator(`[data-ri-nested="${nested.id}"]`).tap();
-                    assert.equal(await root.locator('[data-ri-heading]').textContent(),nested.label);
-                    for (const [index,item] of nested.pages.entries()) {
-                        if (nested.pages.length>1 && index>0) await root.locator(`.ri-shell-section[data-ri-page="${item.id}"]`).tap();
-                        await page.waitForTimeout(150);
-                        assert.ok((await body.innerText()).trim().length>0,`${nested.label}, ${item.label} is empty`);
-                        assert.ok(await body.evaluate(node=>node.scrollWidth<=node.clientWidth+2),`${nested.label}, ${item.label} overflows at ${width}px`);
-                        assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),`page scrolls sideways on ${item.label} at ${width}px`);
-                        opened+=await auditDisclosures(body);
-                        visited.push(`${nested.label}, ${item.label}`);
-                    }
+            for (const group of tree) {
+                await L.tapFeature(page,group.id);
+                for (const [index,item] of group.pages.entries()) {
+                    if (index) await root.locator(`.ri-feature-pages [data-ri-page="${item.id}"]`).tap();
+                    await page.waitForTimeout(150);
+                    assert.equal(await root.locator('[data-ri-heading]').textContent(),item.label);
+                    assert.ok((await body.innerText()).trim().length>0,`${group.label}, ${item.label} is empty`);
+                    assert.ok(await body.evaluate(node=>node.scrollWidth<=node.clientWidth+2),`${item.label} overflows at ${width}px`);
+                    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),`page scrolls sideways on ${item.label} at ${width}px`);
+                    opened+=await auditDisclosures(body);
+                    visited.push(`${group.label}, ${item.label}`);
                 }
             }
             console.log(`Audited all ${visited.length-firstPage} pages and ${opened} reachable disclosures at ${width}px${textScale ? ` and ${textScale*100}% text` : ''}.`);
@@ -105,6 +103,6 @@ async function auditDisclosures(body) {
         await page.keyboard.press('Escape');
         assert.equal(await root.evaluate(node=>node.classList.contains('ri-expanded')),false);
         assert.deepEqual(errors,[]);
-        console.log('PASS extension pages in every nested tab at '+widths.join(' and ')+' px, nested disclosures, power switch and Escape');
+        console.log('PASS extension pages in every feature at '+widths.join(' and ')+' px, nested disclosures, power switch and Escape');
     } finally {await browser.close();}
 })().catch(error=>{console.error(error);process.exitCode=1});

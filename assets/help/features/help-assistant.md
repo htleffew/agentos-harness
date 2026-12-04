@@ -39,7 +39,7 @@ Questions use the routes in Help settings on [Setup, Help](page:help), tried in 
 
 ## Model calls and cost
 
-Each question is 1 model call, and the **Ask** button carries the amber dot; [how model calls work](help:model-calls) explains the dot and the routes. Opening the sheet, finding the entries, the links and the answer for a question no entry matches make no call. A paid route, the Main API on a paid provider included, counts toward the monthly ceiling in [Setup, Connections, Spend](page:spend).
+Each question is 1 model call, and the **Ask** button carries the amber dot; [how model calls work](help:model-calls) explains the dot and the routes. Opening the sheet, finding the entries, the links and the answer for a question no entry matches make no call. A paid route, the Main API on a paid provider included, counts toward the monthly ceiling in [Connections and models › Spend](page:spend).
 
 ## Why it works this way
 

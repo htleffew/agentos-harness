@@ -2,7 +2,7 @@
 
 Roleplay Instructions is an extension for running a continuing story in character chat. It can schedule writing directions and story events, keep a chat’s world facts and character state, summarize older messages into chapters, and help carry the story across swipes, branches, and new chats. The optional **Roleplay Instructions V10 companion preset** supplies writing and formatting prompts through the host’s Prompt Manager. The extension and preset can be installed, configured, and updated independently.
 
-This guide describes the `roleplay-instructions-v10` branch and extension manifest version **10.0.32**. Control names follow the extension’s interface. **Host** means SillyTavern or TauriTavern. **Preset** means the host’s active AI response preset. **Module** means a functional part of the extension controlled in **Setup → Preset & Extension**. **Story World** with capitals means the extension-managed World Info book for the current chat. [Version history](CHANGELOG.md) · [Manifest](manifest.json) · [Interactive preset and extension audit](docs/ui-audit-10.0.27.md)
+The `roleplay-instructions-v10` branch carries the current V10 extension. The manifest lists its version. Control names follow the extension’s interface. **Host** means SillyTavern or TauriTavern. **Preset** means the host’s active AI response preset. **Module** means a functional part of the extension controlled in **Setup → Preset & Extension**. **Story World** with capitals means the extension-managed World Info book for the current chat. [Version history](CHANGELOG.md) · [Manifest](manifest.json) · [Interactive preset and extension audit](docs/ui-audit-10.0.27.md)
 
 ## Contents
 
@@ -20,6 +20,7 @@ This guide describes the `roleplay-instructions-v10` branch and extension manife
 - [Random Instructions](#random-instructions)
 - [Random Story Events](#random-story-events)
 - [Random Writing Style](#random-writing-style)
+- [Option banks and credits](#option-banks-and-credits)
 - [Character Goals](#character-goals)
 - [Pacing and dice](#pacing-and-dice)
 - [Prompt editing and Write with AI](#prompt-editing-and-write-with-ai)
@@ -32,10 +33,10 @@ This guide describes the `roleplay-instructions-v10` branch and extension manife
 
 1. In the host, open **Extensions → Install extension**. Use repository URL `https://github.com/htleffew/agentos-harness` and branch `roleplay-instructions-v10`. Reload the host after installation. The manifest declares SillyTavern 1.19.0 as the minimum host version and lists no dependencies. Extension updates are manual by manifest setting.
 2. Open a character chat and go to **Extensions → Roleplay Instructions**. Switch the extension on. Select **Expand** for the full-screen panel. The open chat supplies the character, persona, and chat-specific settings.
-3. To use the companion, import [`Roleplay Instructions V10.json`](presets/Roleplay%20Instructions%20V10.json) in the host’s **AI Response Configuration** preset menu and select it for the Chat Completion API. Open **Setup → Preset & Extension** to confirm which preset and workflow the extension resolved.
+3. To use the companion, import [`Roleplay Instructions V10.json`](presets/Roleplay%20Instructions%20V10.json) in the host’s **AI Response Configuration** preset menu and select it for the Chat Completion API. Open **Settings › Features** to confirm which preset and workflow the extension resolved.
 4. To keep the writing, rendering, and other roleplay prompts of Vexa or another preset, select **Memory only** under **Story workflow for this chat**. Use the individual memory switches to choose recall, chapters, and hiding. See [workflow and prompt ownership](#workflow-and-prompt-ownership) for what continues to run.
-5. For a new story, assign any existing lorebooks from **Story → Reusable Lorebooks**, then open **Story → Opening** if you want to select a character-card greeting or generate one. For an existing conversation whose prior messages need to be filed, open **Review → Context & Memory → Catch up or rebuild this chat**.
-6. Send a normal chat message. Use **Review → What Was Sent** for the reply’s receipt. Select **Setup → Reply Display** to choose what appears beneath replies. To try a scheduled direction, open **Direction → Random Instructions → Add instruction set**, add and save an instruction with at least one version, and enable the set for this chat.
+5. For a new story, assign any existing lorebooks from **Memory and World Info › World Info books**, then open **Story now › First message** if you want to select a character-card greeting or generate one. For an existing conversation whose prior messages need to be filed, open **Review › Context & memory › Catch up or rebuild this chat**.
+6. Send a normal chat message. Use **Review › What was sent** for the reply’s receipt. Select **Appearance › Reply display** to choose what appears beneath replies. To try a scheduled direction, open **Direction › All sets**, add and save an instruction with at least one version, and enable the set for this chat.
 
 The extension requests and files generated story state only under the applicable workflow and modules. Installing the extension alone leaves existing replies without generated receipts. [Extension entry point](index.js) · [Memory components](src/components.js) · [Panel navigation](src/ui/panel.js)
 
@@ -43,7 +44,7 @@ The extension requests and files generated story state only under the applicable
 
 Tap the lightning bolt beside the message field to reveal the composer icons. The default icons open **Steer**, **Draft**, and **More**. Tap the lightning bolt again to remove the entire shortcut row.
 
-Open **Setup → Preset & Extension → Composer quick actions** to choose the icon and action for each shortcut, choose which reply actions appear in **More**, reorder chat pins, or manage the library. Add a shortcut and select **Generate options immediately** to run one request straight from the composer. Set its name, icon, option count, and prompt. You can also pick a Random Instruction Set active in this chat. The shortcut rolls one eligible instruction from that set and includes it with the request. The options open for review and can be used as directions for the next reply.
+Open **Quick actions › Bar** to choose the icon and action for each shortcut, choose which reply actions appear in **More**, reorder chat pins, or manage the library. Add a shortcut and select **Generate options immediately** to run one request straight from the composer. Set its name, icon, option count, and prompt. You can also pick a Random Instruction Set active in this chat. The shortcut rolls one eligible instruction from that set and includes it with the request. The options open for review and can be used as directions for the next reply.
 
 | Action | What it does | Requests |
 | --- | --- | --- |
@@ -56,46 +57,38 @@ Use **Browse directions** for exact versions, scoped rolls, and source owners. P
 
 An ordinary reply consumes its bound directions once. If it fails, open **Pending directions** and retry that reply. The original player message keeps one copy of any visible OOC and a new composer draft stays available. The reply receipt shows which required directions were sent and whether it found matching prose evidence. Changing the accepted swipe also changes the evidence and story effects that are active.
 
-**Fresh start** applies to an explicit action or the next five accepted forward story replies. Its disclosure describes whether the host replaces earlier story prose with factual context or retains it. The countdown lives in its chat and has a Stop control. **How it ran** shows route, attempts and outcome. Use **Setup → Settings → Model request settings** to save a connection for each function and opt in to any background work. Named profiles use the host’s Connection Manager service. When that service or a selected profile is unavailable, the affected action keeps its draft and links to its saved connection setting. [Prompt assembly standard](docs/prompt-assembly-standard.md)
+**Fresh start** applies to an explicit action or the next five accepted forward story replies. Its disclosure describes whether the host replaces earlier story prose with factual context or retains it. The countdown lives in its chat and has a Stop control. **How it ran** shows route, attempts and outcome. Use **Connections and models › Connections** to save a connection for each function and opt in to any background work. Named profiles use the host’s Connection Manager service. When that service or a selected profile is unavailable, the affected action keeps its draft and links to its saved connection setting. [Prompt assembly standard](docs/prompt-assembly-standard.md)
 
-The latest six story replies form the default editable memory window. They contribute to effective recall before their automatic changes are filed in the physical Story World. Existing filed material and manual locks survive migration. **Review → Context & Memory** shows filing state and controls. With an explicitly enabled 20-filed-reply chapter threshold, the first automatic summary qualifies at accepted reply 26 in a fresh chat. **Direction → Writing Guidance → Reply screening** controls optional same-reply findings. **Notes** shows current evidence and any one-use writing guidance without a separate screening request.
+The latest six story replies form the default editable memory window. They contribute to effective recall before their automatic changes are filed in the physical Story World. Existing filed material and manual locks survive migration. **Review › Context & memory** shows filing state and controls. With an explicitly enabled 20-filed-reply chapter threshold, the first automatic summary qualifies at accepted reply 26 in a fresh chat. **Direction › Writing guidance › Reply screening** controls optional same-reply findings. **Notes** shows current evidence and any one-use writing guidance without a separate screening request.
 
 Chat Completion and Text Completion support queued delivery when the host exposes the outgoing player message and the assembled prompt. Text Completion reports retained prose where the host lacks request-local history replacement. Use **Choose JSON file** to open the host picker or **Paste JSON instead** for library imports. Native file picking and downloads depend on the browser or app. Preset restore identifies the stored source as an extension snapshot, a supplied original file, or a host default when exposed. See the verification record for device, provider and host coverage. [Quick actions verification](docs/quick-replies-verification.md)
 
 ## Interface map
 
-The first panel visit opens **Current State** for an active chat or **Preset & Extension** without one. The page heading shows where you are. **Find a tool** searches task names and common terms such as “fix a fact,” “swipe,” and “connection.” **Back** returns to the previous task or to the chat control that opened the panel. From **Review this reply**, the panel opens that reply’s current version.
+The first panel visit opens **Current scene** for an active chat or **Features** without one. The page heading shows where you are. **Find a tool** searches task names and common terms such as “fix a fact,” “swipe,” and “connection.” **Back** returns to the previous task or to the chat control that opened the panel. From **Review this reply**, the panel opens that reply’s current version.
 
 | Group | Page | Use it for |
 | --- | --- | --- |
-| Story | **Opening** | Select a primary or alternate greeting or write a guided opening with AI. Edit opening prompt guidance and inspect the story setup. |
-| Story | **Current State** | Inspect and edit the active scene and character snapshots. Set event tag limits and inspect current story review state. |
-| Story | **Corrections** | Record the corrected fact, inspect its sources, optionally ask AI to prepare targeted source edits, and regenerate a reply with the correction. |
-| Story | **Reusable Lorebooks** | Assign imported or existing books by role, configure their eligibility, and manage entries and associated books. |
-| Story | **Chat Facts** | Inspect structured facts and other durable records that describe the active chat’s world. |
-| Story | **Plot Records** | Inspect arcs, seeds, agendas, events, their current status, and related state. |
-| Story | **Story World** | Create or select the managed story book, edit native story entries, inspect upcoming recall, manage summaries, and start a new chapter. |
-| Characters | **Portrayal & Knowledge** | Inspect and edit character profiles, fidelity guidance, and knowledge records. |
-| Characters | **Emotions & Relationships** | Inspect and tune emotional dimensions and recovery and edit relationship records. |
-| Characters | **Character Goals** | Set a character goal, one-time steps, recurring actions, and completion behavior for this chat. |
-| Characters | **Dialogue Colors** | Inspect existing assignments and edit the color for each character. |
-| Direction | **Random Instructions** | Schedule an instruction, set timing and text triggers, and write or edit its versions. |
-| Direction | **Random Story Events** | Build weighted event lists, filter items, experiment with example rolls, and configure set pacing. |
-| Direction | **Random Writing Style** | Assemble prose directions from rotating style categories. |
-| Direction | **Writing Guidance** | Edit ongoing prose instructions and scene checks, choose a writing profile, and show prose measurements. |
-| Direction | **Action Checks** | Queue or clear a one-shot action check in the structured workflow. |
-| Review | **What Was Sent** | Inspect reply receipts, lore selections, injected text, checker results, and story changes. |
-| Review | **Context & Memory** | Set summary intervals and retained raw context, catch up or rebuild, and inspect observed prompt size. |
-| Review | **Log** | Inspect extension-initiated AI requests, diagnostics, and failures. Copy, export, or clear the log. |
-| Setup | **Preset & Extension** | Inspect the active host preset, choose a workflow, and manage memory and module settings for this chat or preset. |
-| Setup | **Reply Display** | Control extension overlays, header, story cards, progress, receipts, and Roast display and prompts. |
-| Setup | **Settings** | Select AI connection, pronouns, set storage, writing defaults, checker, pacing, and legacy options. |
+| Story now | **First message**, **Current scene**, **Correct story facts** | Choose an opening, edit the scene and character state, and trace or correct facts. |
+| Story now | **Portrayal & knowledge**, **Emotions & relationships**, **Dialogue colors** | Manage character profiles, relationships, and dialogue colors. |
+| Pictures | **Character sheets**, **Image desk**, **Scene pictures** | Set up character references, connect to the Desk, and manage pictures for a reply or swipe. |
+| Direction | **Story rules**, **All sets**, **Character goals**, **Writing guidance** | Set story rules, schedule instructions, and manage character goals and prose guidance. |
+| Quick actions | **Bar**, **Library** | Set up composer shortcuts and manage saved actions. |
+| Memory and World Info | **Story World**, **World Info books**, **Memory** | Manage story facts, books, and recall. |
+| Voice | **Voices** | Set up character voices. |
+| Review | **What was sent**, **Context & memory**, **Diagnostics log** | Inspect requests and receipts, catch up or rebuild memory, and diagnose failures. |
+| Connections and models | **Connections**, **Background jobs**, **Spend** | Configure models, manage background jobs, and review usage. |
+| Prompts and presets | **Prompts**, **Presets** | Edit prompts and manage presets. |
+| Appearance | **Look**, **Reply display**, **Reply tray** | Set themes, reply controls, and tray display. |
+| Settings | **Features** | Choose a workflow and manage features for the current chat or preset. |
 
 [Navigation source](src/ui/panel.js) · [Setup UI](src/ui/v10.js)
 
+Scene pictures require a separate Image Desk service on your PC. If you already have Image Desk running, enter its address in **Pictures › Image desk** and tap **Test**. Character sheets let you set up references one character at a time. You can also import a private profile for your reference files or adapters. [Image desk setup and profile format](assets/help/pages/image-desk.md)
+
 ## Workflow and prompt ownership
 
-| Workflow in **Preset & Extension** | Behavior |
+| Workflow in **Settings › Features** | Behavior |
 | --- | --- |
 | **Follow active preset** | On Chat Completion, a preset named `Roleplay Instructions V10` or `Roleplay Instructions V10` with numeric dot suffixes uses the structured workflow. Other preset names resolve to the legacy workflow in this setting. |
 | **Structured story workflow** | Runs enabled extension story features through the V10 structured format. Selecting this explicitly allows a different preset name while keeping the structured extension workflow. Some integrations depend on the generation hooks the host exposes. |
@@ -142,7 +135,7 @@ The companion includes host markers for World Info, persona, character descripti
 
 ## Response length and writing guidance
 
-**The companion preset supplies the normal reply-length targets.** Open the extension’s preset block editor or the native Prompt Manager and edit **Turn length & dialogue balance** (`ri-craft-length`). It asks for 400–600 words with one or two spotlight characters, 500–700 with three, and 600–750 with four or more. Its dialogue target is about 70% when supported by the scene. These are instructions in natural language. The provider’s output budget and stop conditions determine how much can actually be generated. The companion import leaves **Max Response Length (tokens)** to the host settings. Keep enough output room for the visible prose and any enabled structured update. [Companion preset](presets/Roleplay%20Instructions%20V10.json)
+**The companion preset supplies the normal reply-length targets.** Open the extension’s preset block editor or the native Prompt Manager and edit **Turn length & dialogue balance** (`ri-craft-length`). It asks for 400 to 600 words with one or two spotlight characters, 500 to 700 with three, and 600 to 750 with four or more. Its dialogue target is about 70% when supported by the scene. These are instructions in natural language. The provider’s output budget and stop conditions determine how much can actually be generated. The companion import leaves **Max Response Length (tokens)** to the host settings. Keep enough output room for the visible prose and any enabled structured update. [Companion preset](presets/Roleplay%20Instructions%20V10.json)
 
 | If you want to change | Edit or inspect |
 | --- | --- |
@@ -150,9 +143,9 @@ The companion includes host markers for World Info, persona, character descripti
 | Hard output-token limit on a normal reply | Host **AI Response Configuration → Max Response Length (tokens)**. The provider can impose a lower cap. |
 | Extra guidance the extension adds about prose | **Direction → Writing Guidance**. Enable **Live writing guidance** to use it. |
 | Visible word count and dialogue share of a reply | **Direction → Writing Guidance → Show turn length and dialogue share**. This measures rendered story prose and adds no generation step. |
-| Generated first greeting | **Story → Opening → Opening message guidance**. Default approximately 350–650 words. Imported greetings keep their original text when selected. |
-| Opening for a new-chapter chat | The new-chapter opening prompt. By default it asks for 150–300 words and a separate 300–500-word handoff summary. |
-| An ordinary chapter summary or combined older summary | Chapter-writing prompts. The usual default is 80–160 words for one chapter and 200–350 for a combined summary. |
+| Generated first greeting | **Story → Opening → Opening message guidance**. Default approximately 350 to 650 words. Imported greetings keep their original text when selected. |
+| Opening for a new-chapter chat | The new-chapter opening prompt. By default it asks for 150 to 300 words and a separate 300 to 500-word handoff summary. |
+| An ordinary chapter summary or combined older summary | Chapter-writing prompts. The usual default is 80 to 160 words for one chapter and 200 to 350 for a combined summary. |
 
 **Writing Guidance** can carry shared style wording and a realism profile. Grounded and heightened profiles adjust how plausibility, consequences, and scene intensity guide prose. Physical realism, social realism and character fidelity, pacing and prose, and information and continuity are individual checks. The scene router supplies guidance for one identifiable NPC, an ensemble, an unknown cast, or an opening. The guidance asks for player agency, character-specific speech and choices, ordinary recovery from brief setbacks, scene-dependent pacing, and an ending that leaves the story in motion. Configure subject-specific defaults in the extension where they are used and edit the companion’s craft blocks in the host. [Guidance and checks](src/v10.js) · [Editable prompt templates](src/prompts.js)
 
@@ -170,7 +163,7 @@ Open **Story → Opening** in a new character chat. **Greeting source** offers t
 
 - The structured update can supply separate `where`, `when`, `time`, `date`, `weather`, `present`, and `environment` fields plus `elapsed` or `minutes`. The timeline keeps the story’s elapsed minutes separately from display text. Use a time skip in the prose or guided direction when time should move substantially. The prompt allows short advances for moment-by-moment scenes and longer advances for travel, sleep, or an uneventful period.
 - When the previous scene provides a usable time or date anchor, the clock works from that anchor and the accepted update. In supported calendars it advances the numeric date and weekday together, including across midnight and month boundaries. For example, `Wednesday, Month 7, Day 14` rolls to `Thursday, Month 7, Day 15` after midnight. ISO/Gregorian and supported written date formats have their own parsing. Numbered yearless months use the standard month lengths with a 28-day February. With an unfamiliar fictional calendar, the extension retains the date anchor and records elapsed days so the model can continue that calendar. Set an explicit scene date if your world uses different calendar rules.
-- To use the 30-day fantasy calendar, enter a named date such as `Frostfall 30, 310` under **Story → Current State → Edit scene** or supply it in the story tracker. The seasons run Winter (Deepwinter, Snowfall, Wolfsblood), Spring (Snowmelt, Seedmoon, Blossomtide), Summer (Highsun, Solstice, Reaping), and Autumn (Harvest, Leafturn, Frostfall). The clock advances `Frostfall 30, 310` to `Deepwinter 1, 311` at midnight. Dates in years 310–350 and subsequent rollover use the same 360-day year. The header and future reply requests use the established date.
+- To use the 30-day fantasy calendar, enter a named date such as `Frostfall 30, 310` under **Story → Current State → Edit scene** or supply it in the story tracker. The seasons run Winter (Deepwinter, Snowfall, Wolfsblood), Spring (Snowmelt, Seedmoon, Blossomtide), Summer (Highsun, Solstice, Reaping), and Autumn (Harvest, Leafturn, Frostfall). The clock advances `Frostfall 30, 310` to `Deepwinter 1, 311` at midnight. Dates in years 310 to 350 and subsequent rollover use the same 360-day year. The header and future reply requests use the established date.
 - Structured scene context feeds known time, date, location, and weather into later requests. On older scenes the formatter can recover date or weather from recognized Vexa, Sola, or Deus Ex Machina trackers and supported combined date/time/weather lines. It also preserves established fields through partial updates. A blank or vague newly generated timestamp cannot supply a precise date that the story never established. Edit the snapshot once to establish the missing anchor.
 - The header is extension-rendered HTML showing **Time**, **Story date**, **Location**, and **Weather**. It can show an unknown or pending date when the source has no usable date. If a new chapter starts from a dated prior scene, the handoff carries the known anchor, and any new explicit chapter date takes precedence when allowed. [Clock arithmetic](src/story-clock.js) · [Reply format](src/reply-format.js) · [Chapter handoff](src/chapters.js)
 
@@ -184,7 +177,7 @@ Open **Story → Opening** in a new character chat. **Greeting source** offers t
 | **Mind / Heart / Body / Psyche** | Immediate focus, felt emotion, physical condition, and salient inner tension. Omitted fields keep relevant prior state. In structured mode a `null` update can clear a transient condition, and `bodyLasting: true` marks a durable condition. In legacy updates `CLEAR` clears applicable fields. |
 | **Portrayal** | Durable aspects of a character such as voice, role, traits, motives, and established development. Structured character fields can retain their source baseline and offer **Restore source** where available. |
 | **Knowledge** | Who knows or believes a particular thing. Structured basis values are `observed`, `reported`, `rumor`, and `belief`. Knowledge defaults to private. A character’s belief can differ from the story’s facts. |
-| **Emotion** | Tenderness, fury, dread, and yearning on a 0–10 scale. A record can add the target, outward behavior, and a counterweight. Missing axes are allowed. |
+| **Emotion** | Eight meters on a 0 to 10 scale: Happy, Angry, Sad, Scared, Energy, Pain, Arousal and Intoxication. A record can add the target, outward behavior, and a counterweight. Missing meters are allowed. |
 | **Relationship** | A short description from one person’s perspective about another and changes that matter to a scene. The record is intentionally brief. |
 | **Durable fact** | Something established in the story. A fact can link to a plot record and reference how it extends or updates the present application of a known Base World entry. |
 | **Plot record** | An arc, seed, off-screen agenda, or event. Items can record status and when applicable prerequisites, parent arc, timing, location, payoff, or an established travel leg. |
@@ -193,7 +186,7 @@ Open **Characters → Portrayal & Knowledge** or **Characters → Emotions & Rel
 
 ### Emotion tuning and recovery
 
-**Characters → Emotions & Relationships → Emotion tuning** exposes **Baseline** (0–10, default 3), **Persistence in replies** (0–40, default 3), **Recovery per reply** (0–10, default 1), and **Sensitivity** (`flexible`, `subtle`, or `responsive`). The extension computes the prompt’s aged emotion values in reply units. Persistence controls how long values are carried before moving toward baseline. Sensitivity provides wording about the scale of change. A scene can still establish a sharp emotional turn. Brief physical setbacks have separate recovery behavior, and durable physical conditions are explicitly marked. A chapter handoff carries emotion ages so the move to a new chat does not reset all the decay counters. [Emotion and body state](src/v10.js) · [Chapter carry-over](src/chapters.js)
+**Characters → Emotions & Relationships → Emotion tuning** exposes **Baseline** (0 to 10, default 3), **Persistence in replies** (0 to 40, default 3), **Recovery per reply** (0 to 10, default 1), and **Sensitivity** (`flexible`, `subtle`, or `responsive`). The extension computes the prompt’s aged emotion values in reply units. Persistence controls how long values are carried before moving toward baseline. Sensitivity provides wording about the scale of change. A scene can still establish a sharp emotional turn. Brief physical setbacks have separate recovery behavior, and durable physical conditions are explicitly marked. A chapter handoff carries emotion ages so the move to a new chat does not reset all the decay counters. [Emotion and body state](src/v10.js) · [Chapter carry-over](src/chapters.js)
 
 ### Character color and narrative attribution
 
@@ -255,7 +248,7 @@ Direct entry edits operate on the physical book and apply in other chats that re
 
 **Native Base World and reusable entries** use native properties such as `constant`, `disable`, primary and secondary keys, case and whole-word settings, probability, sticky, and cooldown. Native timing is expressed in host messages. Set **Keyword source** to the normal host scan, the latest eligible user message, or the latest eligible assistant reply. Role-specific matching uses the extension bridge to present the match to the host’s scanner and requires host macro support. Secondary trigger logic can require any of the terms, all of them, at least one term absent, or all absent. Native activation still depends on that host’s priorities, scan configuration, budget, and timing. An entry marked always eligible still uses its enabled probability setting. If a native export declares `useProbability: false`, its stored percentage is not an active probability gate. [Native matching](src/book-triggers.js) · [Entry editor](src/ui/book-entry-editor.js)
 
-**Managed Story World entries** can use the built-in relevance rule, **Always eligible**, **Keyword triggered**, a limited opening window followed by keyword activation, or **Off**. Their explicit rules can set separate trigger terms, the source, chance, sticky duration, and cooldown. A plain phrase uses normalized word matching, and a `/pattern/flags` key uses a regular expression. Managed timing counts accepted model replies. A successful new send anchors subsequent sticky and cooldown checks. Saving an explicit rule overrides ordinary category relevance for that entry. An eligible record still competes for the applicable notes budget. The default initial window is six replies. The editor exposes 0–100% chance, 0–100 sticky replies, and 0–1,000 cooldown replies. Advanced record edits preserve the existing ID and kind. [Managed recall rules](src/recall.js) · [Story notes assembly](src/world.js)
+**Managed Story World entries** can use the built-in relevance rule, **Always eligible**, **Keyword triggered**, a limited opening window followed by keyword activation, or **Off**. Their explicit rules can set separate trigger terms, the source, chance, sticky duration, and cooldown. A plain phrase uses normalized word matching, and a `/pattern/flags` key uses a regular expression. Managed timing counts accepted model replies. A successful new send anchors subsequent sticky and cooldown checks. Saving an explicit rule overrides ordinary category relevance for that entry. An eligible record still competes for the applicable notes budget. The default initial window is six replies. The editor exposes 0 to 100% chance, 0 to 100 sticky replies, and 0 to 1,000 cooldown replies. Advanced record edits preserve the existing ID and kind. [Managed recall rules](src/recall.js) · [Story notes assembly](src/world.js)
 
 For a style nudge against a repeated phrase, use **Direction → Random Instructions** with a phrase or pattern trigger, set **Where to look** to **Previous model reply**, and set chance to 100% if it should always fire when eligible. Example trigger `landed like`. Write a version that asks for plain, direct phrasing in the next turn. Use a cooldown if the same phrase could otherwise prompt repeated nudges. This workflow needs no auxiliary request. [Instruction timing](src/engine.js) · [Direction editor](src/ui/editor.js)
 
@@ -325,7 +318,7 @@ The audit trail records the accepted correction and its affected sources. A corr
 
 Open **Generate an alternate reply** on the newest eligible model reply. Enter a direction to fix something, introduce a fact, change an event, adjust the prose, change pacing, or try a different story direction. Select **Generate guided swipe**. The one-time direction is saved in the replacement’s receipt. Existing swipes stay accessible.
 
-Before generation, the extension reverses the outgoing reply’s tracked world changes when those changes can be safely undone. The replacement sees the earlier accepted story and supported protected corrections. Use **Repeat the previous turn’s orders** if you want the same random instruction or event again. Direction guidance itself applies only to the requested replacement. The normal checker may still run if applicable. If generation is canceled or fails, the extension attempts to restore the outgoing state. A conflicting intervening edit can require review. When a manual change must be kept, use the offered review and preservation controls. Start the new swipe from the latest saved swipe if prompted. [Guided generation UI](src/ui/guided.js) · [Generation transactions](src/engine.js) · [World rollback](src/worldflow.js)
+Before generation, the extension reverses the outgoing reply’s tracked world changes when those changes can be safely undone. The replacement sees the earlier accepted story and supported protected corrections. Use **Repeat the previous turn’s orders** if you want the same random instruction or event again. Direction guidance itself applies only to the requested replacement. The normal checker may still run if applicable. If generation is canceled or fails, the extension attempts to restore the outgoing state. A conflicting intervening edit can require review. When a manual change must be kept, use the offered review and preservation controls. Start the new swipe from the latest saved swipe if prompted. [Guided generation](src/guided-turns.js) · [Generation transactions](src/engine.js) · [World rollback](src/worldflow.js)
 
 ### What ordinary chat actions do
 
@@ -408,7 +401,7 @@ Set-level fields control chance per reply, an earliest reply number, keep and wa
 to whom, and leave out where and how. "A shocking event places {{user}} in immediate danger" works in a camp, a keep
 or on a ship. A collapsing bridge requires an established or plausible bridge.
 
-- **The AI writer is told this for every list**, with examples for its kind. Situation says what happens and who it
+- **The AI writer is told this for every list**, with guidance for its kind. Situation says what happens and who it
   reaches, Complication how things get harder, Who drives it names a role rather than a person tied to one place,
   Tone names a feeling rather than a place or the weather, and What it puts at stake says what is at stake and for
   whom. A list's kind is read from its name.
@@ -417,9 +410,8 @@ or on a ship. A collapsing bridge requires an established or plausible bridge.
 - **The AI marks items that need a particular setting.** In the review, those start unticked with a note.
 - **Every event order says** that when a part names something that is not in the scene, the AI keeps what the part
   does to the people and changes how it happens. So an older, specific item still fires sensibly.
-- **What it puts at stake.** A new set has this list, with ten items that work anywhere, such as "{{user}} is in
-  immediate mortal danger" and "something {{char}} believes about themself is challenged". An older set gets a
-  button to add it.
+- **What it puts at stake.** A new set has this list, linked to its option bank, which ships empty for your own items. An older set without it gets a
+  button that adds the list empty, for you to fill.
 - **Make these work anywhere.** A button on each list. One AI request rewrites the items so each works in any
   setting and keeps what it does to the people. You see each change, with what it was, and tick the ones to keep.
 
@@ -493,6 +485,30 @@ keeps going while an instruction is overdue, and it does not count toward per-re
 
 [Style categories and deterministic checks](src/events.js) · [Style editor](src/ui/events.js)
 
+## Option banks and credits
+
+Random Story Events and Random Writing Style draw their values from option banks. A bank is a value list for one dimension, such as genre, tone, situation, author's style or sentence rhythm. The first time an event or style editor opens, the extension copies its shipped banks into one World Info book named **RI Option banks**, with one disabled entry per dimension, so the book sends nothing on its own. Edits you make in that book stay. A later shipped update adds new items, tagged "new", and leaves your edits and removals as they are. When an update takes an item out of the shipped banks or changes its wording, your copy goes or takes the new wording only if you left it exactly as it shipped; an item you edited, turned off or weighted stays as you set it.
+
+Each category in a set links to one bank under **Option bank** and keeps its own **Pool** and **Pick count**, so two sets can share the Tone bank with different pools. **Pool** opens a sheet over the lower part of the screen with a search box, **Clear**, and one tick per value. With no value ticked, a roll draws from every value that is on. With one ticked, every roll uses that value. With several ticked, rolls draw only among them. **Pick count** draws one to five different values, and **How the picks share the reply** sends them all together, one for each beat, or one for each paragraph. Saved category settings store every pool and pick count.
+
+Rolls run in code with no model request. Each roll has a seed, and the reply's record keeps the seed, the bank version, each category's pool and count, and the values drawn. **What Was Sent** and the editor's **Try it** preview show that record, and **Roll again with this seed** rolls it again from the same seed. **Most categories in one roll** keeps the order short, six by default. Hidden subtext and ambient items wait for their earliest reply, roll their own die, stay for their duration and then rest, with at most two active. **Smooth the rolled parts into prose** is off by default; when on, one extension model request per fired roll rewrites the parts as one or two sentences, and after eight seconds or an error the parts are sent as rolled.
+
+**Import options from a preset or plugin file** reads a SillyTavern Chat Completion preset, a LoreBary plugin, a World Info book or a Writer's Workbench page from your device. Nothing in the file is run, logged or sent. Value lists go into **RI Option banks** with their source file and block, and every item of one import can be removed as a group. Instruction blocks go to the block bank. Adult lists and sub-lists start unticked, and the adult banks ship switched off until **Show adult option banks** is on.
+
+### Credits
+
+The default banks ship option text as written by the authors below, used with their permission; Writer's Workbench is shared under its licence, which allows redistribution with credit. Every bank item is the author's own text, word for word, and names its author, work, file and block in its `source` field. No author wrote a list for Constraint, Twist focus, Pacing or {{char}}'s mood, so each starts with copies of the nearest authors' items: Constraint from Rule for this reply plus Pura's two constraint lines, Twist focus from the heavy tier of Hidden subtext plus Pura's two ruptures and two Writer's Block hooks, Pacing from Pace plus Writer's Block's three momentum levels, and Mood from Voice lens. What it puts at stake ships empty for your own items. An item that names an author lives in Author's style.
+
+| Source | Author | Used for |
+| --- | --- | --- |
+| Pura's Director Preset 16.0 | Pura (platberlitz) | Genre lens, situation, complication, constraint, twist focus, consequence, scene engine, tension, social weather, pace, pacing, author's style, narrative focus, length, adult banks |
+| Writer's Block Unlimited 2.1 | the Writer's Block Unlimited author | Tone, prose register, length, paragraph density, sentence rhythm, figurative language, tense, narrative distance, internal thoughts, show and tell, point of view, dialogue banks, writing habits, scene engine, complication, twist focus, pacing, narrator stance, adult tone |
+| HawThorne V3, loadout General | the HawThorne author | Genre lens, tone, voice lens, mood, literary tradition, author's style, narrative distance, length, tense, prose register, writing habits, ambient pulse, hidden subtext, twist focus, rules for one reply, constraint, sense to lead with, adult genre |
+| From AI anti-slop to a classic writer (LoreBary plugin) | bell333 | Writing habits, author's style |
+| Writer's Workbench | Deiomo (template adapted from Character Foundry by u/Due_Opportunity8693) | Situation |
+
+[Banks](src/banks.js) · [Shipped bank index](src/banks/index.json) · [Import](src/bank-import.js)
+
 ## Character Goals
 
 A goal gives the character something to work toward in one chat. Goals are only ever for the character.
@@ -521,8 +537,8 @@ the goal is done" can start the next goal from that list.
 ### Pacing settings
 
 - **How many new things can start in one reply** caps new instructions, random story events, goal tasks, and eligible Story World orders. The default is one. A value of zero removes the global cap. Set-level limits, group weights, and timing rules still apply. Ongoing writing directions, goal reminders, and factual recall have separate handling.
-- **Quiet after a big event** defaults to two replies. A qualifying big event holds back new developments for the configured interval. Work already under way can continue. **What Was Sent** explains a quiet selection when recorded.
-- **Order a character who has gone quiet** defaults to four replies in the applicable Story World workflow. It is based on scene presence and mentions in prose. A value of zero turns it off.
+- **Calm after a big event** defaults to two replies. A qualifying big event holds back new developments for the configured interval. Work already under way can continue. **What Was Sent** explains the hold when recorded.
+- **Order a character who has gone silent** defaults to four replies in the applicable Story World workflow. It is based on scene presence and mentions in prose. A value of zero turns it off.
 - **Story phases** are off by default. Each phase starts at a reply number and can supply a chance multiplier and an optional prompt line. The initial examples are Opening 50% from reply 1, Rising 100% from reply 11, and Long run 125% from reply 41. A multiplier of zero prevents new starts during that phase.
 - **Story event limits** in Current State exclude exact user-supplied tags across fresh, repeated, and rerolled event items where applicable. Categories with untagged entries remain eligible. Free-text boundaries and style preferences still require interpretation by the model.
 
@@ -539,7 +555,7 @@ Reply timers are evaluated using the chat’s accepted replies, including replie
 
 For a structured check, choose the user or character, enter the action, choose a stat, and set a difficulty from 1 to 40. Select **Roll for next reply**, then send your next message normally. **Clear queued check** discards the waiting result, and the UI can offer a reroll that replaces the latest applicable reply. The code uses one d20, adds the saved stat modifier, and returns success if the total is at least the difficulty. Suggested phrasings and results are the only data the AI needs for the check. [Structured action checks](src/v10.js) · [Action check UI](src/ui/v10.js)
 
-The legacy default stats are Strength, Agility, Wits, Charm, Will, and Senses. Values range from −20 to +20. Character sheets are keyed to the character or group and user sheets to the persona. Legacy dice rolls one shared unmodified die for the supporting cast if that side is enabled. Natural results can therefore repeat across the displayed stat rows because the rows share a die. The legacy result bands by total are 2 or less (fails badly), 3–7 (fails), 8–11 (partly succeeds), 12–16 (succeeds), 17–21 (succeeds well), and 22 or more (succeeds brilliantly). The legacy prompt asks the model to apply a result only to a meaningful uncertain action. Regular swipes usually retain the original draw. Code uses `crypto.getRandomValues` with rejection sampling, falling back to `Math.random` if the host does not expose it. [Legacy dice](src/dice.js) · [Random primitive](src/books.js)
+The legacy default stats are Strength, Agility, Wits, Charm, Will, and Senses. Values range from -20 to +20. Character sheets are keyed to the character or group and user sheets to the persona. Legacy dice rolls one shared unmodified die for the supporting cast if that side is enabled. Natural results can therefore repeat across the displayed stat rows because the rows share a die. The legacy result bands by total are 2 or less (fails badly), 3 to 7 (fails), 8 to 11 (partly succeeds), 12 to 16 (succeeds), 17 to 21 (succeeds well), and 22 or more (succeeds brilliantly). The legacy prompt asks the model to apply a result only to a meaningful uncertain action. Rolls are not saved with the chat: the Roll and Sent cards show the latest reply's roll until the next reply or a reload, a swipe and a continue judge and roll afresh, and a chat saved by an older version drops its stored rolls the next time it opens. What a roll caused is kept as ordinary story records. Code uses `crypto.getRandomValues` with rejection sampling, falling back to `Math.random` if the host does not expose it. [Legacy dice](src/dice.js) · [Random primitive](src/books.js)
 
 ## Prompt editing and Write with AI
 
@@ -647,7 +663,7 @@ Some auxiliary jobs support an empty-answer retry. A particular API or model can
 1. **Initialize.** [`index.js`](index.js) waits for the host context, mounts the panel, initializes the engine, and subscribes to available host events. The extension uses the host’s JavaScript context, its current character and persona, native book APIs, and its generation and save services. Missing integration hooks can limit particular features. They do not install a separate server.
 2. **Prepare.** `GENERATION_STARTED` records the generation type and applicable queued check. Dry-run token previews do not advance the real turn. `GENERATION_AFTER_COMMANDS` can flush pending deletion work, ensure a Story World exists, and wait up to 20 seconds for a previous in-flight compliance check when its result can affect the next order.
 3. **Gather.** `WORLDINFO_ENTRIES_LOADED` can add assigned books, apply scope and exclusions, and make relevant extension-managed material available to the scanner. `WORLDINFO_SCAN_DONE` handles the extension selection paths, deduplication, and scheduled injection. The selector reads accepted reply records when deciding what is new, sticky, overdue, already used, or due again. It treats swipes or continuations according to the turn being replaced or continued.
-4. **Observe.** `CHAT_COMPLETION_PROMPT_READY` gives the extension an assembled request to inspect. It reconciles selections against observed text, records approximate size, and applies supported reply-artifact handling. The extension identifies its own background requests so these do not replace the last observed story request. Impersonation and quiet/background generations are excluded from ordinary direction selection and should not consume a story timer.
+4. **Observe.** `CHAT_COMPLETION_PROMPT_READY` gives the extension an assembled request to inspect. It reconciles selections against observed text, records approximate size, and applies supported reply-artifact handling. The extension identifies its own background requests so these do not replace the last observed story request. Impersonation and background generations are excluded from ordinary direction selection and should not consume a story timer.
 5. **Stream.** When available, `STREAM_TOKEN_RECEIVED` updates the progress view and finds complete JSON sections. Draft progress is held in memory. The host’s acceptance event is the point where the extension can file the reply.
 6. **Validate and save.** `MESSAGE_RECEIVED` separates supported metadata and prose, checks eligibility and evidence, saves the accepted reply and swipe receipt, and applies a serializable world update. It can then queue a compliance check or chapter job. Cancellation and unsaved guided swipes have separate cleanup. OOC turns skip normal filing where detected.
 7. **Reconcile.** `MESSAGE_SWIPED`, `MESSAGE_EDITED`, `MESSAGE_DELETED`, and `CHAT_CHANGED` feed synchronization and rebuild paths. The extension replays or reverses attributable state using recorded changes. Shared or manually modified material that cannot be reverted exactly can trigger a review instead of a destructive overwrite.

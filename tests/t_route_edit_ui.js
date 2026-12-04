@@ -85,7 +85,7 @@ async function setDesktopUrl(page, url) {
             }
             // Cloud sources list a fixed set here, so no key is read and nothing is asked of a provider.
             if (body.chat_completion_source !== 'custom') {
-                const lists = { openrouter: ['inclusionai/ling-3.2-flash:free', 'z-ai/glm-5.3-flash:free', 'deepseek/deepseek-v4.1-flash'], nanogpt: ['z-ai/glm-5.3'], makersuite: ['gemma-4-31b-it'] };
+                const lists = { openrouter: ['openrouter/free', 'z-ai/glm-5.3-flash:free', 'deepseek/deepseek-v4.1-flash'], nanogpt: ['z-ai/glm-5.3'], makersuite: ['gemma-4-31b-it'] };
                 await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: (lists[body.chat_completion_source] || []).map(id => ({ id })) }) });
                 return;
             }
@@ -135,7 +135,7 @@ async function setDesktopUrl(page, url) {
         // A model route: the recommended model filled in, the route's own list offered.
         await tidy.locator('.ri-job-add-route').selectOption({ label: 'OpenRouter free model' });
         await page.waitForFunction(() => document.querySelectorAll('#ri-job-models-tidy option').length === 3, null, { timeout: 8000 });
-        assert.equal(await tidy.locator('.ri-job-add-model').inputValue(), 'inclusionai/ling-3.2-flash:free', 'the recommended model is filled in');
+        assert.equal(await tidy.locator('.ri-job-add-model').inputValue(), 'openrouter/free', 'the recommended model is filled in');
         assert.match(await tidy.locator('.ri-job-add-note').innerText(), /3 models listed by this route/);
         await shot(page, 'add-model');
         await tidy.locator('.ri-job-add-model').fill('z-ai/glm-5.3-flash:free');
@@ -227,7 +227,7 @@ async function setDesktopUrl(page, url) {
 
         // ---- 4. A chain saved by an earlier version ----
         const old = [{ route: 'nanogpt', model: 'deepseek/deepseek-v4.1-flash', effort: 'none' }, { route: 'desktop', model: 'gemma4:12b', timeoutMs: 8000 },
-            { route: 'openrouterFree', model: 'inclusionai/ling-3.2-flash:free' }, { route: 'openrouter', model: 'deepseek/deepseek-v4.1-flash', price: { in: 0.0498, out: 0.1992 } }, { route: 'main' }];
+            { route: 'openrouterFree', model: 'openrouter/free' }, { route: 'openrouter', model: 'deepseek/deepseek-v4.1-flash', price: { in: 0.0498, out: 0.1992 } }, { route: 'main' }];
         await page.evaluate(async ({ B, old }) => {
             const S = await import(`${B}/src/store.js`);
             const st = S.settings();

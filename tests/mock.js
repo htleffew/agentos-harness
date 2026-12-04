@@ -26,6 +26,7 @@ const NPCS = [
 // reply is the chat generation itself; capture, chapter and condensed are the background memory calls.
 const KINDS = [
     ['help', /You are the help assistant inside Roleplay Instructions/],
+    ['pictureScene', /Read the scene at the end of the newest reply/],
     ['capture', /You keep the records of a roleplay story/],
     ['tidy', /You tidy the records of a roleplay story/],
     ['chapter', /Write the record of one chapter|Write the summary of one part of a roleplay story/],
@@ -45,7 +46,11 @@ let n = 0;
 function answer(body) {
     const msgs = body.messages || [];
     const all = msgs.map(m => typeof m.content === 'string' ? m.content : JSON.stringify(m.content)).join(NL);
-    const m = mode();
+    const config = mode();
+    const user = msgs.filter(message => message.role === 'user').at(-1)?.content;
+    const reply = typeof user === 'string' ? user.split(/(?:The reply|Newest reply|Reply):\s*\n/i).at(-1).split(/\n\s*\n/)[0] : '';
+    const override = (config.byReply || []).find(entry => reply.includes(entry.contains));
+    const m = override ? { ...config, ...override } : config;
     // B58: the help assistant. mode.help maps a question to its answer. Otherwise the answer is read from the guide pages
     // the request carries: when at least three in four of the question's words appear there and one sentence holds at
     // least half of them, it quotes the sentence that holds the most; else it says the guide does not cover the question.
@@ -66,6 +71,14 @@ function answer(body) {
         if (!best || best.n < Math.ceil(words.length / 2)) return 'The guide does not cover this. The closest page may say more.';
         const title = (/^Guide pages:\s+(.+?) \(/m.exec(user) || [])[1] || 'the first page';
         return `From the guide: ${best.s.replace(/\s+/g, ' ').trim()} See ${title}.`;
+    }
+    if (/Read the scene at the end of the newest reply/.test(all)) return JSON.stringify(m.pictureScene);
+    if (/Scene records to write by exchange number:/.test(all)) {
+        const { scene, ...answer } = m.capture || { ops: [], chapters: [] };
+        const exchanges = (all.match(/^Scene records to write by exchange number: ([\d, ]+)/m)?.[1] || '').split(', ').filter(Boolean).map(Number);
+        return JSON.stringify({ ...answer, scenes: exchanges.map(exchange => ({
+            exchange, scene: scene || { place: 'The mock scene', present: ['Hale'] }, characters: [],
+        })) });
     }
     if (/You keep the records of a roleplay story/.test(all)) return JSON.stringify(m.capture || { decisions: { durable_change: false, scene_ended: false, out_of_character: false }, ops: [],
         state: { scene: { place: 'The mock scene', time: 'Day 1, evening', present: ['Hale'] } } });
@@ -154,7 +167,7 @@ function answer(body) {
         const places = codes.length === 1 ? ['middle'] : ['left', 'right', 'middle'];
         // B77: a request that asks for the place, the time or the outfits (the reply's record lacks them) gets them read.
         const dress = /^outfit, for each person code/m.test(all);
-        return JSON.stringify({ shot: 'medium', shape: 'portrait', camera: 'eye level', action: '', adult: false, people: codes.map((code, i) => ({ code, action: 'standing by the window', expression: 'a calm, thoughtful expression, brow slightly furrowed', gaze: 'looking out of the window', place: places[i] || 'middle', contact: 'apart',
+        return JSON.stringify({ shot: 'medium', shape: 'portrait', camera: 'eye level', action: '', contactAction: 'none', adult: false, people: codes.map((code, i) => ({ code, action: 'standing by the window', expression: 'a calm, thoughtful expression, brow slightly furrowed', gaze: 'looking out of the window', place: places[i] || 'middle', contact: 'apart',
             ...(dress ? { outfit: 'a rain-soaked oilskin coat over a cream wool jumper', condition: 'soaked through and shivering' } : {}) })),
             ...(/^location: /m.test(all) ? { location: 'the lamp room at the top of a lighthouse' } : {}), ...(/^time: /m.test(all) ? { time: 'just after dusk' } : {}) });
     }

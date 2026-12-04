@@ -2,7 +2,7 @@
 // only while its switch is on. Status, Recall, Budgets, Chapters, Upkeep, This chat and the Review list. The page header's
 // status pill reads, for example, "ON · DESKTOP · US$0.40". The settings that were here before (recall placement, the
 // budgets, the upkeep fields, catch-up and rebuild) keep their one home on this page, folded under the section they
-// belong to. Spend settings stay on Setup, Connections, Spend (B19).
+// belong to. Spend settings stay on Connections and models › Spend (B19).
 import { h, button, chip, field, section, select, toggle } from './dom.js';
 import { executionAction } from './execution.js';
 import { openGenerateSheet, fitBottom } from './generate-sheet.js';
@@ -361,13 +361,16 @@ function chatControls(app) {
     const store = memoryStore();
     const meta = ctx().chatMetadata || {};
     const on = memoryIsOn(meta);
-    const held = store.clearedState();
-    const model = held ? null : heldModel();
     const run = async (work, done) => {
         try { const out = await work(); await refreshStoryBook(); toast('success', done(out)); }
         catch (error) { toast('error', error.message); }
         finally { app.render(); }
     };
+    const power = h('div', { class: 'ri-row', 'data-ri-memory-on': '' }, h('span', {}, 'Memory on for this chat'),
+        toggle(on, value => run(() => store.setOn(value), () => (value ? 'Memory is on for this chat.' : 'Memory is off for this chat. Its records stay.')), 'Memory on for this chat'));
+    if (!on) return power;
+    const held = store.clearedState();
+    const model = held ? null : heldModel();
     const modelCount = modelMadeIds(store.view()).length;
     const choice = h('div', { class: 'ri-card ri-tight', 'data-ri-clear-choice': '', hidden: true },
         h('p', { class: 'ri-help' }, 'Which records should go? Either one has an Undo.'),
@@ -378,9 +381,8 @@ function chatControls(app) {
         h('p', { class: 'ri-help' }, `Model-made only clears ${plural(modelCount, 'record', 'records')} and keeps the ones you wrote or edited, locked records and stat sheets. Everything clears all of this chat's records.`));
     const clearButton = button('Clear this chat\'s memory', () => { choice.hidden = !choice.hidden; }, { kind: 'ghost' });
     return h('div', { class: 'ri-memory-chat-controls', 'data-ri-chat-controls': '' },
-        h('div', { class: 'ri-row', 'data-ri-memory-on': '' }, h('span', {}, 'Memory on for this chat'),
-            toggle(on, value => run(() => store.setOn(value), () => (value ? 'Memory is on for this chat.' : 'Memory is off for this chat. Its records stay.')), 'Memory on for this chat')),
-        h('p', { class: 'ri-help' }, on ? 'This chat captures and recalls its story.' : 'Capture and recall are off for this chat only. Its records stay and show where they always do.'),
+        power,
+        h('p', { class: 'ri-help' }, 'This chat captures and recalls its story.'),
         h('div', { class: 'ri-row' }, clearButton),
         choice,
         h('p', { class: 'ri-help' }, 'Removes this chat\'s records and the entries of its generated Story World book. Your own World Info books are not touched.'),
@@ -415,6 +417,10 @@ function legacyParts(app) {
 }
 
 export function renderMemorySettings(body, app) {
+    if (isChatOpen() && memoryActive() && !memoryIsOn(ctx().chatMetadata || {})) {
+        body.append(chatControls(app));
+        return;
+    }
     const legacy = legacyParts(app);
     body.append(
         statusSection(app),

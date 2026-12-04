@@ -108,7 +108,7 @@ async function testCompletion(entry, target, { clock, timeoutMs, model: chosen =
 
 /**
  * B72: how Test reaches the Main API when its chat connection is on a plan or free source: { source, model } for NanoGPT
- * (the plan), an OpenRouter model whose id ends in ":free", or Google AI Studio (RI's free-tier route; a key on a paid
+ * (the plan), an OpenRouter free model or its free router, or Google AI Studio (RI's free-tier route; a key on a paid
  * tier pays a fraction of a cent for one token), else null and Test keeps the free status check. The model must be known
  * and SillyTavern must offer a direct request, or the one token would go through her chat preset.
  */
@@ -119,7 +119,7 @@ export function mainTestPlan() {
     let model = '';
     try { model = String(host.getChatCompletionModel?.() || ''); } catch { /* no model read */ }
     if (!model || typeof host.ChatCompletionService?.processRequest !== 'function') return null;
-    const plan = mainCostClass() === 'plan' || source === 'makersuite' || (source === 'openrouter' && /:free$/i.test(model));
+    const plan = mainCostClass() === 'plan' || source === 'makersuite' || (source === 'openrouter' && (model === 'openrouter/free' || /:free$/i.test(model)));
     return plan ? { source, model } : null;
 }
 

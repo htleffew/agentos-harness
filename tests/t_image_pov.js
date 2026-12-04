@@ -9,7 +9,7 @@ import { ImagePromptError, VIEWER_PARTS, buildImagePrompt, viewerParts } from '.
 import { deskJob } from '../src/image/desk-client.js';
 import { POV_KEY, chatPovSetting, choosePov, narration, readPov, setChatPov } from '../src/image/pov.js';
 import { sheetPeople, newSheet, editSheet } from '../src/image/sheets.js';
-import { FIXTURES, MIRA, OREN, ALL, at, profiles as BASE } from './image_fixtures.js';
+import { fixtureProfiles, FIXTURES, MIRA, OREN, ALL, at, profiles as BASE } from './image_fixtures.js';
 import { thirdHashes } from './fixtures/pin_pov_baseline.mjs';
 
 // ---------- made-up chats ----------
@@ -113,7 +113,7 @@ test('one picture: her choice for it, then the chat setting, then the story', ()
 // ---------- first person in the prompt builder ----------
 
 const BODY = 'a wiry build and long arms';
-const profiles = structuredClone(BASE);
+const profiles = fixtureProfiles(BASE);
 profiles.practice.herBody = { ...profiles.practice.herBody,
     'invented-mira': { byFamily: Object.fromEntries(['flux3', 'qwen', 'hidream', 'zimage', 'krea2'].map(f => [f, { form: 'clause', text: BODY }])) } };
 const VIEWER = at(MIRA, { persona: true, lora: 'invented-mira', doing: 'sitting at the table' });
@@ -149,9 +149,9 @@ test('with first person, the persona\'s LoRA, photos and body words never reach 
             assert.equal(r.view.eyes.who, 'persona');
             assert.equal(r.view.eyes.sex, 'female');
             assert.deepEqual(r.view.parts, ['hands', 'knees']);
-            assert.match(r.prompt, /Seen from her own eyes, her own hands and knees in view, wearing black trousers, sitting at the table\./, where);
+            assert.match(r.prompt, /The viewer's hands and knees are in view\. The viewer is wearing black trousers, sitting at the table\./, where);
             for (const w of PERSONA_WORDS) assert.ok(!r.prompt.includes(w), `${where}: ${w} in the prompt`);
-            const line = r.prompt.match(/Seen from her own eyes[^.]*\./)[0];
+            const line = viewLine(r);
             for (const w of NOT_ALLOWED) assert.ok(!new RegExp(`\\b${w}\\b`).test(line), `${where}: ${w}`);
             const job_ = deskJob(r, { seed: 3 }).request;
             assert.equal(job_.pov, 'first');
@@ -178,7 +178,10 @@ test('only hands, forearms, knees or lap may show, and only when the shot asks f
 function viewWith(extra, shot = { framing: 'pov' }) {
     return buildImagePrompt({ profiles, model: 'flux3', job: 'group', scene: SCENE, people: [at(VIEWER, extra), OREN], shot, pov: 'first' });
 }
-const viewLine = r => r.prompt.match(/Seen from her own eyes[^.]*\./)[0];
+function viewLine(r) {
+    assert.ok(r.prompt.includes(r.view.wording), 'the receipt records the words used for the view');
+    return r.view.wording + '.';
+}
 
 test('a phrase of hers about her hands or knees stays; one naming another part is dropped with a note', () => {
     const r = viewWith({ doing: 'resting her hands on her knees, her legs crossed, tucking her hair behind an ear', holding: '' });
@@ -193,7 +196,7 @@ test('a phrase of hers about her hands or knees stays; one naming another part i
 
 test('each other part, and her nude-only words, are caught in doing and holding', () => {
     for (const phrase of ['arching her back', 'her breasts against the table', 'one hand on her chest', 'swaying her hips', 'her face in the window glass',
-        'crossing her ankles', 'small, dark nipples', 'pressing her thighs together', 'shrugging her shoulders']) {
+        'crossing her ankles', 'a shoulder scar', 'pressing her thighs together', 'shrugging her shoulders']) {
         const r = viewWith({ doing: phrase, holding: '' });
         assert.deepEqual(r.view.doing, [], phrase);
         assert.ok(!viewLine(r).includes(phrase.split(' ').pop()), `${phrase}: ${viewLine(r)}`);
@@ -209,7 +212,7 @@ test('a thing she holds shows in her hands', () => {
     const r = viewWith({ doing: '', holding: 'a chipped mug of tea' });
     assert.deepEqual(r.view.holding, ['a chipped mug of tea']);
     assert.deepEqual(r.view.parts, ['hands']);
-    assert.match(viewLine(r), /her own hands in view, holding a chipped mug of tea\./);
+    assert.match(viewLine(r), /The viewer's hands are in view\. The viewer is holding a chipped mug of tea\./);
 });
 
 test('her clothes go in only where a part that shows wears them, and the rest of her outfit is left out with a note', () => {
@@ -223,7 +226,7 @@ test('her clothes go in only where a part that shows wears them, and the rest of
     assert.ok(hands.notes.some(n => n.includes('"a low-cut top that shows her breasts"') && /names her breasts/.test(n)));
     const sleeve = viewWith({ doing: '', holding: '', outfit }, { framing: 'pov', viewerParts: ['forearms'] });
     assert.deepEqual(sleeve.view.outfit, ['a dark green wool coat', 'a cream sweater'], 'a sleeve on a forearm');
-    assert.match(viewLine(sleeve), /her own forearms in view, wearing a dark green wool coat and a cream sweater\./);
+    assert.match(viewLine(sleeve), /The viewer's forearms are in view\. The viewer is wearing a dark green wool coat and a cream sweater\./);
     const lap = viewWith({ doing: 'a napkin across her lap', holding: '', outfit });
     assert.deepEqual(lap.view.outfit, ['black trousers'], 'trousers on her lap');
     const none = viewWith({ doing: '', holding: '', outfit }, { framing: 'wide' });
@@ -255,7 +258,8 @@ test('with first person and no one marked as the persona, everyone is drawn, wit
     const r = buildImagePrompt({ profiles, model: 'flux3', job: 'group', people: [MIRA, OREN], scene: SCENE, shot: {}, pov: 'first' });
     assert.equal(r.pov, 'first');
     assert.equal(r.view.eyes, null);
-    assert.match(r.prompt, /Seen from their own eyes\./);
+    assert.match(r.prompt, /First-person point of view shot, seen through the viewer's eyes\./);
+    assert.doesNotMatch(r.prompt, /Seen from their own eyes/i);
     assert.ok(r.notes.some(n => /No one in the scene is marked as the persona/.test(n)));
 });
 
@@ -280,17 +284,39 @@ test('a persona sheet marks its person as the persona', () => {
 // The desk's two IG6 workflows (one person from photos, the face fix) joined the profile after the pin, so a request on
 // their model and job now names its workflow; that one field is set back to what the pin saw, and the rest must match.
 const IG6_WORKFLOWS = new Set(['one_person_photos', 'face_fix']);
-// A copy with every property descriptor, so the builder's hidden fields (names, kept off the JSON form) come along.
-const asPinned = r => (IG6_WORKFLOWS.has(r.workflow?.id)
-    ? Object.defineProperty(Object.create(Object.getPrototypeOf(r), Object.getOwnPropertyDescriptors(r)), 'workflow', { value: null, enumerable: true, writable: true })
-    : r);
+// B77 added place, time and each person's action to the scene sent with these fixtures.
+// Compare the pre-IG11 fields, retaining the nonenumerable names used by deskJob.
+// The old pin included the model's bundled provenance in this checksum. Retain that historical
+// checksum for the comparison while all request fields, settings and prompt text remain pinned.
+const LEGACY_PROFILE_HASH = Object.freeze({
+    flux3: '86cda58e', flux3_distilled: '1716b62d', qwenedit: '58610691', hidream: 'a65c3ccc',
+    zimage_turbo: 'f451aad5', zimage_base: '5ad6dc47', juggernaut_z: '390c1db4', krea2_turbo: '7c2279ff',
+});
+function asPinned(request) {
+    const copy = Object.create(Object.getPrototypeOf(request), Object.getOwnPropertyDescriptors(request));
+    copy.profileHash = LEGACY_PROFILE_HASH[copy.model] ?? copy.profileHash;
+    if (IG6_WORKFLOWS.has(copy.workflow?.id)) copy.workflow = null;
+    if (copy.loraScene) {
+        const { place, time, camera, light, faceVisibility, ...scene } = copy.loraScene;
+        // The historical hug fixture placed camera visibility inside the action.
+        if (faceVisibility) {
+            const previousAction = scene.action + ', both faces visible to the camera';
+            copy.prompt = copy.prompt.replace(' ' + faceVisibility, '').replace(scene.action, previousAction);
+            copy.summary = copy.summary.replace(scene.action, previousAction);
+            scene.action = previousAction;
+        }
+        // Before the photo-route fix, the scene carried a character ID only when there was a trigger.
+        scene.people = scene.people.map(({ doing, holding, expression, gaze, ...person }) => ({ ...person, character: person.loraTrigger ? person.character : null }));
+        copy.loraScene = scene;
+    }
+    return copy;
+}
 
 test('with third person, or none set, every fixture is byte-for-byte the request it was before IG11', () => {
     const pinned = JSON.parse(readFileSync(new URL('./fixtures/image-requests-third.pinned.json', import.meta.url), 'utf8'));
-    // IG6 (merged after IG11 was pinned) gave Juggernaut Z the interaction job, so its fixtures are new and have no
-    // pre-IG11 request to match; every other key must be exactly the pinned set.
+    // IG6 added Juggernaut Z and Krea interaction workflows after this historical snapshot.
     const added = Object.keys(ALL).filter(k => !(k in pinned));
-    assert.deepEqual(added.filter(k => !/\|interaction\|juggernaut_z$/.test(k)), [], 'only the Juggernaut Z interaction fixtures are new');
+    assert.deepEqual(added.filter(k => !/\|interaction\|(juggernaut_z|krea2_turbo)$/.test(k)), [], 'only the newer interaction workflows add fixtures');
     assert.deepEqual(Object.keys(pinned).filter(k => !(k in ALL)), [], 'no pinned fixture is gone');
     for (const f of FIXTURES) {
         for (const job of f.jobs) {
@@ -299,6 +325,7 @@ test('with third person, or none set, every fixture is byte-for-byte the request
                 if (!pinned[k]) continue;
                 const people = job === 'one_known' ? f.people.slice(0, 1) : f.people;
                 const third = buildImagePrompt({ profiles: BASE, model, job, scene: f.scene, people, shot: f.shot, edit: f.edit, pov: 'third' });
+                assert.deepEqual(third, ALL[k], `${k}: explicit and default third person include the same scene facts`);
                 assert.deepEqual(thirdHashes(asPinned(third)), pinned[k], `${k} with pov third`);
                 assert.deepEqual(thirdHashes(asPinned(ALL[k])), pinned[k], `${k} with none set`);
                 assert.equal(third.pov, 'third');

@@ -490,7 +490,15 @@ export function providerError(error) {
 
 /** Send through SillyTavern and throw any failure with the provider's own message. A stop or a time limit stays as it was. */
 async function withProviderError(send, signal) {
-    try { return await send(); } catch (error) {
+    try {
+        const answer = await send();
+        // TauriTavern can wrap an upstream HTTP failure in a successful assistant completion.
+        const content = typeof answer === 'string' ? answer : answer?.choices?.[0]?.message?.content ?? answer?.content;
+        if (typeof content === 'string' && (/^tauritavern-error-/.test(answer?.id || '') || /^\[API Error\]\s+[^\n]*\bstatus\s+[45]\d\d\b/i.test(content))) {
+            throw new Error(content.replace(/^\[API Error\]\s*/i, ''));
+        }
+        return answer;
+    } catch (error) {
         if (signal?.aborted || error?.name === 'AbortError' || error?.cause?.name === 'AbortError') throw error;
         const message = providerError(error);
         if (!message || message === String(error?.message || '')) throw error;
@@ -653,7 +661,7 @@ export async function askFull({ system = '', user = '', tokens = 600, profileId 
         if (typeof c.generateRaw !== 'function') throw new Error('SillyTavern does not expose direct generation on Main API.');
         const unhook = effort ? mainEffortHook(c, effort, String(user)) : () => {};
         try {
-            raw = String(await quietRequest(() => c.generateRaw({ prompt: messages, systemPrompt: String(system), responseLength: tokens, trimNames: false }), { signal }) ?? '');
+            raw = String(await withProviderError(() => quietRequest(() => c.generateRaw({ prompt: messages, systemPrompt: String(system), responseLength: tokens, trimNames: false }), { signal }), signal) ?? '');
         } finally { unhook(); }
     }
     const text = stripThinking(raw);

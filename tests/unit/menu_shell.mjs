@@ -3,8 +3,19 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { buildTree, locate, pathName, placeRegistered, tabs, pages } from '../../src/ui/destinations.js';
 import { pageEntries, parseQuery, searchMenu, SILLYTAVERN_TERMS } from '../../src/ui/menu-search.js';
+import { buildDock, featurePath } from '../../src/ui/feature-dock.js';
 
 const render = () => {};
+
+test('the dock preserves every page ID once and includes later registrations',()=>{
+    const tree=buildTree([{id:'new-page',group:'setup',label:'New page',render},
+        {id:'scene-pictures',group:'story',label:'Scene pictures',render}]);
+    const dock=buildDock(tree);
+    assert.deepEqual(dock.slice(0,4).map(group=>group.id),['story','pictures','direction','quick']);
+    const ids=dock.flatMap(group=>group.pages.map(page=>page.id));
+    assert.deepEqual(ids.slice().sort(),tree.flatMap(top=>top.nested.flatMap(tab=>tab.pages.map(page=>page.id))).sort());
+    assert.equal(featurePath(dock,'new-page'),'Settings, New page');
+});
 
 test('five top tabs with the nested tabs of DESIGN.md 3.1, in order',()=>{
     assert.deepEqual(tabs.map(top=>top.label),['Story','Direction','Quick actions','Review','Setup']);
@@ -110,10 +121,24 @@ test('SillyTavern words find their page and setting',()=>{
     assert.deepEqual(searchMenu(entries,''),[]);
 });
 
+test('quick-action and preset searches reach the installed pages when they replace their bridges',()=>{
+    const tree=buildTree([
+        {id:'quick-bar',group:'quick',tab:'bar',label:'Bar',render},
+        {id:'quick-library',group:'quick',tab:'library',label:'Library',render},
+        {id:'presets',group:'setup',tab:'presets',label:'Presets',render},
+    ]);
+    const entries=pageEntries(tree);
+    const matches=query=>searchMenu(entries,query).filter(item=>item.synonym).map(item=>item.page);
+    assert.deepEqual(matches('QR'),['quick-bar','quick-library']);
+    assert.deepEqual(matches('regenerate'),['quick-bar']);
+    assert.deepEqual(matches('impersonate'),['quick-bar','v10']);
+    assert.deepEqual(matches('preset'),['presets']);
+});
+
 test('queries split into SillyTavern terms and plain words',()=>{
     const {terms,words}=parseQuery('Where is the Author’s Note budget for impersonate?');
     assert.deepEqual(terms.map(term=>term.label).sort(),['Author’s Note','Budget','Impersonate']);
     assert.deepEqual(words,['where','is']);
     for (const term of SILLYTAVERN_TERMS) for (const target of term.targets)
-        assert(pages.some(page=>page.id===target.page) || ['look','memory','prompts','stat-sheets'].includes(target.page),`${term.label} points at ${target.page}`);
+        assert(pages.some(page=>page.id===target.page) || ['look','memory','prompts','stat-sheets','quick-bar','quick-library','presets'].includes(target.page),`${term.label} points at ${target.page}`);
 });

@@ -15,8 +15,7 @@ const setField = (page, label, value) => page.evaluate(([label, value]) => { con
         await L.openPanel(page);
         // create a set through the UI
         const name = 'UI set ' + Date.now();
-        await page.evaluate(async ([B, name]) => { const M = await import(`${B}/src/books.js`); await M.createSet(name); const P = await import(`${B}/src/ui/panel.js`); P.app.cache = {}; P.app.go({ view: 'set', name }); }, [L.BASE, name]);
-        await page.waitForTimeout(500);
+        await L.addSet(page, 'instructions', name);
         await click(page, 'Add instruction');
         await page.waitForTimeout(300);
         await setField(page, 'Name of this instruction', 'Compliment');
@@ -50,7 +49,7 @@ const setField = (page, label, value) => page.evaluate(([label, value]) => { con
         assert(saved.content.startsWith('[System note: In this reply, {{random::{{char}} must pay {{user}} a compliment about {{getvar::ri_user_their}} work.::') && saved.content.endsWith("}} {{user}}'s words, choices and thoughts are theirs to write.]") && saved.ri === 4, 'save: lorebook entry holds a {{random}} list with pronoun variables (works with the extension off)');
         // turn on for chat through the UI switch and chat
         await page.evaluate(() => document.querySelector('#ri_root .ri-setcard .ri-switch').click());
-        await page.evaluate(() => [...document.querySelectorAll('#ri_root button')].find(b => b.textContent === 'Close full screen').click());
+        await page.locator('#ri_root [data-ri-expand]').click();
         L.mode({});
         await L.send(page, 'Hello there'); await L.waitChecks(page);
         L.mode({ checker: JSON.stringify([{ id: 'a1', done: false, quote: '' }, { id: 'user', done: true, quote: 'You look wonderful tonight' }]) });
@@ -60,9 +59,9 @@ const setField = (page, label, value) => page.evaluate(([label, value]) => { con
         const sent = L.text(creq).match(/\[System note: In this reply,[^\]]*\]/)[0];
         console.log('sent:', sent);
         assert(!/\{\{|getvar/.test(sent), 'send: pronoun variables are filled in the prompt');
-        const under = await page.evaluate(() => [...document.querySelectorAll('#chat .mes .ri-under')].map(u => u.textContent.slice(0, 120)));
+        const under = await page.evaluate(() => [...document.querySelectorAll('#chat .mes[is_user="false"]')].slice(-2).map(m => m.querySelector('.ri-under, .ri-tray:not(.ri-tray-loading)')?.textContent.slice(0, 120)));
         console.log('under replies:', under);
-        assert(under.length === 2, 'under replies: a section is drawn under each of the 2 replies');
+        assert(under.length === 2 && under.every(Boolean), 'under replies: a section is drawn under each of the 2 replies');
         const prompts = L.chatRequests().map(r => L.text(r));
         assert(prompts.every(p => !/What was sent with this reply|ri-under/.test(p)), 'under replies (display only): never in the prompt');
         await page.evaluate(() => document.querySelectorAll('#chat .mes .ri-under details').forEach(d => d.open = true));
@@ -73,11 +72,11 @@ const setField = (page, label, value) => page.evaluate(([label, value]) => { con
         await page.waitForTimeout(400);
         await page.evaluate(() => document.querySelectorAll('#ri_root details').forEach(d => d.open = true));
         await page.screenshot({ path: '/tmp/s8_sent.png' });
-        const sentTab = await page.evaluate(() => document.querySelector('#ri_root .ri-body').innerText.slice(0, 900));
+        const sentTab = await page.evaluate(() => document.querySelector('#ri_root .ri-body').innerText);
         console.log('--- What Was Sent ---\n' + sentTab);
-        assert(/The reply wrote for you/.test(sentTab) && /Overdue 1: will be sent again/.test(sentTab) && /Done/.test(sentTab), 'What Was Sent: shows Done, Overdue and the wrote-for-you warning');
+        assert(/The reply wrote for you/.test(sentTab) && /Overdue 1: will be sent again/i.test(sentTab) && /\bdone\b/i.test(sentTab), 'What Was Sent: shows Done, Overdue and the wrote-for-you warning');
         // saved-in-message mode
-        await page.evaluate(() => [...document.querySelectorAll('#ri_root button')].find(b => b.textContent === 'Close full screen').click());
+        await page.locator('#ri_root [data-ri-expand]').click();
         await L.setSettings(page, { showUnder: 'saved' });
         await page.evaluate(async (B) => { const E = await import(`${B}/src/engine.js`); E.ensureRegexScript(); }, L.BASE);
         L.resetLog();
@@ -92,7 +91,7 @@ const setField = (page, label, value) => page.evaluate(([label, value]) => { con
         assert(creqs.every(r => !/sent_instructions/.test(L.text(r))), 'saved mode: the check never sees the section');
         await page.evaluate(() => document.querySelector('#chat').scrollTo(0, 99999));
         await page.screenshot({ path: '/tmp/s9_saved.png' });
-    } catch (e) { console.log('TEST ERROR', e.stack); await page.screenshot({ path: '/tmp/s_err.png' }); }
+    } catch (e) { process.exitCode = 1; console.log('TEST ERROR', e.stack); await page.screenshot({ path: '/tmp/s_err.png' }); }
     console.log('ERRORS', errors.slice(0, 10));
     await browser.close();
 })();

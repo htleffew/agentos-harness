@@ -70,6 +70,7 @@ const records = page => page.evaluate(async B => {
     try {
         await L.setupApi(page);
         await L.setSettings(page, { check: { mode: 'off' } });
+        await page.evaluate(async B => (await import(`${B}/src/routing.js`)).setJobChain('catchUpNow', [{ route: 'main' }]), B);
         await L.openChat(page);
         await page.waitForFunction(() => !!SillyTavern.getContext().chatMetadata?.ri_memory?.imported, null, { timeout: 30000 });
 

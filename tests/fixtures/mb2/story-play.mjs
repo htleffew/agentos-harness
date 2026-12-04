@@ -7,7 +7,12 @@ import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { hashText, proseOf, storedMark } from '../../../src/memory/fold.js';
 import { createStore } from '../../../src/memory/store.js';
+import needsDocs from '../../needs-docs.cjs';
 
+needsDocs('fixtures/mb2/story-play', [
+    'docs/ux-overhaul/memory/evidence/m1g/harness/mb11/ref/engine.js',
+    'docs/ux-overhaul/memory/evidence/MB11/fixtures/story100.json',
+]);
 const here = path.dirname(fileURLToPath(import.meta.url));
 const require = createRequire(import.meta.url);
 const MB11 = path.join(here, '..', '..', '..', 'docs', 'ux-overhaul', 'memory', 'evidence', 'MB11');

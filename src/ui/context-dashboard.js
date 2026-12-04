@@ -254,7 +254,7 @@ export function renderMemory(body, app) {
             numeric('Summarize at estimated tokens',o.everyTokens || 0,0,1000000,'tokens',n=>{o.everyTokens=n;},
                 'After an accepted reply, a chapter is written when unsummarized text reaches this estimate. Set 0 to turn the token threshold off.')),
         isChatOpen() && Number(o.every) > 0 ? (() => { const c = chapterPreview(Number(o.every)); return h('div', {class:'ri-help'}, `The latest ${c.replies} model replies and their surrounding messages contain about ${number(c.tokens)} tokens across ${c.messages} messages. This is a preview of recent text, not the exact next chapter.`); })() : null,
-        homeLink(app,'write-chapter','Write a chapter now is in Story, Story World, The story so far.'));
+        homeLink(app,'write-chapter','Write a chapter now is in {page}, The story so far.'));
     upkeep.id='ri-memory-upkeep';
 
     body.append(recall, budgets, upkeep);
@@ -278,8 +278,8 @@ export function renderContext(body, app) {
         h('p',{class:'ri-help'},'What memory filed for this chat and what the next request holds.'),
         hasWorld && h('p',{class:'ri-help',role:'status'},`Filed through reply ${filing.filed} · ${filing.pending} editable records with changes · ${filing.uncertain} replies need review.`),
         filing.error && h('div',{class:'ri-note ri-note-warn',role:'status'},filing.error,retryFiling),
-        homeLink(app,'catch-up','Memory settings, catch up and rebuild are in Setup, Memory.'),
-        hasWorld && homeLink(app,'write-chapter','Write a chapter now is in Story, Story World, The story so far.'));
+        homeLink(app,'catch-up','Memory settings, catch up and rebuild are in {page}.'),
+        hasWorld && homeLink(app,'write-chapter','Write a chapter now is in {page}, The story so far.'));
     memorySection.id='ri-memory-status';
     body.append(memorySection);
     if (!isChatOpen()) return;

@@ -7,7 +7,7 @@ import test from 'node:test';
 
 const KEY = 'roleplay_instructions';
 const profiles = [
-    { id: 'p-desktop', name: 'Gemma over Tailscale', api: 'custom', model: 'gemma4:12b', 'api-url': 'http://100.97.15.107:11434/v1' },
+    { id: 'p-desktop', name: 'Gemma over Tailscale', api: 'custom', model: 'gemma4:12b', 'api-url': 'http://100.64.0.1:11434/v1' },
     { id: 'p-nano', name: 'nanogpt z-ai/glm-5.2 Sola', api: 'nanogpt', model: 'z-ai/glm-5.2' },
     { id: 'p-or', name: 'OpenRouter flash', api: 'openrouter', model: 'deepseek/flash' },
 ];

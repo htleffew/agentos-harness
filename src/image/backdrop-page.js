@@ -145,6 +145,7 @@ function startRetry() {
 }
 
 export async function retryWaiting() {
+    if (settings().enabled === false) return;  // off: a waiting backdrop keeps waiting and nothing is sent until the switch is on again
     const waiting = waitingBackdrops(ctx().chat || []);
     if (!waiting.length) { clearInterval(state.timer); state.timer = null; return; }
     if (state.busy || !address()) return;

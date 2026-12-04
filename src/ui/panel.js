@@ -1,9 +1,8 @@
 import { refreshComposerToolbar } from './quick-actions.js';
 import { renderV10 } from './v10.js';
-// The menu shell (DESIGN.md 3.1 to 3.3): a three-row header with the extension switch, Back, search and
-// close; five top tabs; a nested row; and one page shape. It lives in the Extensions drawer and opens full screen.
+// A feature dock in the Extensions drawer and full screen. Existing links keep their registered page IDs.
 import { h, clear, toggle, button, captureView, restoreView } from './dom.js';
-import { settings, saveSettings } from '../store.js';
+import { settings, saveSettings, settingsEditRevision } from '../store.js';
 import { onChange } from '../engine.js';
 import { renderInstructions } from './sets.js';
 import { renderEvents, renderStyle } from './events.js';
@@ -12,15 +11,17 @@ import { renderGoals } from './goals.js';
 import { renderCurrentState } from './state.js';
 import { renderWorld } from './world.js';
 import { renderSent, refreshUnderReplies } from './sent.js';
+import { resumeDesktopQueue } from '../memory/queue.js';
 import { renderSettings } from './settings.js';
 import { renderContext } from './context-dashboard.js';
 import { renderCorrections } from './corrections.js';
 import { renderLog } from './log.js';
 import { onLog } from '../log.js';
-import { confirmBox, isChatOpen } from '../st.js';
-import { buildTree, locate, pathName, startingPage } from './destinations.js';
+import { confirmBox, isChatOpen, on } from '../st.js';
+import { buildTree, locate, startingPage } from './destinations.js';
 import { registeredPages, renderRegistered } from './page-registry.js';
-import { harvest, pageEntries, searchMenu } from './menu-search.js';
+import { buildDock, featurePath, groupOf } from './feature-dock.js';
+import { guideEntries, harvest, pageEntries, searchMenu } from './menu-search.js';
 import { HELP_PAGE, setHelpTarget } from './help.js';
 import { PROMPTS, promptStatus } from '../prompts.js';
 import { executionScope } from '../execution.js';
@@ -40,7 +41,24 @@ const draftScope=()=>JSON.stringify([executionScope(),activePreset()]);
 const ACCENTS = {story:'green',direction:'cyan',reply:'cyan',review:'blue',setup:'sky'};
 
 const tree = () => buildTree(registeredPages());
+const pathName=(current,id)=>featurePath(buildDock(current),id);
 const destination = id => locate(tree(), id)?.page;
+
+let savedUntil=0, confirmedRevision=0;
+let savedTimer;
+function settingsSaved() {
+    if (settingsEditRevision===confirmedRevision) return;
+    confirmedRevision=settingsEditRevision;
+    if (!app.root?.classList.contains('ri-expanded')) return;
+    savedUntil=Date.now()+2000;
+    const label=app.root.querySelector('[data-ri-saved]');
+    if (label) label.textContent='Settings saved';
+    clearTimeout(savedTimer);
+    savedTimer=setTimeout(()=>{
+        const current=app.root?.querySelector('[data-ri-saved]');
+        if (current) current.textContent='';
+    },2000);
+}
 
 function loadShellStyles() {
     if (document.getElementById('ri-menu-shell')) return;
@@ -168,7 +186,7 @@ async function navigate(id, {lore, reply, anchor = '', match = '', external, edi
             app.external=null;
             app.arrivedByLink=false;
             settings().menuPage=id;
-            saveSettings();
+            saveSettings({quiet:true});
         } else if (external) {
             app.history=[];
             app.external={...external,scope};
@@ -181,9 +199,11 @@ async function navigate(id, {lore, reply, anchor = '', match = '', external, edi
         app.userNavigated=true;
         app.searchOpen=false;
         applyLocation({id,lore,reply,anchor,editor});
+    } else if (app.searchOpen) {
+        closeSearch();
     }
     if (!landOn({anchor,match})) {
-        app.root.querySelector(via==='tab' ? '[data-ri-nested][aria-current="page"]' : '[data-ri-heading]')?.focus({preventScroll:true});
+        app.root.querySelector(via==='tab' ? '[data-ri-page][aria-current="page"], [data-ri-feature][aria-current="page"]' : '[data-ri-heading]')?.focus({preventScroll:true});
     }
     return true;
 }
@@ -295,7 +315,7 @@ async function setExpanded(on, {handoff=false} = {}) {
     if (external && !await canLeaveDraft()) return false;
     const st = settings();
     st.expanded = !!on;
-    saveSettings();
+    saveSettings({quiet:true});
     if (on) {
         const active = document.activeElement;
         app.returnFocus = app.external?.returnFocus || (active && active!==document.body && !app.root.contains(active) ? active : null);
@@ -401,44 +421,47 @@ function renderBridge(body, page, view) {
 
 // Which pages show a control depends on the story workflow too, so the index follows it as well as the chat and preset.
 const indexScope=()=>JSON.stringify([draftScope(),enabledV10()]);
-const index = { scope:'', pages:new Map(), running:null };
+const index = { scope:'', pages:new Map() };
+let guideSearch = new Map();
+let guideRead;
 
 function recordHarvest(id, body) {
     if (index.scope!==indexScope()) { index.scope=indexScope(); index.pages.clear(); }
     index.pages.set(id, harvest(body, id));
 }
 
-/** Read the sections and settings of every page once per chat and preset, drawing each into a detached node. */
-function harvestAll(done) {
-    if (index.scope!==indexScope()) { index.scope=indexScope(); index.pages.clear(); }
-    if (index.running) return index.running.then(done);
-    const ids=tree().flatMap(top=>top.nested.flatMap(nested=>nested.pages.map(page=>page.id)))
-        .filter(id=>!index.pages.has(id) && !id.startsWith('bridge-') && !destination(id)?.sub);
-    const quiet=async()=>false;
-    index.running=(async()=>{
-        for (const id of ids) {
-            const body=h('div');
-            const view=Object.assign(Object.create(app),{tab:id,body,render(){},go(){},openPage:quiet,openSetting:quiet,
-                route:{...rootRoutes.route},eroute:{...rootRoutes.eroute},sroute:{...rootRoutes.sroute},wroute:{...rootRoutes.wroute},
-                loreTarget:null,replyTarget:null,anchor:'',history:[]});
-            try { renderPage(id, body, view); } catch { /* a page that cannot draw here is found by its name alone */ }
-            if (index.scope===indexScope()) index.pages.set(id, harvest(body, id));
-            await new Promise(resolve=>setTimeout(resolve,0));
-        }
-        index.running=null;
-    })();
-    return index.running.then(done);
+// Read the guide once, when search is first opened. A failed read can be retried.
+function loadSearchGuide() {
+    if (!guideRead) {
+        guideRead=fetch(new URL('../../assets/help/generated/app.json',import.meta.url))
+            .then(response=>{ if (!response.ok) throw new Error('Guide unavailable'); return response.json(); })
+            .then(guide=>{ guideSearch=guideEntries(guide.controls); })
+            .catch(()=>{ guideRead=null; });
+    }
+    return guideRead;
+}
+
+function currentControls() {
+    const current = new Map(guideSearch);
+    if (index.scope===indexScope()) for (const [id,entries] of index.pages) current.set(id,entries);
+    return current;
 }
 
 function searchEntries() {
     const current=tree();
-    return [...pageEntries(current), ...[...index.pages.values()].flat().filter(entry=>locate(current,entry.page))];
+    const dock=buildDock(current);
+    const visible=new Set(dock.flatMap(group=>group.pages.filter(page=>!page.sub).map(page=>page.id)));
+    const pages=pageEntries(current).filter(entry=>visible.has(entry.page)).map(entry=>({...entry,label:locate(current,entry.page).page.label,
+        path:featurePath(dock,entry.page,' › '),terms:entry.terms+' '+groupOf(dock,entry.page).label.toLowerCase()}));
+    return [...pages, ...[...currentControls().values()].flat().filter(entry=>locate(current,entry.page))];
 }
 
 function closeSearch() {
     app.searchOpen=false;
-    render();
-    app.root.querySelector('[data-ri-search]')?.focus({preventScroll:true});
+    app.root.querySelector('.ri-shell-search')?.remove();
+    const button=app.root.querySelector('[data-ri-search]');
+    button?.setAttribute('aria-expanded','false');
+    button?.focus({preventScroll:true});
 }
 
 function searchPanel() {
@@ -446,16 +469,9 @@ function searchPanel() {
     const status=h('p',{class:'ri-help',role:'status'});
     const input=h('input',{type:'search',class:'ri-input ri-shell-search-input',id:'ri-menu-search',value:app.searchQuery,
         'aria-label':'Search pages, sections and settings',placeholder:'Search the menu',autocomplete:'off',
-        oninput:()=>{ app.searchQuery=input.value; update(); refreshIndex(); }});
-    // A page drawn after the chat or preset changed clears the index; read the missing pages again on the next keystroke.
-    const refreshIndex=()=>{ if (index.scope!==indexScope() || tree().some(top=>top.nested.some(nested=>nested.pages.some(page=>!page.id.startsWith('bridge-') && !page.sub && !index.pages.has(page.id))))) harvestAll(()=>{ if (app.searchOpen && input.isConnected) update(); }); };
-    const current=tree();
-    const pathOf=id=>{
-        const found=locate(current,id);
-        if (!found) return id;
-        return found.nested.pages[0].id===id ? `${found.top.label} › ${found.nested.label}`
-            : `${found.top.label} › ${found.nested.label} › ${found.page.label}`;
-    };
+        oninput:()=>{ app.searchQuery=input.value; update(); }});
+    const dock=buildDock(tree());
+    const pathOf=id=>featurePath(dock,id,' › ');
     function update() {
         const query=input.value.trim();
         const found=query ? searchMenu(searchEntries(),query,pathOf) : [];
@@ -469,7 +485,7 @@ function searchPanel() {
             item.kind!=='page' && h('span',{class:'ri-shell-result-kind'},item.kind)))));
     }
     update();
-    harvestAll(()=>{ if (app.searchOpen && input.isConnected) update(); });
+    loadSearchGuide().then(()=>{ if (app.searchOpen && input.isConnected) update(); });
     return h('div',{class:'ri-shell-search',role:'search','data-ri-shell':''},
         h('div',{class:'ri-shell-search-row'},input,button('Close search',closeSearch,{kind:'ghost'})),status,results);
 }
@@ -513,9 +529,9 @@ function renderPromptsBridge(body, view) {
             button('Show every page',()=>{ app.promptsFilter=null; view.render(); },{kind:'ghost'})));
         return;
     }
-    const list=h('div',{},h('p',{class:'ri-help'},'Reading every page for its prompts.'));
+    const list=h('div',{},h('p',{class:'ri-help'},'Loading prompts.'));
     const draw=()=>{
-        const byPage=[...index.pages.entries()].map(([id,entries])=>[id,entries.filter(entry=>entry.kind==='prompt')])
+        const byPage=[...currentControls().entries()].map(([id,entries])=>[id,entries.filter(entry=>entry.kind==='prompt')])
             .filter(([id,entries])=>entries.length && locate(tree(),id));
         list.replaceChildren(...byPage.map(([id,entries])=>h('div',{class:'ri-section'},
             h('div',{class:'ri-section-title'},pageLabel(id)),
@@ -524,7 +540,7 @@ function renderPromptsBridge(body, view) {
     };
     body.append(h('p',{class:'ri-help'},'Every prompt also stays editable beside the feature that uses it.'),list,
         h('div',{class:'ri-row'},button(`Open ${pathName(current,'v10')}, Advanced prompts`,()=>view.openPage('v10',{anchor:'#ri-planning-prompts'}),{kind:'ghost'})));
-    harvestAll(()=>{ if (list.isConnected) draw(); });
+    loadSearchGuide().then(()=>{ if (list.isConnected) draw(); });
 }
 
 // ---------- Page header, status and breadcrumbs ----------
@@ -608,16 +624,24 @@ function backLabel() {
 
 // ---------- The shell ----------
 
-/** A tab tap reads the tree at tap time, so a page registered after the last draw is found. */
-function openTab(topId, nestedId) {
-    const top=tree().find(item=>item.id===topId);
-    const nested=nestedId ? top?.nested.find(item=>item.id===nestedId) : top?.nested[0];
-    return nested ? navigate(nested.pages[0].id,{via:'tab'}) : false;
+function featureDock(dock, active) {
+    const primary = dock.slice(0,4);
+    const extra = dock.slice(4);
+    const buttonFor = group => h('button',{type:'button',class:'ri-feature-pill',
+        'data-ri-feature':group.id,'aria-current':active===group ? 'page' : null,
+        onclick:()=>navigate((group.pages.find(item=>!item.sub) || group.pages[0]).id,{via:'tab'})},
+        h('i',{class:'fa-solid '+group.icon,'aria-hidden':'true'}),h('span',{},group.label));
+    const more = h('details',{class:'ri-feature-more'},
+        h('summary',{'aria-label':'More features'},
+            h('i',{class:'fa-solid fa-ellipsis','aria-hidden':'true'}),h('span',{},'More')),
+        h('div',{class:'ri-feature-options'},extra.map(buttonFor)));
+    return h('nav',{class:'ri-feature-dock','aria-label':'Features',onkeydown:arrowKeys},
+        primary.map(buttonFor),more);
 }
 
 function arrowKeys(event) {
     if (!['ArrowLeft','ArrowRight','Home','End'].includes(event.key)) return;
-    const items=[...event.currentTarget.querySelectorAll('button')];
+    const items=[...event.currentTarget.querySelectorAll('button,summary')].filter(node=>node.getClientRects().length);
     const at=items.indexOf(document.activeElement);
     if (at<0) return;
     event.preventDefault();
@@ -646,9 +670,10 @@ export function render() {
     if (SET_EDITORS[app.tab] && atRoot(SET_EDITORS[app.tab],app[SET_EDITORS[app.tab]])) app.tab='sets';
     // Coming back to the list leaves no half-open editor behind; a saved notice on a root route stays for the list to show.
     if (app.tab==='sets') for (const key of Object.values(SET_EDITORS)) if (app[key].view!==rootRoutes[key].view) app[key]={...rootRoutes[key]};
-    const {top, nested, page}=locate(current,app.tab);
-    app.root.dataset.accent = ACCENTS[top.family];
-    app.root.dataset.family = top.family;
+    const {nested, page}=locate(current,app.tab);
+    const dock=buildDock(current), feature=groupOf(dock,app.tab);
+    app.root.dataset.accent = ACCENTS[feature.family];
+    app.root.dataset.family = feature.family;
     // Keep the page from jumping while the panel is rebuilt.
     const unchanged=!app.resetScroll && app.body?.dataset.page===app.tab;
     const previous=unchanged && captureView(app.body);
@@ -669,29 +694,18 @@ export function render() {
         h('i',{class:'fa-solid fa-chevron-left','aria-hidden':'true'}),h('span',{},returnLabel));
     const rowOne=h('div',{class:'ri-shell-row ri-shell-row-one'},
         h('div',{class:'ri-shell-switch'},
-            toggle(st.enabled,(v)=>{ st.enabled=v; saveSettings(); render(); refreshUnderReplies(); refreshComposerToolbar(); },'Turn the whole extension on or off'),
+            toggle(st.enabled,(v)=>{ st.enabled=v; saveSettings(); render(); refreshUnderReplies(); refreshComposerToolbar(); if (v) resumeDesktopQueue(); },'Turn the whole extension on or off'),
             h('span',{class:'ri-shell-onoff','aria-hidden':'true'},st.enabled ? 'On' : 'Off')),
         backControl || h('div',{class:'ri-shell-title'},'Roleplay Instructions'),
-        h('div',{class:'ri-shell-tools'},searchButton,expand));
-    const topRow=h('nav',{class:'ri-shell-row ri-shell-tabs','aria-label':'Menu',onkeydown:arrowKeys},current.map(item=>
-        h('button',{type:'button',class:'ri-shell-tab','data-ri-tab':item.id,'data-family':item.family,'aria-label':item.label,
-            'aria-current':item===top ? 'page' : null,
-            onclick:()=>openTab(item.id)},
-        h('i',{class:`fa-solid ${item.icon}`,'aria-hidden':'true'}),h('span',{'aria-hidden':'true'},item.short))));
-    const nestedRow=h('nav',{class:'ri-shell-row ri-shell-nested','aria-label':`${top.label} pages`,onkeydown:arrowKeys},top.nested.map(item=>
-        h('button',{type:'button',class:'ri-shell-subtab','data-ri-nested':item.id,
-            'aria-current':item===nested ? 'page' : null,
-            onclick:()=>openTab(top.id,item.id)},
-        h('i',{class:`fa-solid ${item.icon}`,'aria-hidden':'true'}),h('span',{},item.label))));
-    const head=h('header',{class:'ri-shell-head','data-ri-shell':''},rowOne,topRow,nestedRow);
-
-    // Page anatomy (DESIGN.md 3.3): icon, title and status pill; one sentence of help; then the page.
+        h('div',{class:'ri-shell-tools'},h('span',{'data-ri-saved':'',class:'ri-save-status',role:'status'},savedUntil>Date.now() ? 'Settings saved' : ''), searchButton,expand));
+    const head=h('header',{class:'ri-shell-head ri-feature-head','data-ri-shell':''},rowOne);
+    const navigation=featureDock(dock,feature);
     const pill=statusFor(page,nested);
-    const heading=h('h2',{class:'ri-page-title',tabIndex:-1,'data-ri-heading':''},nested.label);
-    const listed=nested.pages.filter(item=>!item.sub), activeId=page.sub ? listed[0]?.id : page.id;
-    const sections=listed.length>1 && h('nav',{class:'ri-shell-sections','aria-label':`Sections of ${nested.label}`,onkeydown:arrowKeys},
+    const heading=h('h2',{class:'ri-page-title',tabIndex:-1,'data-ri-heading':''},page.label);
+    const listed=feature.pages.filter(item=>!item.sub);
+    const sections=listed.length>1 && h('nav',{class:'ri-shell-sections ri-feature-pages','aria-label':feature.label+' pages',onkeydown:arrowKeys},
         listed.map(item=>h('button',{type:'button',class:'ri-shell-section','data-ri-page':item.id,
-            'aria-current':item.id===activeId ? 'page' : null,onclick:()=>navigate(item.id,{via:'tab'})},item.label)));
+            'aria-current':item.id===page.id ? 'page' : null,onclick:()=>navigate(item.id,{via:'tab'})},item.label)));
     const crumbs=h('nav',{class:'ri-shell-crumbs','aria-label':'Breadcrumb',hidden:true});
     app.body = h('div',{id:'ri_panel_page',class:'ri-body','data-page':app.tab},
         h('div',{class:'ri-shell-page','data-ri-shell':''},
@@ -702,7 +716,7 @@ export function render() {
                 page.id!==HELP_PAGE && h('button',{type:'button',class:'ri-shell-helplink','data-ri-help-link':'',
                     'aria-label':`Help for ${pathName(current,page.id)}`,onclick:()=>{ setHelpTarget(page.id); navigate(HELP_PAGE); }},
                 h('i',{class:'fa-solid fa-circle-question','aria-hidden':'true'}),h('span',{},'Help'))),
-            h('p',{class:'ri-shell-help'},page.help && nested.pages.length>1 ? page.help : nested.help || page.help),
+            h('p',{class:'ri-shell-help'},page.help || nested.help),
             sections,crumbs),
         interruptedDrafts());
 
@@ -719,7 +733,7 @@ export function render() {
 
     app.root.append(head);
     if (app.searchOpen) app.root.append(searchPanel());
-    app.root.append(app.body);
+    app.root.append(app.body,navigation);
     if (previous) {
         restoreView(app.body,previous);
         // A page that draws its body once it is in the document (Setup, Presets draws its stack in a microtask) is still
@@ -731,7 +745,6 @@ export function render() {
     requestAnimationFrame(() => {
         if (!app.root) return;
         app.root.style.minHeight = '';
-        keepActiveInView(nestedRow);
         if (sections) keepActiveInView(sections);
     });
 }
@@ -781,6 +794,7 @@ function watchPresses(flush) {
 export function mount(missing) {
     app.missing = missing || [];
     loadShellStyles();
+    on('SETTINGS_UPDATED',settingsSaved);
     const tryMount = () => {
         const host = document.getElementById('extensions_settings2') || document.getElementById('extensions_settings');
         if (!host) { setTimeout(tryMount, 400); return; }

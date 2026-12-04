@@ -147,17 +147,21 @@ test('every link in the guide opens a page, a control on it, or another entry', 
 // ---------------------------------------------------------------------------------------------
 async function indexMarkdown() {
     const { FEATURES, placeOf } = await load('src/help.js');
-    const lines = ['# Guide index', '', 'One entry for every page of the menu, by top tab, then one for each feature that spans several pages. Setup, Help shows the same list, and each page header has a Help link to its own entry.', ''];
-    for (const top of [...new Set(app.pages.map(page => page.top))]) {
+    const { featureLabel } = await load('src/ui/feature-dock.js');
+    const lines = ['# Guide index', '', 'Choose a feature to find its pages. The Help button on an open page takes you to its guide entry.', ''];
+    for (const top of [...new Set(pagesWithFiles().map(page => featureLabel(page.id)))]) {
         lines.push(`## ${top}`, '');
-        for (const page of pagesWithFiles().filter(item => item.top === top)) lines.push(`- [${page.label}](help:${page.id}), ${placeOf(app, page.id)}`);
+        for (const page of pagesWithFiles().filter(item => featureLabel(item.id) === top && item.id !== 'story-rules-link')) {
+            const label = page.id === 'what-was-sent' ? 'What the next request sees' : page.label;
+            lines.push(`- [${label}](help:${page.id}), ${placeOf(app, page.id)}`);
+        }
         lines.push('');
     }
     lines.push('## Features', '', ...FEATURES.map(feature => `- [${feature.title}](help:${feature.id})`), '');
     return lines.join('\n');
 }
 
-test('assets/help/index.md lists every entry', async () => {
+test('assets/help/index.md lists the guide entries and skips the Story rules shortcut', async () => {
     const want = await indexMarkdown();
     if (process.env.RI_HELP_WRITE) fs.writeFileSync(path.join(HELP, 'index.md'), want);
     assert.equal(read('index.md').replace(/\r\n/g, '\n'), want, 'index.md is current; run with RI_HELP_WRITE=1 to write it');
@@ -224,8 +228,12 @@ test('askHelp sends one request per question, and none for a question no entry m
 
 test('live state leaves out keys, tokens and saved chat text, and the stack is names and switches only', async () => {
     const H = await load('src/help.js');
-    const text = H.redactSettings({ enabled: true, openrouterKey: 'sk-secret', voice: { url: 'http://100.1.1.1', key: 'k-1' }, interruptedDrafts: { a: 'what she was typing' }, routing: { token: 't' }, summary: { budget: 800 }, long: 'x'.repeat(400) });
+    const text = H.redactSettings({ enabled: true, openrouterKey: 'sk-secret', voice: { url: 'http://100.1.1.1', key: 'k-1' }, interruptedDrafts: { a: 'what she was typing' }, routing: { token: 't' }, summary: { budget: 800 }, long: 'x'.repeat(400),
+        imagePrivateProfile: { held: { A: { look: 'profile example' } } },
+        imageSheets: { sheets: { a: { look: 'sheet example' } } },
+        imagePrompts: { template: 'prompt example' } });
     assert.ok(!/sk-secret|k-1|"t"|what she was typing/.test(text), 'secrets and drafts are left out');
+    assert.doesNotMatch(text, /profile example|sheet example|prompt example|imagePrivateProfile|imageSheets|imagePrompts/);
     assert.match(text, /"enabled":true/);
     assert.match(text, /"budget":800/);
     assert.ok(text.length < 400, 'long text is cut');

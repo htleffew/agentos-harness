@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Area edit test chat</title>
+<style>body{background:#25252b;color:#eee;font:16px system-ui}button,input,textarea{font:inherit}button{min-height:44px}</style></head>
+<body><button id="open" disabled>Open saved picture</button><p id="status"></p>
+<script type="module">
+const original = document.createElement('canvas');
+original.width = 520; original.height = 640;
+const c = original.getContext('2d');
+c.fillStyle = '#335067'; c.fillRect(0,0,520,640);
+c.fillStyle = '#bac1a9'; c.fillRect(65,110,390,420);
+c.fillStyle = '#835849'; c.fillRect(110,170,300,300);
+c.fillStyle = '#e9c086'; c.fillRect(160,210,200,220);
+const images = new Map([['original',original]]);
+const msg = { mes:'The painter studies a framed square.',send_date:'area-edit-fixture',swipes:['The painter studies a framed square.'],swipe_id:0,swipe_info:[{}],extra:{} };
+const status = document.getElementById('status');
+const host = { chat:[msg],chatMetadata:{},extensionSettings:{roleplay_instructions:{imageDesk:{address:location.origin}}},characters:[],getCurrentChatId:()=>'area-edit-fixture',saveChat:()=>{status.textContent='Saved version: '+pictureOf(msg).jobId;} };
+globalThis.SillyTavern = {getContext:()=>host};
+const { targetOf, storePicture, pictureOf } = await import('../../src/image/scene-picture.js');
+storePicture(msg,{target:targetOf(msg),swipe:0,number:1,jobId:'original',pictureUrl:location.origin+'/api/desk/picture/original',state:'done',summary:'Squares on a blue background',plan:{people:[]},receipt:{graphHash:'fixture-original',recipe:'Original fixture'},versionLabel:'Original'});
+const nativeFetch=window.fetch.bind(window); let sequence=0;
+// A local pixel fixture in place of image generation. The viewer, selection, request,
+// receipt and stored versions are the production extension.
+window.fetch=async(url,options={})=>{
+ const p=new URL(url,location.href);
+ if(p.origin!==location.origin || !p.pathname.startsWith('/api/desk/')) return nativeFetch(url,options);
+ if(p.pathname.startsWith('/api/desk/picture/')){
+   const pic=images.get(p.pathname.split('/').pop());
+   if(!pic)return new Response('',{status:404});
+   return new Response(await new Promise(resolve=>pic.toBlob(resolve,'image/png')));
+ }
+ if(p.pathname==='/api/desk/jobs' && options.method==='POST'){
+   const spec=JSON.parse(options.body),req=spec.request,box=req.region,id='area-'+(++sequence);
+   const pic=document.createElement('canvas');pic.width=original.width;pic.height=original.height;
+   const cx=pic.getContext('2d');cx.drawImage(images.get(req.fromJob),0,0);cx.fillStyle='#77cbbb';cx.fillRect(box.x,box.y,box.width,box.height);
+   images.set(id,pic);
+   return Response.json({id,state:'done',receipt:{recipe:{name:'Local color fixture'},request:req,graphHash:id,promptAsSent:req.prompt,seed:spec.seed}});
+ }
+ return new Response('',{status:404});
+};
+const { openViewer } = await import('../../src/image/scene-picture-page.js');
+document.getElementById('open').addEventListener('click',()=>openViewer(0).catch(e=>{status.textContent=e.message;}));
+document.getElementById('open').disabled=false;
+window.addEventListener('unhandledrejection',e=>{status.textContent=e.reason.message;});
+</script></body></html>

@@ -8,7 +8,8 @@
 #   RI_HOST_URL, RI_MOCK_PORT, RI_MOCK_LOG, RI_MOCK_MODE, RI_MOCK_DIR (the mock's folder, where delay.txt lives),
 #   RI_PLAYWRIGHT, RI_CHROME, RI_PROFILE, RI_ST_DIR, RI_ST_DATA and RI_EXTENSION_SOURCE.
 # RI_SUITE_LOGS is the folder for one log per suite (default: a folder under the temp directory).
-# RI_SUITE_TIMEOUT is the limit per suite in seconds (default 1200). The exit status is the number of failed suites.
+# RI_SUITE_TIMEOUT overrides the limit per suite in seconds. The default is 1200, or 3600 for the 400-generation book comparison.
+# The exit status is the number of failed suites.
 #
 # Each suite starts from a fresh mock mode ({}). The suites listed in the DELAY line below also need the mock to
 # answer after 900 ms, which the script sets through RI_MOCK_DIR/delay.txt and clears afterwards.
@@ -57,8 +58,13 @@ for suite in $SUITES; do
   [ -n "$RI_MOCK_DIR" ] && rm -f "$RI_MOCK_DIR/mode.txt" "$RI_MOCK_DIR/delay.txt"
   if [ -n "$RI_MOCK_DIR" ] && [[ "$DELAY" == *" $suite "* ]]; then echo 900 > "$RI_MOCK_DIR/delay.txt"; fi
   started=$(date +%s)
-  timeout "${RI_SUITE_TIMEOUT:-1200}" node "$file" > "$LOGS/$(basename "$suite").log" 2>&1
+  default_timeout=1200
+  if [ "$suite" = t_behavior_books_host ]; then default_timeout=3600; fi
+  suite_log="$LOGS/$(basename "$suite").log"
+  timeout "${RI_SUITE_TIMEOUT:-$default_timeout}" node "$file" > "$suite_log" 2>&1
   code=$?
+  # Several older suites print caught assertion failures. Their exit status alone can miss a broken flow.
+  if [ "$code" -eq 0 ] && grep -Eq '^(TEST ERROR|FAIL )' "$suite_log"; then code=1; fi
   seconds=$(( $(date +%s) - started ))
   if [ $code -eq 0 ]; then echo "PASS $suite (${seconds}s)"; else echo "FAIL $suite exit $code (${seconds}s) $LOGS/$(basename "$suite").log"; FAILED=$((FAILED + 1)); fi
 done

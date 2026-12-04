@@ -11,7 +11,7 @@ export const SILLYTAVERN_TERMS = [
         targets:[{ page:'writing' }, { page:'sets' }],
         help:'Ongoing guidance sent with each reply lives in Direction, Writing; one-off orders roll from Random sets.' },
     { words:['impersonate','impersonation','write my next message'], label:'Impersonate',
-        targets:[{ page:'bridge-bar' }, { page:'v10', match:'Advanced prompts' }],
+        targets:[{ page:'quick-bar' }, { page:'bridge-bar' }, { page:'v10', match:'Advanced prompts' }],
         help:'Impersonate is a quick action on the bar; its prompt is with the advanced prompts.' },
     { words:['summarize','summary','summaries','story so far'], label:'Summarize',
         targets:[{ page:'world' }, { page:'context' }],
@@ -23,14 +23,14 @@ export const SILLYTAVERN_TERMS = [
     { words:['budget','token budget','context size','tokens'], label:'Budget',
         targets:[{ page:'memory', match:'Current state prompt budget' }, { page:'memory', match:'Room for story notes' }] },
     { words:['persona','user persona'], label:'Persona', targets:[{ page:'portrayal', match:'Pronouns for' }] },
-    { words:['swipe','regenerate','continue'], label:'Swipe, Regenerate and Continue', targets:[{ page:'bridge-bar' }] },
+    { words:['swipe','regenerate','continue'], label:'Swipe, Regenerate and Continue', targets:[{ page:'quick-bar' }, { page:'bridge-bar' }] },
     { words:['connection profile','connection profiles','api connection','api'], label:'Connection Profile',
         targets:[{ page:'settings', anchor:'#ri-model-request-settings' }] },
-    { words:['preset','presets'], label:'Presets', targets:[{ page:'bridge-presets' }] },
+    { words:['preset','presets'], label:'Presets', targets:[{ page:'presets' }, { page:'bridge-presets' }] },
     // SillyTavern's prompt manager is the list of prompt blocks; here that list is Setup, Prompts.
     { words:['prompt manager'], label:'Prompt Manager', targets:[{ page:'prompts' }, { page:'bridge-prompts' }],
         help:'Every prompt the extension sends is listed in Setup, Prompts, each editable in place.' },
-    { words:['quick reply','quick replies','qr'], label:'Quick Reply', targets:[{ page:'bridge-bar' }, { page:'bridge-library' }] },
+    { words:['quick reply','quick replies','qr'], label:'Quick Reply', targets:[{ page:'quick-bar' }, { page:'bridge-bar' }, { page:'quick-library' }, { page:'bridge-library' }] },
     { words:['theme','font size','ui theme'], label:'Theme and sizes', targets:[{ page:'look' }, { page:'display' }] },
     { words:['dice','roll'], label:'Dice', targets:[{ page:'stat-sheets' }] },
     { words:['objective','objectives'], label:'Objective', targets:[{ page:'goals' }] },
@@ -74,6 +74,24 @@ export function pageEntries(tree) {
         help:page.help || nested.help || '',
         terms:fold([page.label, nested.label, top.label, page.help, nested.help, page.aliases].join(' ')),
     }))));
+}
+
+// The bundled guide inventories the controls on each page. A visited page supplies its current
+// labels instead, including any names and records a person added to this chat.
+export function guideEntries(controls) {
+    const pages = new Map();
+    for (const [page, rows] of Object.entries(controls)) {
+        const entries = [];
+        for (const {kind,label,help=''} of rows) {
+            // Labels containing test-chat names and set names belong to their own chat.
+            if (/^(Pronouns for |Portrayal · |Turn .+ on or off for this chat$)| Character$/.test(label)) continue;
+            const entry={page,kind,label,help,match:label,terms:fold(label+' '+help)};
+            if (kind==='prompt') entry.anchor='.ri-prompt-editor textarea[aria-label="'+label.replace(/["\\]/g,'\\$&')+'"]';
+            entries.push(entry);
+        }
+        pages.set(page,entries);
+    }
+    return pages;
 }
 
 /** Sections and settings a rendered page offers, read from its controls. */

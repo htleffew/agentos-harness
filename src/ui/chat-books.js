@@ -45,7 +45,7 @@ export function storyWorldSection(app) {
         h('p', { class: 'ri-help' }, id ? `This chat’s Story World is “${setName(id)}”. Export holds filed facts through reply ${filingStatus().filed}; SillyTavern’s chat export keeps recent edits with their replies.`
             : components.world || components.chapters ? 'This chat has no Story World yet.' : 'Story World is off for this chat. Turn it on in Setup, Memory.'),
         create, exporter || null, deleting || null,
-        id && homeLink(app, 'world-entries', 'Entries are edited in Story, Story World.'));
+        id && homeLink(app, 'world-entries', 'Entries are edited in {page}.'));
 }
 
 export function renderChatBooks(app, { assignedEditors = false } = {}) {

@@ -48,7 +48,7 @@ function earlierAxes(record, at, chat) {
     for (let i = at - 1; i >= 0; i--) {
         const rec = chat[i]?.extra?.[KEY];
         if (!rec || chat[i].is_user || rec.stateStale) continue;
-        const match = (rec.v10Changes || []).find(item => item.id === record.id && item.kind === record.kind && item.axes);
+        const match = (rec.v10Changes || []).find(item => item?.id === record.id && item.kind === record.kind && item.axes);
         if (match) return liveAxes(match.axes);
     }
     return null;
@@ -65,6 +65,29 @@ export function strongest(record, { at, chat = safeChat(), count = 3 } = {}) {
         .map(([id, value]) => ({ id, label: meterOf(id).label, value, delta: Number.isInteger(before[id]) ? value - before[id] : 0 }))
         .sort((a, b) => b.value - a.value || Math.abs(b.delta) - Math.abs(a.delta));
     return list.slice(0, count);
+}
+
+/** The cast shows recorded scores, including zero. Only a change on this reply earns a delta. */
+export function castMeters(index, { chat = safeChat(), modules, people }) {
+    const values = new Map();
+    const wanted = new Set(people.map(person => fold(person.name)));
+    if (modules?.emotions === false) return values;
+    for (let at = Math.min(index, chat.length - 1); at >= 0 && wanted.size; at--) {
+        const rec = chat[at]?.extra?.[KEY];
+        if (!rec || chat[at].is_user || rec.stateStale) continue;
+        for (const record of rec.v10Changes || []) {
+            if (record?.kind !== 'emotion' || !record.axes) continue;
+            const key = fold(name(record));
+            if (!wanted.delete(key)) continue;
+            const axes = liveAxes(record.axes);
+            const before = at === index ? earlierAxes(record, at, chat) : null;
+            const meters = METERS.filter(meter => Number.isInteger(axes[meter.id])).map(({ id, label }) => ({
+                id, label, value: axes[id], delta: Number.isInteger(before?.[id]) ? axes[id] - before[id] : null,
+            }));
+            values.set(key, meters);
+        }
+    }
+    return values;
 }
 
 // ---------- each card's headline ----------

@@ -1,33 +1,44 @@
 # Guide index
 
-One entry for every page of the menu, by top tab, then one for each feature that spans several pages. Setup, Help shows the same list, and each page header has a Help link to its own entry.
+Choose a feature to find its pages. The Help button on an open page takes you to its guide entry.
 
-## Story
+## Story now
 
-- [First message](help:opening), Story › Scene
-- [Current scene](help:state), Story › Scene › Current scene
-- [Correct story facts](help:corrections), Story › Scene › Correct story facts
-- [Portrayal & knowledge](help:portrayal), Story › Characters
-- [Emotions & relationships](help:emotion), Story › Characters › Emotions & relationships
-- [Dialogue colors](help:speakers), Story › Characters › Dialogue colors
-- [Character sheets](help:person), Story › Characters › Character sheets
-- [Story rules](help:story-rules-link), Story › Characters › Story rules
-- [Stats](help:stat-sheets), Story › Characters › Stats
-- [Voices](help:voices), Story › Characters › Voices
-- [Story World](help:world), Story › Story World
-- [World Info books](help:books), Story › World Info
-- [Books and memory](help:books-memory), Story › World Info › Books and memory
-- [Tracker book](help:tracker-book), Story › World Info › Tracker book
+- [First message](help:opening), Story now › First message
+- [Current scene](help:state), Story now › Current scene
+- [Correct story facts](help:corrections), Story now › Correct story facts
+- [Portrayal & knowledge](help:portrayal), Story now › Portrayal & knowledge
+- [Emotions & relationships](help:emotion), Story now › Emotions & relationships
+- [Dialogue colors](help:speakers), Story now › Dialogue colors
+
+## Pictures
+
+- [Character sheets](help:person), Pictures › Character sheets
+- [Image desk](help:image-desk), Pictures › Image desk
+- [Scene pictures](help:scene-pictures), Pictures › Scene pictures
 
 ## Direction
 
-- [All sets](help:sets), Direction › Random sets
-- [Story rules](help:story-rules), Direction › Random sets › Story rules
-- [Sets and pacing](help:set-rules), Direction › Random sets › Sets and pacing
-- [Character goals](help:goals), Direction › Goal
-- [Story outline](help:story-outline), Direction › Goal › Story outline
-- [Writing guidance](help:writing), Direction › Writing
-- [Notes inside your message](help:inline-notes), Direction › Writing › Notes inside your message
+- [Stats](help:stat-sheets), Direction › Stats
+- [All sets](help:sets), Direction › All sets
+- [Story rules](help:story-rules), Direction › Story rules
+- [Sets and pacing](help:set-rules), Direction › Sets and pacing
+- [Character goals](help:goals), Direction › Character goals
+- [Story outline](help:story-outline), Direction › Story outline
+- [Writing guidance](help:writing), Direction › Writing guidance
+- [Notes inside your message](help:inline-notes), Direction › Notes inside your message
+
+## Voice
+
+- [Voices](help:voices), Voice › Voices
+
+## Memory and World Info
+
+- [Story World](help:world), Memory and World Info › Story World
+- [World Info books](help:books), Memory and World Info › World Info books
+- [Books and memory](help:books-memory), Memory and World Info › Books and memory
+- [Tracker book](help:tracker-book), Memory and World Info › Tracker book
+- [Memory](help:memory), Memory and World Info › Memory
 
 ## Quick actions
 
@@ -36,31 +47,40 @@ One entry for every page of the menu, by top tab, then one for each feature that
 
 ## Review
 
-- [What was sent](help:sent), Review › Replies
-- [Context & memory](help:context), Review › Context
-- [What was sent](help:what-was-sent), Review › Context › What was sent
-- [Tracker book](help:tracker-book-size), Review › Context › Tracker book
-- [Diagnostics log](help:diagnostics-log), Review › Context › Diagnostics log
+- [What was sent](help:sent), Review › What was sent
+- [Context & memory](help:context), Review › Context & memory
+- [What the next request sees](help:what-was-sent), Review › What was sent
+- [Tracker book](help:tracker-book-size), Review › Tracker book
+- [Diagnostics log](help:diagnostics-log), Review › Diagnostics log
 - [Request log](help:log), Review › Request log
 
-## Setup
+## Settings
 
-- [Features](help:v10), Setup › Features
-- [Presets](help:presets), Setup › Presets
-- [Cleanup](help:preset-cleanup), Setup › Presets › Cleanup
-- [Memory](help:memory), Setup › Memory
-- [Connections](help:settings), Setup › Connections
-- [Spend](help:spend), Setup › Connections › Spend
-- [Background jobs](help:background-jobs), Setup › Connections › Background jobs
-- [Image desk](help:image-desk), Setup › Connections › Image desk
-- [Scene pictures](help:scene-pictures), Setup › Connections › Scene pictures
-- [Look](help:look), Setup › Look
-- [Reply display](help:display), Setup › Look › Reply display
-- [Theme](help:look-theme), Setup › Look › Theme
-- [Story style](help:look-story-style), Setup › Look › Story style
-- [Reply tray](help:reply-tray), Setup › Look › Reply tray
-- [Prompts](help:prompts), Setup › Prompts
-- [Help](help:help), Setup › Help
+- [Features](help:v10), Settings › Features
+
+## Prompts and presets
+
+- [Presets](help:presets), Prompts and presets › Presets
+- [Cleanup](help:preset-cleanup), Prompts and presets › Cleanup
+- [Prompts](help:prompts), Prompts and presets › Prompts
+
+## Connections and models
+
+- [Connections](help:settings), Connections and models › Connections
+- [Spend](help:spend), Connections and models › Spend
+- [Background jobs](help:background-jobs), Connections and models › Background jobs
+
+## Appearance
+
+- [Look](help:look), Appearance › Look
+- [Reply display](help:display), Appearance › Reply display
+- [Theme](help:look-theme), Appearance › Theme
+- [Story style](help:look-story-style), Appearance › Story style
+- [Reply tray](help:reply-tray), Appearance › Reply tray
+
+## Help
+
+- [Help](help:help), Help
 
 ## Features
 

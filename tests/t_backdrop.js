@@ -101,19 +101,19 @@ test('desk off: the request waits with its job kept, the note says so, and it dr
     const chat = [m];
     const body = { source: 'ri', function: 'backdrop', request: { prompt: 'p' } };
     const sent = [];
-    const off = async (address, b) => { sent.push(b); throw Object.assign(new Error('The image desk at 100.97.15.107:8295 did not answer.'), { unreachable: true }); };
-    const r1 = await sendBackdrop({ address: 'http://100.97.15.107:8295', message: m, body, draw: off, now: 1 });
+    const off = async (address, b) => { sent.push(b); throw Object.assign(new Error('The image desk at 100.64.0.1:8295 did not answer.'), { unreachable: true }); };
+    const r1 = await sendBackdrop({ address: 'http://100.64.0.1:8295', message: m, body, draw: off, now: 1 });
     assert.equal(r1.state, 'waiting');
     assert.deepEqual(waitingBackdrops(chat).map(w => w.record.body), [body]);
     assert.equal(currentBackdrop(chat), null);
-    assert.match(waitNote('http://100.97.15.107:8295'), /Waiting for the image desk at 100\.97\.15\.107:8295\. It draws when the desk answers/);
+    assert.match(waitNote('http://100.64.0.1:8295'), /Waiting for the image desk at 100\.64\.0\.1:8295\. It draws when the desk answers/);
     const on = async (address, b) => { sent.push(b); return { job: { id: 'j1' }, receipt: { model: 'zimage_turbo' }, pictureUrl: `${address}/api/desk/picture/j1` }; };
-    const r2 = await sendBackdrop({ address: 'http://100.97.15.107:8295', message: m, body: r1.body, draw: on, now: 2 });
+    const r2 = await sendBackdrop({ address: 'http://100.64.0.1:8295', message: m, body: r1.body, draw: on, now: 2 });
     assert.equal(r2.state, 'done');
     assert.equal(r2.askedAt, 1, 'the retry keeps when she tapped');
     assert.deepEqual(sent, [body, body], 'the retry sends the same request');
     assert.equal(waitingBackdrops(chat).length, 0);
-    assert.equal(currentBackdrop(chat).record.pictureUrl, 'http://100.97.15.107:8295/api/desk/picture/j1');
+    assert.equal(currentBackdrop(chat).record.pictureUrl, 'http://100.64.0.1:8295/api/desk/picture/j1');
 });
 
 test('a chat that reloads mid-draw: the job id is kept, the result lands on the live reply, and the desk draws once', async () => {

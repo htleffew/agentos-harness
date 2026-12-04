@@ -4,7 +4,7 @@
 // The builder (prompt-builder.js) has already taken story names out, applied the model's look practice, named each
 // person by a handle, written each person's block (look line, height band, current outfit), the scene line and the
 // background line. Every template keeps that order: one block per person, then the scene, then the background.
-// Sources are docs/ux-overhaul/audit/IG2-prompting.md (cited per job in the profile) and C:\image-bench\bench\v2.py.
+// Sources are docs/ux-overhaul/audit/IG2-prompting.md (cited per job in the profile) and the Desk workflow templates.
 
 const ORD = ['first', 'second', 'third', 'fourth', 'fifth', 'sixth', 'seventh', 'eighth', 'ninth', 'tenth'];
 const COUNT = ['', 'one person', 'exactly two people', 'exactly three people', 'exactly four people'];
@@ -62,7 +62,12 @@ export function layoutBoxes(people, touching) {
 }
 
 const base = ctx => ({ scene: ctx.scene, background: ctx.background, count: COUNT[ctx.people.length] });
-const personValues = p => ({ where: p.where, handle: p.handle, block: p.block });
+const personValues = p => ({
+    where: p.where,
+    handle: p.where && p.handle.endsWith(` ${p.where}`) ? p.handle.slice(0, -(p.where.length + 1)) : p.handle,
+    block: p.block,
+    body: p.bodySentence,
+});
 /** One line per person: `person` when several are drawn, `personAlone` when one is. */
 const peopleLines = (ctx, T) => ctx.people.map(p => render(ctx.people.length > 1 ? T.person : T.personAlone, personValues(p))).join(' ');
 
@@ -280,7 +285,22 @@ for (const job of ['new_person', 'group', 'interaction']) {
 // opens with their trigger and noun, as the desk's Character A, B or C alone workflow writes it.
 zimage.one_known = ctx => {
     needPeople(ctx, 1, 'one known person');
-    return { prompt: render(ctx.parts.main, { ...base(ctx), ...personValues(ctx.people[0]) }), refs: [] };
+    const original = 'Photograph, natural light, realistic proportions. A photograph of {block}. {scene} {background}';
+    const conflictingLight = /\b(lamp\w*|lantern\w*|torch\w*|candle\w*|firelight|neon|fluorescent|LED|electric\w*|artificial|street lamps?|headlights?|flash)\b/i.test(ctx.light);
+    const main = ctx.parts.main === original && conflictingLight ? original.replace('natural light, ', '') : ctx.parts.main;
+    return { prompt: render(main, { ...base(ctx), ...personValues(ctx.people[0]) }), refs: [] };
 };
 
-export const TEMPLATES = { flux3, qwen, hidream, zimage };
+const krea2 = {
+    interaction(ctx) {
+        needPeople(ctx, 2, 'two-face contact');
+        const refs = ctx.people.map(p => {
+            const photo = p.refs.find(r => r.view === 'face' && r.file);
+            if (!photo) throw new Error('The Krea contact recipe needs one approved face photo for each person.');
+            return { file: photo.file, person: p.handle, view: 'face' };
+        });
+        return { refs, prompt: render(ctx.parts.main, { ...base(ctx), people: peopleLines(ctx, ctx.parts) }) };
+    },
+};
+
+export const TEMPLATES = { flux3, qwen, hidream, zimage, krea2 };

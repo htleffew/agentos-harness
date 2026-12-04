@@ -558,7 +558,7 @@ function statsSection(redraw, status, open) {
     ];
 }
 
-/** Setup, Connections, Spend. */
+/** Connections and models › Spend. */
 export function renderSpendPage(body) {
     const host = h('div', { class: 'ri-spend', id: 'ri-spend' });
     const status = h('p', { class: 'ri-help', role: 'status', id: 'ri-spend-status' });
@@ -703,4 +703,4 @@ export function mountConnectionsSpend() {
     onNoticeLevel(() => { syncBar(); });
     import('./route-marker.js').then(({ startRouteMarkers }) => startRouteMarkers()).catch(error => console.warn('Roleplay Instructions could not add the reply route marker.', error));
 }
-try { mountConnectionsSpend(); } catch (error) { console.warn('Roleplay Instructions could not add Setup, Connections, Spend.', error); }
+try { mountConnectionsSpend(); } catch (error) { console.warn('Roleplay Instructions could not add Connections and models › Spend.', error); }

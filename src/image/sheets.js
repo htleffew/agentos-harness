@@ -15,6 +15,7 @@
 //
 // Pure: runs in node (tests/t_sheets.js). The person page is sheets-page.js.
 import { BANDS, TYPICAL_CM, personHeight, plainWords, screenBody, shortLook } from './prompt-builder.js';
+import { PICTURE_LETTERS, privatePictureProfile } from './private-profile.js';
 // The desk calls load on first use: desk-client.js registers its Setup page when a page is present, which reads the model
 // profiles, and capture.js imports this file, so a static import would add that read to every page that loads capture.
 const drawOnDesk = (...a) => import('./desk-client.js').then(m => m.drawOnDesk(...a));
@@ -60,28 +61,7 @@ export const SIDE_MIN_PX = 800;
 export const TRAIN_AS_IS_PX = 768;
 export const TRAIN_MIN_PX = 250;
 
-/**
- * Characters A, B and C: their LoRA ids (model-profiles.json loras), the photos their desk workflows use (make_api.py
- * photo(): the face and full-body photos in ComfyUI's input folder) and their look lines as her ratings drew them
- * and their look lines in her words, from the briefs she pasted on 1 December (DECISIONS 2026-12-01, "Her characters in
- * her words"): A has blue-gray eyes, long thick wavy ash-blond hair past his shoulders, often in partial braids, a short
- * ash-blond and light brown beard and mustache, and is 6'6" (198 cm); B has hazel-green eyes, thick medium-length naturally
- * wavy dark brown hair and short dark stubble; C is 5'2" (157 cm) with warm brown eyes and no freckles. C's look keeps her
- * hair and eyes only, since her photos or her LoRA carry her body, and it names no hair colour, since her LoRA or photos
- * draw her (her answer on C's hair, 1 December). A's build is her brief's frame words (u22 W2, her note "slightly too
- * muscular build"); B's build waits on her u22 ratings. toneTag is her skin tone tag for pictures only (her words of 1 December:
- * "purely tags used only for the model generation"), never a story fact. heightCm sets each person's height band and the eye-line between
- * two people.
- */
-export const HELD = Object.freeze({
-    A: { letter: 'A', lora: 'character-a', sex: 'male', noun: 'man', heightCm: 198, toneTag: 'Nordic', photos: { face: 'Character A face.png', body: 'Character A full body.png' },
-        look: 'a man in his thirties, tall, with broad shoulders, a full chest, a moderate waist and softly defined abs, blue-gray eyes, long thick wavy ash-blond hair past his shoulders in partial braids and a short ash-blond and light brown beard and mustache' },
-    B: { letter: 'B', lora: 'character-b', sex: 'male', noun: 'man', toneTag: 'Mediterranean', photos: { face: 'Character B face.png', body: 'Character B full body.png' },
-        look: 'a man in his thirties, tall with an athletic build, hazel-green eyes, thick medium-length naturally wavy dark brown hair and short dark stubble' },
-    C: { letter: 'C', lora: 'character-c', sex: 'female', noun: 'woman', heightCm: 157, toneTag: 'British Isles', photos: { face: 'Character C face.png', body: 'Character C full body.png' },
-        look: 'warm brown eyes and long thick wavy hair', hairAndEyesOnly: true },
-});
-export const LETTERS = Object.keys(HELD);
+export const LETTERS = PICTURE_LETTERS;
 
 export const foldName = s => String(s ?? '').toLocaleLowerCase().normalize('NFKD').replace(/[̀-ͯ]/g, '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 const tidy = s => String(s ?? '').replace(/\s+/g, ' ').replace(/\s+([,.;])/g, '$1').replace(/^[\s,;]+|[\s,;]+$/g, '').trim();
@@ -116,11 +96,12 @@ export function newSheet({ kind = 'side', name, aliases = [], avatar = '', story
 /** The sheet with its linked letter filled in: a field she or capture set wins; the letter gives the rest. */
 export function resolve(sheet) {
     if (!sheet) return null;
-    const held = sheet.letter ? HELD[sheet.letter] : null;
+    const held = sheet.letter ? privatePictureProfile().held[sheet.letter] : null;
     const pick = (k, fallback) => (sheet[k] !== null && sheet[k] !== undefined && sheet[k] !== '' ? sheet[k] : fallback);
     const look = held?.hairAndEyesOnly && !sheet.edited?.look ? hairAndEyes(pick('look', held.look)) : pick('look', held?.look || '');
     const out = { ...sheet, noun: pick('noun', held?.noun || ''), sex: pick('sex', held?.sex || ''), look, lora: pick('lora', held?.lora || null), heightCm: pick('heightCm', held?.heightCm ?? null), toneTag: pick('toneTag', held?.toneTag || '') };
-    out.photos = { ...(held ? { face: { file: held.photos.face, from: 'album' }, body: { file: held.photos.body, from: 'album' } } : {}), ...approvedPhotos(sheet) };
+    const album = Object.fromEntries(Object.entries(held?.photos || {}).map(([view, file]) => [view, { file, from: 'album' }]));
+    out.photos = { ...album, ...approvedPhotos(sheet) };
     out.lookShort = sheet.lookShort || (look ? shortLook(look) : '');
     out.beforeLora = !out.lora && Object.keys(out.photos).length > 0;
     return out;
@@ -167,7 +148,7 @@ export function editSheet(sheet, changes, { by = 'her', now = Date.now() } = {})
  * Whether a sheet linked to Character A, B or C carries its own look line, which replaces the look held for that letter (the one
  * her LoRA and ratings go with), so the page offers Use the trained look.
  */
-export const ownLookOverHeld = sheet => !!(sheet?.letter && HELD[sheet.letter] && String(sheet.look || '').trim());
+export const ownLookOverHeld = sheet => !!(sheet?.letter && privatePictureProfile().held[sheet.letter]?.look && String(sheet.look || '').trim());
 
 /** Use the trained look: her look line and its short form are cleared, and the edited marks with them, so resolve() falls back to the letter's held look. */
 export function useTrainedLook(sheet, { now = Date.now() } = {}) {
@@ -420,7 +401,10 @@ export function viewsJob(sheet, photo, { names = [], everyVariation = false } = 
     if (!photo) throw new Error('The sheet views start from a photo on the desk.');
     const body = { source: 'ri', function: SHEET_FUNCTION, seed: null, request: { ...baseRequest(sheet, names), stage: 'views', photo } };
     // While her testing setting is on, the desk adds its angle arms (fal and Anygles) for the high and low cells.
-    if (everyVariation) body.variations = 'all';
+    if (everyVariation) {
+        body.variations = 'all';
+        body.comparisonRequested = true;
+    }
     return body;
 }
 

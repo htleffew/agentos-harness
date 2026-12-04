@@ -16,7 +16,7 @@ import { promptOwner } from '../prompt-variations.js';
 import { renderChatBooks, storyWorldSection } from './chat-books.js';
 import { renderReplyDisplayOptions, pronounsSection, versionLine } from './settings.js';
 import { dialogueAttributions, thoughtAttributions } from '../dialogue.js';
-import { h, button, select, section, field, textArea, textInput } from './dom.js';
+import { h, button, select, section, field, textArea, textInput, toggle } from './dom.js';
 import { ctx, KEY, isChatOpen, toast, isGenerating, confirmBox } from '../st.js';
 import { settings, chatState, saveSettings, saveChatState } from '../store.js';
 import { acceptV10Opening } from '../engine.js';
@@ -525,14 +525,14 @@ function advancedPrompts(preset, app) {
 
 function presetLinks(app) {
     return h('div',{class:'ri-note ri-home-link','data-home-link':'preset'},
-        h('span',{},'The active preset, the block bank and stack, who supplies each feature and saved loadouts are in Setup, Presets.'),
-        button('Open Setup, Presets',()=>app.openPage('presets'),{kind:'ghost'}));
+        h('span',{},'Open Presets to see the active preset, block bank, stack, feature suppliers and saved loadouts.'),
+        button('Open Prompts and presets, Presets',()=>app.openPage('presets'),{kind:'ghost'}));
 }
 
 function composerLinks(app) {
     return h('section',{id:'ri-composer-settings',class:'ri-section'},
         h('h3',{class:'ri-section-title'},'Quick action bar'),
-        h('p',{class:'ri-help'},'The bar above the message box, its pins and the library of saved quick actions are set in the Quick actions tab.'),
+        h('p',{class:'ri-help'},'The bar above the message box, its pins and the library of saved quick actions are set in Quick actions.'),
         h('div',{class:'ri-row'},button('Open Quick actions, Bar',()=>app.openPage('quick-bar',{focusPage:true}),{kind:'ghost'}),
             button('Open Quick actions, Library',()=>app.openPage('quick-library',{focusPage:true}),{kind:'ghost'})));
 }
@@ -550,14 +550,14 @@ function hostOverlap(key, owner, enabled) {
     } else {
         status=active ? 'The preset has a matching block on. The extension skips this feature.'
             : unknown ? 'The preset is selected and its block status is unavailable, so the extension skips this feature.'
-                : 'All matching preset blocks are off. To use this feature, enable a block in the Prompt Manager or put the extension’s card in the stack in Setup, Presets.';
+                : 'All matching preset blocks are off. To use this feature, enable a block in the Prompt Manager or put the extension’s card in the stack in Presets.';
     }
-    // The stack on Setup, Presets decides who supplies a feature; this page shows the supplier and links to the feature there.
+    // The stack on Prompts and presets, Presets decides who supplies a feature; this page shows the supplier and links to the feature there.
     const supplier = supplierChip(key);
     return h('details',{id:`${id}-details`,class:'ri-module-overlap',open:owner.blocked},
         h('summary',{},'Instruction source & diagnostics'),
-        supplier ? h('div',{class:'ri-note ri-home-link','data-home-link':'feature-owner'},h('span',{},`Who supplies ${MODULES[key]} is read from the stack in Setup, Presets.`),supplier)
-            : homeLink(null,'feature-owner',`Who supplies ${MODULES[key]} is set by the stack in Setup, Presets.`),
+        supplier ? h('div',{class:'ri-note ri-home-link','data-home-link':'feature-owner'},h('span',{},`Who supplies ${MODULES[key]} is read from the stack in Presets.`),supplier)
+            : homeLink(null,'feature-owner',`Who supplies ${MODULES[key]} is set by the stack in {page}.`),
         h('p',{class:'ri-help',id:`${id}-status`},status),
         h('ul',{},owner.blocks.map(block=>h('li',{},`${block.name} · ${block.enabled===null ? 'Status unavailable' : onOff(block.enabled)} in preset`,
             block.blocks.filter(entry=>entry.content).map(entry=>h('pre',{class:'ri-v10-prompt-text'},entry.content))))));
@@ -650,7 +650,7 @@ export function renderV10(body, app, page) {
     if (!isChatOpen()) {
         if (page==='v10') body.append(presetLinks(app),composerLinks(app),roastVoice(),advancedPrompts(activePreset(),app),versionLine());
         if (page==='display') {
-            body.append(homeLink(app,'roast-voice','The Roast commentator voice is edited in Setup, Features.'));
+            body.append(homeLink(app,'roast-voice','The Roast commentator voice is edited in {page}.'));
             renderReplyDisplayOptions(body,app);
         }
         return;
@@ -697,11 +697,24 @@ export function renderV10(body, app, page) {
             isCompanionPreset(preset)
                 ? chatFlag('generatePlan','Request a reply plan','The extension asks for a brief outline before the prose. Show Reply planning in Reply Display controls its card.')
                 : h('p',{class:'ri-help'},'To request a reply plan from the extension, select the Roleplay Instructions V10 companion preset in AI Response Configuration.'));
-        body.append(roastVoice(),homeLink(app,'world-budget','Memory, budgets and catch-up are in Setup, Memory.'),advancedPrompts(preset,app),versionLine());
+        body.append(roastVoice(),homeLink(app,'world-budget','Memory, budgets and catch-up are in {page}.'),advancedPrompts(preset,app),versionLine());
         return;
     }
     if (!enabledV10()) {
         body.append(h('div',{class:'ri-note'},h('p',{},'Turn on Roleplay Instructions to use this page.')));
+        return;
+    }
+    // These pages have one feature owner. Portrayal and Writing also contain controls for other features.
+    const module={facts:'state',plots:'plots',emotion:'emotions',speakers:'colors'}[page];
+    if (module && !modules[module]) {
+        const owner=moduleOwnership(preset)[module];
+        if (owner && !owner.usesExtension) {
+            body.append(field(MODULES[module], 'The preset supplies this feature.',
+                button('Open Prompts and presets',()=>app.openPage('presets'),{kind:'ghost'})));
+        } else {
+            body.append(field(MODULES[module], 'Off for this chat.',
+                toggle(false,value=>{ (local.modules ||= {})[module]=value; saveChatState(); redraw(); },MODULES[module])));
+        }
         return;
     }
     switch (page) {
@@ -713,8 +726,8 @@ export function renderV10(body, app, page) {
                 button('Review World Info selections',()=>app.openPage('sent'),{kind:'ghost'}),
                 chatFlag('showRoast','Show Roast cards','Show the saved Roast beneath its reply. Choose the commentator voice below.',true),
                 chatFlag('keepTurnGuidance','Keep exact story guidance','Save confirmed extension guidance for inspection in What was sent.'),
-                homeLink(app,'roast-switches','Roast generation and feedback are switched on in Setup, Features.'),
-                homeLink(app,'roast-voice','The Roast commentator voice is edited in Setup, Features.')));
+                homeLink(app,'roast-switches','Roast generation and feedback are switched on in {page}.'),
+                homeLink(app,'roast-voice','The Roast commentator voice is edited in {page}.')));
             renderReplyDisplayOptions(body,app);
             break;
         case 'opening': body.append(renderOpening(local,redraw)); break;
@@ -723,7 +736,7 @@ export function renderV10(body, app, page) {
         case 'plots': body.append(renderRecords(redraw,'Plot Records',kindsFor('plots'),app),
             slot(['autonomousEvent','optionalOpportunity','structuredSchedule','structuredOutcomes','lockedPayoff','checkPlot'],'Customize plot and event prompts')); break;
         case 'portrayal': body.append(pronounsSection(app),renderRecords(redraw,'Portrayal & Knowledge',kindsFor('portrayal'),app),
-            homeLink(app,'npc-avoid','New NPC names to avoid are set in Direction, Writing, Reply screening.'),slot(['structuredPortrayal','structuredKnowledge','checkKnowledge'],'Customize portrayal and knowledge prompts')); break;
+            homeLink(app,'npc-avoid','New NPC names to avoid are set in {page}, Reply screening.'),slot(['structuredPortrayal','structuredKnowledge','checkKnowledge'],'Customize portrayal and knowledge prompts')); break;
         case 'emotion': {
             if (modules.emotions) {
                 const tuning=local.emotion ||= {};

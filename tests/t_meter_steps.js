@@ -157,15 +157,15 @@ test('B76: an old lock, start value and emotion record on fury or dread carry ov
     assert.deepEqual(out.ops[0].axes, { happy: 6, angry: 5, scared: 5 });
 });
 
-test('B76: the M1a fixture chat from before the eight meters carries dread over as Scared and leaves tenderness out, untouched on disk', async () => {
-    const { buildM1aChat } = await import('./fixtures/mb2/m1a-chat.mjs');
+test('B76: a legacy chat carries dread over as Scared and leaves tenderness out, without altering the stored axes', async () => {
+    const { buildLegacyChat, CHARACTER } = await import('./fixtures/mb2/legacy-chat.mjs');
     const M = await import('../src/memory/meters.js');
-    const { messages } = buildM1aChat();
+    const { messages } = buildLegacyChat();
     const item = messages.flatMap(m => m.extra?.[KEY]?.v10Changes || []).find(c => c.kind === 'emotion' && c.axes);
     assert.deepEqual(item.axes, { tenderness: 7, dread: 5 }, 'the fixture holds the old axes');
     const kept = structuredClone(item.axes);
     assert.deepEqual(M.liveAxes(item.axes), { scared: 5 }, 'the Emotions card shows Scared 5 and no tenderness');
-    const records = [{ ...item, subject: item.subject || 'Hale of Verath' }];
+    const records = [{ ...item, subject: item.subject || CHARACTER }];
     const out = C.stepOps([{ op: 'revise', id: item.id, subject: records[0].subject, axes: { scared: move(1), happy: move(1) } }], { records, chat: messages, index: messages.length, key: KEY });
     assert.deepEqual(out.ops[0].axes, { happy: 6, scared: 6 }, 'Scared steps from the old dread; Happy starts at 5, not from tenderness');
     assert.deepEqual(item.axes, kept, 'the stored record keeps its history as it was');

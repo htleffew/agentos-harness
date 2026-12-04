@@ -1,6 +1,51 @@
 // The IG8 fixture scenes and test profiles, shared by tests/t_image_prompts.js and tests/t_image_pov.js. Invented people only.
 import { readFileSync } from 'node:fs';
 import { buildImagePrompt } from '../src/image/prompt-builder.js';
+import { importPrivatePictureProfile, withPrivatePictureProfile } from '../src/image/private-profile.js';
+
+const held = (letter, sex, look, toneTag, heightCm) => ({
+    lora: `character-${letter.toLowerCase()}`, sex, noun: sex === 'female' ? 'woman' : 'man',
+    look, toneTag, ...(heightCm === undefined ? {} : { heightCm }),
+    photos: { face: `fixtures/${letter.toLowerCase()}-portrait.png`, body: `fixtures/${letter.toLowerCase()}-standing.png` },
+});
+
+const adapter = letter => ({ file: `fictional_${letter}_portrait.safetensors`, strength: 1, trigger: `fixture_${letter}` });
+
+const PRIVATE_FIXTURE = {
+    version: 1,
+    held: {
+        A: held('A', 'male', 'grey eyes, short curly hair, a broad build and softly defined abs', 'Northern European', 186),
+        B: held('B', 'male', 'dark eyes, cropped black hair and a stocky build', 'West African'),
+        C: { ...held('C', 'female', 'grey eyes and shoulder-length straight hair', 'Central European', 162), hairAndEyesOnly: true },
+    },
+    body: {
+        'character-c': {
+            words: 'a rounded figure and narrow shoulders',
+            nudeOnly: ['small nipples', 'a shoulder scar'],
+            never: ['an exaggerated chest'],
+            byFamily: {
+                zimage: { form: 'clause', text: 'a rounded figure with a prominent bust and narrow shoulders' },
+                flux3: { form: 'clause', text: 'a rounded figure with a prominent bust and narrow shoulders' },
+                qwen: { form: 'clause', text: 'a rounded figure with a prominent bust and narrow shoulders' },
+                hidream: { form: 'clause', text: 'a rounded figure with a prominent bust and narrow shoulders' },
+                krea2: { form: 'sentence', text: 'The woman has a rounded figure with a prominent bust and narrow shoulders.' },
+            },
+        },
+    },
+    adapters: {
+        zimage_base: { 'character-a': adapter('a'), 'character-b': adapter('b'), 'character-c': adapter('c') },
+        zimage_turbo: { 'character-c': adapter('c') },
+        juggernaut_z: { 'character-c': adapter('c') },
+    },
+};
+
+export const FIXTURE_CAST = PRIVATE_FIXTURE.held;
+export const privatePictureFixture = () => structuredClone(PRIVATE_FIXTURE);
+export function seedPictureFixture(settings = {}) {
+    importPrivatePictureProfile(settings, JSON.stringify(PRIVATE_FIXTURE));
+    return settings;
+}
+export const fixtureProfiles = base => withPrivatePictureProfile(base, seedPictureFixture());
 
 export const SHIPPED = JSON.parse(readFileSync(new URL('../src/image/model-profiles.json', import.meta.url), 'utf8'));
 // The shipped file has no LoRAs yet (her characters' LoRAs are not trained); the suite adds one for an invented
@@ -89,6 +134,7 @@ export function assemble() {
                 const people = job === 'one_known' ? f.people.slice(0, 1) : f.people;
                 // A model with no reference input draws one known person only from their own LoRA on it.
                 if (job === 'one_known' && !(p.references?.max > 0) && !p.loras?.[people[0].lora]) continue;
+                if (model === 'krea2_turbo' && (people.length !== 2 || people.some(s => !s.refs?.some(r => r.view === 'face')))) continue;
                 const r = buildImagePrompt({ profiles, model, job, scene: f.scene, people, shot: f.shot, edit: f.edit });
                 out[`${f.id}|${job}|${model}`] = r;
             }

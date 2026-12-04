@@ -322,7 +322,7 @@ test('a fallback to a paid route says so', async () => {
     probeUp = false;
     const nano = noNano();
     try {
-        replies.set('inclusionai/ling-3.2-flash:free', { status: 429 });
+        replies.set('openrouter/free', { status: 429 });
         replies.set('deepseek/deepseek-v4.1-flash', { content: '{"facts":[]}' });
         const run = await runChain(chainOf(), { job: 'capture', user: 'x', schema });
         assert.equal(run.route, 'openrouter');
@@ -363,7 +363,7 @@ test('B71: the bar note names what happened by failure kind, and a route resting
     probeUp = false;
     const nano = noNano();
     try {
-        replies.set('inclusionai/ling-3.2-flash:free', { status: 429, message: 'Rate limit exceeded: free-models-per-day. Daily limit reached.' });
+        replies.set('openrouter/free', { status: 429, message: 'Rate limit exceeded: free-models-per-day. Daily limit reached.' });
         replies.set('deepseek/deepseek-v4.1-flash', { content: '{"facts":[]}' });
         const first = await runChain(chainOf(), { job: 'capture', user: 'x', schema });
         assert.equal(first.ok, true);

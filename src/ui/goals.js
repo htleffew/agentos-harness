@@ -76,15 +76,16 @@ export function renderGoals(body, app) {
     if (app.goalUi?.scope!==scope) app.goalUi={scope,editing:'',ai:null};
     const ui=app.goalUi;
     const redraw = () => app.render();
-    const p = goalProgress('normal');
-    const isDone = goalDone(g, p);
     const n = names();
 
-    body.appendChild(h('div', { class: 'ri-intro' }, [`A goal gives ${n.char} something to work toward in this chat and goes with every reply. Now and then one small task joins it as an order; goals are only for the character.`, howItWorks('A task is a repeatable action or a one-time step. One-time steps can happen in any order and are ticked off when the reply shows them.')]));
     body.appendChild(h('div', { class: 'ri-card ri-setcard' }, h('div', { class: 'ri-card-top' },
         h('div', { class: 'ri-h2' }, 'Goal for this chat'),
         h('label', { class: 'ri-switch-row' }, h('span', {}, g.on ? 'On' : 'Off'), toggle(g.on, v => { g.on = v; saveGoals(); redraw(); }, 'Turn the goal on or off for this chat'))),
     g.on && !g.goal.trim() ? h('div', { class: 'ri-help' }, 'Type a goal below, or press "Write a goal with AI". Nothing is sent until there is a goal.') : null));
+    if (!g.on) return;
+    const p = goalProgress('normal');
+    const isDone = goalDone(g, p);
+    body.appendChild(h('div', { class: 'ri-intro' }, [`A goal gives ${n.char} something to work toward in this chat and goes with every reply. Now and then one small task joins it as an order; goals are only for the character.`, howItWorks('A task is a repeatable action or a one-time step. One-time steps can happen in any order and are ticked off when the reply shows them.')]));
 
     // ----- The goal -----
     body.appendChild(section('The goal',

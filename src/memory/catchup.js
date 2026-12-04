@@ -5,7 +5,7 @@
 //      with the five tests of 8.1 (reachable, proven, fits, finishes in time, leaves room), or asks first and names the test
 //      that failed.
 //   2. One map call per chunk, in story order. The prompt carries a state digest built in code, the stored records as an
-//      exclusion list, and the exchanges; the answer holds change entries, chapters and the scene at the chunk's end.
+//      exclusion list, and the exchanges; the answer holds change entries, chapters and the scene on each reply.
 //   3. Code checks every entry with the capture checks (src/memory/validate.js), every chapter with the chapter checks
 //      (src/memory/story-so-far.js), drops what fails, and files the rest to the replies it came from.
 //   4. After the last map call: code merges identical records and one Cleanup call rules on the near duplicates, then the
@@ -18,7 +18,8 @@
 // at chat open, only when a catch-up is due and the route has not answered in the last 10 minutes (test 1 of 8.1 needs a
 // recent valid answer). Nothing else.
 import { MEMORY, chatMemory, fold as foldChat, forgetFold, proseOf, revisionOf, storedMark } from './fold.js';
-import { exchangeOf, isCaptured, isOutOfCharacter, recordsFor, stampMessage, sceneFor, captureReadSchema, strictSchema, replyNumber, watermarkOf } from './capture.js';
+import { exchangeOf, isCaptured, isOutOfCharacter, recordsFor, stampMessage, captureReadSchema, strictSchema, watermarkOf,
+    previousSceneOf, REPLY_SCENE_SCHEMA, SCENE_STATE_RULE, sceneContext, sceneTracker, storeReplyTracker, replySceneTracked } from './capture.js';
 import { checkCapture } from './validate.js';
 import { meterMeanings } from './meters.js';
 import { chaptersOf, coverage, checkChapter, chapterRecord, evidenceOf, tokensOf, moodHits, REGISTER_RULE, REGISTER_EXAMPLE } from './story-so-far.js';
@@ -37,6 +38,7 @@ export const CLASS_OF = Object.freeze({ desktop: 'local', phone: 'local', nanogp
 export const CHUNK = Object.freeze({ local: 9000, mid: 16000, frontier: 32000 });
 const EXCLUDE_CHARS = Object.freeze({ local: 4000, mid: 12000, frontier: 24000 });
 export const OUT_TOKENS = 1600;
+const SCENE_OUT_TOKENS = 160;
 /** The smallest share of a route's chunk a part shrinks to after an answer runs out of room, and the floor in tokens. */
 export const MIN_SHRINK = 0.25, MIN_CHUNK = 1500;
 /** True when an attempt failed for want of room in the answer: cut off at the token limit, or every token spent reasoning. */
@@ -132,8 +134,11 @@ export function exchangeList(chat, { result = null, rebuild = false, filedIndex 
         if (!storyReply(m)) continue;
         const ex = exchangeOf(chat, i);
         if (isOutOfCharacter(ex.player, oocMarks)) continue;
-        const waiting = i > filedIndex && (rebuild || (!isCaptured(m) && !covered.has(ex.mark)));
-        out.push({ ...ex, status: waiting ? 'new' : 'context', tokens: tokensOf(ex.player) + tokensOf(ex.prose) + 30, start: ex.playerIndex >= 0 ? ex.playerIndex : i, boundary: false });
+        const sceneNeeded = !replySceneTracked(m, key, ex.hash);
+        const fileRecords = rebuild || (!isCaptured(m) && !covered.has(ex.mark));
+        const waiting = i > filedIndex && (fileRecords || sceneNeeded);
+        out.push({ ...ex, status: waiting ? 'new' : 'context', sceneNeeded, fileRecords,
+            tokens: tokensOf(ex.player) + tokensOf(ex.prose) + 30, start: ex.playerIndex >= 0 ? ex.playerIndex : i, boundary: false });
     }
     return out;
 }
@@ -142,7 +147,7 @@ const withBoundaries = (chat, list, key) => { for (const ex of list) ex.boundary
 /** How many exchanges wait for catch-up, and their tokens. */
 export function pending(chat, options = {}) {
     const items = exchangeList(chat, options).filter(ex => ex.status === 'new');
-    return { count: items.length, tokens: items.reduce((sum, ex) => sum + ex.tokens, 0) };
+    return { count: items.length, sceneCount: items.filter(ex => ex.sceneNeeded).length, tokens: items.reduce((sum, ex) => sum + ex.tokens, 0) };
 }
 
 /**
@@ -198,13 +203,14 @@ export function cutChunks(chat, options = {}, target = CHUNK.local) {
 // ---------------------------------------------------------------- the five tests (8.1)
 
 /** The size and time of a run on one route. tokens: the new exchanges' tokens. speed: { perCall } measured, or { prefill, gen } defaults. */
-export function estimateRun({ tokens, route, speed = null } = {}) {
+export function estimateRun({ tokens, sceneCount = 0, route, speed = null } = {}) {
     const cls = CLASS_OF[route] || 'mid', chunk = CHUNK[cls];
     const calls = Math.max(1, Math.ceil(tokens * 1.05 / chunk));
     const rate = speed?.prefill ? speed : SPEED[route] || SPEED.nanogpt;
-    const perCall = speed?.perCall > 0 ? speed.perCall : (Math.min(chunk, tokens) + OVERHEAD_TOKENS) / rate.prefill + OUT_TOKENS / rate.gen + 3;
+    const outputTokens = calls * OUT_TOKENS + sceneCount * SCENE_OUT_TOKENS;
+    const perCall = speed?.perCall > 0 ? speed.perCall : (Math.min(chunk, tokens) + OVERHEAD_TOKENS) / rate.prefill + outputTokens / (calls * rate.gen) + 3;
     const seconds = Math.round(calls * perCall);
-    return { route, class: cls, chunk, calls, cleanup: 1, seconds, minutes: Math.max(1, Math.ceil(seconds / 60)), inputTokens: Math.ceil(tokens * 1.05 + calls * OVERHEAD_TOKENS), outputTokens: calls * OUT_TOKENS };
+    return { route, class: cls, chunk, calls, cleanup: 1, seconds, minutes: Math.max(1, Math.ceil(seconds / 60)), inputTokens: Math.ceil(tokens * 1.05 + calls * OVERHEAD_TOKENS), outputTokens };
 }
 
 /**
@@ -233,12 +239,12 @@ export function routeTests(route, facts = {}, est) {
  * itself on free routes" setting; askRoute: the route a tap would use when no free route passes (first of the Run now chain);
  * askPrice: its price for the cost line. Returns { mode: 'auto' | 'ask', route, est, failed, ... }.
  */
-export function chooseRoute({ facts = {}, tokens = 0, free = true, askRoute = '', askPrice = null, speeds = {} } = {}) {
+export function chooseRoute({ facts = {}, tokens = 0, sceneCount = 0, free = true, askRoute = '', askPrice = null, speeds = {} } = {}) {
     const trials = [];
     for (const route of FREE_ORDER) {
         const f = facts[route];
         if (!f?.found) continue;
-        const est = estimateRun({ tokens, route, speed: speeds[route] || null });
+        const est = estimateRun({ tokens, sceneCount, route, speed: speeds[route] || null });
         const tests = routeTests(route, { ...f, charging: facts.charging }, est);
         trials.push({ route, est, ...tests });
         if (tests.pass) {
@@ -247,7 +253,7 @@ export function chooseRoute({ facts = {}, tokens = 0, free = true, askRoute = ''
         }
     }
     const use = askRoute || trials[0]?.route || '';
-    const est = use ? estimateRun({ tokens, route: use, speed: speeds[use] || null }) : null;
+    const est = use ? estimateRun({ tokens, sceneCount, route: use, speed: speeds[use] || null }) : null;
     const cost = est && askPrice ? catalogCost(askPrice, est.inputTokens, est.outputTokens) ?? 0 : 0;
     const failed = trials.length ? trials[0].failed.map(item => ({ ...item, route: trials[0].route })) : [{ id: 'none', text: 'No free route is set up on this device' }];
     return { mode: 'ask', route: use, est, failed, trials, cost };
@@ -287,21 +293,23 @@ const CHAPTER_ITEM = {
         secrets: { type: 'array', items: { type: 'object', required: ['text', 'holders'], properties: { text: { type: 'string' }, holders: strArray } } },
     },
 };
-const SCENE_ITEM = { type: 'object', required: ['place', 'time', 'present'], properties: { place: { type: 'string' }, time: { type: 'string' }, present: strArray } };
-const plainMap = { type: 'object', required: ['ops', 'chapters', 'scene'], properties: { ops: { type: 'array', items: OP_ITEM }, chapters: { type: 'array', items: CHAPTER_ITEM }, scene: SCENE_ITEM } };
-/** The schema providers receive (strict) and the one code reads an answer with (only ops and chapters required). */
-export const MAP_SCHEMA = Object.freeze({ name: 'catch_up_map', value: strictSchema(plainMap), read: { ...plainMap, required: ['ops', 'chapters'] } });
+const SCENE_ITEM = { type: 'object', required: ['exchange', ...REPLY_SCENE_SCHEMA.required], properties: { exchange: { type: 'integer' }, ...REPLY_SCENE_SCHEMA.properties } };
+const plainMap = { type: 'object', required: ['ops', 'chapters', 'scenes'], properties: {
+    ops: { type: 'array', items: OP_ITEM }, chapters: { type: 'array', items: CHAPTER_ITEM }, scenes: { type: 'array', items: SCENE_ITEM },
+} };
+export const MAP_SCHEMA = Object.freeze({ name: 'catch_up_map', value: strictSchema(plainMap), read: plainMap });
 
 export const MAP_RULES = [
-    'You keep the records of a roleplay story. You read a stretch of its exchanges, in order, and answer with one JSON object with three keys: "ops", "chapters" and "scene".',
-    'Exchanges marked [recorded] were filed by an earlier call. They are shown so a chapter can start where the last one stopped; file nothing from them, and give no op their number. Exchanges marked [new] are yours to file.',
+    'You keep the records of a roleplay story. You read a stretch of its exchanges, in order, and answer with one JSON object with three keys: "ops", "chapters" and "scenes".',
+    'Exchanges marked [recorded] were filed by an earlier call. They are shown so a chapter can start where the last one stopped, or so you can recover a missing scene. Give no op their number. Exchanges marked [new] are yours to file.',
     'ops: one entry for each lasting change in a [new] exchange, at most 12 for each exchange, with the number of the exchange in "exchange". A change is lasting when it makes something true that will still matter in later scenes and the stored records do not already hold it: a new named person, place or item; an item changing hands, breaking or being used up; a wound or condition that lasts; an agreement with its terms, a price, a deadline or a number; a secret told or found out; a thread that opens, moves or ends; a change in how two characters stand. Travel, arrivals, who is present, weather, scenery, routine actions, small talk and descriptions of what is already known are not changes; most exchanges file nothing.',
     'op "add" files a new record with a new short lowercase id of words and hyphens. op "revise" gives an existing record a new text and keeps its id. op "supersede" files a new record whose newer state replaces an older one; put the older id in target. op "complete" ends an open thread; put its id in target and say how it ended in outcome. op "retire" says a record no longer holds; put its id in target. The stored records list holds what earlier calls filed: reuse an id when the fact is filed already, and file nothing a stored record already says.',
     `kind is one of fact, person, trait, place, item, secret, relationship, emotion, reputation, achievement, thread. A thread has thread_type Open, Plotline, Track, Seed, Detail, Pending, Plan or Elsewhere and, for a Plotline or Pending thread, ends_when: one plain line naming what has to happen for it to end. A secret lists its holders, the characters who know it; a false belief is a secret with believes set to what the holder wrongly believes. An item names its holder in details. A relationship names the other person in details (field "other"). An emotion gives axes: for each meter, a step from -5 to 5 for how far the exchange moved it, with a reason that is a quote or an action. Each character has eight meters, each 0 to 10: ${meterMeanings()}.`,
     'quote: copy the exact words from the exchange that show the change, 200 characters or fewer. text: one plain sentence of 300 characters or fewer. A claim files the same way whether a character speaks it or the narration states it; when a spoken line carries it, set speaker to who said it.',
     `Every text you write is a record. ${REGISTER_RULE} For example: "${REGISTER_EXAMPLE}"`,
     'chapters: cut the stretch into chapters at scene ends. A scene ends when the story moves to a new place or time, or settles what it was about. A chapter covers whole exchanges from first_exchange through last_exchange, with no gap and no overlap, in order, and the first chapter starts at exchange 1. A chapter covers at least 4 exchanges and at most 20. Do not close the scene that is still going at the last exchange: leave it with no chapter, because the story goes on from there. Each chapter has evidence first (three to six exact quotes, each with the label of its message in "message"), then title (3 to 6 plain words), start_time and end_time (as the messages state them, or an empty string), summary (150 to 250 words in the register above), people, places, threads_opened and threads_closed (short titles), importance (1 to 10) and secrets (facts only some characters know, each with its holders; keep them out of the summary).',
-    'scene: the place, the story time and the people present at the end of the last exchange, as the messages state them.',
+    'scenes: one object for every exchange listed under Scene records to write. Each names its exchange number, gives scene (place, time, weather, environment and present) and lists characters. Read each exchange at its own point in the story.',
+    SCENE_STATE_RULE,
 ].join('\n');
 
 const recordLine = r => `${r.id} | ${r.kind}${r.threadType ? `/${r.threadType}` : ''} | ${r.subject || '-'} | ${r.status === 'done' ? '(closed) ' : ''}${clean(r.text)}${r.holders?.length ? ` | known by ${r.holders.join(', ')}` : ''}${r.kind === 'thread' && r.endsWhen ? ` | ends when ${r.endsWhen}` : ''}`;
@@ -319,17 +327,15 @@ export function castOf(result, names = {}) {
 const placesOf = result => (result?.current || []).filter(r => r.kind === 'place' && r.subject).map(r => r.subject);
 
 /**
- * The state digest a map call carries (8.1 step 2), built in code from the records and the scene the last call returned:
- * the scene at the end of the last stretch, the people on record, the open threads and the latest chapter.
+ * The people on record, the open threads and the latest chapter for the map call.
  */
-export function stateDigest(result, scene = null) {
+export function stateDigest(result) {
     const current = (result?.current || []).filter(r => !SKIP_KINDS.has(r.kind) || r.kind === 'chapter');
     const people = current.filter(r => r.kind === 'person').map(r => r.subject).filter(Boolean).slice(0, 20);
     const threads = current.filter(r => r.kind === 'thread' && r.status !== 'done' && !r.paused).slice(0, 8).map(r => `${r.subject || r.id}${r.threadType ? ` (${r.threadType})` : ''}`);
     const chapters = current.filter(r => r.kind === 'chapter');
     const last = chapters.at(-1);
     const lines = [];
-    if (scene && (scene.place || scene.time || list(scene.present).length)) lines.push(`Scene at the end of the last stretch: ${[scene.place && `place ${scene.place}`, scene.time && `time ${scene.time}`, list(scene.present).length && `present ${list(scene.present).join(', ')}`].filter(Boolean).join('; ')}.`);
     if (people.length) lines.push(`People on record: ${people.join(', ')}.`);
     if (threads.length) lines.push(`Open threads: ${threads.join('; ')}.`);
     if (last) lines.push(`Latest chapter, "${clean(last.title || last.subject)}": ${clean(last.text).split(' ').slice(0, 50).join(' ')}${clean(last.text).split(' ').length > 50 ? ' ...' : ''}`);
@@ -337,21 +343,23 @@ export function stateDigest(result, scene = null) {
 }
 
 /** The request of one map call. Returns { system, user, schema, read }. */
-export function mapRequest({ chunk, result, scene = null, cast = [], routeClass = 'local', final = false, closeLast = false }) {
+export function mapRequest({ chunk, result, previous = null, cast = [], routeClass = 'local', final = false, closeLast = false }) {
     const text = chunk.exchanges.map(ex => `${ex.player}\n${ex.prose}`).join('\n');
     const budget = EXCLUDE_CHARS[routeClass] || EXCLUDE_CHARS.local;
     const known = recordsFor(text, result?.records || [], { budget, present: cast.map(c => c.name) });
     const aliases = [...new Set((result?.current || []).flatMap(r => (r.aliases || []).length && ['person', 'place'].includes(r.kind) ? [`${r.subject}: ${r.aliases.join(', ')}`] : []))].slice(0, 30);
     const parts = [
-        `State at the start of this stretch:\n${stateDigest(result, scene)}`,
+        `State at the start of this stretch:\n${stateDigest(result)}`,
+        sceneContext(previous),
         cast.length ? `Cast: ${cast.map(c => c.name).join(', ')}.` : '',
         aliases.length ? `Names in use:\n${aliases.join('\n')}` : '',
         `Stored records (id | kind | subject | text). They are already filed; do not file them again:\n${known.map(recordLine).join('\n') || '(none yet)'}`,
         `The exchanges, oldest first. Each message starts with its label in square brackets.\n${chunk.exchanges.map((ex, i) => [
-            `Exchange ${i + 1} [${ex.status === 'new' ? 'new' : 'recorded'}]`,
+            `Exchange ${i + 1} [${ex.status === 'new' && ex.fileRecords !== false ? 'new' : 'recorded'}]`,
             `[${ex.playerMark || `p${i + 1}`}] ${clean(ex.player) ? `Player: ${ex.player.trim()}` : 'Player: (nothing)'}`,
             `[${ex.mark || `i${ex.index}`}] ${ex.speaker || 'Character'}: ${ex.prose}`,
         ].join('\n')).join('\n\n')}`,
+        `Scene records to write by exchange number: ${chunk.exchanges.flatMap((ex, i) => ex.status === 'new' && ex.sceneNeeded !== false ? [i + 1] : []).join(', ') || 'none'}.`,
         final ? 'This is the last stretch of the chat. Leave the scene that is still going at the end without a chapter.'
             : closeLast ? 'The last exchange ends a scene, so the last chapter may end there. The story goes on after this stretch.'
                 : 'The story goes on after this stretch. Leave the scene that is still going at the end without a chapter; the next call starts there.',
@@ -392,7 +400,7 @@ export function checkMap(answer, { chat, chunk, result, cast = [], places = [], 
     for (const op of ops) {
         const n = Number(op?.exchange);
         const ex = chunk.exchanges[n - 1];
-        if (!ex || ex.status !== 'new') { dropped.push({ op, why: ex ? 'it names an exchange that was filed already' : 'it names no exchange of this stretch' }); continue; }
+        if (!ex || ex.status !== 'new' || ex.fileRecords === false) { dropped.push({ op, why: ex ? 'it names an exchange that was filed already' : 'it names no exchange of this stretch' }); continue; }
         (grouped.get(n) || grouped.set(n, []).get(n)).push(op);
     }
     for (const [n, list_] of [...grouped].sort((a, b) => a[0] - b[0])) {
@@ -427,31 +435,12 @@ export function checkMap(answer, { chat, chunk, result, cast = [], places = [], 
         accepted.push({ record, answer: candidate, last, evidence: evidenceOf(candidate) });
         expect = last + 1;
     }
-    const scene = answer?.scene && typeof answer.scene === 'object' ? { place: clean(answer.scene.place), time: clean(answer.scene.time), present: list(answer.scene.present) } : null;
-    return { byExchange, chapters: accepted, scene, dropped, working: records };
-}
-
-const filled = o => !!o && typeof o === 'object' && Object.values(o).some(v => (Array.isArray(v) ? v.length : v !== '' && v !== null && v !== undefined));
-
-/**
- * The tracker a part's last live exchange is stamped with (B77): the part's end scene in the shape capture saves
- * (sceneFor), beside whatever else the reply's tracker already holds (a rebuild reads replies capture filled, and their
- * Characters card stays). Null, so the tracker stays as it is, when the part returned no scene or the reply already has a
- * scene of its own: one capture saved, one she set or corrected (its saved scene or her snapshot edits), or the scene
- * header line the reply was written with. A scene an earlier catch-up wrote (the reply's capture stamp names catch-up) is
- * the model's reading, so a rebuild writes it afresh. Older replies of the part keep no scene of their own; sceneAt walks
- * back from each one to the scene the part before ended on.
- */
-export function partEndTracker(message, scene, { key, reply = 0 } = {}) {
-    if (!scene || !(scene.place || scene.time || list(scene.present).length)) return null;
-    const rec = message?.extra?.[key];
-    const byCatchUp = message?.extra?.[MEMORY]?.capture?.route === 'catch-up';
-    if (filled(rec?.scene) || filled(rec?.sceneSnapshotEdits) || (!byCatchUp && filled(rec?.tracker?.scene))) return null;
-    const header = parseSceneHeader(message?.mes);
-    if (header?.place || header?.time) return null;
-    const own = sceneFor({ header: null, captured: { place: scene.place, time: scene.time, present: scene.present }, previous: {}, headerReliable: false, reply, previousReply: 0 });
-    const tracker = rec?.tracker && typeof rec.tracker === 'object' ? rec.tracker : {};
-    return { ...tracker, scene: own };
+    const scenes = new Map();
+    for (const row of Array.isArray(answer?.scenes) ? answer.scenes : []) {
+        const ex = chunk.exchanges[Number(row?.exchange) - 1];
+        if (ex?.status === 'new' && ex.sceneNeeded !== false && Array.isArray(row?.scene?.present)) scenes.set(ex.index, row);
+    }
+    return { byExchange, chapters: accepted, scenes, dropped, working: records };
 }
 
 // ---------------------------------------------------------------- rebuild: retire what a model made
@@ -521,7 +510,7 @@ export function createCatchUp(deps) {
         const facts = await d.facts({ probe });
         const ask = d.askRoute(facts);
         const speeds = settingsOf().speeds || {};
-        return { ...waiting, facts, decision: chooseRoute({ facts, tokens: waiting.tokens, free: settingsOf().catchUpFree !== false, askRoute: ask.route, askPrice: ask.price, speeds }) };
+        return { ...waiting, facts, decision: chooseRoute({ facts, ...waiting, free: settingsOf().catchUpFree !== false, askRoute: ask.route, askPrice: ask.price, speeds }) };
     }
 
     function begin({ kind = 'catch-up', mode, route, tokens, count, est }) {
@@ -530,7 +519,7 @@ export function createCatchUp(deps) {
         const plan = {
             id, kind, state: 'running', mode, route, model: d.chainFor(mode === 'now' ? 'catchUpNow' : 'catchUp').find(e => e.route === route)?.model || '',
             class: CLASS_OF[route] || 'mid', chatId: d.chatId(), stage: 'map', cursorMark: '', filedMark: '', epoch: 0,
-            total: est?.calls || 1, done: 0, calls: 0, exchanges: count, filed: 0, records: 0, chapters: 0, dropped: 0, made: [], started: d.now(), updated: d.now(), scene: null, note: '',
+            total: est?.calls || 1, done: 0, calls: 0, exchanges: count, filed: 0, records: 0, chapters: 0, dropped: 0, made: [], started: d.now(), updated: d.now(), note: '',
         };
         const result = foldChat(chat, d.meta());
         const items = exchangeList(chat, { result, rebuild: kind === 'rebuild', key: d.key });
@@ -591,7 +580,7 @@ export function createCatchUp(deps) {
         const seen = await assess({ probe: false, rebuild: plan?.kind === 'rebuild' });
         const ask = d.askRoute(seen.facts);
         if (!ask.route) throw new Error('No route can run catch-up now. Check Setup, Connections.');
-        const est = estimateRun({ tokens: seen.tokens, route: ask.route, speed: (settingsOf().speeds || {})[ask.route] || null });
+        const est = estimateRun({ tokens: seen.tokens, sceneCount: seen.sceneCount, route: ask.route, speed: (settingsOf().speeds || {})[ask.route] || null });
         return start({ mode: 'now', route: ask.route, tokens: seen.tokens, count: seen.count, est, kind: plan?.kind === 'rebuild' ? 'rebuild' : 'catch-up' });
     }
 
@@ -718,7 +707,8 @@ export function createCatchUp(deps) {
             while (j < order.length && ((CHUNK[classOf(order[j])] || 0) >= full || isDown(order[j].route))) j += 1;
             if (j === i) j = i + 1;
             const segment = order.slice(i, j);
-            const request = mapRequest({ chunk, result, scene: plan.scene, cast, routeClass, final: chunk.final, closeLast: !chunk.final && !!items.find(ex => ex.index === chunk.exchanges.at(-1).index)?.boundary });
+            const previous = previousSceneOf(chat, chunk.exchanges[0].index, d.key);
+            const request = mapRequest({ chunk, result, previous: previous.tracker, cast, routeClass, final: chunk.final, closeLast: !chunk.final && !!items.find(ex => ex.index === chunk.exchanges.at(-1).index)?.boundary });
             plan.total = plan.done + Math.max(1, Math.ceil(remaining * 1.05 / target));
             const onRoute = entry => { started = d.now(); plan.current = { route: entry.route, model: entry.model || '', started, limitMs: entry.timeoutMs, part: plan.done + 1, fellFrom: failed.map(f => ({ label: f.label, words: f.words })) }; tell(); };
             // Each attempt that gave no usable answer goes into the plan's attempt log once, with its route, model and reason.
@@ -735,7 +725,7 @@ export function createCatchUp(deps) {
             onRoute(segment[0]);
             res = await d.runChain(segment, {
                 job: jobOf(plan), system: request.system, user: request.user, schema: { name: MAP_SCHEMA.name, value: request.schema, read: request.read },
-                tokens: OUT_TOKENS + 900, signal, background: true, label: `Catch-up, part ${plan.done + 1} of ${plan.total}`,
+                tokens: OUT_TOKENS + 900 + SCENE_OUT_TOKENS * chunk.exchanges.filter(ex => ex.status === 'new' && ex.sceneNeeded).length, signal, background: true, label: `Catch-up, part ${plan.done + 1} of ${plan.total}`,
                 onAttempt: attempt => { hear(attempt); if (attempt.outcome !== 'completed' && segment[attempt.n]) onRoute(segment[attempt.n]); },
             });
             const attempts = (res.attempts || []).filter(a => a.outcome !== 'completed');
@@ -773,6 +763,9 @@ export function createCatchUp(deps) {
         const liveSet = new Set(live.map(ex => ex.index));
         const call = `${res.route}:${d.now()}`;
         const checked = checkMap(res.value, { chat, chunk: { ...chunk, exchanges: chunk.exchanges.map(ex => (ex.status === 'new' && !liveSet.has(ex.index) ? { ...ex, status: 'context' } : ex)) }, result, cast, places: placesOf(result), origin: { route: res.route, model: res.model, call }, planId: plan.id.slice(-4) });
+        if (live.some(ex => ex.sceneNeeded && !checked.scenes.has(ex.index))) {
+            return { ok: false, reason: 'The model omitted a scene record for one of the replies in this part.' };
+        }
         let added = 0;
         const madeIds = [];
         for (const ex of live) {
@@ -782,15 +775,20 @@ export function createCatchUp(deps) {
             for (const input of inputs) { if (input.op === 'add' && input.record?.id) madeIds.push(input.record.id); if (input.op === 'supersede' && input.record?.id) madeIds.push(input.record.id); }
             added += inputs.length;
         }
-        if (checked.chapters.length) {
-            await d.store.record(checked.chapters.map(c => ({ op: 'add', record: c.record, origin: { type: 'catch-up', route: res.route, model: res.model, call }, anchor: { mark: c.record.to }, evidence: c.evidence, reason: 'Chapter written by catch-up.' })), { save: false });
-            for (const c of checked.chapters) madeIds.push(c.record.id);
+        const chapters = live.some(ex => ex.fileRecords) ? checked.chapters : [];
+        if (chapters.length) {
+            await d.store.record(chapters.map(c => ({ op: 'add', record: c.record, origin: { type: 'catch-up', route: res.route, model: res.model, call }, anchor: { mark: c.record.to }, evidence: c.evidence, reason: 'Chapter written by catch-up.' })), { save: false });
+            for (const c of chapters) madeIds.push(c.record.id);
         }
         const lastLive = live.at(-1);
         for (const ex of live) {
             const message = chat[ex.index];
-            const tracker = ex === lastLive ? partEndTracker(message, checked.scene, { key: d.key, reply: replyNumber(chat, ex.index) }) : null;
-            stampMessage(message, { hash: ex.hash, at: d.now(), route: 'catch-up', model: res.model, ops: (checked.byExchange.get(ex.index) || []).length, tracker, key: d.key });
+            const reading = checked.scenes.get(ex.index);
+            if (reading && !replySceneTracked(message, d.key, ex.hash)) {
+                const tracker = sceneTracker(chat, ex.index, d.key, reading, { header: parseSceneHeader(message.mes) });
+                storeReplyTracker(message, d.key, tracker);
+            }
+            if (ex.fileRecords) stampMessage(message, { hash: ex.hash, at: d.now(), route: 'catch-up', model: res.model, ops: (checked.byExchange.get(ex.index) || []).length, key: d.key });
         }
         if (live.length) {
             const mark = watermarkOf(chat);
@@ -798,8 +796,8 @@ export function createCatchUp(deps) {
         }
         // Where the next stretch starts: after the last chapter filed, or a few exchanges back when none closed.
         const shown = chunk.exchanges;
-        if (checked.chapters.length) {
-            const lastExchange = shown[checked.chapters.at(-1).last - 1];
+        if (chapters.length) {
+            const lastExchange = shown[chapters.at(-1).last - 1];
             const after = items.find(ex => ex.index > lastExchange.index);
             plan.cursorMark = after ? storedMark(chat[after.index]) : '';
         } else if (!chunk.final) {
@@ -810,12 +808,11 @@ export function createCatchUp(deps) {
             plan.filedMark = storedMark(chat[lastLive.index]);
             plan.nextAt = items.find(ex => ex.index > lastLive.index && ex.status === 'new')?.start || 0;
         }
-        if (checked.scene) plan.scene = checked.scene;
         plan.done += 1;
         plan.calls += 1;
         plan.filed += live.length;
         plan.records += added;
-        plan.chapters += checked.chapters.length;
+        plan.chapters += chapters.length;
         plan.dropped += checked.dropped.length;
         plan.made = [...(plan.made || []), ...madeIds];
         plan.updated = d.now();

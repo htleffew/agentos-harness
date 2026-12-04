@@ -8,6 +8,7 @@ import test from 'node:test';
 import http from 'node:http';
 import net from 'node:net';
 import { readFileSync } from 'node:fs';
+import { FIXTURE_CAST, seedPictureFixture } from './image_fixtures.js';
 
 const KEY = 'roleplay_instructions';
 const t0 = Date.parse('2026-11-30T10:00:00Z');
@@ -22,6 +23,7 @@ const host = {
     eventSource: { on() {} }, eventTypes: {},
 };
 globalThis.SillyTavern = { getContext: () => host };
+host.extensionSettings[KEY] = seedPictureFixture();
 globalThis.toastr = { warning() {}, info() {}, error() {}, success() {} };
 
 const S = await import('../src/image/sheets.js');
@@ -69,17 +71,17 @@ test('A, B and C link to their LoRA ids and album photos; Persona A is drawn as 
     const st = S.sheetStore({});
     const card = S.linkSheet(st, { kind: 'character', avatar: 'a.png', name: 'Bram', letter: 'A' });
     const r = S.resolve(card);
-    assert.deepEqual([r.lora, r.photos.face.file, r.photos.body.file, r.sex], ['character-a', 'Character A face.png', 'Character A full body.png', 'male']);
+    assert.deepEqual([r.lora, r.photos.face.file, r.photos.body.file, r.sex], ['character-a', FIXTURE_CAST.A.photos.face, FIXTURE_CAST.A.photos.body, 'male']);
     assert.equal(r.beforeLora, false);
     const persona = S.linkSheet(st, { kind: 'persona', avatar: 'heather.png', name: 'Persona A', letter: 'C' });
     const pr = S.resolve(persona);
     assert.equal(pr.lora, 'character-c', 'her answer: treat character C as Persona A');
-    assert.equal(pr.photos.face.file, 'Character C face.png');
+    assert.equal(pr.photos.face.file, FIXTURE_CAST.C.photos.face);
     assert.equal(st.links[persona.id], 'C');
     // C's look keeps her hair and eyes only, dark burgundy and no freckles; B's eyes are hazel.
-    assert.equal(pr.look, 'warm brown eyes and long thick wavy hair', 'no hair colour where her LoRA or photos draw her (1 December)');
+    assert.equal(pr.look, FIXTURE_CAST.C.look, 'take the configured look from the local profile');
     assert.ok(!/freckle|build|tall|slim/i.test(pr.look));
-    assert.match(S.HELD.B.look, /hazel-green eyes/);
+    assert.match(FIXTURE_CAST.B.look, /dark eyes/);
     assert.equal(S.hairAndEyes('a woman in her early twenties, slim build, with brown eyes and long thick wavy dark burgundy hair, tall'), 'brown eyes and long thick wavy dark burgundy hair');
     // A side character from photos with no LoRA shows the mark, and it goes once a LoRA id is set.
     const side = S.newSheet({ kind: 'side', name: 'Orla', story: 'hale.png' });
@@ -104,7 +106,7 @@ test('Use the trained look clears her look line on a sheet linked to A, B or C, 
     S.useTrainedLook(persona, { now: 5 });
     assert.deepEqual([persona.look, persona.lookShort, persona.edited.look, persona.edited.lookShort, persona.changed], ['', '', undefined, undefined, 5]);
     const r = S.resolve(persona);
-    assert.equal(r.look, S.HELD.C.look, 'Character C\'s held look again');
+    assert.equal(r.look, FIXTURE_CAST.C.look, 'restore the configured look');
     assert.ok(!/black/.test(r.lookShort), 'the short look follows the held look too');
     assert.equal(S.ownLookOverHeld(persona), false);
     assert.throws(() => S.useTrainedLook(persona), /already uses the look held for its letter/);
@@ -309,7 +311,7 @@ test('Create look sends one portrait job per seed, she picks a face, and the vie
         assert.deepEqual(desk.bodies.map(b => b.seed), [5000, 5101, 5202, 5303], 'different seeds');
         for (const b of desk.bodies) {
             assert.deepEqual([b.source, b.function, b.request.stage, b.request.sex, b.request.person], ['ri', 'new_character_sheet', 'portrait', 'male', 'Bram']);
-            assert.equal(b.request.prompt, `${S.HELD.B.look}, ${S.HELD.B.toneTag} ethnicity`, 'the look line and the skin tone tag are the description');
+            assert.equal(b.request.prompt, `${FIXTURE_CAST.B.look}, ${FIXTURE_CAST.B.toneTag} ethnicity`, 'the look line and the skin tone tag are the description');
             assert.ok(b.request.names.includes('Bram') && b.request.names.includes('Hale'));
             assert.equal(b.request.batch, desk.bodies[0].request.batch, 'one batch per tap, for her rating page');
         }
@@ -320,7 +322,7 @@ test('Create look sends one portrait job per seed, she picks a face, and the vie
         assert.equal(s.facePick.photo, 'desk/sheets/job3_0.png');
         await S.makeViews(s, s.facePick.photo, { address: desk.address, draw });
         const v = desk.bodies.at(-1);
-        assert.deepEqual([v.request.stage, v.request.photo, v.request.prompt], ['views', 'desk/sheets/job3_0.png', `${S.HELD.B.look}, ${S.HELD.B.toneTag} ethnicity`]);
+        assert.deepEqual([v.request.stage, v.request.photo, v.request.prompt], ['views', 'desk/sheets/job3_0.png', `${FIXTURE_CAST.B.look}, ${FIXTURE_CAST.B.toneTag} ethnicity`]);
         assert.deepEqual(Object.keys(s.views), ['facefront', 'facethreequarter', 'faceprofile', 'fullfront']);
         assert.equal(s.views.fullfront.index, 0, 'the receipt lists the last step first');
         assert.match(s.views.facefront.url, /\/api\/desk\/picture\/job5\/3$/);

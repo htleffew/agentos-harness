@@ -6,7 +6,7 @@ Character sheets holds one sheet for each person the extension draws: the story'
 
 ### Linking the card and your persona
 
-Link the story's card or your persona to Character A, B or C once, with **This card is** or **This persona is**. A linked sheet draws with that character's LoRA and album photos. You chose Character C for Persona A. **Its own sheet** keeps a sheet of its own instead.
+Use **This card is** or **This persona is** to link the story's card or your persona to Character A, B or C. A linked sheet uses the chosen character's saved photos and LoRA when available. Choose **Its own sheet** to keep separate references.
 
 ### The look line and height
 

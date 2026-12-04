@@ -292,6 +292,27 @@ const view = (over = {}) => ({ id: 1, rec: host.chat?.[1]?.extra?.roleplay_instr
     records: [], planning: '', roast: '', strip: { place: 'Elerian Keep stables', time: '6:40 AM', present: ['Hale of Verath'], source: 'header' }, presentNames: ['Hale of Verath'],
     saved: null, redraw() {}, extras: {}, ...over });
 
+test('Blend cast uses this reply, retains real zeroes and follows meter and clothing switches',()=>{
+    const person='Hale of Verath';
+    const old=reply({v10Changes:[{kind:'emotion',id:'hale',subject:person,axes:{fury:2,dread:3}}]});
+    const now=reply({tracker:{characters:[{name:person,outfit:'Green coat'}]},v10Changes:[
+        {kind:'emotion',id:'hale',subject:person,axes:{angry:4,scared:0}}]});
+    const later=reply({v10Changes:[{kind:'emotion',id:'hale',subject:person,axes:{angry:10}}]});
+    chatOf(old,now,later);
+    let config=catalog.setOn(catalog.setMode(catalog.normalizeConfig(),'emotions','tray'),'characters.outfit',true);
+    const cast=(cfg=config, v={})=>buildTrayCards(view({id:2,rec:now.extra.roleplay_instructions,presentNames:[person,'Jory'],...v}),cfg).find(card=>card.id==='characters').cast();
+    assert.deepEqual(cast()[0].meters.map(m=>[m.id,m.value,m.delta]),[['angry',4,2],['scared',0,-3]]);
+    assert.equal(cast()[0].outfit,'Green coat');
+    assert.equal(cast()[1].name,'Jory');
+    assert.deepEqual(cast()[1].meters,[]);
+    assert.deepEqual(cast(catalog.setMode(config,'emotions','strip'))[0].meters,[]);
+    assert.deepEqual(cast(config,{modules:{emotions:false}})[0].meters,[]);
+    assert.deepEqual(cast(catalog.setOn(config,'emotions.axes',false))[0].meters,[]);
+    assert.equal(cast(catalog.setOn(config,'characters.outfit',false))[0].outfit,'');
+    const savedOrder={...config,order:['changes','relationships','plot']};
+    assert.ok(buildTrayCards(view(),savedOrder).every(card=>card.compactRank===undefined));
+});
+
 test('the builder draws cards in the saved order and mode, from saved values', () => {
     chatOf(reply({ tracker: { scene: { facts: ['A cart with a split axle'], ambient: ['stable hands'], places: [{ name: 'Gatehouse arch', note: 'riders wait here' }] } } }));
     const config = catalog.setOn(catalog.setOn(catalog.setOn(catalog.normalizeConfig(undefined), 'scene:facts', true), 'scene:places', true), 'scene.ambient', true);

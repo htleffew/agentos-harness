@@ -46,7 +46,7 @@ const scan = page => page.evaluate(() => {
         const style = getComputedStyle(node);
         const own = [...node.childNodes].some(child => child.nodeType === 3 && child.textContent.trim());
         if (own && parseFloat(style.fontSize) < 11.99) small.push(`${node.tagName.toLowerCase()}.${node.className} ${style.fontSize} "${node.textContent.trim().slice(0, 24)}"`);
-        if (node.matches('button, input, select, textarea, summary, .ri-card, .ri-section, .ri-chip, .ri-note, .ri-switch') && !node.matches('input[type=checkbox], input[type=radio], input[type=range]') && !node.closest('.ri-tray, .ri-reply-stack, .ri-under')) {
+        if (node.matches('button, input, select, textarea, summary, .ri-card, .ri-section, .ri-chip, .ri-note, .ri-switch') && !node.matches('input[type=checkbox], input[type=radio], input[type=range], .ri-style-sample') && !node.closest('.ri-feature-dock, .ri-tray, .ri-reply-stack, .ri-under')) {
             const radius = ['borderTopLeftRadius', 'borderTopRightRadius', 'borderBottomLeftRadius', 'borderBottomRightRadius'].map(k => parseFloat(style[k]));
             if (radius.some(value => value > 0)) round.push(`${node.tagName.toLowerCase()}.${node.className} ${radius.join('/')}`);
         }
@@ -56,13 +56,14 @@ const scan = page => page.evaluate(() => {
 
 async function visitPages(page) {
     const pages = [];
-    const tops = await page.$$eval('[data-ri-tab]', nodes => nodes.map(node => node.dataset.riTab));
+    const tops = await page.$$eval('[data-ri-feature]', nodes => nodes.map(node => node.dataset.riFeature));
     for (const top of tops) {
-        await page.locator(`[data-ri-tab="${top}"]`).first().tap();
+        await require('./lib').tapFeature(page,top);
         await page.waitForTimeout(150);
-        const nested = await page.$$eval('[data-ri-nested]', nodes => nodes.map(node => node.dataset.riNested));
+        const nested = await page.$$eval('.ri-feature-pages [data-ri-page]', nodes => nodes.map(node => node.dataset.riPage));
+        if (!nested.length) pages.push({ top,id:top,...(await scan(page)) });
         for (const id of nested) {
-            await page.locator(`[data-ri-nested="${id}"]`).first().tap();
+            await page.locator(`.ri-feature-pages [data-ri-page="${id}"]`).first().tap();
             await page.waitForTimeout(200);
             pages.push({ top, id, ...(await scan(page)) });
         }
@@ -75,7 +76,7 @@ const states = page => page.evaluate(() => {
     const switches = [...document.querySelectorAll('#ri_root .ri-switch')];
     const on = switches.find(node => node.getAttribute('aria-checked') === 'true');
     const off = switches.find(node => node.getAttribute('aria-checked') === 'false');
-    const tab = document.querySelector('.ri-shell-subtab[aria-current="page"]');
+    const tab = document.querySelector('[data-ri-feature][aria-current="page"]');
     const button = document.querySelector('#ri_root .ri-btn');
     return {
         switches: switches.length,
@@ -98,8 +99,7 @@ async function run(browser, viewport, tag) {
     out.checks.round = visited.flatMap(item => item.round.map(text => `${item.top}/${item.id}: ${text}`));
 
     // The Features page carries switches, buttons, chips and notes; it is the page repeated under each preference.
-    await page.locator('[data-ri-tab="setup"]').first().tap();
-    await page.locator('[data-ri-nested="features"]').first().tap();
+    await require('./lib').tapFeature(page,'settings');
     await page.waitForTimeout(300);
     await shot('1-features-default');
     out.checks.default = await states(page);
@@ -116,10 +116,10 @@ async function run(browser, viewport, tag) {
         await page.waitForTimeout(250);
         out.checks[name] = await states(page);
         await shot(`3-${name}`);
-        await page.locator('[data-ri-tab="story"]').first().tap();
+        await page.locator('[data-ri-feature="story"]').first().tap();
         await page.waitForTimeout(250);
         await shot(`4-${name}-story`);
-        await page.locator('[data-ri-tab="setup"]').first().tap();
+        await require('./lib').tapFeature(page,'settings');
         await page.waitForTimeout(250);
     }
     await page.emulateMedia({ colorScheme: 'dark', reducedMotion: null, contrast: null, forcedColors: null });

@@ -16,7 +16,13 @@ import { fileURLToPath } from 'node:url';
 const here = path.dirname(fileURLToPath(import.meta.url));
 const DOCS = path.join(here, '..', 'docs', 'ux-overhaul');
 const EVIDENCE = path.join(DOCS, 'memory', 'evidence', 'MB7');
-const HAS_DOCS = fs.existsSync(path.join(DOCS, 'memory', 'evidence', 'MB11', 'fixtures', 'story100.json'));
+const M1A_WORLD = path.join(DOCS, 'memory', 'evidence', 'm1a', 'story-world-after-turn-32.json');
+const MB11_FIXTURES = path.join(DOCS, 'memory', 'evidence', 'MB11', 'fixtures');
+const HAS_M1A = fs.existsSync(M1A_WORLD);
+const HAS_STORY = fs.existsSync(path.join(MB11_FIXTURES, 'story100.json'));
+const HAS_PLANTED = fs.existsSync(path.join(MB11_FIXTURES, 'planted_tv.json'));
+const REGISTER_PATH = path.join(DOCS, 'memory', 'evidence', 'm1g', 'harness', 'mb11', 'register.js');
+const HAS_REGISTER = fs.existsSync(REGISTER_PATH);
 const PORT = Number(process.env.RI_UPKEEP_MOCK_PORT || 8274);
 const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'ri-mb7-'));
 const MODE = path.join(TMP, 'mode.json'), LOG = path.join(TMP, 'requests.jsonl');
@@ -44,7 +50,6 @@ const BW = await import('../src/memory/book-writer.js');
 const CR = await import('../src/corrections.js');
 
 const out = { suite: 'tests/t_upkeep.js', run: new Date().toISOString() };
-const register = HAS_DOCS ? createRequire(import.meta.url)(path.join(DOCS, 'memory', 'evidence', 'm1g', 'harness', 'mb11', 'register.js')) : null;
 const written = [];   // every text this ticket writes as record, for the register check
 
 let clock = t0;
@@ -86,7 +91,7 @@ before(async () => {
 });
 after(() => {
     mock?.kill();
-    if (HAS_DOCS && process.env.RI_WRITE_EVIDENCE) { fs.mkdirSync(EVIDENCE, { recursive: true }); fs.writeFileSync(path.join(EVIDENCE, 'upkeep-node.json'), JSON.stringify(out, null, 1)); }
+    if (fs.existsSync(DOCS) && process.env.RI_WRITE_EVIDENCE) { fs.mkdirSync(EVIDENCE, { recursive: true }); fs.writeFileSync(path.join(EVIDENCE, 'upkeep-node.json'), JSON.stringify(out, null, 1)); }
 });
 
 // ---------------------------------------------------------------- 1. code merges only identical duplicates
@@ -123,14 +128,14 @@ test('code merges only identical duplicates; "loose" against "no longer loose" g
 // ---------------------------------------------------------------- 2. the M1f planted pairs
 
 function m1aRecords() {
-    const d = JSON.parse(fs.readFileSync(path.join(DOCS, 'memory', 'evidence', 'm1a', 'story-world-after-turn-32.json'), 'utf8'));
+    const d = JSON.parse(fs.readFileSync(M1A_WORLD, 'utf8'));
     const kinds = { profile: 'person', arc: 'thread', seed: 'thread', agenda: 'thread', knowledge: 'secret' };
     return Object.values(d.entries).filter(e => e.extensions?.ri?.fields?.data).map(e => JSON.parse(e.extensions.ri.fields.data))
         .sort((a, b) => a.atIndex - b.atIndex).map(j => ({ at: j.atIndex, quote: j.quote, record: { id: j.id, kind: kinds[j.kind] || j.kind, subject: j.subject, text: j.text, status: 'current', importance: 6 } }));
 }
 const CAST = ['Hale', 'Heather', 'Marten', 'Jory', 'Night', 'Brannic', 'Edren', 'Orren', 'Tobin', 'Darius', 'Aldric', 'Piers', 'Vell', 'Hobb', 'Veck', 'Corwin', 'Wend', 'Orla', 'Pip', 'Dunn', 'Ash', 'Pebble', 'Garrow', 'Mara'];
 
-test('both M1f planted pairs are found by code and ruled by a model; the harmless salt-mark pair is kept', { skip: !HAS_DOCS && 'docs/ is missing' }, async () => {
+test('both M1f planted pairs are found by code and ruled by a model; the harmless salt-mark pair is kept', { skip: !HAS_M1A && 'M1a World Info benchmark fixture is unavailable' }, async () => {
     const store = freshChat(33);
     for (const { at, quote, record } of m1aRecords()) await file(store, reply(Math.max(1, Math.ceil(at / 2))), record, quote);
     const result = view();
@@ -165,11 +170,11 @@ test('both M1f planted pairs are found by code and ruled by a model; the harmles
 // ---------------------------------------------------------------- 3. merges keep every detail (the claim check)
 
 test('the claim check: a faithful merge passes; one written from previews, one that drops a number, one over 600 characters are refused', () => {
-    const arm = { id: 'marten-arm-cut', text: 'Ser Marten Drey has a deep cut on his sword arm from a branch.' };
-    const stitch = { id: 'marten-stitched', text: "Maester Orren stitched Marten's cut with six knots and told him to keep it dry." };
-    assert.ok(U.claimCheck([arm, stitch], 'Ser Marten Drey has a deep cut on his sword arm from a branch; Maester Orren stitched the cut with six knots and told him to keep it dry.').ok);
+    const arm = { id: 'ren-wrist-cut', text: 'Lead surveyor Ren has a deep cut across the left wrist from a broken gauge.' };
+    const stitch = { id: 'ren-stitched', text: 'The clinic nurse closed the wound across the left wrist with six sutures and covered it with gauze.' };
+    assert.ok(U.claimCheck([arm, stitch], `${arm.text} ${stitch.text}`).ok);
     const preview = U.claimCheck([arm, stitch], `${arm.text.slice(0, 45)} ${stitch.text.slice(0, 45)}`);
-    assert.ok(!preview.ok && ['branch', 'knot'].every(d => preview.missing.some(m => m.detail === d)), `a merge from 45-character previews drops details: ${JSON.stringify(preview.missing)}`);
+    assert.ok(!preview.ok && ['broken', 'six'].every(d => preview.missing.some(m => m.detail === d)), `a merge from 45-character previews drops details: ${JSON.stringify(preview.missing)}`);
     const number = U.claimCheck([{ id: 'p', text: 'Hale carries 200 silver for the Valen Ford toll.' }], 'Hale carries silver for the Valen Ford toll.');
     assert.ok(!number.ok && number.missing.some(m => m.detail === '200'));
     assert.ok(!U.claimCheck([{ id: 'n', text: 'Night is black.' }], `Night is black. ${'x'.repeat(620)}`).ok);
@@ -256,7 +261,7 @@ async function fileStory100(store) {
     return story;
 }
 
-test('after a full run with TunnelVision\'s five planted entries your text, keys and settings are byte-identical, every change is a logged addition, and the review list holds the clashes', { skip: !HAS_DOCS && 'docs/ is missing' }, async () => {
+test('after a full run with TunnelVision\'s five planted entries your text, keys and settings are byte-identical, every change is a logged addition, and the review list holds the clashes', { skip: !(HAS_STORY && HAS_PLANTED) && 'MB11 story or planted-entry fixture is unavailable' }, async () => {
     const store = freshChat(102, { id: 'mb7-tv' });
     await fileStory100(store);
     const name = 'Hale of Verath - World Info';
@@ -525,7 +530,7 @@ function precision(pairs, labels) {
     return { byClass, recall: { labelled: needsModel.length, queued: found.length, missed: needsModel.filter(k => !found.includes(k)) } };
 }
 
-test('precision of the code candidate rules per verdict class, on the tuning set and a held-out set', { skip: !HAS_DOCS && 'docs/ is missing' }, () => {
+test('precision of the code candidate rules per verdict class, on the tuning set and a held-out set', { skip: !(HAS_M1A && HAS_STORY && fs.existsSync(path.join(EVIDENCE, 'pair-labels.json'))) && 'World Info or MB11 precision benchmark fixtures are unavailable' }, () => {
     const labels = JSON.parse(fs.readFileSync(path.join(EVIDENCE, 'pair-labels.json'), 'utf8'));
     const tuning = m1aRecords().map(x => ({ ...x.record, quote: x.quote }));
     const tune = precision(SIM.candidatePairs(tuning, { names: CAST }), labels.tuning);
@@ -556,11 +561,11 @@ test('thresholds are named for their measure; a setting read under another measu
 
 test('level 0 code work: thread closing candidates, the recall pool and one copy of a fact across your books', async () => {
     const store = freshChat(6);
-    await file(store, reply(1), { id: 'valen-toll', kind: 'thread', threadType: 'Seed', subject: 'Valen Ford toll', text: 'Lord Darius doubled the toll at Valen Ford, and every rider must pay.', status: 'current', importance: 6 });
+    await file(store, reply(1), { id: 'wharf-fee', kind: 'thread', threadType: 'Seed', subject: 'Bell Wharf fee', text: 'Every launch docking at Bell Wharf owes the clerk a mooring fee.', status: 'current', importance: 6 });
     await file(store, reply(2), rec('night-black', 'Night', "Night is Hale's black destrier."));
     await file(store, reply(3), { id: 'old-plan', kind: 'thread', subject: 'Plan', text: 'Ride north.', status: 'done', importance: 3 });
-    const exchanges = [3, 4, 5].map(r => ({ index: reply(r), text: r === 4 ? 'At Valen Ford Hale counted out a hundred silver for the toll and the column crossed.' : `Reply ${r}: the column rides on.`, header: r === 4 ? 'Valen Ford' : '' }));
-    assert.equal(U.threadCandidates(view().records, exchanges)['valen-toll'][0], reply(4));
+    const exchanges = [3, 4, 5].map(r => ({ index: reply(r), text: r === 4 ? 'At Bell Wharf the launch paid the clerk its mooring fee and took the assigned berth.' : `Reply ${r}: the launch continues upriver.`, header: r === 4 ? 'Bell Wharf' : '' }));
+    assert.equal(U.threadCandidates(view().records, exchanges)['wharf-fee'][0], reply(4));
     const pool = U.recallPool(view(), { chapters: [{ toIndex: reply(5) }] });
     assert.ok(!pool.some(p => p.id === 'old-plan'), 'a closed thread ages out after the chapter that closed it');
     assert.deepEqual(U.repeatsOfEntries(view().current, [{ content: "Night is Hale's black destrier, bigger than most." }]), ['night-black']);
@@ -578,7 +583,8 @@ test('the correction search reads the record store: one source per current recor
 
 // ---------------------------------------------------------------- 10. the report register
 
-test('everything this ticket writes as record follows the report register (MB11 register scorer)', { skip: !HAS_DOCS && 'docs/ is missing' }, () => {
+test('everything this ticket writes as record follows the report register (MB11 register scorer)', { skip: !(HAS_REGISTER && HAS_M1A && HAS_STORY && HAS_PLANTED) && 'MB11 upkeep or register benchmark fixtures are unavailable' }, () => {
+    const register = createRequire(import.meta.url)(REGISTER_PATH);
     assert.ok(written.length >= 5, `${written.length} texts collected`);
     const flagged = written.map(t => [t, register.moodHits(t)]).filter(([, hits]) => hits.length);
     assert.deepEqual(flagged, []);

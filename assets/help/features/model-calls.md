@@ -10,7 +10,7 @@ The extension adds work around SillyTavern's own reply. Some of it rides inside 
 - **SillyTavern's reply request.** Swipe, Continue and Impersonate run SillyTavern's own reply request; the saved Direction and any words typed in the Generate sheet ride inside it, so they add no call and carry no dot.
 - **Runs in code.** The extension does the work itself with no model; the Action check, Review and Direction quick actions, search, the reply tray and the checks of a reply's writing all run this way.
 
-Calls no tap starts, such as keeping the story's records after each reply, writing chapters on their own and the Follow-through check (checking that a reply did what it was told), carry no mark on the bar. Each one shows in the Sent card of the reply tray and in [Setup, Connections, Spend](page:spend).
+Calls no tap starts, such as keeping the story's records after each reply, writing chapters on their own and the Follow-through check (checking that a reply did what it was told), carry no mark on the bar. Each one shows in the Sent card of the reply tray and in [Connections and models › Spend](page:spend).
 
 ### Routes
 
@@ -30,7 +30,7 @@ Every paid model call the extension makes counts toward the ceiling, whether you
 - The Main API counts as paid when your chat connection is a paid provider. It reports no price, so its calls show on the meter at US$0.00.
 - Each other paid call is counted at its estimated price when it is sent, then at the price the provider reports.
 - The meter starts with a US$5 ceiling and a warning at US$4, and resets on the first of each month.
-- At the ceiling every paid route is skipped, so free and local routes keep working. A tapped button with no free or local route left sends nothing and says the monthly spend ceiling is reached; you raise it in [Setup, Connections, Spend](page:spend).
+- At the ceiling every paid route is skipped, so free and local routes keep working. A tapped button with no free or local route left sends nothing and says the monthly spend ceiling is reached; you raise it in [Connections and models › Spend](page:spend).
 
 Every model call, free, local or paid, also counts in the request stats on [Setup, Spend](page:spend): requests, tokens and cost per day, and per job over the last 7 days. Chat replies through SillyTavern itself are not counted there.
 

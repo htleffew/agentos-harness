@@ -1,27 +1,6 @@
-// IG6: a scene picture on her tap. She taps Picture on a reply; one short call to her desktop's decision model (the shot
-// call) returns the framing, the shape, each person's action, place and contact, one camera choice and whether it is an
-// adult scene; code picks the extension function and model from who is present, builds the prompt (prompt-builder.js) from
-// the scene, the Characters card and the character sheets (IG4), and sends one job to the image desk. The picture stays on
-// the desk; the reply keeps its record on the swipe it was drawn for. Nothing draws by itself.
-//
-// Her rulings this file follows (DECISIONS): pictures only on her tap and only on her desktop, waiting while it is off
-// (25, 26 and 27 November); story names stay out of image prompts (27 November); the shot comes from one short call on her
-// tap and capture gains no picture field (25 and 28 November, O6); her answers of 30 November: the shot call waits for the
-// desktop's decision model with no cloud fallback, a pairing with no workflow draws with the nearest method marked
-// untested, and the shot call decides whether a picture is an adult scene; a tap draws straight away and the prompt is
-// hers to open and edit (30 November correction); no check judges a picture and no receipt carries a score (30 November);
-// point of view, third person or the persona's own eyes (1 December, IG11).
-//
-// Paths considered (AGENTS.md): code alone has who is present, the place, time, weather, outfits and holding, but no
-// framing and no action for a picture; a capture field after every reply would add picture work to every reply, which her
-// 25 November ruling rules out; the ordinary reply request is not open at the moment she taps. So the framing comes from
-// one extra call per tap (the shot call), listed with her background jobs as "Picture shot" (routing.js JOBS.shot), and
-// everything else (the people codes, the function and model, the prompt, the record, the token) is code. Two requests per
-// picture: the shot call and the desk job. A desk that is off makes the desk job wait; the shot is kept, so the call is
-// not made again. B77: when the tapped reply's own record lacks the place, the time or someone's outfit (an older reply,
-// from before capture or between catch-up's part ends), the same shot call reads them from the reply too; no call is added.
-//
-// Pure: runs in node (tests/t_shot_call.js, tests/t_scene_picture.js). The page is scene-picture-page.js.
+// A picture starts from the selected reply and swipe. Picture shot reads the saved scene, picks framing and action,
+// and returns the shot facts. The extension selects a workflow and builds its prompt from the scene and character sheets.
+// Image Desk stores the finished file. The swipe keeps the request and receipt so redraws and retries can reuse them.
 import { buildImagePrompt, plainWords, pictureToken, reviseImagePrompt } from './prompt-builder.js';
 import { workflowFor } from './template-resolve.js';
 import { deskJob, drawOnDesk, followOnDesk } from './desk-client.js';
@@ -35,27 +14,6 @@ export const RETRY_MS = 60 * 1000;
 export const RATING_SET = 'phone-pictures';
 
 export class PictureError extends Error {}
-
-const foldWords = s => String(s ?? '').toLocaleLowerCase().normalize('NFKD').replace(/[̀-ͯ]/g, '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
-
-/**
- * Who is present in a reply that has no scene record (an older reply, from before the extension kept scenes for this
- * chat; her report of 1 December, "Nobody is present in this reply" on older scenes). Read by code from the reply:
- * the card's character when the card wrote it, and each known person (the card, her persona, a person record) whose
- * name or alias the reply uses. Returns the names in that order, each once.
- */
-export function presentFromText({ text = '', card = '', persona = '', people = [], fromCard = false } = {}) {
-    const words = ` ${foldWords(text)} `;
-    const said = n => { const f = foldWords(n); return f.length >= 2 && words.includes(` ${f} `); };
-    const out = [];
-    const add = name => { const n = String(name || '').trim(); if (n && !out.some(o => foldWords(o) === foldWords(n))) out.push(n); };
-    if (fromCard && card) add(card);
-    for (const p of [{ name: card }, { name: persona }, ...people]) {
-        const name = p?.name || p?.subject || '';
-        if ([name, ...(p?.aliases || [])].some(said)) add(name);
-    }
-    return out;
-}
 
 // ---------- the fixed vocabulary of the shot call ----------
 
@@ -134,98 +92,58 @@ export function ownScene(record = {}, header = {}) {
     const r = record && typeof record === 'object' ? record : {};
     const first = (...vs) => vs.map(filledText).find(Boolean) || '';
     return {
-        place: first(r.sceneSnapshotEdits?.where, r.scene?.where, r.scene?.place, r.tracker?.scene?.place, header?.where, header?.place),
-        time: first(r.sceneSnapshotEdits?.time, r.sceneSnapshotEdits?.when, r.scene?.time, r.scene?.when, r.tracker?.scene?.time, header?.time, header?.when),
+        place: first(r.sceneSnapshotEdits?.where, r.tracker?.scene?.place, r.scene?.where, r.scene?.place, header?.where, header?.place),
+        time: first(r.sceneSnapshotEdits?.time, r.sceneSnapshotEdits?.when, r.tracker?.scene?.time, r.scene?.time, r.scene?.when, header?.time, header?.when),
     };
 }
 
-/**
- * What the shot call is asked to read from the reply (B77, her question of 1 December): the place and the time when the
- * reply's own record has none, and outfit and condition for each person (in the coded order) with no outfit on this
- * reply's Characters card. `tracked` is the reply's tracker characters list as stored. A reply with a full record asks
- * for nothing, so its request stays the same.
- */
-export function sceneGaps({ own = {}, names = [], tracked = [] } = {}) {
-    const items = Array.isArray(tracked) ? tracked : [];
-    const outfit = names.map(name => {
-        const item = items.find(x => x?.name && fold(x.name) === fold(name));
-        const o = unwrap(item?.outfit);
-        return !(Array.isArray(o) ? o.length : typeof o === 'string' && o.trim());
-    });
-    return { place: !own.place, time: !own.time, outfit };
-}
-
-const asksAny = ask => !!(ask && (ask.place || ask.time || ask.outfit?.some(Boolean)));
-
 /** A text from the shot call with each person code put back as that person's noun ("P2's coat" as "the man's coat"). */
-function uncode(text, codes = []) {
+function uncode(text, codes = [], keepUnknown = false) {
     let s = String(text ?? '');
     for (const c of [...codes].sort((a, b) => b.code.length - a.code.length)) {
         s = s.replace(new RegExp(`\\b${c.code}['’]s\\b`, 'g'), `the ${c.noun}'s`).replace(new RegExp(`\\b${c.code}\\b`, 'g'), `the ${c.noun}`);
     }
-    return s.replace(/\b[Pp]\d+\b/g, '').replace(/\s+/g, ' ').trim();
+    return (keepUnknown ? s : s.replace(/\b[Pp]\d+\b/g, '')).replace(/\s+/g, ' ').trim();
 }
 
-// The shot call's answer budget. 400 output tokens hold the answer without the reply's own facts (about 70 tokens for
-// one person on the mock, 165 for three). Reading the place and time adds about 25 tokens and each person's outfit and
-// condition about 30 (ticket B77 Notes), so the budget grows by 80 and by 80 a person, over twice what was measured, so a
-// long reading is never cut off. routing.js outputBudget adds its room for reasoning on top.
+// The shot call's answer budget. routing.js adds room for reasoning.
 export const SHOT_TOKENS = 400;
-export function shotTokens(codes = [], ask = null) {
-    if (!asksAny(ask)) return SHOT_TOKENS;
-    // Every person answers the outfit fields once any one is asked, since the schema has one shape for each person.
-    const dressed = (ask.outfit || []).some(Boolean) ? codes.length : 0;
-    return SHOT_TOKENS + 80 + 80 * dressed;
-}
 
 /** The answer's schema: every field required, so strict providers accept it; readShot() still gives a default for anything missing. */
-export function shotSchema(codes = [], ask = null) {
-    const dress = !!ask?.outfit?.some(Boolean);
-    const person = { type: 'object', additionalProperties: false, required: ['code', 'action', 'expression', 'gaze', 'place', 'contact', ...(dress ? ['outfit', 'condition'] : [])], properties: {
+export function shotSchema(codes = []) {
+    const person = { type: 'object', additionalProperties: false, required: ['code', 'action', 'expression', 'gaze', 'place', 'contact'], properties: {
         code: { type: 'string', enum: codes.length ? codes.map(c => c.code) : ['P1'] },
         action: { type: 'string', description: 'What this person is doing, as a few words that follow "is", such as "handing her a mug".' },
         expression: { type: 'string', description: 'The look on the face of this person in this moment, as the expression and what the face does, such as "an angry expression, brows drawn together and jaw clenched" or "laughing hard with his mouth wide open", or an empty string when the face is not shown.' },
         gaze: { type: 'string', description: 'Where this person looks, such as "looking straight into the camera", "looking up into the camera", "looking down at the table" or "looking at the woman beside him", or an empty string when the eyes are not shown.' },
         place: { type: 'string', enum: [...PLACES] },
         contact: { type: 'string', enum: [...CONTACTS] },
-        ...(dress ? {
-            outfit: { type: 'string', description: ASK_WORDS.outfit },
-            condition: { type: 'string', description: ASK_WORDS.condition },
-        } : {}),
     } };
-    const value = { type: 'object', additionalProperties: false, required: ['shot', 'shape', 'camera', 'action', 'adult', 'people', ...(ask?.place ? ['location'] : []), ...(ask?.time ? ['time'] : [])], properties: {
+    const value = { type: 'object', additionalProperties: false, required: ['shot', 'shape', 'camera', 'action', 'contactAction', 'adult', 'people'], properties: {
         shot: { type: 'string', enum: [...SHOTS] },
         shape: { type: 'string', enum: [...SHAPES] },
         camera: { type: 'string', enum: [...CAMERAS] },
         action: { type: 'string', description: 'What the people do together, as a few words that follow "are", such as "talking across the table", or an empty string.' },
+        contactAction: { type: 'string', enum: ['hug', 'other', 'none', 'unknown'], description: 'Use hug for two clothed people embracing each other in this frame, other for another kind of contact, none when apart, and unknown when the action or clothing is unclear.' },
         adult: { type: 'boolean' },
         people: { type: 'array', items: person },
-        ...(ask?.place ? { location: { type: 'string', description: ASK_WORDS.location } } : {}),
-        ...(ask?.time ? { time: { type: 'string', description: ASK_WORDS.time } } : {}),
     } };
     return { name: 'picture_shot', strict: true, value };
 }
-
-// What each fact read from the reply holds (B77), in the schema and in the request's closing lines.
-const ASK_WORDS = Object.freeze({
-    location: 'Where the moment happens, as the messages state it, in a few words such as "a farmhouse kitchen" or "the deck of a ship in harbour", or an empty string when they do not say.',
-    time: 'The time of day of the moment, as the messages state it, such as "late evening" or "just after dawn", or an empty string when they do not say.',
-    outfit: 'What this person wears in this moment, as the messages state it, with the state of the clothes they state, such as "a rain-soaked wool coat over a linen shirt", or an empty string when they do not say.',
-    condition: 'The condition of this person in this moment that the messages state, such as "soaked through", "a bandaged left forearm" or "drunk and unsteady", or an empty string when they state none.',
-});
 
 // The standing instructions stay the same on every tap (prompt assembly standard: a stable opening); the people, scene
 // and reply follow in the user turn.
 export const SHOT_SYSTEM = [
     'You choose the camera for one still picture of a moment in a story.',
-    'Read the newest reply and the scene, then pick the moment the reply ends on and frame it. The earlier messages, when given, tell you what led up to it: who arrived or left, what was taken off or put on, and where the people moved.',
+    'Frame the moment the reply ends on. The scene record gives the people and their current situation. The people listed for the picture are its only subjects. Read the newest reply and the earlier messages for context and expression.',
     `shot is one of: close (head and shoulders), medium (half body), wide (the whole setting), full_body (head to feet), pov (through the eyes of someone in the scene).`,
     'shape is portrait, square, landscape or cinema; pick what the shot needs.',
     `camera is one of: ${CAMERAS.join(', ')}.`,
     'For each person code, give what that person is doing as a few words that follow "is" (such as "handing her a mug"), where they stand in the frame (left, middle or right), and contact: touching when their body touches another person in this moment, else apart.',
     'For each person code, give the look on their face, read from what the reply says they feel, as the expression and what the face does (such as "an angry expression, brows drawn together and jaw clenched", "a drowsy, weary expression, heavy-lidded eyes half closed" or "laughing hard with his mouth wide open"), or an empty string when the face is not shown.',
-    'For each person code, give where they look (gaze): a direction, and whether into the camera, such as "looking straight into the camera", "looking up into the camera", "looking down at the table" or "looking at the woman beside him". When the picture is seen through the eyes of someone in the scene, looking into the camera means looking at that person. Give an empty string when the eyes are not shown.',
-    'action is what the people do together, as a few words that follow "are" (such as "talking across the table"), or an empty string.',
+    'For each person code, give a gaze action and target, such as "looking up into the camera", "looking down at the table" or "looking toward P2". Use the target person code when looking at someone in the scene. Keep a visible face distinct from looking into the camera. In first person the camera is the viewer. Give an empty string when the eyes are closed or hidden.',
+    'Use the shared action only when the visible people are doing it together. Give a few words that follow "are", such as "talking across the table". Use an empty string if the action belongs to one person. Put that action on the corresponding person instead.',
+    'Set contactAction to hug when the picture shows two clothed people embracing each other. Use other for different contact, none for people apart, and unknown when clothing or contact is unclear.',
     'adult is true only when the moment shows sex or nudity between adults.',
     'Use the person codes exactly as given. Write no names.',
     'Answer with the JSON the schema asks for.',
@@ -235,7 +153,7 @@ export const SHOT_SYSTEM = [
  * The shot call's request: the people only as codes and nouns ("P1, woman"), the scene facts, and the newest reply with
  * every name replaced by its code. Returns { system, user, schema, codes }.
  */
-export function shotRequest({ people = [], reply = '', scene = {}, otherNames = [], earlier = [], outfits = [], ask = null } = {}) {
+export function shotRequest({ people = [], reply = '', scene = {}, otherNames = [], earlier = [], outfits = [], personFacts = [] } = {}) {
     const codes = peopleCodes(people);
     const coded = t => codedText(t, codes, otherNames);
     const facts = [['Place', scene.where || scene.place], ['Time', scene.time || scene.when], ['Weather', scene.weather], ['Surroundings', scene.environment]]
@@ -243,27 +161,23 @@ export function shotRequest({ people = [], reply = '', scene = {}, otherNames = 
     const last = (t, max) => (t.length > max ? `...${t.slice(-max).replace(/^\S*\s/, '')}` : t);
     const text = last(coded(reply), REPLY_CHARS);
     // Her answer of 1 December: the last three exchanges before the reply, oldest first, each trimmed, names as codes.
-    const before = earlier.slice(-EARLIER_MESSAGES).map(m => `${m.user ? 'Her message' : 'Reply'}: ${last(coded(m.text), EARLIER_CHARS)}`).filter(l => !/:\s*$/.test(l));
+    const before = earlier.slice(-EARLIER_MESSAGES).map(m => `${m.user ? 'Your message' : 'Reply'}: ${last(coded(m.text), EARLIER_CHARS)}`).filter(l => !/:\s*$/.test(l));
     const wearing = codes.map((c, i) => [c.code, coded(String(outfits[i] || '').trim())]).filter(([, o]) => o);
-    // B77: the reply's own record lacks these, so the call also reads them from the messages. They close the user turn,
-    // after the reply, so the standing instructions and a reply with a full record keep the same request.
-    const dressed = codes.filter((c, i) => ask?.outfit?.[i]).map(c => c.code);
-    const reads = [
-        ask?.place ? `location: ${ASK_WORDS.location}` : '',
-        ask?.time ? `time: ${ASK_WORDS.time}` : '',
-        dressed.length ? `outfit, for each person code: ${ASK_WORDS.outfit}` : '',
-        dressed.length ? `condition, for each person code: ${ASK_WORDS.condition}` : '',
-    ].filter(Boolean);
+    const positions = codes.map((c, i) => {
+        const facts = personFacts[i] || {};
+        const parts = [['Location', facts.location], ['Action', facts.doing], ['Holding', facts.holding], ['Physical condition', facts.condition]]
+            .map(([label, v]) => v && `${label}: ${coded(v)}`).filter(Boolean);
+        return parts.length ? `${c.code}, ${parts.join('. ')}.` : '';
+    }).filter(Boolean);
     const user = [
         `People in the picture: ${codes.length ? codes.map(c => `${c.code}, ${c.noun}`).join('; ') : 'none'}.`,
         wearing.length ? `Wearing now: ${wearing.map(([c, o]) => `${c}, ${o}`).join('; ')}.` : '',
         facts.length ? `Scene: ${facts.map(([k, v]) => `${k}: ${v}`).join('. ')}.` : '',
         before.length ? `Earlier messages, oldest first:\n${before.join('\n')}` : '',
         `Newest reply:\n${text}`,
-        reads.length ? `The story's record has no ${[ask?.place && 'place', ask?.time && 'time', dressed.length && 'outfit'].filter(Boolean).join(', ')} for this reply, so also give what the newest reply and the earlier messages state now:\n${reads.join('\n')}` : '',
+        positions.length ? `At the end of this reply, the scene tracker recorded:\n${positions.join('\n')}\nFrame the people listed above and use their recorded positions and actions for the shot.` : '',
     ].filter(Boolean).join('\n\n');
-    const asked = asksAny(ask) ? { place: !!ask.place, time: !!ask.time, outfit: codes.map((c, i) => !!ask.outfit?.[i]) } : null;
-    return { system: SHOT_SYSTEM, user, schema: shotSchema(codes, asked), codes, asked, tokens: shotTokens(codes, asked) };
+    return { system: SHOT_SYSTEM, user, schema: shotSchema(codes), codes, tokens: SHOT_TOKENS };
 }
 
 const oneOf = (list, v, fallback) => (list.includes(v) ? v : fallback);
@@ -275,7 +189,7 @@ const words = (v, max = 120) => tidy(typeof v === 'string' ? v : '').slice(0, ma
  * Read the shot call's answer against its schema. A missing or out-of-list field takes its default (Claude's call), and
  * `defaults` names every field that did. Each person code the request sent gets an entry, in that order.
  */
-export function readShot(answer, codes = [], asked = null) {
+export function readShot(answer, codes = []) {
     const a = answer && typeof answer === 'object' ? answer : {};
     const defaults = [];
     const pick = (key, list, fallback) => { const v = oneOf(list, a[key], null); if (v === null) { defaults.push(key); return fallback; } return v; };
@@ -287,6 +201,11 @@ export function readShot(answer, codes = [], asked = null) {
     if (typeof a.action !== 'string') defaults.push('action');
     const given = Array.isArray(a.people) ? a.people : [];
     if (!Array.isArray(a.people)) defaults.push('people');
+    const gazeTargets = codes.map((c, i) => {
+        if (!codes.some(other => other !== c && other.noun === c.noun)) return c;
+        const place = oneOf(PLACES, given.find(p => p?.code === c.code)?.place, placeByOrder(i, codes.length));
+        return { ...c, noun: `${c.noun} ${place === 'middle' ? 'in the middle' : 'on the ' + place}` };
+    });
     const people = codes.map((c, i) => {
         const p = given.find(x => x && x.code === c.code) || {};
         const place = oneOf(PLACES, p.place, null);
@@ -296,28 +215,15 @@ export function readShot(answer, codes = [], asked = null) {
         if (typeof p.action !== 'string') defaults.push(`${c.code}.action`);
         if (typeof p.expression !== 'string') defaults.push(`${c.code}.expression`);
         if (typeof p.gaze !== 'string') defaults.push(`${c.code}.gaze`);
-        const out = { code: c.code, action: words(uncode(p.action, codes)), expression: words(uncode(p.expression, codes)), gaze: words(uncode(p.gaze, codes)), place: place || placeByOrder(i, codes.length), contact: contact || SHOT_DEFAULTS.contact };
-        // B77: what the reply says this person wears and their condition, read only when the record had no outfit for them.
-        if (asked?.outfit?.[i]) {
-            for (const key of ['outfit', 'condition']) {
-                if (typeof p[key] !== 'string') defaults.push(`${c.code}.${key}`);
-                out[key] = words(uncode(p[key], codes), 200);
-            }
-        }
-        return out;
+        return { code: c.code, action: words(uncode(p.action, codes)), expression: words(uncode(p.expression, codes)), gaze: words(uncode(p.gaze, gazeTargets, true)), place: place || placeByOrder(i, codes.length), contact: contact || SHOT_DEFAULTS.contact };
     });
     // Every text the shot call writes has its person codes put back as nouns; "looking down at P2" reached a real prompt (1 December).
-    const shotOut = { shot, shape, camera, adult, action: words(uncode(a.action, codes)), people, defaults };
-    // B77: the place and time the reply states, read only when its record had none; empty when the answer left them out.
-    if (asked) {
-        shotOut.asked = asked;
-        for (const [key, on] of [['location', asked.place], ['time', asked.time]]) {
-            if (!on) continue;
-            if (typeof a[key] !== 'string') defaults.push(key);
-            shotOut[key] = words(uncode(a[key], codes), 160);
-        }
-    }
-    return shotOut;
+    const contactAction = pick('contactAction', ['hug', 'other', 'none', 'unknown'], 'unknown');
+    // The shared action follows "The two people are". A model that means "no shared action" sometimes writes the word instead of
+    // leaving it empty, and "The two people are none." reached a real prompt (3 December).
+    const shared = words(uncode(a.action, codes));
+    const action = /^(none|nothing|n\/?a|unknown|no shared action|not applicable)\.?$/i.test(shared) ? '' : shared;
+    return { shot, shape, camera, adult, action, contactAction, people, defaults };
 }
 
 // ---------- adult or not: her override ----------
@@ -355,7 +261,7 @@ export const touching = shot => (shot?.people || []).some(p => p.contact === 'to
 
 const letterOf = lora => String(lora || '').match(/^character-([abc])$/i)?.[1]?.toUpperCase() || null;
 
-// The casts no desk function draws today (C:\image-bench\desk\lib\recipes.mjs FUNCTIONS and deskFunctionFor, read 1 December,
+// The casts no desk function draws today (the Image Desk recipes module FUNCTIONS and deskFunctionFor, read 1 December,
 // with the regions workflow of 1 December). A request these cannot take is not sent; the panel says in plain words what was
 // not drawn and why. Remove an entry when the desk gains a workflow for it.
 export const DESK_GAPS = Object.freeze({
@@ -364,25 +270,26 @@ export const DESK_GAPS = Object.freeze({
 });
 
 const RULES = {
-    names: { text: 'Story names stay out of image prompts; the shot call sees each person only as a code and a noun.', source: 'DECISIONS 27 November, image prompt builder; design 5.2' },
-    tap: { text: 'Nothing draws by itself; a picture draws on your tap, on your desktop only.', source: 'DECISIONS 25, 26 and 27 November' },
-    shotWait: { text: 'The shot call waits for your desktop\'s decision model, with no cloud fallback.', source: 'your answer of 30 November (IG6 question 1)' },
-    loraAlone: { text: 'One person with their own LoRA draws alone on Z-Image Base with that LoRA.', source: 'DECISIONS 29 November (O1, your bakeC ratings) and 30 November (A\'s second LoRA, your untU8 ranking)' },
-    regional: { text: 'Two people with their own LoRAs, standing apart, draw by Regional LoRA QKV on Z-Image Turbo.', source: 'DECISIONS 30 November, your untU14b ranking' },
-    regions: { text: 'Three or four people, or two where one has no LoRA, draw by Regional LoRA QKV on Z-Image Turbo in one region each from the left: each LoRA in its own person\'s region, and anyone without one from their look line in theirs. Your ratings have not covered it yet, so it is marked untested.', source: 'your answer of 1 December ("Regional, 3 regions (Recommended)"), after a picture with someone who has no photos and no LoRA could not be drawn' },
-    touchingPair: { text: 'Two people touching draw on FLUX 3 full with layout boxes, then the face repaint.', source: 'DECISIONS 29 November, your ranking (first in 6 of 8)' },
-    adult: { text: 'The shot call said this is an adult scene, so it draws with the desk\'s adult workflow for two (Juggernaut Z with C\'s LoRA).', source: 'your answer of 30 November (IG6 question 3); the desk\'s adult function' },
-    adultNone: { text: 'The shot call said this is an adult scene, and the adult workflow draws two people one of whom is C, so this picture draws with the nearest method.', source: 'your answers of 30 November (IG6 questions 2 and 3)' },
-    nearest: { text: 'No workflow covers this pairing yet, so it draws with the nearest method and is marked untested.', source: 'your answer of 30 November (IG6 question 2); DECISIONS 1 December' },
-    beforeLora: { text: 'A persona or main character with photos and no LoRA draws from their photos on FLUX 3 fast, marked before LoRA, until a LoRA exists.', source: 'DECISIONS 28 November, O5' },
-    keptFace: { text: 'A side character with a kept face draws from their photos on FLUX 3 fast.', source: 'model-profiles.json, your ratings; DECISIONS 26 November review item 8' },
-    words: { text: 'A side character with no photos draws from their look line on Z-Image Turbo.', source: 'model-profiles.json choice.new_person, your ratings' },
-    outfit: { text: 'Each person wears what the Characters card says for this reply, with hidden clothes left out; with no outfit on this reply, what the reply states as the shot call read it, else the sheet\'s outfit.', source: 'design 9.2; the reply\'s reading follows your question of 1 December (B77); the sheet fallback is Claude\'s call (adapted from A18 Part 2)' },
-    readReply: { text: 'This reply\'s record had no place, time or outfit for someone, so the shot call also read them from the reply and the three exchanges before it. A condition it read (wet, hurt, tired) shows here and stays out of the prompt; the face\'s look and the clothes carry what shows.', source: 'your question of 1 December (B77); keeping condition out of the prompt is Claude\'s call, after your 27 November ruling on skin words' },
-    povFirst: { text: 'Your eyes: the picture is what your persona sees, so your persona is not one of the people drawn.', source: 'DECISIONS 1 December, point of view (IG11)' },
-    noScore: { text: 'No check judges the picture; you are the one who judges it, on your rating page.', source: 'DECISIONS 30 November' },
+    names: { text: 'The shot call reads recent messages and scene facts with character names replaced by codes. The image prompt uses descriptions.', source: 'Image prompt builder' },
+    tap: { text: 'Nothing draws by itself; a picture draws on your tap, on your desktop only.', source: 'Picture action' },
+    shotWait: { text: 'Picture shot uses your configured text model. The default route waits for the desktop.', source: 'Shot routing settings' },
+    loraAlone: { text: 'One person with their own LoRA draws alone on Z-Image Base with that LoRA.', source: 'Single character adapter workflow' },
+    regional: { text: 'Two people with their own LoRAs, standing apart, draw by Regional LoRA QKV on Z-Image Turbo.', source: 'Two-person regional workflow' },
+    regions: { text: 'Three or four people, or two where one has no LoRA, draw by Regional LoRA QKV on Z-Image Turbo in one region each from the left: each LoRA in its own person\'s region, and anyone without one from their look line in theirs. This workflow is marked untested.', source: 'Mixed-cast regional workflow' },
+    touchingPair: { text: 'Two people touching draw on FLUX 3 full with layout boxes, then the face repaint.', source: 'Reference-based contact workflow' },
+    bcHug: { text: 'A clothed hug between these two people draws from their approved face photos on Krea.', source: 'Configured two-face Krea contact workflow' },
+    acHug: { text: 'This pair uses the contact workflow with separate face references.', source: 'Configured two-person contact workflow' },
+    groupPhotos: { text: 'FLUX 3 full places each person from their face and full-body photos. The next pass repaints each face from their own photo.', source: 'Reference-based group workflow' },
+    adult: { text: 'The shot call identified an adult scene and selected the configured adult workflow for two.', source: 'Adult pair workflow' },
+    adultNone: { text: 'The selected cast uses the closest available workflow for this adult scene.', source: 'Adult scene routing' },
+    nearest: { text: 'No workflow covers this pairing yet, so it draws with the nearest method and is marked untested.', source: 'Picture workflow selection' },
+    beforeLora: { text: 'A persona or main character with photos and no LoRA draws from their photos on FLUX 3 fast, marked before LoRA, until a LoRA exists.', source: 'Reference-based single character workflow' },
+    keptFace: { text: 'A side character with a kept face draws from their photos on FLUX 3 fast.', source: 'Saved face workflow' },
+    words: { text: 'A side character with no photos draws from their look line on Z-Image Turbo.', source: 'Description-based character workflow' },
+    outfit: { text: 'Each person wears what the Characters card says for this reply, with hidden clothes left out; with no outfit on this reply, what the reply states as the shot call read it, else the sheet\'s outfit.', source: 'Reply and character sheet' },
+    povFirst: { text: 'Your eyes: the picture is what your persona sees, so your persona is not one of the people drawn.', source: 'Point of view' },
+    noScore: { text: 'You can judge the picture on your rating page.', source: 'Picture review' },
 };
-export const PICTURE_RULES = Object.freeze(RULES);
 
 /**
  * The people a plan reads, from resolved sheets (sheets.js resolve): name, kind, LoRA id, photo count and whether the
@@ -390,7 +297,7 @@ export const PICTURE_RULES = Object.freeze(RULES);
  */
 export function planPerson(sheet, { persona = false } = {}) {
     const photos = ['face', 'body'].filter(v => sheet?.photos?.[v]?.file).length;
-    return { name: sheet?.name || '', kind: persona ? 'persona' : sheet?.kind || 'side', lora: sheet?.lora || null, letter: letterOf(sheet?.lora), photos };
+    return { name: sheet?.name || '', kind: persona ? 'persona' : sheet?.kind || 'side', lora: sheet?.lora || null, letter: letterOf(sheet?.lora), photos, facePhoto: sheet?.photos?.face?.file || null };
 }
 
 /**
@@ -405,7 +312,7 @@ export function planPicture({ people = [], shot = {}, pov = 'third', profiles })
     if (!drawn.length) throw new PictureError(people.length ? 'In your eyes view, nobody but your persona is present, so there is nobody to draw.' : 'Nobody is present in this reply, so there is nobody to draw. Draw backdrop in the Scene card draws the place alone.');
     const baseLoras = profiles?.models?.zimage_base?.loras || {};
     const juggLoras = profiles?.models?.juggernaut_z?.loras || {};
-    const hasBase = p => !!(p.lora && baseLoras[p.lora]);
+    const hasBase = p => !!(p.lora && baseLoras[p.lora]?.file);
     const plan = (o, ...more) => ({ untested: false, beforeLora: false, gap: '', ...o, people: drawn, rules: [...rules, ...more, RULES.outfit, RULES.shotWait, RULES.noScore] });
     const touch = touching(shot);
     const pairLetters = drawn.map(p => p.letter).filter(Boolean).sort().join('');
@@ -423,9 +330,16 @@ export function planPicture({ people = [], shot = {}, pov = 'third', profiles })
             const main = p.kind !== 'side';
             return plan({ functionId: 'one_known', job: 'one_known', model: 'flux3_distilled', beforeLora: main }, main ? RULES.beforeLora : RULES.keptFace);
         }
+        if (p.letter) return plan({ functionId: 'one_known', job: 'one_known', model: 'zimage_base', gap: 'This character has no matching identity LoRA or approved reference photo. Open the character sheet and link one before drawing.' });
         return plan({ functionId: 'new_person', job: 'new_person', model: 'zimage_turbo', untested: p.kind !== 'side' }, RULES.words, ...(p.kind !== 'side' ? [RULES.nearest] : []));
     }
     const everyonePhotos = drawn.every(p => p.photos >= 2);
+    const clothedHug = pov === 'third' && drawn.length === 2 && shot.contactAction === 'hug' &&
+        shot.adult === false && !shot.defaults?.includes('adult') && shot.people?.length === 2 && shot.people.every(p => p.contact === 'touching');
+    if (clothedHug && pairLetters === 'BC' && drawn.every(p => p.facePhoto) && drawn[0].facePhoto !== drawn[1].facePhoto) {
+        return plan({ functionId: 'interaction', job: 'interaction', model: 'krea2_turbo', recipe: 'krea-two-face-contact' }, RULES.bcHug);
+    }
+    if (clothedHug && pairLetters === 'AC') rules.push(RULES.acHug);
     if (drawn.length > 4) return plan({ functionId: 'group', job: touch ? 'interaction' : 'group', model: 'zimage_turbo', untested: true, gap: DESK_GAPS.tooMany });
     // Her answer of 1 December: three or four people with at least one LoRA draw one region each (the desk's regions workflow).
     const regions = () => plan({ functionId: 'group', job: touch ? 'interaction' : 'group', model: 'zimage_turbo_bf16', untested: true }, RULES.regions, RULES.nearest);
@@ -441,7 +355,7 @@ export function planPicture({ people = [], shot = {}, pov = 'third', profiles })
     // The nearest method (her answer to question 2): with everyone's photos, FLUX 3 full with layout boxes, on the desk's
     // touching workflow. Two people where someone has no photos: both with LoRAs, the two-person Regional QKV workflow; one
     // with a LoRA, one region each (her answer of 1 December). Nobody with a LoRA and someone with no photos: nothing draws them.
-    if (everyonePhotos) return plan({ functionId: 'interaction', job: touch ? 'interaction' : 'group', model: 'flux3', untested: true }, RULES.touchingPair, RULES.nearest);
+    if (everyonePhotos) return plan({ functionId: 'interaction', job: touch ? 'interaction' : 'group', model: 'flux3', untested: true }, RULES.groupPhotos, RULES.nearest);
     if (drawn.length === 2 && drawn.every(hasBase)) return plan({ functionId: 'group', job: touch ? 'interaction' : 'group', model: 'zimage_turbo_bf16', untested: true }, RULES.regional, RULES.nearest);
     if (drawn.some(hasBase)) return regions();
     return plan({ functionId: 'group', job: touch ? 'interaction' : 'group', model: 'zimage_turbo', untested: true, gap: DESK_GAPS.noLikeness });
@@ -461,10 +375,13 @@ export function cardFacts(tracked = []) {
     for (const item of Array.isArray(tracked) ? tracked : []) {
         if (!item?.name) continue;
         const outfit = unwrap(item.outfit);
+        const holding = filledText(item.holding);
         out[fold(item.name)] = {
             outfit: Array.isArray(outfit) ? outfit.filter(o => o && !(typeof o === 'object' && (o.hidden || o.worn === false))) : typeof outfit === 'string' ? outfit : '',
             doing: typeof unwrap(item.doing) === 'string' ? unwrap(item.doing) : '',
-            holding: typeof unwrap(item.holding) === 'string' ? unwrap(item.holding) : '',
+            holding: /^none\.?$/i.test(holding) ? '' : holding,
+            location: filledText(item.location),
+            condition: filledText(item.conditions),
         };
     }
     return out;
@@ -478,20 +395,17 @@ export function cardFacts(tracked = []) {
 // The builder's left-to-right order of places (prompt-builder.js prepare).
 const RANK = { left: 0, 'far left': 0, middle: 1, centre: 1, center: 1, right: 2, 'far right': 2 };
 
-// Her nude wording for A and B (DECISIONS 30 November, after the anatomy samples).
-const MALE_NUDE = 'a man with a large erect circumcised penis and natural pubic hair';
 // Which body parts a shot shows from the front (DECISIONS 1 December: a part's words go in only when the view can show it).
 const SHOWS = { close: [], medium: ['chest'], pov: ['chest'], wide: ['chest', 'groin'], full_body: ['chest', 'groin'] };
 const partOf = w => (/nipple|breast/i.test(w) ? 'chest' : /pubic|penis|vulva|labia/i.test(w) ? 'groin' : null);
 
 /**
- * A nude person's words for the parts this shot shows: a man's from her 30 November wording, a woman with her own body
- * words (practice.herBody nudeOnly, Character C and Persona A) from those. A view from behind and a head-and-shoulders
- * view carry none.
+ * Include configured anatomy wording for the parts visible in this shot.
  */
 export function nudeWordsFor(person, shot = {}, profiles = null) {
     const shows = shot.camera === 'from behind' ? [] : SHOWS[shot.shot] || [];
-    const words = person.sex === 'male' ? [MALE_NUDE] : (profiles?.practice?.herBody?.[person.lora]?.nudeOnly || []);
+    const practice = profiles?.practice;
+    const words = (person.sex === 'male' ? practice?.adultMale : practice?.herBody?.[person.lora]?.nudeOnly) || [];
     return words.filter(w => shows.includes(partOf(w))).join(', ');
 }
 
@@ -509,10 +423,18 @@ export function builderPeople(plan, sheets = [], { facts = {}, shot = {}, codes 
         const outfit = onCard ? card.outfit : said.outfit || r.outfit || '';
         const outfitFrom = onCard ? 'card' : said.outfit ? 'reply' : r.outfit ? 'sheet' : '';
         const person = { name: r.name, aliases: r.aliases || [], noun: r.noun || NOUNS[r.sex] || 'person', sex: r.sex || 'unknown', look: r.look || '', lookShort: r.lookShort || '', outfitFrom,
-            heightCm: r.heightCm ?? null, heightBand: r.heightBand ?? null, toneTag: r.toneTag || '', outfit, doing: said.action || card.doing || '', expression: said.expression || '', gaze: said.gaze || '', holding: card.holding || '', position: said.place === 'middle' ? 'centre' : said.place, refs };
+            heightCm: r.heightCm ?? null, heightBand: r.heightBand ?? null, toneTag: r.toneTag || '', outfit, doing: card.doing || said.action || '', expression: said.expression || '', gaze: said.gaze || '',
+            holding: card.holding || '', location: card.location || '', condition: card.condition || said.condition || '', position: said.place === 'middle' ? 'centre' : said.place, refs };
         if (r.lora) person.lora = r.lora;
-        // The shot call marked the moment adult: everyone drawn is nude, whatever the card last said they wore.
-        if (shot.adult) { person.nude = true; person.nudeWords = nudeWordsFor({ sex: person.sex, lora: r.lora }, shot, profiles); person.outfit = ''; }
+        // A stored garment survives an automatic shot inference. The visible cast is
+        // checked in buildPicture, after the off-camera viewer has been removed.
+        const trackedOutfit = Array.isArray(card.outfit) ? card.outfit.map(item => typeof item === 'string' ? item : item?.item || item?.name || item?.text || '').filter(Boolean).join(', ') : String(card.outfit || '').trim();
+        const clearWardrobe = onCard && !/^(?:none|unknown|n\/?a|(?:entirely |fully |completely )?(?:nude|naked|unclothed|undressed)|nothing|no (?:clothes|clothing))\.?$/i.test(trackedOutfit);
+        if (shot.adult && (!clearWardrobe || shot.adultSource === 'picture' || shot.adultSource === 'chat')) {
+            person.nude = true;
+            person.nudeWords = nudeWordsFor({ sex: person.sex, lora: r.lora }, shot, profiles);
+            person.outfit = '';
+        }
         return person;
     });
 }
@@ -530,6 +452,17 @@ export function pictureScene({ scene = {}, own = {}, shot = {} } = {}) {
     return { place: place.text, time: time.text, weather: filledText(scene.weather), sources: { place, time } };
 }
 
+/** Keep a setting readable after a story place name is removed. */
+export function pictureBackground(place, environment, names) {
+    if (plainWords(place, names)) return '';
+    const surroundings = plainWords(environment, names);
+    const type = String(place ?? '').match(/\b(abbey|alley|attic|barn|bridge|camp|castle|cave|chapel|courtyard|dock|forest|forge|gatehouse|hall|harbor|harbour|inn|kitchen|library|market|palace|port|river|road|room|ship|square|street|tavern|temple|tower|yard)$/i)?.[1]?.toLowerCase();
+    if (!type) return surroundings;
+    const setting = `${/^[aeiou]/.test(type) ? 'an' : 'a'} ${type}`;
+    if (!surroundings) return setting;
+    return /^(?:an?|the) /i.test(surroundings) ? surroundings : `${setting} with ${surroundings}`;
+}
+
 /**
  * Where a picture's people and their clothes came from, for the receipt (B77): who is present (the scene record, or names
  * the reply uses), and each drawn person's outfit (this reply's card, the reply as the shot call read it, or the sheet)
@@ -541,7 +474,7 @@ export function peopleSources(people = [], shot = {}, codes = [], presentFrom = 
         outfits: people.map(p => {
             const at = codes.findIndex(c => fold(c.name) === fold(p.name));
             const said = (shot.people || []).find(x => x.code === codes[at]?.code) || {};
-            return { name: p.name, text: p.nude ? '' : typeof p.outfit === 'string' ? p.outfit : (p.outfit || []).map(o => (typeof o === 'string' ? o : o?.item || '')).filter(Boolean).join(', '), from: p.nude ? '' : p.outfitFrom || '', condition: said.condition || '' };
+            return { name: p.name, text: p.nude ? '' : typeof p.outfit === 'string' ? p.outfit : (p.outfit || []).map(o => (typeof o === 'string' ? o : o?.item || '')).filter(Boolean).join(', '), from: p.nude ? '' : p.outfitFrom || '', condition: p.condition || said.condition || '' };
         }),
     };
 }
@@ -552,22 +485,34 @@ export function builderShot(shot = {}, pov = 'third') {
     // The switch decides the view (IG11): first person frames through her eyes, third person never does.
     if (pov === 'first') framing = 'pov';
     else if (framing === 'pov') framing = SHOT_DEFAULTS.shot;
-    return { framing, shape: SHAPES.includes(shot.shape) ? shot.shape : undefined, action: shot.action || '', camera: shot.camera && shot.camera !== 'eye level' ? `shot ${shot.camera}` : '' };
+    const camera = shot.defaults?.includes('camera') || (pov === 'first' && shot.camera === 'over the shoulder') ? '' : shot.camera;
+    const cameraWords = camera === 'eye level' ? 'shot at eye level' : camera ? `shot ${camera}` : '';
+    return { framing, shape: SHAPES.includes(shot.shape) ? shot.shape : undefined, action: shot.action || '', camera: cameraWords };
 }
 
 /**
  * Build the picture request for a plan. Returns the builder's request with `pov`, `plan` and the workflow it was built
  * for; throws ImagePromptError when the builder refuses.
  */
-export function buildPicture({ profiles, plan, people, scene = {}, shot = {}, pov = 'third', seed = null, custom = null }) {
-    const built = buildImagePrompt({ profiles, model: plan.model, job: plan.job, functionId: plan.functionId, custom, seed, scene, people, shot: builderShot(shot, pov) });
-    built.pov = pov;
+export function buildPicture({ profiles, plan, people, viewer = null, scene = {}, shot = {}, pov = 'third', seed = null, custom = null }) {
+    const clothed = shot.adult && people.find(person => person.outfitFrom === 'card' && !person.nude);
+    if (clothed) throw new PictureError(`The shot calls for nudity, but the reply records clothes for ${clothed.name}. In the picture prompt choose No to keep the outfit or Yes to override it.`);
+    const frame = builderShot(shot, pov);
+    if (people.length === 1 && people[0].doing) {
+        frame.action = people[0].doing;
+        frame.showJointAction = false;
+    }
+    const subjects = pov === 'first' && viewer ? [...people, { ...viewer, persona: true }] : people;
+    const built = buildImagePrompt({ profiles, model: plan.model, job: plan.job, functionId: plan.functionId, custom, seed, scene, people: subjects, shot: frame, pov });
     // Adult or not, and who decided it (her choice, the chat, or the shot call), for the receipt.
     built.adult = { on: !!shot.adult, source: shot.adultSource || 'agent' };
-    built.plan = { functionId: plan.functionId, job: plan.job, model: plan.model, untested: plan.untested, beforeLora: plan.beforeLora, gap: plan.gap, rules: plan.rules,
+    built.plan = { functionId: plan.functionId, job: plan.job, model: plan.model, ...(plan.recipe ? { recipe: plan.recipe } : {}),
+        ...(shot.contactAction ? { contactAction: shot.contactAction } : {}),
+        untested: plan.untested, beforeLora: plan.beforeLora, gap: plan.gap, rules: plan.rules,
         // Who was drawn, left to right as the builder lays them out (by place, then order), so Fix a face can name a face from the left.
         people: people.map((p, i) => ({ name: p.name, rank: RANK[p.position] ?? 1.5, i })).sort((a, b) => a.rank - b.rank || a.i - b.i).map(p => ({ name: p.name })) };
     built.workflow ||= workflowFor(profiles, plan.model, plan.job);
+    if (plan.recipe === 'krea-two-face-contact') built.workflow = { id: plan.recipe, label: 'Krea contact from two face photos', model: plan.model };
     // A workflow saved per character names it in its label ("Character {character} - one person"); fill in who this is.
     if (built.workflow?.label?.includes('{character}')) {
         const letter = String(people[0]?.lora || '').match(/^character-([abc])$/i)?.[1]?.toUpperCase();
@@ -589,15 +534,20 @@ export function revisePicture(built, text) {
 export function pictureJob(built, { profiles, seed = built.seed, everyVariation = false } = {}) {
     const body = deskJob(built, { fn: built.plan?.functionId || built.functionId, profiles, seed });
     body.request.pov = built.pov || 'third';
+    if (built.plan?.recipe) body.recipe = built.plan.recipe;
+    if (built.plan?.contactAction) body.request.contactAction = built.plan.contactAction;
     body.ratingSet = RATING_SET;
     // While she is testing (her answer of 1 December), the desk also draws every saved variation of the workflow beside
     // this picture, for her rating page; the chat shows this one.
-    if (everyVariation) body.variations = 'all';
+    if (everyVariation === true) {
+        body.variations = 'all';
+        body.comparisonRequested = true;
+    }
     return body;
 }
 
-/** Whether each picture also draws every saved variation (Setup, Scene pictures; on until she turns it off). */
-export const everyVariationOn = st => st?.imagePicture?.everyVariation !== false;
+/** Whether the user enabled comparison draws in Scene pictures setup. */
+export const everyVariationOn = st => st?.imagePicture?.everyVariation === true;
 
 // ---------- the record on the reply, per swipe ----------
 
@@ -682,7 +632,7 @@ export const nextNumber = (chat = []) => 1 + Math.max(0, ...allPictures(chat).ma
 
 /** The note the bar and the card show while a picture waits. */
 export function waitNote(address, { shot = false, reason = '' } = {}) {
-    if (shot) return `Waiting for your desktop's decision model to frame the picture${reason ? `: ${reason}` : ''}. It goes when the desktop answers`;
+    if (shot) return `Waiting for the text model to frame the picture${reason ? `: ${reason}` : ''}. Drawing starts when the model answers`;
     const where = String(address || '').replace(/^https?:\/\//, '');
     return `Waiting for the image desk${where ? ` at ${where}` : ''}${reason ? `: ${reason}` : ''}. It draws when the desk answers`;
 }
@@ -740,6 +690,107 @@ export function keepFaceFix(record, fix, { fixed }) {
     return { ...record, pictureUrl: fix.pictureUrl, jobId: fix.jobId, fixedFrom: { jobId: record.jobId, pictureUrl: record.pictureUrl, name: fix.name } };
 }
 
+/** Replay the saved scene. An edited prompt keeps its seed; unchanged words get a new draw. */
+export function recoveryRedraw(record, words, newSeed) {
+    const source = record?.body;
+    if (!source?.request?.prompt) throw new PictureError('This picture has no saved scene request. Open See the prompt to build one.');
+    const edited = revisePicture({ ...source.request, seed: source.seed }, words);
+    const changed = edited.prompt !== source.request.prompt;
+    const { variations, ...body } = source;
+    return { ...body, ...(record.sceneRecipe ? { recipe: record.sceneRecipe, variation: record.sceneVariation ?? null } : {}),
+        seed: changed ? (source.seed ?? record.seed) : newSeed,
+        request: { ...source.request, prompt: edited.prompt, boxes: edited.boxes } };
+}
+
+/** Keep flat snapshots, one per completed desk job, including the request and receipt for that version. */
+export function comparePictures(current, other, selectOther = false) {
+    const { versions, ...shown } = current;
+    const { versions: unused, ...candidate } = other;
+    const picked = selectOther ? candidate : shown;
+    const choices = new Map(pictureVersions(current).map(v => [v.jobId, v]));
+    choices.set(shown.jobId, shown);
+    choices.set(candidate.jobId, candidate);
+    choices.delete(picked.jobId);
+    return { ...picked, versions: [...choices.values()] };
+}
+
+export function pictureVersions(record) {
+    if (Array.isArray(record.versions)) return record.versions;
+    const old = record.fixedFrom;
+    if (!old?.jobId || !old.pictureUrl || record.jobId === old.jobId) return [];
+    // Before the viewer kept versions, a face edit carried the original URL and job ID
+    // beside the original scene request. Retrieve that job's actual receipt when opened.
+    return [{ ...record, jobId: old.jobId, pictureUrl: old.pictureUrl, receipt: null, fixedFrom: null,
+        versionLabel: 'Original', keepForTraining: false }];
+}
+
+export function pendingComparison(record) {
+    return record?.pendingComparison
+        || (record?.pendingAreaEdit ? { ...record.pendingAreaEdit, kind: 'area' } : null);
+}
+
+function withoutPending(record) {
+    const { pendingComparison: current, pendingAreaEdit: legacy, ...rest } = record;
+    return rest;
+}
+
+function comparisonSource(message, original) {
+    if (!stillThere(message, original.target)) return null;
+    const shown = onSwipe(message, original.target.swipe);
+    if (!shown) return null;
+    const versions = pictureVersions(shown);
+    const source = [shown, ...versions].find(v => v.jobId === original.jobId);
+    return source ? { shown, versions, source } : null;
+}
+
+/** Store the acknowledged job on its source version, even when a different swipe or version is showing. */
+export function setPendingComparison(message, original, jobId, comparison = null) {
+    const at = comparisonSource(message, original);
+    if (!at) return null;
+    const { shown, versions, source } = at;
+    const pending = pendingComparison(source);
+    if (comparison ? pending : pending?.jobId !== jobId) return null;
+    const updated = withoutPending(source);
+    if (comparison) updated.pendingComparison = { ...comparison, jobId };
+    return storePicture(message, source === shown ? updated
+        : { ...shown, versions: versions.map(v => v === source ? updated : v) });
+}
+
+/** Attach the finished alternative without changing the version the reader selected while it drew. */
+export function savePictureComparison(message, original, comparison, result) {
+    const at = comparisonSource(message, original);
+    if (!at) return null;
+    const { shown, source } = at;
+    const pending = pendingComparison(source);
+    if (pending && pending.jobId !== result.jobId) return null;
+    const base = withoutPending(source);
+    const { body, kind, name } = comparison;
+    const { jobId, pictureUrl } = result;
+    const receipt = result.receipt || {};
+    const version = kind === 'face' ? keepFaceFix(base, { jobId, pictureUrl, name }, { fixed: true })
+        : { ...base, jobId, pictureUrl, fixedFrom: null };
+    const candidate = {
+        ...version,
+        receipt: pictureReceipt(kind === 'area' ? { ...receipt, request: body.request } : receipt),
+        keepForTraining: false, versionLabel: kind === 'face' ? 'Fixed face' : 'Area edit',
+    };
+    if (kind === 'redraw') {
+        Object.assign(candidate, { body, prompt: body.request.prompt, seed: body.seed,
+            edited: base.edited || body.request.prompt !== base.body?.request?.prompt, versionLabel: 'Redraw' });
+    }
+    const compared = comparePictures(source === shown ? base : shown, candidate);
+    compared.versions = compared.versions.map(v => v.jobId === base.jobId ? withoutPending(v) : v);
+    return storePicture(message, compared);
+}
+
+export function pictureReceipt(rc = {}) {
+    return { model: rc.model ?? null, recipe: rc.recipe?.name || rc.recipe?.id || rc.recipe || null,
+        ...(rc.request?.region ? { areaEdit: { fromJob: rc.request.fromJob, region: rc.request.region, prompt: rc.request.prompt } } : {}),
+        variation: rc.variation?.name || rc.variation?.id || rc.variation || null,
+        untested: rc.untested ?? rc.casting?.untested ?? null, notes: rc.notes || rc.casting?.notes || [],
+        function: rc.function, graphHash: rc.graphHash, stack: rc.stack, photos: rc.photos, seed: rc.seed, promptAsSent: rc.promptAsSent };
+}
+
 /**
  * Send one picture job and keep what happened on the swipe it was drawn for. live(message) is the same reply in the
  * chat as it is now, or null when that chat is no longer open. A swipe that is gone or was edited drops the picture.
@@ -767,7 +818,7 @@ export async function sendPicture({ address, message, record, draw = drawOnDesk,
             : await draw(address, record.body, { onNote: hear, fetchImpl });
         const rc = r.receipt || {};
         return put({ ...base, state: 'done', jobId: r.job?.id || base.jobId || null, pictureUrl: r.pictureUrl, drawnAt: now, error: null,
-            receipt: { model: rc.model ?? null, recipe: rc.recipe ?? null, variation: rc.variation ?? null, untested: rc.untested ?? rc.casting?.untested ?? null, notes: rc.notes || rc.casting?.notes || [] } });
+            sceneRecipe: rc.recipe?.id || null, sceneVariation: rc.variation?.id || null, receipt: pictureReceipt(rc) });
     } catch (err) {
         if (err?.unreachable || /Set the image desk/.test(err?.message || '')) return put({ ...base, state: base.jobId ? 'sent' : 'waiting', error: err.message, waitingDesk: true });
         if (err?.status === 404 && record.jobId) return put({ ...base, state: 'waiting', jobId: null, error: err.message });
@@ -808,10 +859,18 @@ const ADULT_DECIDED = Object.freeze({ picture: 'your choice for this picture', c
 export function receiptLines(record = {}) {
     const lines = [];
     const plan = record.plan || {};
-    lines.push(['Drawn with', [record.modelLabel || record.model, record.workflow || record.receipt?.recipe].filter(Boolean).join(', ')]);
+    const rc = record.receipt || {};
+    lines.push(['Drawn with', rc.graphHash ? rc.recipe : [record.modelLabel || record.model, record.workflow || rc.recipe].filter(Boolean).join(', ')]);
+    if (rc.graphHash) lines.push(['Desk graph', rc.graphHash]);
+    if (rc.areaEdit) {
+        const { fromJob, prompt, region } = rc.areaEdit;
+        lines.push(['Edited area', `${region.width} by ${region.height} pixels at ${region.x}, ${region.y}`], ['Edited from', fromJob], ['Requested change', prompt]);
+    }
+    if (rc.photos) lines.push(['Reference photos', rc.photos.join(', ') || 'None']);
     if (record.receipt?.variation) lines.push(['Variation', record.receipt.variation]);
-    lines.push(['Function', record.functionId]);
-    lines.push(['Shot', [record.shot, record.shape, record.size?.join(' by ')].filter(Boolean).join(', ')]);
+    if (rc.function || record.functionId) lines.push(['Function', rc.function || record.functionId]);
+    const shot = [record.shot, record.shape, record.size?.join(' by ')].filter(Boolean).join(', ');
+    if (shot) lines.push(['Shot', shot]);
     lines.push(['View', POV_WORDS[record.pov] || POV_WORDS.third]);
     // What the shot call read from the reply, and who decided adult or not (her ask of 1 December: the variables on the receipt).
     const sa = record.shotAnswer;
@@ -835,15 +894,19 @@ export function receiptLines(record = {}) {
         for (const o of src.outfits || []) {
             if (o.from === 'reply') lines.push([`${o.name} wears`, `${o.text}, read from the reply by the shot call`]);
             else if (o.from === 'sheet') lines.push([`${o.name} wears`, `${o.text}, from the character sheet (the reply's record has none)`]);
-            if (o.condition) lines.push([`${o.name}'s condition`, `${o.condition}, read from the reply by the shot call; left out of the prompt`]);
+            if (o.condition) lines.push([`${o.name}'s condition`, o.condition]);
         }
     }
     if (record.adult) lines.push(['Adult scene', `${record.adult.on ? 'yes' : 'no'}, ${ADULT_DECIDED[record.adult.source] || ADULT_DECIDED.agent}`]);
-    if (plan.untested || record.receipt?.untested) lines.push(['Untested', 'Your ratings have not covered this pairing on this method yet.']);
+    if (plan.untested || record.receipt?.untested) lines.push(['Untested', 'This pairing uses an untested workflow.']);
     if (plan.beforeLora) lines.push(['Before LoRA', 'Drawn from photos until a LoRA exists.']);
-    if (record.loras?.length) lines.push(['LoRAs', record.loras.map(l => `${l.file || l.trigger}${l.strength != null ? ` at ${l.strength}` : ''}`).join('; ')]);
-    if (record.settings) lines.push(['Settings', Object.entries(record.settings).filter(([, v]) => v !== null && typeof v !== 'object').map(([k, v]) => `${k} ${v}`).join(', ')]);
-    if (record.seed != null) lines.push(['Seed', String(record.seed)]);
+    const loras = rc.stack?.loras || record.loras;
+    if (loras?.length) lines.push(['LoRAs', loras.map(l => `${l.file || l.trigger}${l.strength != null ? ` at ${l.strength}` : ''}`).join('; ')]);
+    if (rc.stack) {
+        lines.push(['Model files', (rc.stack.models || []).join(', ')]);
+        for (const pass of rc.stack.samplers || []) lines.push(['Sampling', Object.entries(pass).map(([k, v]) => `${k} ${v}`).join(', ')]);
+    } else if (record.settings) lines.push(['Settings', Object.entries(record.settings).filter(([, v]) => v !== null && typeof v !== 'object').map(([k, v]) => `${k} ${v}`).join(', ')]);
+    if ((rc.seed ?? record.seed) != null) lines.push(['Seed', String(rc.seed ?? record.seed)]);
     lines.push(['Prompt', record.edited ? 'edited by you' : 'as RI built it']);
     for (const n of record.receipt?.notes || []) lines.push(['Desk note', n]);
     return { lines, rules: plan.rules || [] };

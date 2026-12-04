@@ -22,7 +22,7 @@ Each write also sets the same values as chat variables, so a preset block or a W
 
 ## Model calls and cost
 
-Nothing on this page makes a model call; writing the book [runs in code](help:model-calls). The values come from the background call after each reply that records what changed, on the routes in [Setup, Background jobs](page:background-jobs). The book reaches the model as World Info inside SillyTavern's reply request, right after Recall; its size also shows in [Review, Context, Tracker book](page:tracker-book-size).
+Nothing on this page makes a model call; writing the book [runs in code](help:model-calls). The values come from the background call after each reply that records what changed, on the routes in [Connections and models › Background jobs](page:background-jobs). The book reaches the model as World Info inside SillyTavern's reply request, right after Recall; its size also shows in [Review, Context, Tracker book](page:tracker-book-size).
 
 ## Why it works this way
 

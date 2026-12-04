@@ -103,10 +103,14 @@ const waitState = async (page, i, states, ms = 30000) => {
                 await L.setupApi(page);
                 await L.openChat(page);
                 L.resetLog();
-                const names = await page.evaluate(async ({ B, address }) => {
+                const { privatePictureFixture } = await import('./image_fixtures.js');
+                const profile = privatePictureFixture();
+                const names = await page.evaluate(async ({ B, address, profile }) => {
                     const c = SillyTavern.getContext();
                     const { settings } = await import(`${B}/src/store.js`);
                     const st = settings();
+                    const { importPrivatePictureProfile } = await import(`${B}/src/image/private-profile.js`);
+                    importPrivatePictureProfile(st, JSON.stringify(profile));
                     st.imageDesk = { ...(st.imageDesk || {}), address };
                     st.imagePicture = { promptFirst: false };
                     delete st.imageSheets;
@@ -119,12 +123,16 @@ const waitState = async (page, i, states, ms = 30000) => {
                     const i = c.chat.findLastIndex(m => !m.is_user && !m.is_system);
                     const m = c.chat[i];
                     m.extra ||= {};
-                    m.extra.roleplay_instructions = { ...(m.extra.roleplay_instructions || {}), scene: { present: c.name2, where: 'a lighthouse kitchen', time: 'evening' } };
+                    const C = await import(`${B}/src/memory/capture.js`);
+                    C.storeReplyTracker(m, 'roleplay_instructions', {
+                        sceneTracked: true, scene: { present: [c.name2], place: 'a lighthouse kitchen', time: 'evening' },
+                        characters: [{ name: c.name2, outfit: 'a linen shirt', conditions: 'bandaged forearm', location: 'by the stove', doing: 'making tea' }],
+                    });
                     delete m.extra.ri_picture;
                     for (const info of m.swipe_info || []) if (info?.extra) delete info.extra.ri_picture;
                     (await import(`${B}/src/ui/message-menu.js`)).refreshMessageMenu();
                     return { char: c.name2, persona: c.name1 };
-                }, { B, address: desk.address });
+                }, { B, address: desk.address, profile });
                 const at = await newest(page);
                 desk.posts.length = 0;
                 const posted = async (count, ms = 15000) => { const end = Date.now() + ms; while (desk.posts.length < count && Date.now() < end) await page.waitForTimeout(200); return desk.posts.length; };
@@ -154,9 +162,9 @@ const waitState = async (page, i, states, ms = 30000) => {
                     JSON.stringify({ shots: shots(), posts: desk.posts.map(p => [p.function, p.request.model, p.request.pov]) }));
                 check(`${width}: while testing, the job asks the desk for every variation too`, desk.posts[0]?.variations === 'all', String(desk.posts[0]?.variations));
                 check(`${width}: no story name in the shot call`, !L.requests('shot').some(q => L.text(q).includes(names.char)), names.char);
-                // B77: this reply's record holds its place and time and no Characters card, so the call asks for the outfit alone.
                 const first = L.text(L.requests('shot')[0] || {});
-                check(`${width}: a reply with its own place and time asks only for the outfit its record lacks`, /^outfit, for each person code/m.test(first) && !/^location: /m.test(first) && !/^time: /m.test(first), first.slice(-400));
+                check(`${width}: the shot uses the saved scene and person details`, /lighthouse kitchen/.test(first) && /linen shirt/.test(first) && /by the stove/.test(first) &&
+                    /bandaged forearm/.test(first) && /making tea/.test(first) && L.requests('pictureScene').length === 0, first.slice(-400));
                 check(`${width}: the bar lists the picture job`, await page.evaluate(async B => { const A = await import(`${B}/src/job-activity.js`); return A.activityView().running.some(j => /Picture/i.test(JSON.stringify(j))); }, B));
 
                 // 2. The other view from the waiting card: a redraw with no new shot call.
@@ -177,7 +185,7 @@ const waitState = async (page, i, states, ms = 30000) => {
                 await page.waitForSelector('.ri-picture-viewer');
                 const v = await page.evaluate(() => { const e = document.querySelector('.ri-picture-viewer'); const b = e.getBoundingClientRect(); return { h: Math.round(b.height), ih: innerHeight, w: Math.round(b.width), iw: innerWidth, receipt: e.querySelector('details')?.textContent || '' }; });
                 check(`${width}: the viewer fills the screen (100dvh)`, Math.abs(v.h - v.ih) <= 1 && Math.abs(v.w - v.iw) <= 1, JSON.stringify({ h: v.h, ih: v.ih, w: v.w, iw: v.iw }));
-                check(`${width}: the receipt lists the rules with their sources and no score`, /Rules that shaped this picture/.test(v.receipt) && /your answer of 30 November/.test(v.receipt) && /Character C - one person/.test(v.receipt) && !/score/i.test(v.receipt), v.receipt.slice(0, 400));
+                check(`${width}: the receipt lists the rules with their sources and no score`, /Rules that shaped this picture/.test(v.receipt) && /Shot routing settings/.test(v.receipt) && /Character C - one person/.test(v.receipt) && !/score/i.test(v.receipt), v.receipt.slice(0, 400));
                 check(`${width}: the receipt shows what the shot call read: camera, each person's action, expression, gaze and place, and who decided adult`,
                     /Camera/.test(v.receipt) && /a calm, thoughtful expression/.test(v.receipt) && /looking out of the window/.test(v.receipt) && /Adult sceneno, the shot call's reading/.test(v.receipt.replace(/\s+/g, ' ').replace('Adult scene no', 'Adult sceneno')), v.receipt.slice(0, 600));
                 const vb = await page.locator('.ri-picture-viewer button').allTextContents();
@@ -192,7 +200,7 @@ const waitState = async (page, i, states, ms = 30000) => {
                 await posted(3);
                 const fixPost = desk.posts[2] || { request: {}, said: await page.locator('.ri-picture-viewer [role=status]').innerText() };
                 check(`${width}: Fix a face sends one edit job from the picture's own job with her face photo and no face number`, fixPost.function === 'edit' && fixPost.request.fromJob === r.jobId && fixPost.request.fromFile === 0
-                    && JSON.stringify(fixPost.request.refs) === '["Character C face.png"]' && !('face' in fixPost.request) && shots() === 1, JSON.stringify(fixPost));
+                    && JSON.stringify(fixPost.request.refs) === JSON.stringify([profile.held.C.photos.face]) && !('face' in fixPost.request) && shots() === 1, JSON.stringify(fixPost));
                 await page.waitForSelector('.ri-picture-viewer .ri-picture-pair figure img[src^="blob:"]', { timeout: 20000 });
                 const pair = await page.evaluate(() => [...document.querySelectorAll('.ri-picture-viewer .ri-picture-pair figcaption')].map(e => e.textContent));
                 check(`${width}: the fixed face shows beside the original`, JSON.stringify(pair) === '["Original","Fixed face"]', JSON.stringify(pair));
@@ -234,6 +242,12 @@ const waitState = async (page, i, states, ms = 30000) => {
                 m = await metrics(page, '.ri-picture-panel');
                 check(`${width}: the panel's controls are at least 44 px, no sideways scroll`, m.small.length === 0 && m.sideways <= 0, JSON.stringify(m));
                 await shot('4-panel');
+                const manualGaze = 'The woman looks past the camera toward the clock.';
+                await page.locator('.ri-picture-panel textarea').fill(manualGaze);
+                await page.locator('.ri-picture-panel select[aria-label="Adult scene"]').selectOption('no');
+                await page.waitForFunction(() => !document.querySelector('.ri-picture-panel button[data-primary]')?.disabled);
+                check(`${width}: a changed picture setting keeps her explicit prompt until Reset`, await page.locator('.ri-picture-panel textarea').inputValue() === manualGaze);
+                await page.locator('.ri-picture-panel button').filter({ hasText: /^Reset$/ }).click();
                 // Adult scene for this picture: Yes rebuilds in code with everyone nude, No and As the chat says go back.
                 await page.locator('.ri-picture-panel select[aria-label="Adult scene"]').selectOption('yes');
                 await page.waitForFunction(() => /nude/.test(document.querySelector('.ri-picture-panel textarea')?.value || ''), null, { timeout: 10000 }).catch(() => {});
@@ -250,7 +264,9 @@ const waitState = async (page, i, states, ms = 30000) => {
                 check(`${width}: the switch reads Your eyes and rebuilds in code, with no call`, sw === 'Your eyes' && pressed === 'true' && shots() === 2 && await page.locator('.ri-picture-panel textarea:not([disabled])').count() === 1, `${sw} ${pressed} ${shots()}`);
                 await page.locator('.ri-picture-panel button', { hasText: 'Draw' }).click();
                 await posted(5);
-                check(`${width}: Draw sends one job with that view`, desk.posts.length === 5 && desk.posts[4].request.pov === 'first', String(desk.posts.length));
+                check(`${width}: Draw sends one job with the first-person instructions for the prompt writer`,
+                    desk.posts.length === 5 && desk.posts[4].request.pov === 'first' && desk.posts[4].request.view?.pov === 'first' &&
+                    /own eyes/i.test(desk.posts[4].request.prompt), String(desk.posts.length));
                 await waitState(page, at, ['done'], 20000);
 
                 // 5. Show the prompt before drawing, from Setup, Scene pictures.
@@ -301,12 +317,20 @@ const waitState = async (page, i, states, ms = 30000) => {
                     const c = SillyTavern.getContext();
                     const i = c.chat.findIndex((x, k) => k > 0 && !x.is_user && !x.is_system);
                     const root = c.chatMetadata?.roleplay_instructions; if (root) delete root.sceneSeed;
-                    for (const x of c.chat.slice(0, i + 1)) { const rec = x.extra?.roleplay_instructions; if (rec) { delete rec.scene; if (rec.tracker) delete rec.tracker.scene; } if (x.extra) delete x.extra.ri_picture; for (const info of x.swipe_info || []) if (info?.extra) delete info.extra.ri_picture; }
+                    for (const x of c.chat.slice(0, i + 1)) { const rec = x.extra?.roleplay_instructions; if (rec) { delete rec.scene; delete rec.tracker; } if (x.extra) delete x.extra.ri_picture; for (const info of x.swipe_info || []) if (info?.extra) delete info.extra.ri_picture; }
+                    const C = await import(`${B}/src/memory/capture.js`);
+                    const F = await import(`${B}/src/memory/fold.js`);
+                    C.stampMessage(c.chat[i], { hash: F.revisionOf(c.chat[i]).hash, at: Date.now(), route: 'desktop' });
                     const present = (await import(`${B}/src/state.js`)).sceneAt(i + 1).present;
                     (await import(`${B}/src/ui/message-menu.js`)).refreshMessageMenu();
                     return { i, present: present ?? null };
                 }, B);
                 check(`${width}: the older reply has no one present in its scene record`, !older.present || (Array.isArray(older.present) && !older.present.length), JSON.stringify(older));
+                L.mode({ pictureScene: {
+                    scene: { place: 'lamp room at the top of a lighthouse', time: 'just after dusk', present: [names.char] },
+                    characters: [{ name: names.char, outfit: 'oilskin coat over a cream wool jumper', conditions: 'soaked through and shivering',
+                        location: 'beside the lamp', doing: 'trimming the wick' }],
+                } });
                 const before = desk.posts.length;
                 await L.openMenuEntry(page, 'picture', older.i);
                 const end8 = Date.now() + 15000;
@@ -314,22 +338,46 @@ const waitState = async (page, i, states, ms = 30000) => {
                 const card8 = await page.locator(`#chat .mes[mesid="${older.i}"] .ri-picture-card`).innerText().catch(() => '');
                 check(`${width}: Picture on the older reply draws the card's character, with no "Nobody is present"`, desk.posts.length === before + 1 && !/Nobody is present/.test(card8),
                     JSON.stringify({ posts: desk.posts.length - before, card: card8.replace(/\n/g, ' | ').slice(0, 200) }));
-                // B77: the older reply's record has no place, time or outfit, so the same shot call reads them from the reply.
                 const ask8 = L.text(L.requests('shot').at(-1) || {});
-                check(`${width}: the older reply's shot call asks for the place, the time and the outfit, with no story name`, /^location: /m.test(ask8) && /^time: /m.test(ask8) && /^outfit, for each person code/m.test(ask8) && !ask8.includes(names.char), ask8.slice(-500));
+                const saved8 = await page.evaluate(i => SillyTavern.getContext().chat[i].extra.roleplay_instructions?.tracker, older.i);
+                check(`${width}: Picture saved an older reply's own scene before framing it`, !!saved8?.sceneTracked && saved8.scene.present.length === 1 &&
+                    saved8.scene.present[0] === names.char && /oilskin coat/.test(ask8) && !ask8.includes(names.char), ask8.slice(-500));
                 const prompt8 = desk.posts.at(-1)?.request?.prompt || '';
-                check(`${width}: the picture draws the place, time and outfit read from the reply, and leaves the condition out`, /lamp room at the top of a lighthouse/.test(prompt8) && /dusk/.test(prompt8) && /oilskin coat/.test(prompt8) && !/shivering/.test(prompt8) && !prompt8.includes(names.char), prompt8);
+                check(`${width}: the picture prompt uses the saved scene, outfit, action and condition`, /lamp room at the top of a lighthouse/.test(prompt8) && /dusk/.test(prompt8) &&
+                    /oilskin coat/.test(prompt8) && /shivering/.test(prompt8) && /trimming the wick/.test(prompt8) && !prompt8.includes(names.char), prompt8);
                 await waitState(page, older.i, ['done'], 20000);
                 await page.waitForSelector(`#chat .mes[mesid="${older.i}"] .ri-picture-thumb`, { timeout: 20000 });
                 await page.locator(`#chat .mes[mesid="${older.i}"] .ri-picture-thumb`).click();
                 await page.waitForSelector('.ri-picture-viewer');
                 await page.locator('.ri-picture-viewer details summary').click();
                 const receipt8 = (await page.locator('.ri-picture-viewer details').innerText()).replace(/\s+/g, ' ');
-                check(`${width}: the receipt says the people, place, time and outfit came from the reply`, /People named in the reply/.test(receipt8) && /lamp room at the top of a lighthouse, read from the reply/.test(receipt8) && /just after dusk, read from the reply/.test(receipt8)
-                    && /oilskin coat over a cream wool jumper, read from the reply/.test(receipt8) && /soaked through and shivering, read from the reply by the shot call; left out of the prompt/.test(receipt8), receipt8.slice(0, 900));
+                check(`${width}: the receipt gives the recorded physical condition`, /soaked through and shivering/.test(receipt8), receipt8.slice(0, 900));
                 m = await metrics(page, '.ri-picture-viewer');
                 check(`${width}: the viewer with the longer receipt has no sideways scroll`, m.sideways <= 0, JSON.stringify(m));
                 await shot('8-older-reply-receipt');
+                const original8 = await record(page, older.i);
+                const count8 = desk.posts.length;
+                const shotCount8 = shots();
+                const viewer8 = page.locator('.ri-picture-viewer');
+                await viewer8.getByRole('button', { name: 'Redraw', exact: true }).click();
+                await viewer8.getByLabel('Saved scene prompt').fill(original8.prompt + ' White linen covers the forearm.');
+                await viewer8.getByRole('button', { name: 'Draw comparison' }).click();
+                await viewer8.getByRole('button', { name: 'Keep the redraw' }).waitFor();
+                const candidate8 = await record(page, older.i);
+                const replay8 = desk.posts.at(-1);
+                check(`${width}: redraw keeps the original visible and uses the saved scene and seed with one changed prompt`,
+                    candidate8.jobId === original8.jobId && candidate8.versions?.length === 1 && desk.posts.length === count8 + 1 &&
+                    replay8.seed === original8.body.seed && replay8.request.prompt.endsWith('White linen covers the forearm.') &&
+                    JSON.stringify(replay8.request.scene) === JSON.stringify(original8.body.request.scene) && shots() === shotCount8);
+                await viewer8.getByRole('button', { name: 'Keep the redraw' }).click();
+                await viewer8.getByText('Other versions', { exact: true }).click();
+                await viewer8.getByRole('button', { name: 'Original (1)', exact: true }).click();
+                await viewer8.getByRole('button', { name: 'Keep this version' }).click();
+                const restored8 = await record(page, older.i);
+                check(`${width}: restoring the original keeps its receipt and the redraw for later comparison`,
+                    restored8.jobId === original8.jobId && restored8.pictureUrl === original8.pictureUrl &&
+                    JSON.stringify(restored8.receipt) === JSON.stringify(original8.receipt) &&
+                    restored8.versions?.[0]?.jobId === candidate8.versions[0].jobId && desk.posts.length === count8 + 1);
                 await page.locator('.ri-picture-viewer button', { hasText: 'Close' }).first().click();
 
                 // 9. No connection here carries the shot route (the desktop app, 1 December): the card says so at once.

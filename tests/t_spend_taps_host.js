@@ -81,7 +81,7 @@ const draft = page => page.evaluate(async B => {
         await page.waitForTimeout(2500);
         const CEILING = await ceilingLine(page);
         assert.match(CEILING, /monthly spend ceiling is reached/);
-        assert.match(CEILING, /Setup, Connections, Spend/);
+        assert.match(CEILING, /Connections and models › Spend/);
 
         // 1. At the ceiling, every one of the four buttons is refused and no paid request leaves.
         await setLimits(page, 0);

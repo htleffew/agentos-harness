@@ -8,37 +8,45 @@
 // opens the panel itself. The finished picture shows under that reply, on the swipe it was drawn for, with no reload.
 import { ctx, isChatOpen, KEY, on, toast } from '../st.js';
 import { chatState, saveChatState, saveSettings, settings } from '../store.js';
-import { sceneAt, sceneFromReplyHeader } from '../state.js';
+import { snapshotScene, sceneFromReplyHeader } from '../state.js';
 import { jobFinished, jobStarted, setJobWaiting } from '../job-activity.js';
-import { fold as foldChat } from '../memory/fold.js';
+import { fold as foldChat, revisionOf } from '../memory/fold.js';
 import { knownNames } from '../memory/event-seeds.js';
-import { storyKey } from '../memory/capture.js';
+import { exchangeOf, presentList, previousSceneOf, queueCapture, REPLY_SCENE_SCHEMA, replySceneTracked, SCENE_STATE_RULE,
+    sceneContext, sceneTracker, storeReplyTracker, storyKey, strictSchema } from '../memory/capture.js';
 import { h } from '../ui/dom.js';
+import { selectPictureRegion } from './region-editor.js';
 import { registerPage } from '../ui/page-registry.js';
 import { INTERCEPTOR } from '../hide.js';
 import { loadProfiles } from './prompt-builder.js';
+import { withPrivatePictureProfile } from './private-profile.js';
 import { newSheet, resolve, sheetFor, sheetStore } from './sheets.js';
 import { POV_SETTINGS, choosePov, chatPovSetting, setChatPov } from './pov.js';
-import { cancelDeskJob, deskCard, deskHold, drawOnDesk, trainOnDesk } from './desk-client.js';
+import { cancelDeskJob, deskCard, deskHold, drawOnDesk, followOnDesk, getDeskJob, trainOnDesk } from './desk-client.js';
 import {
-    EARLIER_MESSAGES, POV_WORDS, PictureError, RETRY_MS, SHOT_JOB, addPictureTokens, buildPicture, builderPeople, cardFacts, ADULT_SETTINGS, ADULT_WORDS, adultShot, chatAdultSetting, setChatAdult, everyVariationOn, faceFixJob, fixablePeople, keepFaceFix, nextNumber, trainLetter,
-    PICTURE_RULES, ownScene, peopleSources, pictureScene, sceneGaps,
-    pictureJob, pictureOf, planPerson, planPicture, presentFromText, promptFirstOn, readShot, receiptLines, recordFromBuilt, revisePicture,
+    EARLIER_MESSAGES, POV_WORDS, PictureError, RETRY_MS, SHOT_JOB, addPictureTokens, buildPicture, builderPeople, cardFacts, ADULT_SETTINGS, ADULT_WORDS, adultShot, chatAdultSetting, setChatAdult, everyVariationOn, faceFixJob, fixablePeople, nextNumber, trainLetter,
+    comparePictures, ownScene, pendingComparison, peopleSources, pictureBackground, pictureReceipt, pictureScene, pictureVersions, recoveryRedraw, savePictureComparison, setPendingComparison,
+    pictureJob, pictureOf, planPerson, planPicture, promptFirstOn, readShot, receiptLines, recordFromBuilt, revisePicture,
     sendPicture, shotRequest, storePicture, targetOf, waitNote, waitingPictures,
 } from './scene-picture.js';
 
 const CARD = 'ri-picture-card';
 /** How long a tapped picture waits on the shot call before it stops and asks for Try again. */
 export const SHOT_GIVE_UP_MS = 10 * 60 * 1000;
-const state = { mounted: false, timer: null, running: new Set(), jobs: new Map(), urls: new Map(), panel: null, viewer: null, profiles: null };
+const state = { mounted: false, timer: null, running: new Set(), comparisons: new Set(), jobs: new Map(), urls: new Map(), panel: null, viewer: null, profiles: null };
 const address = () => settings().imageDesk?.address || '';
 const chatId = () => String(ctx().getCurrentChatId?.() || '');
 const save = async () => { try { await ctx().saveChat?.(); } catch { /* saved with the next change */ } };
 const foldName = s => String(s ?? '').toLocaleLowerCase().normalize('NFKD').replace(/[̀-ͯ]/g, '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 const value = v => (v && typeof v === 'object' && !Array.isArray(v) && Object.hasOwn(v, 'v') ? v.v : v);
-const presentNames = p => { const v = value(p); return (Array.isArray(v) ? v : String(v ?? '').split(/\s*[,;]\s*|\s+and\s+/i)).map(x => String(x).trim()).filter(Boolean); };
-const profiles = async () => (state.profiles ||= await loadProfiles());
+const sceneReads = new WeakMap();
+const profiles = async () => withPrivatePictureProfile(state.profiles ||= await loadProfiles());
 const keyOf = message => `${message?.send_date || ''}|${String(message?.mes || '').slice(0, 40)}`;
+const COMPARISON_WORDS = {
+    redraw: { keep: 'Keep the redraw', resume: 'Resume redraw' },
+    face: { keep: 'Keep the fixed face', resume: 'Resume face fix' },
+    area: { keep: 'Keep the area edit', resume: 'Resume area edit' },
+};
 
 /** The chat's point of view (IG11): the chat's own setting when she set one, else the story's wording read by code. */
 export const chatPov = () => {
@@ -68,39 +76,100 @@ function castAt(index) {
     const card = ch ? { name: ch.name || c.name2, avatar: ch.avatar || '' } : (c.name2 ? { name: c.name2, avatar: '' } : null);
     const persona = c.name1 ? { name: c.name1, avatar: String(globalThis.user_avatar || c.userAvatar || c.name1) } : null;
     const story = storyKey(c);
-    const scene = sceneAt(index + 1);
+    const scene = snapshotScene(index);
+    const record = message?.extra?.[KEY];
+    const tracked = replySceneTracked(message, KEY);
+    const saved = record?.tracker?.scene;
+    if (tracked) {
+        scene.where = record.sceneSnapshotEdits?.where ?? value(saved.place);
+        scene.when = record.sceneSnapshotEdits?.when ?? value(saved.time);
+        scene.weather = record.sceneSnapshotEdits?.weather ?? value(saved.weather);
+        scene.environment = record.sceneSnapshotEdits?.environment ?? value(saved.environment);
+        scene.present = record.sceneSnapshotEdits?.present ?? value(saved.present);
+    }
     const store = sheetStore(settings());
     let known = [];
     try { known = knownNames(foldChat(chat, c.chatMetadata, {}).current || [], [c.name1, c.name2].filter(Boolean)); } catch { /* no records yet */ }
-    let names = presentNames(scene.present);
-    // An older reply with no scene record: who is present is read from the reply itself (her report of 1 December).
-    if (!names.length && message) {
-        const people = [...known.filter(n => n.kind === 'person').map(n => ({ name: n.subject, aliases: [n.name] })),
-            ...Object.values(store.sheets).filter(s => s.kind === 'side' && s.story === story).map(s => ({ name: s.name, aliases: s.aliases || [] }))];
-        names = presentFromText({ text: message.mes, card: card?.name, persona: persona?.name, people, fromCard: !message.is_user });
-        if (names.length) scene.presentFrom = 'reply';
-    }
+    const savedCast = tracked ? null : pictureOf(message)?.castNames;
+    const names = presentList(savedCast?.length ? savedCast : scene.present);
     const sheets = names.map(name => resolve(sheetFor(store, name, { story, card, persona }) || newSheet({ kind: 'side', name, story })));
     const isPersona = s => persona && foldName(s.name) === foldName(persona.name);
     const people = sheets.map(s => planPerson(s, { persona: isPersona(s) }));
-    const tracked = message?.extra?.[KEY]?.tracker?.characters;
-    const facts = cardFacts(tracked);
+    const characters = record?.tracker?.characters;
+    const facts = cardFacts(characters);
     // B77: the place and time this reply's own record holds, and what the shot call reads from the reply when it lacks them.
     let header = {};
     try { header = message ? sceneFromReplyHeader(message.mes) : {}; } catch { /* no header */ }
     const own = ownScene(message?.extra?.[KEY], header);
-    const gaps = sceneGaps({ own, names: sheets.map(s => s.name), tracked });
-    return { message, scene, own, gaps, sheets, people, facts, otherNames: known.map(n => n.name) };
+    return { message, scene, own, sheets, people, facts, otherNames: [...new Set([...known.map(n => n.name), card?.name, persona?.name].filter(Boolean))] };
+}
+
+/** A picture on a reply from before per-reply tracking first saves that reply's scene. */
+async function readReplyScene(index, message, revision, chat) {
+    const c = ctx();
+    const captured = await queueCapture({ indices: [index] });
+    if (captured) {
+        let timer;
+        try { await Promise.race([captured.pending, new Promise(resolve => { timer = setTimeout(resolve, 30000); })]); }
+        finally { clearTimeout(timer); }
+    }
+    const current = () => chat === chatId() && ctx().chat?.[index] === message && revisionOf(message).hash === revision.hash && revisionOf(message).swipe === revision.swipe;
+    if (!current()) throw new PictureError('The reply changed. Open Picture on the reply you want to draw.');
+    if (replySceneTracked(message, KEY, revision.hash)) return;
+    const previous = previousSceneOf(c.chat, index, KEY);
+    const exchange = exchangeOf(c.chat, index);
+    const start = previous.tracker.sceneTracked ? previous.index : 0;
+    const history = c.chat.slice(start, index).filter((m, i) => start + i !== exchange.playerIndex && !m?.is_system && m?.mes).slice(-EARLIER_MESSAGES)
+        .map(m => `${m.name || (m.is_user ? c.name1 : c.name2)}: ${String(m.mes).slice(-1200)}`).join('\n');
+    const routing = await import('../routing.js');
+    const r = await routing.runChain(routing.chainFor(SHOT_JOB), {
+        job: SHOT_JOB, system: `Read the scene at the end of the newest reply. ${SCENE_STATE_RULE}`,
+        user: [`Story names: ${[c.name1, c.name2].filter(Boolean).join(', ')}.`, sceneContext(previous.tracker), history && `Earlier messages:\n${history}`,
+            `Newest exchange:\nPlayer: ${exchange.player}\nReply: ${exchange.prose}`].filter(Boolean).join('\n\n'),
+        schema: { name: 'picture_scene', value: strictSchema(REPLY_SCENE_SCHEMA), read: REPLY_SCENE_SCHEMA },
+        tokens: 700, background: false, tap: true, busy: 'wait', label: 'Picture scene', replies: [index],
+    });
+    if (!r.ok) {
+        const skipped = r.attempts?.length && r.attempts.every(a => a.outcome === 'skipped');
+        if (skipped) throw new PictureError('Set the Picture shot route in Background jobs, then tap Try again.');
+        throw Object.assign(new Error(r.reason || 'The text model has not read this reply yet.'), { waitingShot: true });
+    }
+    if (!current()) throw new PictureError('The reply changed. Open Picture on the reply you want to draw.');
+    if (replySceneTracked(message, KEY, revision.hash)) return;
+    const tracker = sceneTracker(c.chat, index, KEY, r.value);
+    storeReplyTracker(message, KEY, tracker);
+    await save();
+}
+
+async function castForPicture(index) {
+    const message = replyAt(index);
+    if (!message) throw new PictureError('Open Picture on a story reply.');
+    const revision = revisionOf(message);
+    if (!replySceneTracked(message, KEY, revision.hash)) {
+        const prior = sceneReads.get(message);
+        if (prior?.hash === revision.hash && prior.swipe === revision.swipe) await prior.pending;
+        else {
+            const pending = readReplyScene(index, message, revision, chatId());
+            sceneReads.set(message, { ...revision, pending });
+            try { await pending; } finally { if (sceneReads.get(message)?.pending === pending) sceneReads.delete(message); }
+        }
+    }
+    if (replyAt(index) !== message || revisionOf(message).swipe !== revision.swipe || !replySceneTracked(message, KEY)) {
+        throw new PictureError('The reply changed. Open Picture on the reply you want to draw.');
+    }
+    return castAt(index);
 }
 
 /** One shot call, on the shot job's chain (the desktop's decision model; her answer of 30 November: it waits, no cloud). */
 async function askShot(cast, index) {
+    if (!cast.people.length) throw new PictureError('Nobody is present in this reply.');
     // The three exchanges before this reply (her answer of 1 December), and what each person wears now from the card.
     const earlier = (ctx().chat || []).slice(0, index).filter(m => m && !m.is_system && String(m.mes || '').trim()).slice(-EARLIER_MESSAGES)
         .map(m => ({ user: !!m.is_user, text: String(m.mes) }));
     const piece = o => (o && typeof o === 'object' ? o.item || o.name || o.text || '' : String(o || ''));
-    const outfits = cast.sheets.map(s => { const o = cast.facts[foldName(s.name)]?.outfit; return Array.isArray(o) ? o.map(piece).filter(Boolean).join(', ') : piece(o); });
-    const { system, user, schema, codes, asked, tokens } = shotRequest({ people: cast.sheets, reply: cast.message?.mes || '', scene: cast.scene, otherNames: cast.otherNames, earlier, outfits, ask: cast.gaps });
+    const personFacts = cast.sheets.map(s => cast.facts[foldName(s.name)] || s.aliases?.map(n => cast.facts[foldName(n)]).find(Boolean) || {});
+    const outfits = personFacts.map(({ outfit }) => Array.isArray(outfit) ? outfit.map(piece).filter(Boolean).join(', ') : piece(outfit));
+    const { system, user, schema, codes, tokens } = shotRequest({ people: cast.sheets, reply: cast.message?.mes || '', scene: cast.scene, otherNames: cast.otherNames, earlier, outfits, personFacts });
     const routing = await import('../routing.js');
     const res = await routing.runChain(routing.chainFor(SHOT_JOB), { job: SHOT_JOB, system, user, schema, tokens, background: false, tap: true, busy: 'wait',
         label: 'Picture shot', replies: [index] });
@@ -108,10 +177,10 @@ async function askShot(cast, index) {
     // 1 December), so the card says what to set up.
     const tried = res.attempts || [];
     if (!res.ok && tried.length && tried.every(a => a.outcome === 'skipped')) {
-        throw new PictureError(`No connection on this device reaches ${tried.map(a => a.label || a.route).join(' or ')}, which frames the picture. Set it up in Setup, Connections, then tap Try again.`);
+        throw new PictureError(`No connection on this device reaches ${tried.map(a => a.label || a.route).join(' or ')}, which frames the picture. Set the Picture shot route in Background jobs, then tap Try again.`);
     }
     if (!res.ok) throw Object.assign(new Error(res.reason || 'The desktop\'s decision model did not answer.'), { waitingShot: true });
-    return { shot: readShot(res.value, codes, asked), codes, route: res.route, model: res.model };
+    return { shot: readShot(res.value, codes), codes, route: res.route, model: res.model };
 }
 
 /** The request for a cast and a shot: the plan, the builder's people and the built prompt. */
@@ -120,13 +189,16 @@ async function compose(cast, shotInfo, pov, { seed = Math.floor(Math.random() * 
     // Adult or not: her choice for this picture, else the chat's setting, else the shot call's reading (her answer of 1 December).
     const shot = adultShot(shotInfo.shot, { setting: chatAdultSetting(ctx().chatMetadata), override: adult });
     const plan = planPicture({ people: cast.people, shot, pov, profiles: p });
-    const people = builderPeople(plan, cast.sheets, { facts: cast.facts, shot, codes: shotInfo.codes, profiles: p });
+    const inputs = { facts: cast.facts, shot, codes: shotInfo.codes, profiles: p };
+    const people = builderPeople(plan, cast.sheets, inputs);
+    const persona = pov === 'first' && cast.people.find(person => person.kind === 'persona');
+    const viewer = persona ? builderPeople({ people: [persona] }, cast.sheets, inputs)[0] : null;
     // The reply's own place and time, else what the shot call read from it, else what earlier replies carry (B77).
     const sc = pictureScene({ scene: cast.scene, own: cast.own || {}, shot });
-    const scene = { place: sc.place, time: sc.time, weather: sc.weather, properNouns: cast.otherNames };
-    if (shot.asked) plan.rules = [...plan.rules, PICTURE_RULES.readReply];
-    const built = buildPicture({ profiles: p, plan, people, scene, shot, pov, seed, custom: settings().imagePrompts || null });
-    built.sources = { ...sc.sources, ...peopleSources(people, shot, shotInfo.codes || [], cast.scene.presentFrom) };
+    const background = pictureBackground(sc.place, cast.scene.environment, cast.otherNames);
+    const scene = { place: sc.place, background, time: sc.time, weather: sc.weather, properNouns: cast.otherNames };
+    const built = buildPicture({ profiles: p, plan, people, viewer, scene, shot, pov, seed, custom: settings().imagePrompts || null });
+    built.sources = { ...sc.sources, ...peopleSources(people, shot, shotInfo.codes || []) };
     return { plan, built };
 }
 
@@ -183,7 +255,7 @@ export async function tapPicture(index, { pov = null, panel = promptFirst(), fir
     const message = replyAt(index);
     if (!message) { toast('warning', 'Pictures are drawn for a reply.'); return null; }
     if (state.running.has(keyOf(message))) { toast('info', 'A picture for this reply is already on its way.'); return null; }
-    if (!address()) { toast('warning', 'Set the image desk\'s address in Setup, Connections, Image desk.'); return null; }
+    if (!address()) { toast('warning', 'Set the image desk\'s address in Pictures › Image desk.'); return null; }
     const view = pov || chatPov();
     const chat = ctx().chat || [];
     const own = pictureOf(message);
@@ -191,15 +263,17 @@ export async function tapPicture(index, { pov = null, panel = promptFirst(), fir
     keep(message, base);
     state.running.add(keyOf(message));
     try {
-        const cast = castAt(index);
+        const cast = await castForPicture(index);
         const shotInfo = await askShot(cast, index);
+        Object.assign(base, { shotAnswer: shotInfo.shot, codes: shotInfo.codes.map(c => c.code), castNames: shotInfo.codes.map(c => c.name) });
         const { built } = await compose(cast, shotInfo, view);
         state.running.delete(keyOf(message));
-        return await send(message, built, { ...base, shotAnswer: shotInfo.shot, codes: shotInfo.codes.map(c => c.code), castNames: shotInfo.codes.map(c => c.name) });
+        return await send(message, built, base);
     } catch (err) {
         state.running.delete(keyOf(message));
         if (err?.waitingShot) { keep(message, { ...base, state: 'waiting_shot', error: err.message }); startRetry(); return null; }
-        keep(message, { ...base, state: 'failed', error: err?.message || String(err) });
+        keep(message, own?.state === 'done' ? own : { ...base, state: 'failed', error: err?.message || String(err) });
+        await save();
         toast(err instanceof PictureError ? 'warning' : 'error', err?.message || String(err));
         return null;
     }
@@ -246,6 +320,7 @@ function startRetry() {
 
 /** Every minute while a picture waits: the desk job again, unchanged, or the shot call when the decision model was away. */
 export async function retryWaiting() {
+    if (settings().enabled === false) return;  // off: a waiting picture keeps waiting and nothing is sent until the switch is on again
     const waiting = waitingPictures(ctx().chat || []);
     if (!waiting.length) { clearInterval(state.timer); state.timer = null; return; }
     if (!address()) return;
@@ -260,7 +335,7 @@ export async function retryWaiting() {
             // each try reads the whole chat and sends a request, which froze her phone with many waiting (1 December).
             const since = record.firstAskedAt || record.askedAt || 0;
             if (Date.now() - since > SHOT_GIVE_UP_MS) {
-                keep(message, { ...record, state: 'failed', error: `The desktop's decision model did not answer for ${Math.round(SHOT_GIVE_UP_MS / 60000)} minutes, so this picture stopped waiting. Tap Try again.` });
+                keep(message, { ...record, state: 'failed', error: `The text model did not answer for ${Math.round(SHOT_GIVE_UP_MS / 60000)} minutes, so this picture stopped waiting. Tap Try again.` });
                 continue;
             }
             if (!framed) { framed = true; await tapPicture(index, { pov: record.pov, panel: false, firstAskedAt: since || Date.now() }); }
@@ -299,6 +374,8 @@ function loadStyle() {
 .ri-picture-viewer .ri-picture-bottom { padding: 8px 12px max(8px, env(safe-area-inset-bottom)); max-height: 45dvh; overflow: auto; display: grid; gap: 8px; min-width: 0; }
 .ri-picture-viewer .ri-picture-stage { min-height: 0; display: flex; align-items: center; justify-content: center; gap: 8px; }
 .ri-picture-viewer .ri-picture-stage img { max-width: 100%; max-height: 100%; object-fit: contain; min-width: 0; }
+.ri-picture-viewer .ri-picture-stage canvas { max-width: 100%; max-height: 100%; width: auto; height: auto; min-width: 0; touch-action: manipulation; cursor: crosshair; }
+.ri-picture-viewer .ri-picture-bottom input[type=number] { width: 5em; margin: 4px; }
 .ri-picture-viewer .ri-picture-pair figure { flex: 1 1 0; min-width: 0; height: 100%; margin: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; }
 .ri-picture-viewer .ri-picture-pair img { min-height: 0; }
 .ri-picture-viewer .ri-picture-pair figcaption { font-size: 13px; }
@@ -398,7 +475,8 @@ export async function openPicturePanel(index, { fromRecord = false } = {}) {
     let adult = (fromRecord && old?.adultChoice) || null;
     let shotInfo = old?.shotAnswer ? { shot: old.shotAnswer } : null;
     let built = null;
-    const status = h('p', { role: 'status', 'aria-live': 'polite', class: 'ri-picture-note' }, shotInfo ? '' : 'Working out the shot on your desktop...');
+    let draft = fromRecord && old?.edited ? old.prompt : null;
+    const status = h('p', { role: 'status', 'aria-live': 'polite', class: 'ri-picture-note' }, shotInfo ? '' : 'Working out the shot...');
     const about = h('p', { class: 'ri-picture-note' });
     const marks = h('div', { class: 'ri-picture-row' });
     const warn = h('div', { class: 'ri-picture-warn' });
@@ -406,7 +484,7 @@ export async function openPicturePanel(index, { fromRecord = false } = {}) {
     const sw = h('button', { type: 'button', class: 'ri-picture-btn ri-picture-switch', role: 'switch', 'aria-checked': String(pov === 'first'), 'aria-label': 'View' }, POV_WORDS[pov]);
     const draw = btn('Draw', null, { 'data-primary': '', disabled: true });
     const adultPick = h('select', { class: 'ri-picture-btn', 'aria-label': 'Adult scene' }, [['', 'As the chat says'], ['yes', 'Yes'], ['no', 'No']].map(([v, t]) => h('option', { value: v, selected: (adult || '') === v }, t)));
-    const reset = btn('Reset', () => { if (built) box.value = built.prompt; showWarnings(); }, { disabled: true });
+    const reset = btn('Reset', () => { draft = null; if (built) box.value = built.prompt; showWarnings(); }, { disabled: true });
     const panel = h('div', { class: 'ri-picture-panel', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Picture' },
         h('h2', {}, 'Picture'), status,
         h('div', { class: 'ri-picture-row' }, h('span', {}, 'View:'), sw),
@@ -425,12 +503,22 @@ export async function openPicturePanel(index, { fromRecord = false } = {}) {
             for (const w of out.warnings || []) warn.append(h('p', {}, w));
         } catch (err) { warn.append(h('p', {}, err.message)); }
     };
-    box.addEventListener('input', showWarnings);
+    box.addEventListener('input', () => {
+        draft = built && box.value === built.prompt ? null : box.value;
+        showWarnings();
+    });
+    let generation = 0;
     const fill = async () => {
+        const requested = ++generation;
+        built = null;
+        draw.disabled = true;
+        reset.disabled = true;
         const cast = castAt(index);
         const codes = shotInfo.codes || cast.sheets.map((s, i) => ({ code: `P${i + 1}`, name: s.name }));
-        ({ built } = await compose(cast, { shot: shotInfo.shot, codes }, pov, { adult }));
-        box.value = fromRecord && old?.prompt && old.pov === pov ? old.prompt : built.prompt;
+        const result = await compose(cast, { shot: shotInfo.shot, codes }, pov, { adult });
+        if (generation !== requested) return;
+        built = result.built;
+        box.value = draft ?? (fromRecord && old?.prompt && old.pov === pov && (old.adultChoice || null) === adult ? old.prompt : built.prompt);
         box.disabled = false; draw.disabled = false; reset.disabled = false;
         about.textContent = `Built for ${built.modelLabel}${built.workflow?.label ? `, ${built.workflow.label}` : ''}.`;
         marks.replaceChildren(...[built.plan.untested && h('span', { class: 'ri-picture-mark' }, 'Untested'), built.plan.beforeLora && h('span', { class: 'ri-picture-mark' }, 'Before LoRA')].filter(Boolean));
@@ -456,7 +544,7 @@ export async function openPicturePanel(index, { fromRecord = false } = {}) {
     });
     try {
         if (!shotInfo) {
-            const cast = castAt(index);
+            const cast = await castForPicture(index);
             shotInfo = await askShot(cast, index);
             status.textContent = '';
         }
@@ -483,6 +571,14 @@ export async function openViewer(index) {
     pictureUrl(record.pictureUrl).then(u => { img.src = u; }).catch(() => {});
     const note = h('p', { role: 'status', 'aria-live': 'polite' });
     const { lines, rules } = receiptLines(record);
+    const versions = pictureVersions(record);
+    const facts = rows => rows.flatMap(([k, v]) => [h('dt', {}, k), h('dd', {}, v)]);
+    const receiptFacts = h('dl', {}, facts(lines));
+    const sentPrompt = h('pre', {}, record.receipt?.promptAsSent || record.prompt || '');
+    const receipt = h('details', {}, h('summary', {}, 'Receipt'), receiptFacts,
+        h('p', {}, 'Rules that shaped this picture:'),
+        h('ul', {}, rules.map(r => h('li', {}, `${r.text} (${r.source})`))),
+        h('p', {}, 'Prompt as sent:'), sentPrompt);
     const stage = h('div', { class: 'ri-picture-stage' }, img);
     const sideNames = castAt(index).sheets.filter(s => s.kind === 'side' && !s.facePick).map(s => s.name);
     const keepFace = async name => {
@@ -507,38 +603,122 @@ export async function openViewer(index) {
         note.textContent = on ? `On Character ${letter}'s training list on your rating page, with Train on it ticked.` : `Taken off Character ${letter}'s training list.`;
     }, { 'aria-pressed': String(!!record.keepForTraining) });
     const choose = h('div', { class: 'ri-picture-row' });
+    const live = liveFor(message);
+    const current = () => {
+        const m = live(message);
+        const now = m && pictureOf(m);
+        return now?.jobId === record.jobId && now.target?.hash === record.target?.hash && now.swipe === record.swipe ? now : null;
+    };
+    if (!record.receipt?.graphHash && record.jobId) receipt.addEventListener('toggle', async () => {
+        if (!receipt.open || !current() || current().receipt?.graphHash) return;
+        try {
+            const job = await getDeskJob(address(), record.jobId);
+            const now = current();
+            if (!now || !job.receipt?.graphHash) return;
+            const fresh = { ...now, receipt: pictureReceipt(job.receipt) };
+            if (!now.fixedFrom) { fresh.sceneRecipe = job.recipe; fresh.sceneVariation = job.variation; }
+            keep(live(message), fresh);
+            save();
+            receiptFacts.replaceChildren(...facts(receiptLines(fresh).lines));
+            sentPrompt.textContent = fresh.receipt.promptAsSent || fresh.prompt || '';
+        } catch (err) { note.textContent = `The saved scene is available. The desk receipt could not be loaded: ${err.message}`; }
+    });
+    const compare = (candidate, label, keepLabel) => {
+        const now = current();
+        if (!now) { note.textContent = 'The reply or its picture changed. Open the picture again.'; return; }
+        const other = h('img', { alt: label });
+        pictureUrl(candidate.pictureUrl).then(u => { other.src = u; }).catch(e => { note.textContent = e.message; });
+        stage.classList.add('ri-picture-pair');
+        stage.replaceChildren(h('figure', {}, img, h('figcaption', {}, 'Original')), h('figure', {}, other, h('figcaption', {}, label)));
+        const pick = selected => {
+            const latest = current();
+            if (!latest) { note.textContent = 'The reply or its picture changed. Open the picture again.'; return; }
+            if (selected) { keep(live(message), comparePictures(latest, candidate, true)); save(); }
+            closeViewer(); openViewer(index);
+        };
+        choose.replaceChildren(btn(keepLabel, () => pick(true)), btn('Keep the original', () => pick(false)));
+    };
+    const comparisonKey = JSON.stringify([chatId(), message.send_date || index, record.swipe, record.jobId]);
+    const runComparison = async (requested = null) => {
+        const now = current();
+        if (!now) { note.textContent = 'The reply or its picture changed. Open the picture again.'; return; }
+        if (state.comparisons.has(comparisonKey)) { note.textContent = 'A comparison for this picture is already on its way.'; return; }
+        const pending = pendingComparison(now);
+        const comparison = pending || requested;
+        if (!comparison) { openViewer(index); return; }
+        let pendingId = pending?.jobId;
+        state.comparisons.add(comparisonKey);
+        const progress = (words, job) => {
+            if (words) note.textContent = words;
+            if (!job?.id) return;
+            pendingId = job.id;
+            if (setPendingComparison(live(message), record, pendingId, comparison)) save();
+        };
+        try {
+            const result = pendingId ? await followOnDesk(address(), pendingId, { onNote: progress })
+                : await drawOnDesk(address(), comparison.body, { onNote: progress });
+            const candidate = { jobId: result.job.id, pictureUrl: result.pictureUrl, receipt: result.receipt };
+            const saved = savePictureComparison(live(message), record, comparison, candidate);
+            if (!saved) return;
+            await save();
+            if (current() && viewer.isConnected) {
+                const version = pictureVersions(saved).find(v => v.jobId === candidate.jobId);
+                if (version) {
+                    const words = COMPARISON_WORDS[comparison.kind];
+                    compare(version, version.versionLabel, words.keep);
+                    note.textContent = 'Choose the picture to show on the reply.';
+                }
+            }
+        } catch (error) {
+            if (pendingId && (error.status === 404 || ['failed', 'cancelled'].includes(error.jobState)) &&
+                setPendingComparison(live(message), record, pendingId)) save();
+            note.textContent = error.message;
+        } finally {
+            state.comparisons.delete(comparisonKey);
+        }
+    };
+    const redraw = () => {
+        if (!record.body?.request?.prompt) { note.textContent = 'This picture has no saved scene request. Use See the prompt.'; return; }
+        const box = h('textarea', { 'aria-label': 'Saved scene prompt', value: record.body.request.prompt });
+        const draw = btn('Draw comparison', async () => {
+            if (!current()) return;
+            draw.disabled = true;
+            try {
+                const body = recoveryRedraw(record, box.value, Math.floor(Math.random() * 2 ** 31));
+                await runComparison({ kind: 'redraw', body });
+            } catch (err) { note.textContent = err.message; } finally { draw.disabled = false; }
+        });
+        choose.replaceChildren(box, draw);
+        note.textContent = 'Edit the saved prompt to keep the same seed. Keep the words to try a new seed.';
+        box.focus();
+    };
     // The fixed picture beside this one, then her choice; nothing changes on the reply until she picks.
     const fixFace = async person => {
         let body;
         try { body = faceFixJob(record, { photo: person.photo, face: person.face, names: castAt(index).sheets.map(s => s.name) }); }
         catch (err) { note.textContent = err.message; return; }
         note.textContent = `Fixing ${person.name}'s face on the desk.`;
-        try {
-            const r = await drawOnDesk(address(), body, { onNote: words => { if (words) note.textContent = words; } });
-            const fix = { pictureUrl: r.pictureUrl, jobId: r.job?.id || null, name: person.name };
-            const fixed = h('img', { alt: `Picture ${record.number} with ${person.name}'s face fixed` });
-            pictureUrl(fix.pictureUrl).then(u => { fixed.src = u; }).catch(() => {});
-            stage.classList.add('ri-picture-pair');
-            stage.replaceChildren(h('figure', {}, img, h('figcaption', {}, 'Original')), h('figure', {}, fixed, h('figcaption', {}, 'Fixed face')));
-            const pick = fixedOne => {
-                const m = replyAt(index);
-                const now = m && pictureOf(m);
-                if (now) { keep(m, keepFaceFix(now, fix, { fixed: fixedOne })); save(); }
-                closeViewer();
-                if (now) openViewer(index);
-            };
-            choose.replaceChildren(btn('Keep the fixed face', () => pick(true)), btn('Keep the original', () => pick(false)));
-            note.textContent = `${person.name}'s face is redrawn. Keep the fixed face or the original.`;
-        } catch (err) { note.textContent = err?.message || String(err); }
+        await runComparison({ kind: 'face', body, name: person.name });
     };
+    const pending = pendingComparison(record);
     const viewer = h('div', { class: 'ri-picture-viewer', role: 'dialog', 'aria-modal': 'true', 'aria-label': `Picture ${record.number}` },
         h('div', { class: 'ri-picture-top' }, h('h2', {}, `Picture ${record.number}`), btn('Close', closeViewer, { 'aria-label': 'Close the picture' })),
         stage,
         h('div', { class: 'ri-picture-bottom' },
             h('div', { class: 'ri-picture-row' },
-                btn('Redraw', () => { closeViewer(); redrawPicture(index, { pov: record.pov }); }),
+                pending ? btn(COMPARISON_WORDS[pending.kind].resume, () => runComparison()) : btn('Redraw', redraw),
+                !pending && btn('Edit an area', () => {
+                    return selectPictureRegion(img, { stage, controls: choose, note, cancel: () => openViewer(index),
+                    submit: async (region, words) => {
+                        if (!current()) throw new PictureError('The reply or its picture changed. Open the picture again.');
+                        const seed = Math.floor(Math.random() * 2 ** 31);
+                        const body = { source: 'ri', function: 'edit', seed, request: { job: 'edit', fromJob: record.jobId, fromFile: 0, region, prompt: words } };
+                        note.textContent = 'Editing the selected area…';
+                        await runComparison({ kind: 'area', body });
+                    } });
+                }),
                 btn('See the prompt', () => { closeViewer(); openPicturePanel(index, { fromRecord: true }); }),
-                btn('Fix a face', () => {
+                !pending && btn('Fix a face', () => {
                     // Her ruling of 28 November: only on her tap, the result beside the original before either is kept.
                     const who = fixablePeople(record, castAt(index).sheets);
                     if (!who.length) { note.textContent = 'Nobody in this picture has a face pick or a face view yet, so there is no face to fix from.'; return; }
@@ -548,13 +728,11 @@ export async function openViewer(index) {
                 }),
                 ...sideNames.map(name => btn(sideNames.length > 1 ? `Keep face: ${name}` : 'Keep face', () => keepFace(name))),
                 train),
+            versions.length ? h('details', {}, h('summary', {}, 'Other versions'), ...versions.map((v, i) =>
+                btn(`${v.versionLabel || 'Original'} (${i + 1})`, () => compare(v, v.versionLabel || 'Earlier picture', 'Keep this version')))) : null,
             choose,
             note,
-            h('details', {}, h('summary', {}, 'Receipt'),
-                h('dl', {}, lines.flatMap(([k, v]) => [h('dt', {}, k), h('dd', {}, v)])),
-                h('p', {}, 'Rules that shaped this picture:'),
-                h('ul', {}, rules.map(r => h('li', {}, `${r.text} (${r.source})`))),
-                h('p', {}, 'Prompt as sent:'), h('pre', {}, record.prompt || ''))));
+            receipt));
     viewer.addEventListener('keydown', e => { if (e.key === 'Escape') { e.preventDefault(); closeViewer(); } });
     document.body.append(viewer);
     state.viewer = viewer;
@@ -594,7 +772,7 @@ function renderSetup(body) {
         import('../ui/message-menu.js').then(m => m.refreshMessageMenu()).catch(() => {});
     } }, [['device', 'Use the setting above'], ['show', 'Show the prompt first'], ['draw', 'Draw at once']].map(([v, t]) => h('option', { value: v, selected: (cs.imagePicture?.promptFirst === true ? 'show' : cs.imagePicture?.promptFirst === false ? 'draw' : 'device') === v }, t))) : null;
     body.append(
-        h('p', { class: 'ri-help' }, 'Picture in a reply\'s menu draws that moment on your image desk with one tap. It makes one short call to your desktop\'s decision model for the framing, then sends one job to the desk. The picture shows under the reply when the desk finishes.'),
+        h('p', { class: 'ri-help' }, 'Picture in a reply\'s menu draws that moment on your Image Desk. Your configured text model frames the shot and can recover missing scene facts first. The picture appears under the reply when the Desk finishes.'),
         h('label', { class: 'ri-row' }, device, ' Show the prompt before drawing'),
         h('p', { class: 'ri-help' }, 'Off: Picture draws at once, and See prompt first beside it opens the prompt to read or edit before it goes. On: Picture opens the prompt every time.'),
         chatChoice ? h('label', { class: 'ri-row' }, 'In this chat: ', chatChoice) : h('p', { class: 'ri-help' }, 'Open a chat to choose for that chat alone.'),
@@ -610,7 +788,7 @@ function renderSetup(body) {
             saveSettings();
         } }), ' Also draw every variation, for testing'),
         h('p', { class: 'ri-help' }, 'On: each picture is also drawn with every saved variation of its workflow (SNOFS, the two-pass redraw, other settings), on the same seed. The chat shows the usual picture; the rest go to your rating page beside it. Each tap takes a few minutes of the graphics card. Turn it off when testing is done.'),
-        h('p', { class: 'ri-help' }, 'The shot call is listed in Background jobs as Picture shot, and waits for your desktop with no cloud route. The image desk draws up to four people in one picture.'));
+        h('p', { class: 'ri-help' }, 'Choose the text model for Picture shot in Background jobs. The default route waits for your desktop. Image Desk draws up to four people in one picture.'));
 }
 
 export function mountPictures() {
@@ -637,7 +815,7 @@ export function mountPictures() {
         return card.drawing;
     })).catch(() => {});
     import('../connection-queue.js').then(q => q.watchReplyHolds((key, on) => {
-        if (!address() || !String(key).startsWith('address:')) return null;
+        if (settings().enabled === false || !address() || !String(key).startsWith('address:')) return null;
         return deskHold(address(), on).catch(() => {});
     })).catch(() => {});
     wrapInterceptor();

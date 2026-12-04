@@ -26,7 +26,7 @@ const out = { checks: {} };
 
 // Labels that are data on this machine (book names, preset blocks, counts), never controls.
 const DATA = /^(Recall manages |Send |Base: |Companion: |▲ |Left out\b)|\d+ presets$|^Roleplay Instructions \d+ blocks|^Edit shared preset |· Default ·/;
-const clean = label => String(label).replace(/\s*\(\d+\)$/, '').trim();
+const clean = label => String(label).replace(/\s*(?:\(\d+\)|·\s*\d+)$/, '').trim();
 
 /** The tree, every non-sub page's harvested controls with their starting values, and the catalogs, read from the page. */
 async function readApp(page) {
@@ -72,7 +72,7 @@ async function readApp(page) {
             for (const node of body.querySelectorAll('[role="switch"][aria-label]')) if (!node.closest('.ri-field')) values.set(node.getAttribute('aria-label'), valueOf(node));
             const seen = new Set();
             controls[p.id] = M.harvest(body, p.id).filter(e => !DATA.test(e.label)).map(e => {
-                const label = e.label.replace(/\s*\(\d+\)$/, '').trim();
+                const label = e.label.replace(/\s*(?:\(\d+\)|·\s*\d+)$/, '').trim();
                 return { kind: e.kind, label, ...(e.help ? { help: e.help.replace(/\s+/g, ' ').trim() } : {}), ...(values.get(e.label) ? { value: values.get(e.label) } : {}) };
             }).filter(e => !seen.has(e.kind + e.label) && seen.add(e.kind + e.label));
         }

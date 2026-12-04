@@ -96,7 +96,7 @@ test('the note under the prompt says what Generate will use', () => {
     assert.match(promptNote({ kind: 'options', saved: 'B', justSaved: true }), /The Library shows the same text/);
     assert.match(promptNote({ kind: 'swipe', saved: '' }), /plain swipe/);
     assert.match(promptNote({ kind: 'continue', saved: '' }), /plain continue/);
-    assert.match(promptNote({ kind: 'impersonate', saved: '' }), /Setup, Prompts/);
+    assert.match(promptNote({ kind: 'impersonate', saved: '' }), /Prompts and presets › Prompts/);
     assert.match(promptNote({ kind: 'swipe', saved: '', follows: true }), /World Info book entry/);
     for (const words of [promptNote({ kind: 'swipe' }), promptNote({ edited: true })]) assert.doesNotMatch(words, new RegExp('[\\u2013\\u2014]'));
 });

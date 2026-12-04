@@ -64,6 +64,11 @@ const progress = (page) => page.evaluate(async (BASE) => { const G = await impor
         await L.openPanel(page);
         await L.openPanel(page, 'goals');
         await page.waitForTimeout(400);
+        const gate=page.getByRole('switch',{name:'Turn the goal on or off for this chat'});
+        if (await gate.getAttribute('aria-checked')==='false') {
+            assert(await page.getByRole('button',{name:'Write a goal with AI'}).count()===0,'disabled goal hides its editor');
+            await gate.click();
+        }
         await page.evaluate(() => [...document.querySelectorAll('#ri_root button')].find(b => b.textContent === 'Write a goal with AI').click());
         await page.waitForTimeout(300);
         await page.evaluate(() => [...document.querySelectorAll('#ri_root button')].find(b => b.textContent === 'Write the goal').click());

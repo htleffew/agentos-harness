@@ -6,13 +6,10 @@ import { h, button } from './dom.js';
 import { promptEditor, promptGroup } from './prompts.js';
 
 import { HOMES } from './home-table.js';
+import { knownFeaturePath } from './feature-dock.js';
+import { registeredPage } from './page-registry.js';
+import { destination } from './destinations.js';
 export { HOMES };
-
-const pageLabel = {
-    memory:'Setup, Memory', display:'Setup, Look', world:'Story, Story World', books:'Story, World Info', writing:'Direction, Writing',
-    v10:'Setup, Features', portrayal:'Story, Characters', 'set-rules':'Direction, Random sets',
-    context:'Review, Context', settings:'Setup, Connections', sets:'Direction, Random sets', presets:'Setup, Presets',
-};
 
 /** The selector that finds the real control inside a home. */
 export const homeSelector = key => `[data-control="${key}"] :is(input:not([type="hidden"]),select,textarea,button,summary)`;
@@ -34,9 +31,9 @@ export function homeLink(app, keys, text, { anchor } = {}) {
     const target = HOMES[key];
     if (!target) throw new Error(`Unknown control home: ${key}`);
     if (list.some(item => HOMES[item]?.page !== target.page)) throw new Error(`One link reaches one page: ${list.join(', ')}`);
-    const where = pageLabel[target.page] || target.page;
+    const where = knownFeaturePath(target.page, (registeredPage(target.page) || destination(target.page))?.label || target.label);
     return h('div', { class:'ri-note ri-home-link', 'data-home-link':list.join(' ') },
-        h('span', {}, text || `${target.label} is set in ${where}.`),
+        h('span', {}, text ? text.replace('{page}',where) : `${target.label} is set in ${where}.`),
         button(`Open ${where}`, async () => {
             const view = app || (await import('./panel.js')).app;
             // A link row drawn outside the panel (the quick action sheet) has no open panel to land in, so the menu opens full screen.

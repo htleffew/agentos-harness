@@ -106,7 +106,7 @@ function personSection(sheet, entry, cast, redraw) {
     if (sheet.kind !== 'side') {
         const options = [{ value: '', label: 'Its own sheet' }, ...LETTERS.map(l => ({ value: l, label: `Character ${l}` }))];
         out.append(field(sheet.kind === 'persona' ? 'This persona is' : 'This card is',
-            sheet.kind === 'persona' ? 'Pick a letter to draw this persona with that character\'s LoRA and photos. You chose Character C for Persona A.' : 'Pick a letter to draw this card with that character\'s LoRA and photos.',
+            'Pick a letter to use that character\'s saved LoRA and photos.',
             select(options, sheet.letter || '', v => { linkSheet(store(), { kind: sheet.kind, avatar: sheet.avatar, name: sheet.name, letter: v }); redraw(); }, { 'aria-label': `${r.name} is` })));
     } else {
         // A side character can be one of hers too: B in A's chat, or a group member (her question of 1 December).
@@ -191,8 +191,8 @@ function actions(sheet, r, cast, redraw) {
     const busy = state.busy.has(sheet.id);
     return h('div', { class: 'ri-sheet-actions' },
         h('div', { class: 'ri-row' },
-            button('Create look', () => { if (!address()) return note(sheet, 'Set the image desk\'s address in Setup, Connections, Image desk.'); if (!r.look) return note(sheet, `${r.name} has no look line yet. Write one above first.`); panel.hidden = false; count.focus(); }, { disabled: busy }),
-            button('Use a picture', () => { if (!address()) return note(sheet, 'Set the image desk\'s address in Setup, Connections, Image desk.'); file.click(); }, { disabled: busy }),
+            button('Create look', () => { if (!address()) return note(sheet, 'Set the image desk\'s address in Pictures › Image desk.'); if (!r.look) return note(sheet, `${r.name} has no look line yet. Write one above first.`); panel.hidden = false; count.focus(); }, { disabled: busy }),
+            button('Use a picture', () => { if (!address()) return note(sheet, 'Set the image desk\'s address in Pictures › Image desk.'); file.click(); }, { disabled: busy }),
             sheet.facePick && !busy ? button('Make the sheet views', () => runViews(sheet, sheet.facePick.photo, redraw, sheet.facePick.from || 'face pick'), { title: 'The Krea 2 sheet views from your face pick.' }) : null),
         panel, file, confirm);
 }

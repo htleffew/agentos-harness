@@ -5,10 +5,11 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import http from 'node:http';
 import net from 'node:net';
-import { copyVariationsToDesk, deskAddress, deskJob, drawOnDesk, phoneVariations, profileHash, profileMismatches, testDesk, unreachableWords, waitingNote } from '../src/image/desk-client.js';
+import { copyVariationsToDesk, deskAddress, deskJob, drawOnDesk, followOnDesk, phoneVariations, profileHash, profileMismatches, testDesk, unreachableWords, waitingNote } from '../src/image/desk-client.js';
 import { readFileSync } from 'node:fs';
 import { buildImagePrompt, reviseImagePrompt } from '../src/image/prompt-builder.js';
 import { routeLoras } from '../src/image/lora-routing.js';
+import { fixtureProfiles } from './image_fixtures.js';
 
 const PROFILES = {
     models: {
@@ -62,11 +63,11 @@ async function fakeDesk({ waitPolls = 2, held = true } = {}) {
 }
 
 test('the desk address is normalised and a bad one refused in plain words', () => {
-    assert.equal(deskAddress('100.97.15.107'), 'http://100.97.15.107:8295');
-    assert.equal(deskAddress(' http://100.97.15.107:8295/ '), 'http://100.97.15.107:8295');
-    assert.equal(deskAddress('100.97.15.107:9000'), 'http://100.97.15.107:9000');
+    assert.equal(deskAddress('100.64.0.1'), 'http://100.64.0.1:8295');
+    assert.equal(deskAddress(' http://100.64.0.1:8295/ '), 'http://100.64.0.1:8295');
+    assert.equal(deskAddress('100.64.0.1:9000'), 'http://100.64.0.1:9000');
     assert.equal(deskAddress(''), null);
-    assert.throws(() => deskAddress('ftp://100.97.15.107'), /starts with http/);
+    assert.throws(() => deskAddress('ftp://100.64.0.1'), /starts with http/);
 });
 
 test("RI's request matches the profile, and a request that drifts from it is not sent", () => {
@@ -123,6 +124,17 @@ test('a busy desk produces the waiting note, then the picture arrives with its r
     } finally { d.server.close(); }
 });
 
+test('the first Desk response supplies its job id even when the picture is already finished', async () => {
+    const view = { id: 'already-drawn', state: 'done', receipt: { graphHash: 'graph' } };
+    const seen = [];
+    const result = await followOnDesk('http://127.0.0.1:8295', view.id, {
+        view, onNote: (words, status) => seen.push([words, status.id]),
+        fetchImpl: () => assert.fail('a finished job needs no polling'),
+    });
+    assert.deepEqual(seen, [['', view.id]]);
+    assert.equal(result.receipt.graphHash, 'graph');
+});
+
 test('an unreachable desk fails at once with a plain message', async () => {
     const port = await freePort();
     const base = `http://127.0.0.1:${port}`;
@@ -134,8 +146,8 @@ test('an unreachable desk fails at once with a plain message', async () => {
     assert.equal(t.ok, false);
     assert.match(t.words, /did not answer/);
     assert.equal((await testDesk('')).words, 'Type the desk\'s address first.');
-    assert.match(unreachableWords('http://100.97.15.107:8295', { name: 'TimeoutError' }), /did not answer in time/);
-    await assert.rejects(drawOnDesk('', {}), /Setup, Connections, Image desk/);
+    assert.match(unreachableWords('http://100.64.0.1:8295', { name: 'TimeoutError' }), /did not answer in time/);
+    await assert.rejects(drawOnDesk('', {}), /Pictures › Image desk/);
 });
 
 test('a refused prompt comes back with the desk\'s own words', async () => {
@@ -148,7 +160,7 @@ test('a refused prompt comes back with the desk\'s own words', async () => {
 test('a job names the function the builder was asked for, so the desk can apply the variation chosen for it', () => {
     assert.equal(deskJob(built({ functionId: 'one_known' })).function, 'one_known');
     assert.equal(deskJob(built({ functionId: 'one_known' }), { fn: 'backdrop' }).function, 'backdrop', 'a caller may name another');
-    const loras = [{ person: 'p1', id: 'character-a', trigger: 'zka7', file: 'bakeoff_A_zbase_prodigy.safetensors', strength: 1 }];
+    const loras = [{ person: 'p1', id: 'character-a', trigger: 'fixture_a', file: 'fictional_a_portrait.safetensors', strength: 1 }];
     assert.deepEqual(deskJob(built({ functionId: 'one_known', loras })).request.loras, loras, 'the LoRA the desk maps by goes with it');
 });
 
@@ -174,7 +186,7 @@ test("the phone's variations go to the desk once, folded with their ancestors, a
         assert.deepEqual([seen[0].method, seen[0].url, seen[0].body.variations.length], ['POST', '/api/desk/variations/import', 2]);
         assert.equal(r.imported[0].words, 'Copied.');
     } finally { server.close(); }
-    await assert.rejects(copyVariationsToDesk('', list), /Setup, Connections, Image desk/);
+    await assert.rejects(copyVariationsToDesk('', list), /Pictures › Image desk/);
 });
 
 test('no string the desk client shows carries a dash or an emoji', async () => {
@@ -185,7 +197,7 @@ test('no string the desk client shows carries a dash or an emoji', async () => {
 
 // ---------- story names and the structured scene travel with each job (IG3d) ----------
 
-const REAL = JSON.parse(readFileSync(new URL('../src/image/model-profiles.json', import.meta.url), 'utf8'));
+const REAL = fixtureProfiles(JSON.parse(readFileSync(new URL('../src/image/model-profiles.json', import.meta.url), 'utf8')));
 const MIRA = { name: 'Mira Vance', aliases: ['Mira'], noun: 'the woman', sex: 'female', heightCm: 165, lora: 'character-c', makeup: 'none',
     look: 'a woman in her late twenties, dark brown eyes, straight black hair to the shoulders', outfit: 'a dark green wool coat', position: 'left' };
 const OREN = { name: 'Oren Hale', aliases: ['Oren'], noun: 'the man', sex: 'male', heightCm: 188,
@@ -209,14 +221,14 @@ test('a phone job sends the structured scene in the shape LoRA routing reads, wi
     const { scene } = deskJob(hug()).request;
     assert.equal(JSON.stringify(scene).match(/Mira|Oren|Valmora/), null);
     assert.deepEqual(scene.people.map(p => [p.id, p.character, p.lora, p.sex, p.makeup, p.region.where]),
-        [['the woman', 'character-c', 'bakeoff_C_zturbo_adapter.safetensors', 'female', 'none', 'on the left'], ['the man', null, null, 'male', '', 'on the right']]);
+        [['the woman', 'character-c', 'fictional_c_portrait.safetensors', 'female', 'none', 'on the left'], ['the man', null, null, 'male', '', 'on the right']]);
     assert.match(scene.people[1].outfit, /leather/);
     assert.equal(scene.shot, 'medium');
     assert.match(scene.action, /hug/);
     assert.deepEqual(scene.style, ['cinematic']);
     // The scene goes straight into routeLoras: her character LoRA on her, a rule on the action, a rule on what he wears.
     const cards = [
-        { id: 'bakeoff_C_zturbo_adapter.safetensors', file: 'bakeoff_C_zturbo_adapter.safetensors', family: 'zimage', scope: 'person', strength: 1, triggers: ['zkc7'] },
+        { id: 'fictional_c_portrait.safetensors', file: 'fictional_c_portrait.safetensors', family: 'zimage', scope: 'person', strength: 1, triggers: ['fixture_c'] },
         { id: 'film', file: 'film.safetensors', family: 'zimage', scope: 'global', strength: 0.6, triggers: [] },
         { id: 'leather', file: 'leather.safetensors', family: 'zimage', scope: 'person', strength: 0.8, triggers: [] },
     ];
@@ -225,6 +237,6 @@ test('a phone job sends the structured scene in the shape LoRA routing reads, wi
     const plan = routeLoras({ scene, cards, rules, model: { id: 'zimage_turbo', family: 'zimage' } });
     assert.equal(plan.ok, true);
     assert.deepEqual(plan.global.map(g => g.card), ['film']);
-    assert.deepEqual(plan.people.map(p => [p.id, p.loras.map(l => l.card)]), [['the woman', ['bakeoff_C_zturbo_adapter.safetensors']], ['the man', ['leather']]]);
+    assert.deepEqual(plan.people.map(p => [p.id, p.loras.map(l => l.card)]), [['the woman', ['fictional_c_portrait.safetensors']], ['the man', ['leather']]]);
     assert.equal(deskJob(built({ functionId: 'backdrop' })).request.scene, null, 'a request with no scene sends none');
 });

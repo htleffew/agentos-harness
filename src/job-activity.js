@@ -309,7 +309,7 @@ async function syncBar() {
 
 /**
  * B67: a shown job that waits for its connection says so, with its place in line ("Waiting for the model server at
- * 100.97.15.107:11434, 2nd in line"); the words clear once it is sent. Returns true when a shown job changed.
+ * 100.64.0.1:11434, 2nd in line"); the words clear once it is sent. Returns true when a shown job changed.
  */
 export function connectionWaits(queues) {
     const waits = Object.values(queues || {}).flatMap(line => line.waiting.map(w => ({ ...w, name: line.name })));

@@ -350,7 +350,7 @@ function activityList(activity) {
     return [
         running.length ? [h('p', { class: 'ri-bar-pop-group' }, 'Running'), h('ul', { class: 'ri-bar-jobs' }, running)] : null,
         recent.length ? [h('p', { class: 'ri-bar-pop-group' }, 'Finished'), h('ul', { class: 'ri-bar-jobs' }, recent)] : null,
-        h('p', { class: 'ri-bar-pop-meta' }, 'Capture and judgment calls run after every reply and stay off this list. Setup, Connections, Spend counts each of them under Requests by day.'),
+        h('p', { class: 'ri-bar-pop-meta' }, 'Capture and judgment calls run after every reply and stay off this list. Connections and models › Spend counts each of them under Requests by day.'),
     ];
 }
 

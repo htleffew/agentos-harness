@@ -10,6 +10,7 @@
 //
 // One question sends one request on the help route chain (Setup, Help), on her tap. Search, ranking, sources, links and
 // the coverage checks stay in code. A question no guide page matches is answered here with no request.
+import { featureLabel, knownFeaturePath } from './ui/feature-dock.js';
 import { createWordIndex } from './memory/search.js';
 
 /** The features with a guide file of their own, in the order the index lists them. */
@@ -98,11 +99,11 @@ export function entryFor(app, pageId) {
     return app.pages.find(item => item.nested === page.nested && item.top === page.top && !item.sub)?.id || null;
 }
 
-/** The menu place of a page, as the menu names it: "Setup › Connections › Spend". */
+/** The location a reader can reach through the feature dock. */
 export function placeOf(app, pageId) {
     const page = app?.pages?.find(item => item.id === pageId);
     if (!page) return '';
-    return page.label === page.nested || page.lead ? `${page.top} › ${page.nested}` : `${page.top} › ${page.nested} › ${page.label}`;
+    return knownFeaturePath(page.id,page.label,' › ');
 }
 
 /**
@@ -122,7 +123,7 @@ export async function loadGuide(read) {
         return {
             id: file.id, kind: file.kind, path: file.path, markdown: texts[index], missing: !texts[index],
             title: parsed.title || page?.label || FEATURES.find(item => item.id === file.id)?.title || file.id,
-            place: page ? placeOf(app, page.id) : '', page: page?.id || null, top: page?.top || '',
+            place: page ? placeOf(app, page.id) : '', page: page?.id || null, top: page ? featureLabel(page.id) : '',
             intro: parsed.intro, sections: parsed.sections,
             controls: page ? [page.id, ...subs].flatMap(id => (app.controls[id] || []).map(control => ({ ...control, page: id }))) : [],
             items: file.kind === 'feature' ? catalogFor(app, file.id) : [],
@@ -210,12 +211,13 @@ export const saysNotCovered = text => fold(text).includes(fold(NOT_COVERED)) || 
 const SECRET = /key|token|secret|password|auth|cookie/i;
 // Saved text that comes from her chats, never sent with live state: drafts, caches and logs kept in the settings.
 const CHAT_TEXT = /draft|cache|history|^logs?$|Logs?$|recent|lastReply|lastMessage|results/i;
+const PRIVATE_IMAGE_SETTINGS = new Set(['imagePrivateProfile', 'imageSheets', 'imagePrompts']);
 
 /** Her settings with keys, tokens and any chat text left out and long text cut, as compact JSON. */
 export function redactSettings(value, max = 7000) {
     const seen = new WeakSet();
     const text = JSON.stringify(value, (key, item) => {
-        if (key && (SECRET.test(key) || CHAT_TEXT.test(key))) return undefined;
+        if (key && (SECRET.test(key) || CHAT_TEXT.test(key) || PRIVATE_IMAGE_SETTINGS.has(key))) return undefined;
         if (typeof item === 'string') return item.length > 160 ? `${item.slice(0, 157)}...` : item;
         if (item && typeof item === 'object') { if (seen.has(item)) return undefined; seen.add(item); }
         return item;

@@ -46,7 +46,7 @@ const body = text => clean(text).replace(/</g, '‹').replace(/>/g, '›');
 // The report register (DECISIONS, 23 November): facts, names, numbers, places and terms, with no emotion, inner thought,
 // opinion or mood; a feeling enters only as a stated line or an action. The words come from the MB11 register scorer.
 export const REGISTER_RULE = 'Write it as an incident report: who did what, when, where, how many, on what terms and with what result. Keep names, numbers, places, distances, deadlines and agreements exact. Leave out emotions, inner thoughts, opinions, motives and descriptions of mood. A feeling may appear only as an action someone took or a line someone said, in quotation marks.';
-export const REGISTER_EXAMPLE = 'The general said Heather had to marry Lord Valyren in 10 days in exchange for 30 warships. She fled the keep on a stolen horse through the eastern gate and reached the vanguard camp 20 miles east.';
+export const REGISTER_EXAMPLE = 'The quartermaster offered Nera 30 wagons if she delivered grain in 10 days. Nera left through the south gate on a spare horse and reached the depot 20 miles away.';
 const MOOD_WORDS = ['terrified', 'terror', 'afraid', 'fear', 'feared', 'fearful', 'dread', 'dreaded', 'anxious', 'anxiety', 'worried', 'worry', 'nervous', 'panic', 'panicked',
     'tears', 'tearful', 'wept', 'sobbed', 'longing', 'yearned', 'yearning', 'ached', 'aching', 'felt', 'feeling', 'feelings', 'hoped', 'hopeful', 'wished',
     'adored', 'cherished', 'hated', 'despair', 'desperate', 'desperately', 'grief', 'grieved', 'sorrow', 'sorrowful', 'joy', 'joyful', 'happy', 'sad', 'sadly', 'bitterly',

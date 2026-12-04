@@ -72,6 +72,18 @@ function geminiGenerationConfig(body) {
 const { geminiSchema, geminiSource, GEMINI_KEYS } = await import('../src/gemini-schema.js');
 const { overridePayloadFor, askFull } = await import('../src/st.js');
 
+test('TauriTavern provider errors keep the upstream status on direct and Main API requests', async t => {
+    const detail = 'OpenRouter endpoint failed with status 404: no provider serves this model.';
+    const content = '[API Error]\n' + detail;
+    const direct = t.mock.method(host.ChatCompletionService, 'processRequest', async () => ({
+        id: 'tauritavern-error-123', choices: [{ message: { content } }],
+    }));
+    t.mock.method(host, 'generateRaw', async () => content);
+    await assert.rejects(askFull({ source: 'openrouter', model: 'retired', user: 'Fixture' }), { message: detail });
+    assert.equal(direct.mock.callCount(), 1);
+    await assert.rejects(askFull({ user: 'Fixture' }), { message: detail });
+});
+
 // ---------------------------------------------------------------- what Gemini refuses
 
 const KEEP = new Set(GEMINI_KEYS);

@@ -5,7 +5,8 @@ import { h, button } from './dom.js';
 import { PROMPTS, promptDefinition, promptStatus } from '../prompts.js';
 import { customVoices, VOICES } from '../voices.js';
 import { registerPage, registeredPages } from './page-registry.js';
-import { buildTree, locate, pathName } from './destinations.js';
+import { buildTree, locate } from './destinations.js';
+import { buildDock, featurePath } from './feature-dock.js';
 import { mirroredPrompt, watchPrompts } from './prompt-mirror.js';
 
 export const PROMPTS_PAGE_ID = 'prompts';
@@ -83,6 +84,7 @@ const customizedTotal = () => listedPromptIds().filter(id => promptStatus(id).cu
 export function renderPromptsHome(body, app) {
     const filter = app.promptsFilter;
     const current = tree();
+    const dock = buildDock(current);
     const filterIds = filter && locate(current, filter.page)
         ? new Set([...promptsForPage(filter.page), ...(filter.prompts || []).map(item => item.id).filter(Boolean)]) : null;
     const entries = listedPromptIds().map(entryOf);
@@ -92,7 +94,7 @@ export function renderPromptsHome(body, app) {
     const search = h('input', { type: 'search', class: 'ri-input', 'aria-label': 'Find a prompt', placeholder: 'Find a prompt', autocomplete: 'off', value: state.query });
 
     function pageLabel(page) {
-        return locate(current, page) ? pathName(current, page) : page;
+        return featurePath(dock,page) || page;
     }
 
     function draw() {

@@ -98,11 +98,14 @@ const metrics = page => page.evaluate(() => {
             try {
                 await L.setupApi(page);
                 await L.openChat(page);
-                const names = await page.evaluate(async ({ B, address }) => {
+                const { privatePictureFixture } = await import('./image_fixtures.js');
+                const names = await page.evaluate(async ({ B, address, profile }) => {
                     const c = globalThis.SillyTavern.getContext();
                     const { settings } = await import(`${B}/src/store.js`);
                     const st = settings();
                     st.imageDesk = { ...(st.imageDesk || {}), address };
+                    const { importPrivatePictureProfile } = await import(`${B}/src/image/private-profile.js`);
+                    importPrivatePictureProfile(st, JSON.stringify(profile));
                     delete st.imageSheets;
                     const S = await import(`${B}/src/image/sheets.js`);
                     const { storyKey } = await import(`${B}/src/memory/capture.js`);
@@ -110,7 +113,7 @@ const metrics = page => page.evaluate(() => {
                     const side = S.keepPerson(store, { name: 'Mira', story: storyKey(c) });
                     S.editSheet(side, { look: 'a woman in her forties with a wiry build, short grey hair and dark brown eyes', sex: 'female', noun: 'woman' });
                     return { char: c.name2, persona: c.name1 };
-                }, { B, address: desk.address });
+                }, { B, address: desk.address, profile: privatePictureFixture() });
 
                 // 1. The page opens on the card's person.
                 await page.evaluate(async ({ B, name }) => { const m = await import(`${B}/src/image/sheets-page.js`); await m.openPersonPage(name); }, { B, name: names.char });
@@ -155,9 +158,9 @@ const metrics = page => page.evaluate(() => {
                 await page.waitForTimeout(400);
                 const back = await page.evaluate(async B => {
                     const { settings } = await import(`${B}/src/store.js`);
-                    const S = await import(`${B}/src/image/sheets.js`);
+                    const { privatePictureProfile } = await import(`${B}/src/image/private-profile.js`);
                     const s = Object.values(settings().imageSheets.sheets).find(x => x.kind === 'character');
-                    return { look: s.look, edited: !!s.edited?.look, held: S.HELD.A.look, cm: s.heightCm };
+                    return { look: s.look, edited: !!s.edited?.look, held: privatePictureProfile().held.A.look, cm: s.heightCm };
                 }, B);
                 const shown = await page.locator('[data-ri-sheet] textarea').first().inputValue();
                 check(`${width}: the tap clears her look line and its mark, and A's held look shows again`, back.look === '' && !back.edited && shown === back.held, JSON.stringify({ ...back, shown }));

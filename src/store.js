@@ -103,8 +103,12 @@ export function settings() {
     return st;
 }
 
-export function saveSettings() {
-    try { ctx().saveSettingsDebounced(); } catch { /* not fatal */ }
+export let settingsEditRevision = 0;
+export function saveSettings({quiet=false}={}) {
+    try {
+        ctx().saveSettingsDebounced();
+        if (!quiet) settingsEditRevision++;
+    } catch { /* not fatal */ }
 }
 
 /** Per-chat state, stored in the chat file. Returns null when no chat is open. */

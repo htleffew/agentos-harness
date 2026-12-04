@@ -1,4 +1,4 @@
-// B66 part 2: the reply marker. At her Small marker and Fully visible levels (Setup, Connections, Spend, Fallback
+// B66 part 2: the reply marker. At her Small marker and Fully visible levels (Connections and models › Spend, Fallback
 // notices), a reply whose background jobs ran on a route other than the job's first available one carries a small route
 // mark under its text with the answering route's short name; a tap opens that reply's attempts (route, outcome, reason,
 // time). A reply whose jobs answered on their first route has no mark. It reads src/route-log.js and sends nothing.

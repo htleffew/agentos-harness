@@ -15,7 +15,7 @@
 // - each person's height as an absolute band, and relative wording with no figures for two or more (ticket item 6).
 // Per-model wording lives in src/image/prompt-templates.js.
 import { TEMPLATES } from './prompt-templates.js';
-import { functionsOf, modelFor, profileFor, resolveTemplate, workflowFor } from './template-resolve.js';
+import { functionsOf, modelFor, profileFor, referenceLimit, resolveTemplate, workflowFor } from './template-resolve.js';
 import { fillWildcards } from './wildcards.js';
 
 export class ImagePromptError extends Error {
@@ -203,11 +203,15 @@ const POSITIONS = {
 };
 
 function outfitText(outfit, names) {
+    const garment = value => {
+        const text = plainWords(value, names);
+        return /^(?:not specified|unspecified|unknown|not stated|n\/?a|none)[.!]?$/i.test(text) ? '' : text;
+    };
     if (Array.isArray(outfit)) {
         return outfit.filter(o => o && (typeof o === 'string' || (o.worn !== false && !o.hidden)))
-            .map(o => plainWords(typeof o === 'string' ? o : o.item, names)).filter(Boolean).join(', ');
+            .map(o => garment(typeof o === 'string' ? o : o.item)).filter(Boolean).join(', ');
     }
-    return plainWords(outfit, names);
+    return garment(outfit);
 }
 
 function handles(people) {
@@ -256,7 +260,65 @@ export function bodyWords(profiles, person, family) {
     return f?.form === 'clause' ? f.text : '';
 }
 
-function prepare(people, { names, strict, refModel, profile, practice, profiles }) {
+function abdominalDetailVisible(person, outfit, doing, shot) {
+    if (shot.framing === 'close' || /\bfrom behind\b/i.test(shot.camera || '')) return false;
+    if (person.nude) return true;
+    const visible = /\b(?:shirtless|bare[- ]chested|bare[- ]torsoed|(?:bare|exposed|visible) (?:abdomen|midriff|stomach|torso)|(?:abdomen|midriff|stomach|torso) (?:bare|exposed|visible))\b/i;
+    if (visible.test(outfit) || visible.test(doing)) return true;
+    // An open outer layer can still cover a closed shirt. Check each layer separately.
+    const layers = outfit.toLowerCase().split(/\s*(?:,|\bover\b|\bunder(?:neath)?\b|\band\b|\bwith\b)\s*/);
+    const garment = /\b(shirt|blouse|top|tee|sweater|jersey|tunic|hoodie|cardigan|coat|jacket|vest|dress|robe|bodysuit|armor|armour)\b/i;
+    const torso = layers.filter(layer => garment.test(layer));
+    if (!torso.length) return false;
+    return torso.every(layer => {
+        const opening = layer.replace(/\b(?:open|unbuttoned)[- ](?:collar(?:ed)?|neck(?:ed)?|cuffs?)\b|\b(?:collar|neck|cuffs?) (?:open|unbuttoned)\b/g, '');
+        if (/\b(?:open|unbuttoned|unzipped|crop(?:ped)?)\b/.test(opening)) return true;
+        const name = garment.exec(layer)[1];
+        return new RegExp(`\\b(?:open(?:s|ing)?|unbutton(?:s|ing)?|unzip(?:s|ping)?|lift(?:s|ing)?|rais(?:e|es|ing))\\s+(?:his |her |their |the )?(?:[\\w-]+ ){0,2}${name}\\b`, 'i').test(doing);
+    });
+}
+
+export function hideAbdominalDetail(words) {
+    return words.replace(/(?:\s+and\s+|\s+with\s+)?(?:\b(?:a|an|his|her|their|softly|sharply|clearly|well|lightly|slightly|very|highly|prominent|defined|toned|visible|sculpted|muscular|chiseled|chiselled|ripped|washboard|tight)\b[- ]+)*(?:\babs\b|\babdominal muscles\b|\bsix[- ]pack\b)/gi, '')
+        .replace(/,\s*,/g, ',').replace(/^\s*[,;]\s*|\s*[,;]\s*$/g, '').trim();
+}
+
+// The shot reader sometimes returns just the target. Keep the actor, gaze direction
+// and target separate from the expression, and never turn mutual gaze into eye contact with the camera.
+function gazePhrase(raw, actor, targets, names) {
+    if (!raw) return '';
+    const unclear = () => { throw new ImagePromptError(`The gaze for ${actor} needs a clear direction or target. Clarify where this person looks in the reply, then try Picture again.`); };
+    let text = String(raw).trim().replace(/[.!]+$/, '');
+    for (const target of targets) {
+        for (const name of [target.name, ...(target.aliases || [])].filter(Boolean).flatMap(nameForms)) {
+            text = text.replace(nameRe(name, 'gi'), target.label);
+        }
+    }
+    const offCamera = targets.find(t => t.label === 'the camera');
+    if (offCamera && !targets.some(t => t !== offCamera && t.base === offCamera.base)) {
+        text = text.replace(new RegExp(`\\b(at|towards?|past) the ${escapeRe(offCamera.base)}\\b(?: on the (?:left|right)| in the middle)?`, 'gi'), '$1 the camera');
+    }
+    const bases = new Set(targets.map(t => t.base));
+    for (const base of bases) {
+        if (targets.filter(t => t.base === base).length > 1 && new RegExp(`\\b(?:at|towards?|past) the ${escapeRe(base)}(?:[.!]?$)`, 'i').test(text)) return unclear();
+    }
+    text = text.replace(/\b(at|towards?|past|above|below|behind|from)\s+(him|her|them)\b(?=\s*(?:$|[,.;]|and\b))/gi, (_, prep, pronoun) => {
+        const sex = { him: 'male', her: 'female' }[pronoun.toLowerCase()];
+        const others = targets.filter(t => !sex || t.sex === sex);
+        if (others.length !== 1) return unclear();
+        return `${prep} ${others[0].label}`;
+    });
+    if (namesIn(text, names).length || /\bP\d+\b/i.test(text)) return unclear();
+    text = plainWords(text, names).replace(/^(?:he|she|they|the (?:man|woman|person))\s+(?:(?:is|are)\s+)?/i, '')
+        .replace(/^looks?\b/i, 'looking').replace(/^gazes?\b/i, 'gazing').replace(/^glances?\b/i, 'glancing').replace(/^stares?\b/i, 'staring')
+        .replace(/^(?:(?:his|her|their) )?(?:eyes?|gaze)\s+(?:fixed\s+)?on\s+/i, 'looking at ');
+    if (/^(?:at|towards?|into|past|over|away|up|down|left|right|back|straight|ahead|out|to the|off[- ]camera)\b/i.test(text)) text = `looking ${text}`;
+    if (!/^(?:looking|gazing|glancing|staring|watching|focusing|averting|meeting|following|tracking|squinting|peering|studying)\s+\S/i.test(text)
+        || /\b(?:at|towards?|into|past|from)\s*$/i.test(text)) return unclear();
+    return text;
+}
+
+function prepare(people, { names, strict, refModel, profile, practice, profiles, shot, viewer }) {
     const notes = [];
     const prepped = people.map((p, i) => {
         const who = p.noun ? plainNoun(p.noun) : `person ${i + 1}`;
@@ -267,21 +329,42 @@ function prepare(people, { names, strict, refModel, profile, practice, profiles 
         // Her word ban on skin and body (1 December) on the look, the body words and the nude words; the tone tag says skin tone.
         const banned = [];
         const screen = t => { const r = screenBody(t); banned.push(...r.dropped); return r.text; };
-        const lookClean = screen(lookKept);
+        const outfit = outfitText(p.outfit, names), doing = plainWords(p.doing, names), holding = plainWords(p.holding, names);
+        const turnsBack = /\b(?:over (?:the|her|his|their) shoulder|(?:look|glanc|turn)\w* back|turn\w* (?:her|his|their) head)\b/i.test([p.gaze, doing, people.length === 1 ? shot.action : ''].join(' '));
+        const faceHidden = (/\bfrom behind\b/i.test(shot.camera || '') && !turnsBack)
+            || /\b(?:face (?:is )?(?:hidden|buried)|(?:burying|hiding) (?:his|her|their) face)\b/i.test(doing);
+        if (!faceHidden && p.gaze && /\b(?:eyes (?:are )?(?:shut|closed)|(?:closing|shutting) (?:his|her|their) eyes)\b/i.test(p.expression || '')) {
+            throw new ImagePromptError(`The face of ${who} has closed eyes and a gaze direction. Clarify which applies in the reply, then try Picture again.`);
+        }
+        const visible = abdominalDetailVisible(p, outfit, [doing, people.length === 1 ? shot.action : ''].filter(Boolean).join(' '), shot);
+        const visibleLook = text => visible ? text : hideAbdominalDetail(text);
+        const lookClean = visibleLook(screen(lookKept));
         const height = personHeight({ ...p, look: lookClean });
         const lookHasHeight = HEIGHT_IN_LOOK.test(lookClean);
         const makeup = p.makeup === 'none' ? 'a bare face' : p.makeup ? plainWords(p.makeup, names) : '';
-        const outfit = outfitText(p.outfit, names), doing = plainWords(p.doing, names), holding = plainWords(p.holding, names);
-        const body = screen(bodyWords(profiles, p, profile.family));
+        const location = plainWords(p.location, names);
+        const condition = screen(plainWords(p.condition, names)).replace(/\s*\((?:mild|moderate|severe)\)/gi, '');
+        const bodyEntry = profiles.practice?.herBody?.[p.lora]?.byFamily?.[profile.family];
+        let shapeWords = bodyEntry?.form === 'sentence' ? bodyEntry.text : bodyWords(profiles, p, profile.family);
+        if (shot.framing === 'close' || /\b(?:oversized|bulky|shapeless|loose[- ]fitting)\b/i.test(outfit)) {
+            shapeWords = '';
+        } else if (/\bfrom behind\b/i.test(shot.camera || '') || /\b(?:armor|armour|overcoat|parka|winter coat)\b/i.test(outfit)) {
+            shapeWords = shapeWords.replace(/\s+(?:with|and)\s+(?:an?\s+)?(?:(?:small|medium|large|full|prominent)\s+)?(?:breasts?|bust)\b/gi, '');
+        }
+        const body = bodyEntry?.form === 'clause' ? screen(shapeWords) : '';
+        const bodySentence = bodyEntry?.form === 'sentence' ? screen(shapeWords) : '';
+        const lookShort = p.lookShort ? visibleLook(screen(cleanLook(p.lookShort, { names, strict, who, practice }).text)) : shortLook(lookClean);
         const nudeWords = p.nude === true ? screen(plainWords(p.nudeWords || '', names)) : '';
         if (banned.length) notes.push(`Left out of ${who}'s words under her ban on skin and body words: ${[...new Set(banned)].map(w => `"${w}"`).join(', ')}.`);
         // The skin tone tag (her words: "purely tags used only for the model generation"), never a colour.
         const toneTag = screen(plainWords(p.toneTag || '', names));
         return {
-            body, toneTag,
+            body, bodySentence, toneTag, character: p.lora || null,
             index: i, base: nounBase(plainNoun(p.noun)).toLowerCase(), noun: plainNoun(p.noun).toLowerCase(), sex: p.sex,
-            look: lookClean, lookShort: p.lookShort ? cleanLook(p.lookShort, { names, strict, who, practice }).text : shortLook(lookClean),
-            height, bandText: lookHasHeight ? '' : bandWords(height.band, p.sex), makeup, outfit, doing, holding, expression: plainWords(p.expression || '', names), gaze: plainWords(p.gaze || '', names), nude: p.nude === true, nudeWords,
+            look: lookClean, lookShort,
+            height, bandText: lookHasHeight ? '' : bandWords(height.band, p.sex), makeup, outfit, doing, holding, location,
+            condition: /^(?:none|unknown)$/i.test(condition) ? '' : condition,
+            expression: faceHidden ? '' : plainWords(p.expression || '', names), gaze: faceHidden ? '' : p.gaze || '', faceHidden, nude: p.nude === true, nudeWords,
             refs: (p.refs || []).filter(r => r && r.file), known: (p.refs || []).some(r => r && r.file), position: p.position, lora, bareFace: p.makeup === 'none',
         };
     });
@@ -289,18 +372,24 @@ function prepare(people, { names, strict, refModel, profile, practice, profiles 
     const rank = { left: 0, 'far left': 0, middle: 1, centre: 1, center: 1, right: 2, 'far right': 2 };
     prepped.sort((a, b) => (rank[a.position] ?? 1.5) - (rank[b.position] ?? 1.5) || a.index - b.index);
     const hs = handles(prepped);
+    const targets = prepped.map((p, i) => ({ ...people[p.index], base: p.base, label: hs[i] }));
+    if (viewer) targets.push({ ...viewer, base: nounBase(viewer.noun || (viewer.sex === 'female' ? 'woman' : viewer.sex === 'male' ? 'man' : 'person')), label: 'the camera' });
     prepped.forEach((p, i) => {
         p.handle = hs[i];
         p.where = (POSITIONS[prepped.length] || [])[i] || `number ${i + 1} from the left`;
+        if (p.gaze) p.gaze = gazePhrase(p.gaze, p.handle, targets.filter((_, j) => j !== i), names);
         const look = refModel && p.known ? p.lookShort : p.look;
-        // Her ruling of 27 November: the LoRA trigger opens the person's block. It goes with its noun ("zkc7 woman"), as every
-        // training caption of her LoRAs opens (practice.loras.character_loras, caption form).
+        // The configured LoRA trigger opens the person's block with the matching noun.
         // A nude person (the scene's adult flag, DECISIONS 30 November) wears nothing, and her nude wording follows: only the
         // words for parts the shot shows, which the caller chose (DECISIONS 1 December, rear views).
         const dress = p.nude ? ['nude', p.nudeWords] : [p.outfit ? `wearing ${p.outfit}` : ''];
         // The look on the face goes after the person and before the clothes, where her LoRA captions put "neutral expression"
         // and Z-Image's creator example puts expression and gaze (DECISIONS 1 December, expression).
-        p.block = tidy([p.lora ? `${p.lora.trigger} ${p.base}` : '', look, p.toneTag ? `${p.toneTag} ethnicity` : '', p.body ? `with ${p.body}` : '', p.makeup, p.bandText, p.expression, p.gaze, ...dress].filter(Boolean).join(', '));
+        const appearance = [p.lora ? `${p.lora.trigger} ${p.base}` : '', look, p.toneTag ? `${p.toneTag} ethnicity` : '', p.body ? `with ${p.body}` : '', p.makeup, p.bandText, p.condition, p.expression].filter(Boolean);
+        const subject = p.handle.charAt(0).toUpperCase() + p.handle.slice(1);
+        const clothes = dress.filter(Boolean).join(', ');
+        p.block = p.gaze ? tidy([appearance.join(', '), `${subject} is ${p.gaze}`, clothes && `${subject} is ${clothes}`].filter(Boolean).join('. '))
+            : tidy([...appearance, clothes].filter(Boolean).join(', '));
     });
     return { people: prepped, notes };
 }
@@ -332,19 +421,37 @@ export function deriveLight(time = '', weather = '', indoors = false) {
     return tidy([base, indoors ? '' : sky].filter(Boolean).join(', '));
 }
 
-const ACTION_ADDS = [[/\bkiss/i, /eyes closed/i, 'eyes closed'], [/\bhug|embrac/i, /faces? visible/i, 'both faces visible to the camera']];
-function enrichAction(action) {
-    let a = action;
-    for (const [when, has, add] of ACTION_ADDS) if (when.test(a) && !has.test(a)) a = `${a}, ${add}`;
-    return a;
+function contactDetails(action, people, shot, pov) {
+    if (pov === 'first' || people.length !== 2 || /\bfrom behind\b/i.test(shot.camera || '')) return { action };
+    const directions = [action, ...people.map(p => [p.doing, p.expression, p.gaze].join(' '))].join(' ');
+    if (/\bkiss/i.test(action) && !/\beyes?\b|\b(?:look|stare|gaze)\w*\b/i.test(directions)) return { action: action + ', eyes closed' };
+    if (/\b(?:hug|embrac)/i.test(action) && !people.some(p => p.faceHidden) && !/faces? (?:visible|hidden)|face[- ]down|fac(?:e|ing) away|back to the camera|burying|buried|hid(?:es|ing)/i.test(directions)) return { action, faceVisibility: 'Both faces are visible.' };
+    return { action };
 }
 
-function sceneParts(people, shot, frame, names, job) {
-    const action = shot.action ? enrichAction(plainWords(shot.action, names)) : '';
+function sceneParts(people, shot, frame, names, job, place, pov) {
+    const firstWords = String(shot.action ?? '').trim();
+    const namedSubject = names.some(name => nameForms(name).some(form => {
+        const subject = form.split(/\s+/)[0];
+        return new RegExp(`^${escapeRe(subject)}\\s+`, 'i').test(firstWords);
+    }));
+    const sharedAction = people.length > 1 && namedSubject ? '' : plainWords(firstWords, names);
+    const { action, faceVisibility } = contactDetails(sharedAction.replace(/^(?:is|are)\s+/i, ''), people, shot, pov);
     const camera = shot.camera ? plainWords(shot.camera, names) : '';
-    const each = people.map(p => {
-        const act = [p.doing, p.holding ? `holding ${p.holding}` : ''].filter(Boolean).join(', ');
-        return act ? (people.length > 1 ? `${p.handle} ${p.where} is ${act}` : `${p.handle} is ${act}`) : '';
+    const reciprocalHug = people.length === 2 && shot.showJointAction !== false && /^(?:hugging|embracing) (?:each other|one another)[.!]?$/i.test(action);
+    const individualActions = people.map((p, i) => {
+        if (!reciprocalHug) return p.doing;
+        const target = p.doing.match(/^(?:is )?(?:hugging|embracing) (.+?)[.!]?$/i)?.[1]?.toLowerCase();
+        const partner = people[1 - i].handle.toLowerCase();
+        return target === partner && partner !== p.handle.toLowerCase() ? '' : p.doing;
+    });
+    const each = people.flatMap((p, i) => {
+        const doing = individualActions[i].replace(/^(?:is|are)\s+/i, '').replace(/[.!]+$/, '');
+        const act = [doing.toLowerCase() === p.gaze.toLowerCase() ? '' : doing, p.holding ? `holding ${p.holding}` : ''].filter(Boolean).join(', ');
+        const spot = p.location && p.location.toLowerCase() !== place.toLowerCase() ? p.location : '';
+        const actor = people.length > 1 && !p.handle.endsWith(p.where) ? `${p.handle} ${p.where}` : p.handle;
+        return [act && `${actor} is ${act}`,
+            spot && `${p.handle} is ${/^(?:at|by|in|on|under|beside|near|behind|against|across|outside|inside|above|below|between)\b/i.test(spot) ? '' : 'at '}${spot}`];
     }).filter(Boolean);
     const heights = [];
     if (people.length > 1) {
@@ -352,19 +459,22 @@ function sceneParts(people, shot, frame, names, job) {
         for (const p of people) if (p !== tallest) heights.push(heightPhrase({ handle: p.handle, cm: p.height.cm }, { handle: tallest.handle, cm: tallest.height.cm }));
     }
     const count = people.length === 1 ? '' : people.length === 2 ? 'the two people' : `the ${['', '', 'two', 'three', 'four'][people.length] || 'group of'} people`;
-    const joint = action ? (people.length > 1 ? `${count} are ${action}` : `${people[0]?.handle || 'the person'} is ${action}`) : '';
+    const alreadyGazing = people.length === 1 && action.replace(/[.!]+$/, '').toLowerCase() === people[0].gaze.toLowerCase();
+    const joint = action && shot.showJointAction !== false && !alreadyGazing ? (people.length > 1 ? `${count} are ${action}` : `${people[0]?.handle || 'the person'} is ${action}`) : '';
     const sentence = [joint, ...each, ...heights].filter(Boolean).map(s => s.charAt(0).toUpperCase() + s.slice(1));
-    return { action, camera, sentences: sentence, job };
+    return { action, camera, faceVisibility, individualActions, sentences: sentence, job };
 }
 
 export function sceneLine(parts, frame, view = '') {
-    return tidy([`${frame.words}.`, view ? `${view}.` : '', parts.sentences.length ? `${parts.sentences.join('. ')}.` : '', parts.camera ? `${parts.camera.charAt(0).toUpperCase()}${parts.camera.slice(1)}.` : ''].filter(Boolean).join(' '));
+    return tidy([`${frame.words}.`, view ? `${view}.` : '', parts.sentences.length ? `${parts.sentences.join('. ')}.` : '', parts.faceVisibility, parts.camera ? `${parts.camera.charAt(0).toUpperCase()}${parts.camera.slice(1)}.` : ''].filter(Boolean).join(' '));
 }
+
+const pictureLight = (scene, names) => scene.light ? plainWords(scene.light, names) : deriveLight(scene.time, scene.weather, scene.indoors);
 
 export function backgroundLine(scene, names) {
     const place = plainWords(scene.background || scene.place, names);
     const time = timePhrase(sceneTime(scene.time, names));
-    const light = scene.light ? plainWords(scene.light, names) : deriveLight(scene.time, scene.weather, scene.indoors);
+    const light = pictureLight(scene, names);
     if (!place && !time && !light) return '';
     const where = place ? `The setting is ${place}` : 'The setting';
     return tidy(`${where}${time ? `, ${time}` : ''}${light ? `, ${light}` : ''}.`);
@@ -443,7 +553,7 @@ const clauses = text => String(text || '').split(/\s*[,;]\s*|\s+with\s+|\s+over\
  * left out with a note. A held thing shows in her hands. Her clothes go in only where a part that shows wears them (a
  * sleeve on a forearm); the rest of her outfit is left out, with a note.
  * The wording is a neutral placeholder. It waits for each model's wording from test u24
- * (C:\image-bench\results\bakeoff\practice_check\pov_design_notes.md once it exists; IG11 design item 5).
+ * (the point-of-view design notes; IG11 design item 5).
  */
 export function firstPersonView(viewer, shot, { names = [], profiles = null } = {}) {
     const own = viewer?.sex === 'male' ? 'his' : viewer?.sex === 'female' ? 'her' : 'their';
@@ -479,10 +589,12 @@ export function firstPersonView(viewer, shot, { names = [], profiles = null } = 
         if ([...on, ...named].some(p => parts.includes(p))) outfit.push(item);
         else notes.push(`Left out "${item}" from the persona's outfit: through her own eyes her clothes show only on her hands, forearms, knees or lap in view, and nothing in view wears it.`);
     }
-    const line = [`Seen from ${own} own eyes`, parts.length ? `${own} own ${listWords(parts)} in view` : '', outfit.length ? `wearing ${listWords(outfit)}` : '',
-        ...doing, holding.length ? `holding ${listWords(holding)}` : ''].filter(Boolean).join(', ');
+    const activity = [outfit.length ? `wearing ${listWords(outfit)}` : '', ...doing, holding.length ? `holding ${listWords(holding)}` : ''].filter(Boolean).join(', ');
+    const line = [`Seen from ${own} own eyes`, parts.length ? `${own} own ${listWords(parts)} in view` : '', activity].filter(Boolean).join(', ');
+    const details = [parts.length ? `The viewer's ${listWords(parts)} ${parts.length === 1 && parts[0] === 'lap' ? 'is' : 'are'} in view` : '',
+        activity ? `The viewer is ${activity}` : ''].filter(Boolean).join('. ');
     return {
-        line, notes,
+        line, details, notes,
         view: {
             pov: 'first', eyes: viewer ? { who: 'persona', noun: nounBase(plainNoun(viewer.noun)).toLowerCase(), sex: viewer.sex || 'unknown' } : null,
             parts, mayShow: [...VIEWER_PARTS], doing, holding, outfit,
@@ -599,7 +711,7 @@ export function buildImagePrompt({ profiles, model, job, functionId, custom = nu
         firstView = firstPersonView(viewer, shot, { names, profiles });
         povNotes.push(...firstView.notes);
     }
-    const { people: ps, notes } = prepare(people, { names, strict: options.strict, refModel, profile, practice, profiles });
+    const { people: ps, notes } = prepare(people, { names, strict: options.strict, refModel, profile, practice, profiles, shot, viewer });
     notes.push(...povNotes);
     if (!ps.length && job !== 'edit') throw new ImagePromptError('An image prompt needs at least one person; a backdrop has its own builder.');
     // A known person comes from their reference pictures, or on a model that takes none, from their own LoRA on that model
@@ -612,10 +724,14 @@ export function buildImagePrompt({ profiles, model, job, functionId, custom = nu
     }
     if (!refModel && ps.some(p => p.known)) notes.push(`${profile.label} takes no reference pictures; known people are drawn from their look lines only.`);
     const frame = framing(profile, shot.framing || (job === 'face_on_body' ? 'close' : 'medium'), shot.shape, profiles.shotShape);
-    const sceneParts_ = sceneParts(ps, shot, frame, names, job);
+    if (firstView && frame.shot === 'pov' && /first[- ]person|through (?:the viewer's|their|her|his) eyes/i.test(frame.words)) {
+        firstView.line = firstView.details;
+        firstView.view.wording = [frame.words, firstView.details].filter(Boolean).join('. ');
+    }
+    const sceneParts_ = sceneParts(ps, shot, frame, names, job, plainWords(scene.background || scene.place, names), pov);
     const ctx = {
         profile, job, people: ps, frame, scene: sceneLine(sceneParts_, frame, firstView?.line), background: backgroundLine(scene, names), sceneParts: sceneParts_,
-        parts: wording.parts, edit, names, notes,
+        parts: wording.parts, light: pictureLight(scene, names), edit, names, notes,
     };
     let out;
     try {
@@ -627,7 +743,8 @@ export function buildImagePrompt({ profiles, model, job, functionId, custom = nu
     const negative = settings.cfg > 1 ? profile.negative : null;
     let { width, height } = frame;
     if (job === 'edit' && edit?.source?.width && edit?.source?.height) [width, height] = [edit.source.width, edit.source.height];
-    if (out.refs.length > (profile.references?.max ?? 0)) throw new ImagePromptError(`${profile.label} takes ${profile.references.max} reference pictures; this request has ${out.refs.length}.`);
+    const maxRefs = referenceLimit(profile, job);
+    if (out.refs.length > maxRefs) throw new ImagePromptError(`${profile.label} takes ${maxRefs} reference pictures; this request has ${out.refs.length}.`);
     let filled;
     try {
         filled = fillWildcards(out.prompt, wildcards || {}, seed);
@@ -645,7 +762,7 @@ export function buildImagePrompt({ profiles, model, job, functionId, custom = nu
         modelLabel: profile.label, jobLabel: JOB_NAMES[job], functionId: fn, workflow: workflowFor(profiles, model, job),
         template: { source: wording.source, variation: wording.variation, overridden: wording.overridden },
         seed: seed ?? null, wildcards: filled.picks,
-        loraScene: loraScene(ps, frame, sceneParts_, scene, out),
+        loraScene: loraScene(ps, frame, sceneParts_, scene, out, names),
         pov,
     };
     if (firstView) result.view = firstView.view;
@@ -704,19 +821,30 @@ function keepHidden(from, to) {
 
 /**
  * The structured scene LoRA routing reads (src/image/lora-routing.js routeLoras): each person by handle with sex, look,
- * makeup ('none' for a bare face), what they wear, their character LoRA (the profile's id as character, its file as lora)
+ * makeup ('none' for a bare face), what they wear, their character ID and the compatible LoRA file, when present,
  * and their region (place in the row, and their layout box when the model takes boxes); then the shot, the action and
  * the scene's style flags. Story names are already out of every field.
  */
-function loraScene(people, frame, parts, scene, out) {
+function loraScene(people, frame, parts, scene, out, names) {
     const rows = out?.boxes?.rows || [];
+    const place = plainWords(scene.background || scene.place, names);
+    const time = sceneTime(scene.time, names);
+    const light = pictureLight(scene, names);
     return {
         people: people.map((p, i) => ({
-            id: p.handle, character: p.lora?.id || null, lora: p.lora?.file || null, loraTrigger: p.lora?.trigger || null, sex: p.sex || null,
+            id: p.handle, character: p.character, lora: p.lora?.file || null, loraTrigger: p.lora?.trigger || null, sex: p.sex || null,
             look: p.look, makeup: p.bareFace ? 'none' : p.makeup || '', outfit: p.outfit,
+            ...(parts.individualActions[i] ? { doing: parts.individualActions[i] } : {}),
+            ...(p.holding ? { holding: p.holding } : {}),
+            ...(p.expression ? { expression: p.expression } : {}), ...(p.gaze ? { gaze: p.gaze } : {}),
+            ...(p.condition ? { condition: p.condition } : {}),
+            ...(p.location && p.location.toLowerCase() !== place.toLowerCase() ? { location: p.location } : {}),
             region: { where: p.where || null, position: p.position || null, box: rows[i]?.bbox || rows[i]?.tgt_bbox || null },
         })),
         shot: frame.shot, action: parts.action || '', style: scene.style ?? null,
+        ...(parts.faceVisibility ? { faceVisibility: parts.faceVisibility } : {}),
+        ...(parts.camera ? { camera: parts.camera } : {}), ...(light ? { light } : {}),
+        ...(place ? { place } : {}), ...(time ? { time } : {}),
     };
 }
 

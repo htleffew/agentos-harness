@@ -10,7 +10,7 @@ import {
 } from './dice.js';
 import { ensurePlainSheet, inferChatSheets, inferNpcSheet } from './stat-sheets.js';
 
-/** The words the Sent card and Setup, Connections, Spend use for an extension-added call (DESIGN 1.8). */
+/** The words the Sent card and Connections and models › Spend use for an extension-added call (DESIGN 1.8). */
 export const JUDGE_CALL_WORDS = '1 model call · extra request';
 export const JUDGE_LABEL = 'Dice judgment';
 

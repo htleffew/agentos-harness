@@ -214,7 +214,7 @@ export function renderActionEditor(host, { draft, original, pinned, onPinned, op
             h('span', { class: 'ri-qa-cost-text' }, costLine(kind)));
         const refresh = () => { line.querySelector('.ri-qa-cost-text').textContent = costLine(kind); };
         host.addEventListener('focusin', refresh);
-        section('Connection', line, openConnections && button('Open Setup, Connections', openConnections, { kind: 'ghost' }));
+        section('Connection', line, openConnections && button('Open Connections', openConnections, { kind: 'ghost', title: 'Connections and models › Connections' }));
     }
 
     if (kind === 'options') {
@@ -234,7 +234,7 @@ export function renderActionEditor(host, { draft, original, pinned, onPinned, op
         const controls = [mirrored || area];
         if (kind === 'options') controls.push(button('Restore default prompt', () => { draft.prompt = NPC_OPTIONS_PROMPT; area.value = NPC_OPTIONS_PROMPT; }, { kind: 'ghost' }));
         section('Prompt', field('Prompt', 'Sent with the length line and the count. Variables in double braces fill in when it runs.', ...controls),
-            !mirrored && openPrompts && button('Open Setup, Prompts', openPrompts, { kind: 'ghost' }));
+            !mirrored && openPrompts && button('Open Prompts', openPrompts, { kind: 'ghost', title: 'Prompts and presets › Prompts' }));
     }
 
     if (has('insertMode')) {

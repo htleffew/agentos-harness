@@ -8,7 +8,7 @@ Open it when a job keeps falling back, when a paid route sits ahead of a free on
 
 ### How it works
 
-Each job tries free and local routes first, then paid routes within your monthly ceiling. When a route does not answer, the job moves to the next one and a note shows in the Quick action bar above the message box. The ceiling is US$5 unless you changed it in [Setup, Connections, Spend](page:spend).
+Each job tries free and local routes first, then paid routes within your monthly ceiling. When a route does not answer, the job moves to the next one and a note shows in the Quick action bar above the message box. The ceiling is US$5 unless you changed it in [Connections and models › Spend](page:spend).
 
 ### Jobs and their routes
 
@@ -26,7 +26,7 @@ Each card names its tier: Quick jobs need a short answer fast, Writer jobs write
 - **Behavior book drafts** (Writer), drafting World Info book entries and other writing helpers: Continue in a new chat's routes.
 - **Story outline** (Writer), a long-range outline of possible next chapters: Chapter close's routes with every paid route dropped.
 
-Under its name each card shows the job's last successful run on this device, for example "Last answered 14:02 today on NanoGPT plan (deepseek/deepseek-v4.1-flash), chat Seraphina - 2026-11-28@14h02m", or "No successful run on this device yet." The line updates while the page is open. Every attempt, failures included, is in the route log on [Setup, Connections, Spend](page:spend), where Fallback notices also sets how a fallback reaches you.
+Under its name each card shows the job's last successful run on this device, for example "Last answered 14:02 today on a local model, chat Example scene", or "No successful run on this device yet." The line updates while the page is open. Every attempt, failures included, is in the route log on [Connections and models › Spend](page:spend), where Fallback notices also sets how a fallback reaches you.
 
 Each card lists its routes numbered in the order they are tried. Each route shows its kind (Local, Plan, Free or Paid), the model it asks for, and Skipped until a time while it rests, with the likely reason when the desktop did not answer.
 
@@ -49,7 +49,7 @@ A job that uses another job's routes says so and has no Up, Down, Remove or Add;
 
 ### Connections and their queues
 
-Each connection the jobs use is listed: the Main API, each saved profile, each model on a plan or free tier, and a model server by its address, such as your desktop. A connection sends one request at a time and keeps the rest in line, in this order: your chat reply (nothing else goes to its connection while it is written), then tapped actions, judgment calls, capture and stat sheets, then the longer jobs. **Requests at once** raises how many go together, up to 4; 1 is recommended, since a desktop answers one at a time and a free tier can refuse a burst. While a job in the Quick action bar waits, its row in the job list says so, for example "Waiting for the model server at 100.97.15.107:11434, 2nd in line", and its log entry says how long it waited.
+Each connection the jobs use is listed: the Main API, each saved profile, each model on a plan or free tier, and a model server by its address, such as your desktop. A connection sends one request at a time and keeps the rest in line, in this order: your chat reply (nothing else goes to its connection while it is written), then tapped actions, judgment calls, capture and stat sheets, then the longer jobs. **Requests at once** raises how many go together, up to 4; 1 is recommended, since a desktop answers one at a time and a free tier can refuse a burst. While a job in the Quick action bar waits, its row in the job list says so, for example "Waiting for the model server at 100.64.0.1:11434, 2nd in line", and its log entry says how long it waited.
 
 A rate limit rests its connection. When the provider says how long to wait, the connection rests that long and sends again; with no wait stated it rests 30 seconds, then 60, and a third rate limit in a row skips the route for 10 minutes. A job set to use the next route moves on while the connection rests.
 
@@ -69,7 +69,7 @@ A row shows whether the on-phone model (Gemma 4 E2B, a 2.0 GB download) is on th
 
 ## Model calls and cost
 
-Test on a paid route, the Main API on a paid source or the desktop makes one request that lists a route's models and calls no model; on the desktop route it may also ask the desktop directly which models are loaded. Test on a plan or free route, or on the Main API on a plan or free source, is 1 model call of one output token, at no cost. Download is one request to the desktop's Ollama and calls no model. The jobs listed here are where the extension's background model calls run, each 1 model call per run, and they are metered: a paid route's cost, judgment calls with the key included, counts toward the monthly ceiling in Setup, Connections, Spend. Story outline never uses a paid route. Changing, adding or removing routes runs in code.
+Test on a paid route, the Main API on a paid source or the desktop makes one request that lists a route's models and calls no model; on the desktop route it may also ask the desktop directly which models are loaded. Test on a plan or free route, or on the Main API on a plan or free source, is 1 model call of one output token, at no cost. Download is one request to the desktop's Ollama and calls no model. The jobs listed here are where the extension's background model calls run, each 1 model call per run, and they are metered: a paid route's cost, judgment calls with the key included, counts toward the monthly ceiling in Connections and models › Spend. Story outline never uses a paid route. Changing, adding or removing routes runs in code.
 
 ## Why it works this way
 

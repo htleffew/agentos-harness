@@ -1,7 +1,7 @@
 // B66 part 2: the route log. Every finished chain (routing.js reportChainResult) leaves its attempts here, newest last,
 // with each refused schema form as its own line (B65), the finish reason the provider gave (B68), the route that answered
 // most recently per job with its time and chat, and, for a reply whose background job fell back, which route answered
-// on that reply and every attempt before it. Setup, Connections, Spend shows the log; Background jobs shows the last
+// on that reply and every attempt before it. Connections and models › Spend shows the log; Background jobs shows the last
 // run per job; the reply marker (ui/route-marker.js) reads the replies.
 // The request stats (B62) count requests per job and day but hold no outcome, reason or chat, and the receipts in the
 // diagnostics log are text; so this small store keeps the attempts themselves, trimmed on every write. It sends nothing.

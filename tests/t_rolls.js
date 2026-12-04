@@ -7,6 +7,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import fs from 'node:fs';
+import needsDocs from './needs-docs.cjs';
+needsDocs('t_rolls', ['docs/ux-overhaul/memory/evidence/MB11/fixtures/story100.json']);
 
 const KEY = 'roleplay_instructions';
 const FAKE_KEY = 'sk-or-FAKE-not-a-real-key-0000';

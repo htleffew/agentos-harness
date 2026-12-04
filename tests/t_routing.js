@@ -318,7 +318,7 @@ test('chains put the desktop, the NanoGPT plan and free tiers ahead of paid rout
     }
     assert.deepEqual(chainFor('capture').map(e => e.route), ['desktop', 'nanogpt', 'openrouterFree', 'openrouter', 'main']);
     assert.ok(chainFor('chapter').some(e => e.route === 'googleFree'));
-    assert.ok(chainFor('capture').some(e => e.route === 'openrouterFree' && /:free$/.test(e.model)));
+    assert.ok(chainFor('capture').some(e => e.route === 'openrouterFree' && e.model === 'openrouter/free'));
     assert.deepEqual(chainFor('statSheets'), chainFor('capture'));
 });
 
@@ -335,7 +335,7 @@ test('with the desktop down and the ceiling reached, capture ends on a free rout
     host.chatCompletionSettings = { chat_completion_source: 'openrouter' };
     probeUp = false;
     replies.set('deepseek/deepseek-v4.1-flash', { status: 503 });
-    replies.set('inclusionai/ling-3.2-flash:free', { status: 429 });
+    replies.set('openrouter/free', { status: 429 });
     const waits = await runChain(chainFor('capture'), { job: 'capture', user: 'x', schema, busy: 'next' });
     assert.equal(waits.ok, false);
     assert.equal(waits.waiting, true);
@@ -389,7 +389,7 @@ test('routes are detected with no user action, and her Gemma-over-Tailscale prof
     reset();
     const extra = [
         { id: 'p-lan', name: 'Home LAN', api: 'custom', model: 'qwen3.5:9b', 'api-url': 'http://10.0.0.100:11434/v1', preset: '' },
-        { id: 'p-gemma-ts', name: 'Gemma over Tailscale', api: 'custom', model: 'gemma4:12b', 'api-url': 'http://100.97.15.107:11434/v1', preset: '' },
+        { id: 'p-gemma-ts', name: 'Gemma over Tailscale', api: 'custom', model: 'gemma4:12b', 'api-url': 'http://100.64.0.1:11434/v1', preset: '' },
         { id: 'p-cloud', name: 'Cloud custom', api: 'custom', model: 'x', 'api-url': 'https://api.example.com/v1', preset: '' },
     ];
     profiles.unshift(...extra);
@@ -420,7 +420,7 @@ test('a paid entry runs only when no free route answered, and within the ceiling
     assert.equal(spend.spendState().total, 0);
     reset();
     replies.set('gemma4:12b', { status: 503 });
-    replies.set('inclusionai/ling-3.2-flash:free', { status: 429 });
+    replies.set('openrouter/free', { status: 429 });
     const nano = profiles.splice(profiles.findIndex(p => p.id === 'p-nano'), 1);
     try {
         const paid = await runJob('capture', { user: 'x', schema, busy: 'next' });
@@ -428,7 +428,7 @@ test('a paid entry runs only when no free route answered, and within the ceiling
         assert.ok(spend.spendState().total > 0, 'the paid call is metered');
         reset();
         replies.set('gemma4:12b', { status: 503 });
-        replies.set('inclusionai/ling-3.2-flash:free', { status: 429 });
+        replies.set('openrouter/free', { status: 429 });
         spend.setSpendLimits({ ceiling: 0 });
         const stopped = await runJob('capture', { user: 'x', schema, busy: 'next' });
         assert.ok(!requests.some(r => r.body.model === 'deepseek/deepseek-v4.1-flash'), 'no paid request past the ceiling');
@@ -526,7 +526,7 @@ test('a desktop host with no saved desktop connection finds Ollama on this compu
         assert.equal(routing.desktopHost({ navigator: { userAgent: 'Mozilla/5.0 (Windows NT 10.0)' } }), false, 'not stock SillyTavern in a browser');
         assert.equal(routing.resolveRoute({ route: 'desktop' }), null, 'off a desktop host nothing is looked for');
         assert.equal(statusBodies.length, 0, 'and nothing was asked');
-        assert.throws(() => routing.useLocalOllama({ url: 'http://100.97.15.107:11434/v1', host: true }), /this computer only/);
+        assert.throws(() => routing.useLocalOllama({ url: 'http://100.64.0.1:11434/v1', host: true }), /this computer only/);
         assert.throws(() => routing.useLocalOllama({ url: 'http://192.168.1.5:11434/v1', host: true }), /this computer only/);
         // The test's own server stands in for Ollama at a loopback address.
         routing.useLocalOllama({ url: base, host: true, trusted: true });

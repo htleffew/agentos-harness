@@ -33,6 +33,7 @@ export function renderStoryOutlinePage(body, app) {
     const head = h('p', { class: 'ri-help' }, [`Every ${EVERY} replies, one call on a free route writes a short outline of possible next chapters. With no free route the call waits and spends nothing.`, howItWorks('Free routes are the desktop over Tailscale, a free tier or your NanoGPT plan. The outline comes from this chat’s records, its open threads and their "ends when" lines, and the writer reads it only inside the Director’s desk entry of the Tracker book.')]);
     const onSwitch = field('Story outline', 'Off stops the runs and takes the outline out of the Director\'s desk. The text stays on file.',
         toggle(on, async value => { await setOutlineOn(value); redraw(); }, 'Story outline on'));
+    if (!on) { body.append(onSwitch); return; }
     const state = currentOutline();
     if (!state || !isChatOpen()) { body.append(section('Story outline', head, onSwitch, h('p', { class: 'ri-help' }, 'Open a chat to see its outline.'))); return; }
     if (!ctx().chatMetadata?.[MEMORY]?.imported) {

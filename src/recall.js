@@ -259,7 +259,8 @@ export function startRecall() {
 /** Load the model and bring the index in line with the open chat, in the background, so the next request finds both ready. */
 export async function warmRecall() {
     const c = ctx();
-    if (!c.chatMetadata?.[MEMORY]?.imported) return null;
+    // Off means off: no embedding model is loaded and nothing is indexed while the whole extension is switched off.
+    if (settings().enabled === false || !c.chatMetadata?.[MEMORY]?.imported) return null;
     const rt = recallRuntime();
     await rt.embedder.load();
     const result = fold(c.chat || [], c.chatMetadata || {});

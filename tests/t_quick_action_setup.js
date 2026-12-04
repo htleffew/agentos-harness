@@ -162,13 +162,13 @@ async function run(browser, width, height, label) {
         const names = ['Name', 'Icon', 'Show on the bar', 'Connection', 'Count', 'Length', 'Prompt', 'Random Instruction Set', 'Open results automatically', 'Insert mode'];
         return { present: names.filter(name => text.includes(name)), askFirst: /ask first/i.test(text), cardTap: /card tap/i.test(text),
             cost: document.querySelector('.ri-qa-cost-text')?.textContent, dot: !!document.querySelector('.ri-qa-cost .ri-qa-dot'),
-            count: document.querySelector('.ri-qa-editor input[type="number"]')?.value, promptLink: /Open Setup, Prompts/.test(text) };
+            count: document.querySelector('.ri-qa-editor input[type="number"]')?.value, promptLink: !!document.querySelector('.ri-qa-editor button[title="Prompts and presets › Prompts"]') };
     });
     r.optionsEditor = fields;
     assert.equal(fields.present.length, 10);
     assert.ok(!fields.askFirst && !fields.cardTap);
     assert.equal(fields.count, '4');
-    assert.ok(fields.promptLink, 'Prompt links to Setup, Prompts until B9 lands');
+    assert.ok(fields.promptLink, 'the prompt link names its current feature and page');
     await s('editor-options');
     await tap(page, '.ri-qa-icon-current');
     const grid = await page.evaluate(() => document.querySelectorAll('.ri-qa-icon-grid .ri-qa-icon').length);
@@ -300,6 +300,17 @@ async function run(browser, width, height, label) {
     await openPage(page, 'quick-bar');
     r.minTarget = await page.evaluate(() => Math.min(...[...document.querySelectorAll('#ri-qa-bar button:not([disabled])')].map(node => { const b = node.getBoundingClientRect(); return Math.round(Math.min(b.width, b.height)); })));
     assert.ok(r.minTarget >= 24, `targets: ${r.minTarget}`);
+
+    for (const [label,id,feature] of [
+        ['Open Prompts','prompts','presets'],
+        ['Open Connections','settings','connections'],
+    ]) {
+        await openPage(page,'quick-library');
+        if (!await page.locator('.ri-qa-editor').count()) await tap(page,'#ri-qa-library [data-action-id="builtin:options:npc"] [data-ri-edit]');
+        await page.getByRole('button',{name:label,exact:true}).tap();
+        await page.locator(`#ri_panel_page[data-page="${id}"]`).waitFor();
+        assert.equal(await page.locator('[data-ri-feature][aria-current="page"]').getAttribute('data-ri-feature'),feature);
+    }
 
     r.errors = errors;
     assert.deepEqual(errors, [], 'no page errors');

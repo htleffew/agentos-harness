@@ -1,22 +1,21 @@
-// MB2: a chat from the M1a run imports into chat data (memory DESIGN 8.5), and the Story World page and the request then
-// read the same records. Runs the extension's own modules in Node on a host that serves the rebuilt chat and its book.
+// MB2: a synthetic legacy chat imports into chat data, and the Story World page and the request read the same records.
 //   node --test tests/t_memory_import.js
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { buildM1aChat, KEY } from './fixtures/mb2/m1a-chat.mjs';
+import { buildLegacyChat, CHARACTER, KEY, USER } from './fixtures/mb2/legacy-chat.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const EVIDENCE = path.join(here, '..', 'docs', 'ux-overhaul', 'memory', 'evidence', 'MB2');
-const fixture = buildM1aChat();
+const fixture = buildLegacyChat();
 const saved = { books: {}, chatSaves: 0 };
 const host = {
     extensionSettings: { [KEY]: { sets: { [fixture.bookName]: { kind: 'world' } } } },
     chatMetadata: structuredClone(fixture.chatMetadata),
     chat: structuredClone(fixture.messages),
-    characters: [{ name: 'Hale of Verath', avatar: 'Hale of Verath.png' }], characterId: 0, name1: 'User', name2: 'Hale of Verath',
+    characters: [{ name: CHARACTER, avatar: 'synthetic-surveyor.png' }], characterId: 0, name1: USER, name2: CHARACTER,
     getCurrentChatId: () => fixture.chatId,
     loadWorldInfo: async name => structuredClone(saved.books[name] ?? (name === fixture.bookName ? fixture.book : null)),
     saveWorldInfo: async (name, data) => { saved.books[name] = structuredClone(data); },
@@ -37,9 +36,9 @@ const I = await import('../src/memory/import.js');
 const F = await import('../src/memory/fold.js');
 
 const sameRows = rows => rows.map(row => ({ ...row, isNew: undefined }));
-const out = { suite: 'tests/t_memory_import.js', run: new Date().toISOString(), fixture: 'tests/fixtures/mb2 (copies of memory/evidence/m1a, after turn 32)' };
+const out = { suite: 'tests/t_memory_import.js', run: new Date().toISOString(), fixture: 'tests/fixtures/mb2/legacy-chat.mjs' };
 
-test('a chat from the M1a run imports its records, chapters and staged changes, and the page and the request read the same records', async () => {
+test('a legacy chat imports its records, chapters and staged changes, and the page and the request read the same records', async () => {
     assert.equal(W.chatWorld(), fixture.bookName);
     // Today's view: the page lists the effective book (book plus staged changes); the request reads the same rows.
     const pageBefore = R.entries.list(await R.entries.effective(fixture.bookName), fixture.bookName);

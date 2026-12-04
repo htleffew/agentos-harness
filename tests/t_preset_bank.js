@@ -8,6 +8,8 @@ import test from 'node:test';
 import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import needsDocs from './needs-docs.cjs';
+needsDocs('t_preset_bank', ['docs/ux-overhaul/presets/preset-families.json']);
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const shipped = JSON.parse(readFileSync(root + 'presets/preset-families.json', 'utf8'));

@@ -166,7 +166,7 @@ const overflow = page => page.evaluate(() => { const p = document.querySelector(
             c.extensionSettings.connectionManager.profiles = c.extensionSettings.connectionManager.profiles.filter(p => p.id !== 'p-desktop');
             const R = await import(`${B}/src/routing.js`);
             R.resetRouteHealth();
-            const refused = (() => { try { R.useLocalOllama({ url: 'http://100.97.15.107:11434/v1', host: true }); return ''; } catch (error) { return error.message; } })();
+            const refused = (() => { try { R.useLocalOllama({ url: 'http://100.64.0.1:11434/v1', host: true }); return ''; } catch (error) { return error.message; } })();
             R.useLocalOllama({ url: mockUrl, host: true });
             return { refused, before: R.resolveRoute({ route: 'desktop' }) };
         }, { B, mockUrl });

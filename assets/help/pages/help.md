@@ -32,7 +32,7 @@ Every page header in the menu has a **Help** link beside its status; it opens th
 
 ## Model calls and cost
 
-Search, the entries, the links and the list of entries make no model call. A question is 1 model call, and the **Ask** button carries the amber dot that marks a tap which can start one. The question goes to the first route in Help settings that answers; when an earlier route does not answer, a note under the answer says which route did. The list starts with the desktop model, the NanoGPT plan, the free OpenRouter model and last the Main API. A paid route, the Main API on a paid provider included, counts toward your monthly ceiling in [Setup, Connections, Spend](page:spend), and once the ceiling is reached a paid route is skipped.
+Search, the entries, the links and the list of entries make no model call. A question is 1 model call, and the **Ask** button carries the amber dot that marks a tap which can start one. The question goes to the first route in Help settings that answers; when an earlier route does not answer, a note under the answer says which route did. The list starts with the desktop model, the NanoGPT plan, the free OpenRouter model and last the Main API. A paid route, the Main API on a paid provider included, counts toward your monthly ceiling in [Connections and models › Spend](page:spend), and once the ceiling is reached a paid route is skipped.
 
 ## Why it works this way
 

@@ -257,7 +257,7 @@ function renderHelpPage(body, app) {
         content,
         h('details', { class: 'ri-help-settings-fold' }, h('summary', {}, 'Help settings'),
             h('p', { class: 'ri-help' }, 'Each question goes to the first route that answers, in this order.'),
-            howItWorks(h('p', {}, 'One question is 1 model call. The desktop model comes first, then the NanoGPT plan, a free OpenRouter model and last the Main API; when a route does not answer, the next one takes the question, and a note says which one did. A paid route, the Main API on a paid provider included, counts toward your monthly ceiling in Setup, Connections, Spend.')),
+            howItWorks(h('p', {}, 'One question is 1 model call. The desktop model comes first, then the NanoGPT plan, a free OpenRouter model and last the Main API; when a route does not answer, the next one takes the question, and a note says which one did. A paid route, the Main API on a paid provider included, counts toward your monthly ceiling in Connections and models › Spend.')),
             settingsBox));
     guide().then(loaded => { guideState = loaded; draw(view.doc ? '[data-help-title]' : ''); }, error => { guideState = { error: String(error?.message || error) }; fill(); });
     fill();

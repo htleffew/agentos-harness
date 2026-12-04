@@ -7,7 +7,7 @@ import test from 'node:test';
 const KEY = 'roleplay_instructions';
 let pending = [];
 const profiles = [
-    { id: 'p-desktop', name: 'Gemma over Tailscale', api: 'custom', model: 'gemma4:12b', 'api-url': 'http://100.97.15.107:11434/v1', preset: '' },
+    { id: 'p-desktop', name: 'Gemma over Tailscale', api: 'custom', model: 'gemma4:12b', 'api-url': 'http://100.64.0.1:11434/v1', preset: '' },
     { id: 'p-or', name: 'OpenRouter', api: 'openrouter', model: 'x', preset: '' },
 ];
 const host = {

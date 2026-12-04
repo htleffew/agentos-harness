@@ -61,6 +61,7 @@ export const CARDS = Object.freeze([
         s('now', 'Right now', [
             f('avatar', 'Avatar', 'avatar'),
             f('doing', 'Doing now', 'text', { from: [V('On-Screen'), D('Status (all characters or present only)')] }),
+            f('location', 'Location in the scene', 'text'),
         ]),
         s('inner', 'Inner life', [
             f('mind', 'Mind', 'text', { today: true, from: [D('Status (all characters or present only)')] }),

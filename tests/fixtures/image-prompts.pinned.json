@@ -411,7 +411,7 @@
   ]
  },
  "F06_hug|interaction|flux3": {
-  "prompt": "Create a full-color photograph of exactly two people. On the left is the woman <person_1>, from <ref_image_1>, with the face from <ref_image_0>: a woman in her late twenties, dark brown eyes, straight black hair to the shoulders, a slim build, of about average height, wearing a dark green wool coat over a cream sweater and black trousers. On the right is the man <person_2>, from <ref_image_3>, with the face from <ref_image_2>: a man in his early forties, grey-blue eyes, short dark brown hair, a close-trimmed beard, a broad build, tall for a man, wearing a navy canvas work jacket over a grey t-shirt and dark jeans. Each referenced person keeps their own identity, face, hair and build. Half-body shot. The two people are in a close warm hug, arms wrapped around each other, both faces visible to the camera. The woman's eyes are level with the man's chin. The setting is a train platform, in the evening, low golden evening light. This is a newly generated scene with its own background. [{\"id\":\"person_1\",\"from\":\"ref_image_1\",\"src_bbox\":[0,0,1000,1000],\"tgt_bbox\":[175,60,1000,560],\"desc\":\"a woman in her late twenties, dark brown eyes, straight black hair to the shoulders, a slim build, of about average height, wearing a dark green wool coat over a cream sweater and black trousers\"},{\"id\":\"person_2\",\"from\":\"ref_image_3\",\"src_bbox\":[0,0,1000,1000],\"tgt_bbox\":[60,440,1000,940],\"desc\":\"a man in his early forties, grey-blue eyes, short dark brown hair, a close-trimmed beard, a broad build, tall for a man, wearing a navy canvas work jacket over a grey t-shirt and dark jeans\"}]",
+  "prompt": "Create a full-color photograph of exactly two people. On the left is the woman <person_1>, from <ref_image_1>, with the face from <ref_image_0>: a woman in her late twenties, dark brown eyes, straight black hair to the shoulders, a slim build, of about average height, wearing a dark green wool coat over a cream sweater and black trousers. On the right is the man <person_2>, from <ref_image_3>, with the face from <ref_image_2>: a man in his early forties, grey-blue eyes, short dark brown hair, a close-trimmed beard, a broad build, tall for a man, wearing a navy canvas work jacket over a grey t-shirt and dark jeans. Each referenced person keeps their own identity, face, hair and build. Half-body shot. The two people are in a close warm hug, arms wrapped around each other. The woman's eyes are level with the man's chin. Both faces are visible. The setting is a train platform, in the evening, low golden evening light. This is a newly generated scene with its own background. [{\"id\":\"person_1\",\"from\":\"ref_image_1\",\"src_bbox\":[0,0,1000,1000],\"tgt_bbox\":[175,60,1000,560],\"desc\":\"a woman in her late twenties, dark brown eyes, straight black hair to the shoulders, a slim build, of about average height, wearing a dark green wool coat over a cream sweater and black trousers\"},{\"id\":\"person_2\",\"from\":\"ref_image_3\",\"src_bbox\":[0,0,1000,1000],\"tgt_bbox\":[60,440,1000,940],\"desc\":\"a man in his early forties, grey-blue eyes, short dark brown hair, a close-trimmed beard, a broad build, tall for a man, wearing a navy canvas work jacket over a grey t-shirt and dark jeans\"}]",
   "negative": "",
   "refs": [
    "invented/mira_face.png",
@@ -463,11 +463,11 @@
   },
   "layout": null,
   "loras": [],
-  "summary": "medium shot of the woman and the man, in a close warm hug, arms wrapped around each other, both faces visible to the camera, a train platform, evening",
+  "summary": "medium shot of the woman and the man, in a close warm hug, arms wrapped around each other, a train platform, evening",
   "notes": []
  },
  "F06_hug|interaction|flux3_distilled": {
-  "prompt": "Create a full-color photograph of exactly two people. On the left is the woman <person_1>, from <ref_image_1>, with the face from <ref_image_0>: a woman in her late twenties, dark brown eyes, straight black hair to the shoulders, a slim build, of about average height, wearing a dark green wool coat over a cream sweater and black trousers. On the right is the man <person_2>, from <ref_image_3>, with the face from <ref_image_2>: a man in his early forties, grey-blue eyes, short dark brown hair, a close-trimmed beard, a broad build, tall for a man, wearing a navy canvas work jacket over a grey t-shirt and dark jeans. Each referenced person keeps their own identity, face, hair and build. Half-body shot. The two people are in a close warm hug, arms wrapped around each other, both faces visible to the camera. The woman's eyes are level with the man's chin. The setting is a train platform, in the evening, low golden evening light. This is a newly generated scene with its own background. [{\"id\":\"person_1\",\"from\":\"ref_image_1\",\"src_bbox\":[0,0,1000,1000],\"tgt_bbox\":[175,60,1000,560],\"desc\":\"a woman in her late twenties, dark brown eyes, straight black hair to the shoulders, a slim build, of about average height, wearing a dark green wool coat over a cream sweater and black trousers\"},{\"id\":\"person_2\",\"from\":\"ref_image_3\",\"src_bbox\":[0,0,1000,1000],\"tgt_bbox\":[60,440,1000,940],\"desc\":\"a man in his early forties, grey-blue eyes, short dark brown hair, a close-trimmed beard, a broad build, tall for a man, wearing a navy canvas work jacket over a grey t-shirt and dark jeans\"}]",
+  "prompt": "Create a full-color photograph of exactly two people. On the left is the woman <person_1>, from <ref_image_1>, with the face from <ref_image_0>: a woman in her late twenties, dark brown eyes, straight black hair to the shoulders, a slim build, of about average height, wearing a dark green wool coat over a cream sweater and black trousers. On the right is the man <person_2>, from <ref_image_3>, with the face from <ref_image_2>: a man in his early forties, grey-blue eyes, short dark brown hair, a close-trimmed beard, a broad build, tall for a man, wearing a navy canvas work jacket over a grey t-shirt and dark jeans. Each referenced person keeps their own identity, face, hair and build. Half-body shot. The two people are in a close warm hug, arms wrapped around each other. The woman's eyes are level with the man's chin. Both faces are visible. The setting is a train platform, in the evening, low golden evening light. This is a newly generated scene with its own background. [{\"id\":\"person_1\",\"from\":\"ref_image_1\",\"src_bbox\":[0,0,1000,1000],\"tgt_bbox\":[175,60,1000,560],\"desc\":\"a woman in her late twenties, dark brown eyes, straight black hair to the shoulders, a slim build, of about average height, wearing a dark green wool coat over a cream sweater and black trousers\"},{\"id\":\"person_2\",\"from\":\"ref_image_3\",\"src_bbox\":[0,0,1000,1000],\"tgt_bbox\":[60,440,1000,940],\"desc\":\"a man in his early forties, grey-blue eyes, short dark brown hair, a close-trimmed beard, a broad build, tall for a man, wearing a navy canvas work jacket over a grey t-shirt and dark jeans\"}]",
   "negative": null,
   "refs": [
    "invented/mira_face.png",
@@ -519,11 +519,11 @@
   },
   "layout": null,
   "loras": [],
-  "summary": "medium shot of the woman and the man, in a close warm hug, arms wrapped around each other, both faces visible to the camera, a train platform, evening",
+  "summary": "medium shot of the woman and the man, in a close warm hug, arms wrapped around each other, a train platform, evening",
   "notes": []
  },
  "F06_hug|interaction|qwenedit": {
-  "prompt": "Picture 1: a face photo of a woman in her late twenties, dark brown eyes, straight black hair to the shoulders, a slim build. Picture 2: a face photo of a man in his early forties, grey-blue eyes, short dark brown hair, a close-trimmed beard, a broad build. Photograph of exactly two people. On the left, the woman from Picture 1, a woman in her late twenties, dark brown eyes, straight black hair to the shoulders, a slim build, of about average height, wearing a dark green wool coat over a cream sweater and black trousers. On the right, the man from Picture 2, a man in his early forties, grey-blue eyes, short dark brown hair, a close-trimmed beard, a broad build, tall for a man, wearing a navy canvas work jacket over a grey t-shirt and dark jeans. Keep each referenced person's face, hair and build the same as in their own picture. Half-body shot. The two people are in a close warm hug, arms wrapped around each other, both faces visible to the camera. The woman's eyes are level with the man's chin. The setting is a train platform, in the evening, low golden evening light.",
+  "prompt": "Picture 1: a face photo of a woman in her late twenties, dark brown eyes, straight black hair to the shoulders, a slim build. Picture 2: a face photo of a man in his early forties, grey-blue eyes, short dark brown hair, a close-trimmed beard, a broad build. Photograph of exactly two people. On the left, the woman from Picture 1, a woman in her late twenties, dark brown eyes, straight black hair to the shoulders, a slim build, of about average height, wearing a dark green wool coat over a cream sweater and black trousers. On the right, the man from Picture 2, a man in his early forties, grey-blue eyes, short dark brown hair, a close-trimmed beard, a broad build, tall for a man, wearing a navy canvas work jacket over a grey t-shirt and dark jeans. Keep each referenced person's face, hair and build the same as in their own picture. Half-body shot. The two people are in a close warm hug, arms wrapped around each other. The woman's eyes are level with the man's chin. Both faces are visible. The setting is a train platform, in the evening, low golden evening light.",
   "negative": " ",
   "refs": [
    "invented/mira_face.png",
@@ -535,11 +535,11 @@
   "boxes": null,
   "layout": null,
   "loras": [],
-  "summary": "medium shot of the woman and the man, in a close warm hug, arms wrapped around each other, both faces visible to the camera, a train platform, evening",
+  "summary": "medium shot of the woman and the man, in a close warm hug, arms wrapped around each other, a train platform, evening",
   "notes": []
  },
  "F06_hug|interaction|hidream": {
-  "prompt": "Photograph of exactly two people. On the left, the woman, a woman in her late twenties, dark brown eyes, straight black hair to the shoulders, a slim build, of about average height, wearing a dark green wool coat over a cream sweater and black trousers. On the right, the man, a man in his early forties, grey-blue eyes, short dark brown hair, a close-trimmed beard, a broad build, tall for a man, wearing a navy canvas work jacket over a grey t-shirt and dark jeans. Half-body shot. The two people are in a close warm hug, arms wrapped around each other, both faces visible to the camera. The woman's eyes are level with the man's chin. The setting is a train platform, in the evening, low golden evening light.",
+  "prompt": "Photograph of exactly two people. On the left, the woman, a woman in her late twenties, dark brown eyes, straight black hair to the shoulders, a slim build, of about average height, wearing a dark green wool coat over a cream sweater and black trousers. On the right, the man, a man in his early forties, grey-blue eyes, short dark brown hair, a close-trimmed beard, a broad build, tall for a man, wearing a navy canvas work jacket over a grey t-shirt and dark jeans. Half-body shot. The two people are in a close warm hug, arms wrapped around each other. The woman's eyes are level with the man's chin. Both faces are visible. The setting is a train platform, in the evening, low golden evening light.",
   "negative": "",
   "refs": [
    "invented/mira_face.png",
@@ -567,11 +567,11 @@
    ]
   },
   "loras": [],
-  "summary": "medium shot of the woman and the man, in a close warm hug, arms wrapped around each other, both faces visible to the camera, a train platform, evening",
+  "summary": "medium shot of the woman and the man, in a close warm hug, arms wrapped around each other, a train platform, evening",
   "notes": []
  },
  "F06_hug|interaction|zimage_turbo": {
-  "prompt": "Photograph of exactly two people. On the left, the woman: a woman in her late twenties with an oval face, dark brown eyes, straight black hair to the shoulders, a slim build, of about average height, wearing a dark green wool coat over a cream sweater and black trousers. On the right, the man: a man in his early forties with a square jaw, grey-blue eyes, short dark brown hair, a close-trimmed beard, a broad build, tall for a man, wearing a navy canvas work jacket over a grey t-shirt and dark jeans. Half-body shot. The two people are in a close warm hug, arms wrapped around each other, both faces visible to the camera. The woman's eyes are level with the man's chin. The setting is a train platform, in the evening, low golden evening light.",
+  "prompt": "Photograph of exactly two people. On the left, the woman: a woman in her late twenties with an oval face, dark brown eyes, straight black hair to the shoulders, a slim build, of about average height, wearing a dark green wool coat over a cream sweater and black trousers. On the right, the man: a man in his early forties with a square jaw, grey-blue eyes, short dark brown hair, a close-trimmed beard, a broad build, tall for a man, wearing a navy canvas work jacket over a grey t-shirt and dark jeans. Half-body shot. The two people are in a close warm hug, arms wrapped around each other. The woman's eyes are level with the man's chin. Both faces are visible. The setting is a train platform, in the evening, low golden evening light.",
   "negative": null,
   "refs": [],
   "width": 768,
@@ -580,13 +580,13 @@
   "boxes": null,
   "layout": null,
   "loras": [],
-  "summary": "medium shot of the woman and the man, in a close warm hug, arms wrapped around each other, both faces visible to the camera, a train platform, evening",
+  "summary": "medium shot of the woman and the man, in a close warm hug, arms wrapped around each other, a train platform, evening",
   "notes": [
    "Z-Image Turbo takes no reference pictures; known people are drawn from their look lines only."
   ]
  },
  "F06_hug|interaction|juggernaut_z": {
-  "prompt": "Photograph of exactly two people. On the left, the woman: a woman in her late twenties with an oval face, dark brown eyes, straight black hair to the shoulders, a slim build, of about average height, wearing a dark green wool coat over a cream sweater and black trousers. On the right, the man: a man in his early forties with a square jaw, grey-blue eyes, short dark brown hair, a close-trimmed beard, a broad build, tall for a man, wearing a navy canvas work jacket over a grey t-shirt and dark jeans. Half-body shot. The two people are in a close warm hug, arms wrapped around each other, both faces visible to the camera. The woman's eyes are level with the man's chin. The setting is a train platform, in the evening, low golden evening light.",
+  "prompt": "Photograph of exactly two people. On the left, the woman: a woman in her late twenties with an oval face, dark brown eyes, straight black hair to the shoulders, a slim build, of about average height, wearing a dark green wool coat over a cream sweater and black trousers. On the right, the man: a man in his early forties with a square jaw, grey-blue eyes, short dark brown hair, a close-trimmed beard, a broad build, tall for a man, wearing a navy canvas work jacket over a grey t-shirt and dark jeans. Half-body shot. The two people are in a close warm hug, arms wrapped around each other. The woman's eyes are level with the man's chin. Both faces are visible. The setting is a train platform, in the evening, low golden evening light.",
   "negative": "",
   "refs": [],
   "width": 768,
@@ -595,10 +595,26 @@
   "boxes": null,
   "layout": null,
   "loras": [],
-  "summary": "medium shot of the woman and the man, in a close warm hug, arms wrapped around each other, both faces visible to the camera, a train platform, evening",
+  "summary": "medium shot of the woman and the man, in a close warm hug, arms wrapped around each other, a train platform, evening",
   "notes": [
    "Juggernaut Z v1 takes no reference pictures; known people are drawn from their look lines only."
   ]
+ },
+ "F06_hug|interaction|krea2_turbo": {
+  "prompt": "A photograph of two people. On the left, the woman: a woman in her late twenties, dark brown eyes, straight black hair to the shoulders, a slim build, of about average height, wearing a dark green wool coat over a cream sweater and black trousers. On the right, the man: a man in his early forties, grey-blue eyes, short dark brown hair, a close-trimmed beard, a broad build, tall for a man, wearing a navy canvas work jacket over a grey t-shirt and dark jeans. Half-body shot. The two people are in a close warm hug, arms wrapped around each other. The woman's eyes are level with the man's chin. Both faces are visible. The setting is a train platform, in the evening, low golden evening light.",
+  "negative": null,
+  "refs": [
+   "invented/mira_face.png",
+   "invented/oren_face.png"
+  ],
+  "width": 768,
+  "height": 1344,
+  "upsample": null,
+  "boxes": null,
+  "layout": null,
+  "loras": [],
+  "summary": "medium shot of the woman and the man, in a close warm hug, arms wrapped around each other, a train platform, evening",
+  "notes": []
  },
  "F07_kiss|interaction|flux3": {
   "prompt": "Create a full-color photograph of exactly two people. On the left is the woman <person_1>, from <ref_image_1>, with the face from <ref_image_0>: a woman in her mid thirties, green eyes, curly auburn hair pinned up, a sturdy build, short for a woman, wearing a mustard yellow raincoat over a white shirt. On the right is the man <person_2>, from <ref_image_3>, with the face from <ref_image_2>: a man in his early forties, grey-blue eyes, short dark brown hair, a close-trimmed beard, a broad build, tall for a man, wearing a navy canvas work jacket over a grey t-shirt and dark jeans. Each referenced person keeps their own identity, face, hair and build. Close-up portrait, head and shoulders. The two people are kissing gently, faces in profile, one hand on the other's cheek, eyes closed. The top of the woman's head reaches the man's chin. The setting is a rooftop garden, at sunset, low golden evening light. This is a newly generated scene with its own background. [{\"id\":\"person_1\",\"from\":\"ref_image_1\",\"src_bbox\":[0,0,1000,1000],\"tgt_bbox\":[225,60,1000,560],\"desc\":\"a woman in her mid thirties, green eyes, curly auburn hair pinned up, a sturdy build, short for a woman, wearing a mustard yellow raincoat over a white shirt\"},{\"id\":\"person_2\",\"from\":\"ref_image_3\",\"src_bbox\":[0,0,1000,1000],\"tgt_bbox\":[60,440,1000,940],\"desc\":\"a man in his early forties, grey-blue eyes, short dark brown hair, a close-trimmed beard, a broad build, tall for a man, wearing a navy canvas work jacket over a grey t-shirt and dark jeans\"}]",
@@ -789,6 +805,22 @@
   "notes": [
    "Juggernaut Z v1 takes no reference pictures; known people are drawn from their look lines only."
   ]
+ },
+ "F07_kiss|interaction|krea2_turbo": {
+  "prompt": "A photograph of two people. On the left, the woman: a woman in her mid thirties, green eyes, curly auburn hair pinned up, a sturdy build, short for a woman, wearing a mustard yellow raincoat over a white shirt. On the right, the man: a man in his early forties, grey-blue eyes, short dark brown hair, a close-trimmed beard, a broad build, tall for a man, wearing a navy canvas work jacket over a grey t-shirt and dark jeans. Close-up portrait, head and shoulders. The two people are kissing gently, faces in profile, one hand on the other's cheek, eyes closed. The top of the woman's head reaches the man's chin. The setting is a rooftop garden, at sunset, low golden evening light.",
+  "negative": null,
+  "refs": [
+   "invented/lysa_face.png",
+   "invented/oren_face.png"
+  ],
+  "width": 1344,
+  "height": 1024,
+  "upsample": null,
+  "boxes": null,
+  "layout": null,
+  "loras": [],
+  "summary": "close shot of the woman and the man, kissing gently, faces in profile, one hand on the other's cheek, eyes closed, a rooftop garden, sunset",
+  "notes": []
  },
  "F08_character_with_new_npc|group|flux3": {
   "prompt": "Create a full-color photograph of exactly two people. On the left is the man <person_1>, from <ref_image_1>, with the face from <ref_image_0>: a man in his early forties, grey-blue eyes, short dark brown hair, a close-trimmed beard, a broad build, tall for a man, wearing a navy canvas work jacket over a grey t-shirt and dark jeans. On the right is the older man <person_2>: a thin man in his late sixties, light grey eyes, a bald head, round wire-rimmed glasses, of about average height, wearing a brown cardigan over a white collared shirt. Each referenced person keeps their own identity, face, hair and build. Half-body shot. The man on the left is signing a ledger. The older man on the right is pointing at a map. The older man's eyes are level with the man's chin. The setting is a harbour office with a wide desk, at midday, bright midday daylight. This is a newly generated scene with its own background. [{\"id\":\"person_1\",\"from\":\"ref_image_1\",\"src_bbox\":[0,0,1000,1000],\"tgt_bbox\":[60,70,1000,490],\"desc\":\"a man in his early forties, grey-blue eyes, short dark brown hair, a close-trimmed beard, a broad build, tall for a man, wearing a navy canvas work jacket over a grey t-shirt and dark jeans\"},{\"id\":\"person_2\",\"bbox\":[125,510,1000,930],\"desc\":\"a thin man in his late sixties, light grey eyes, a bald head, round wire-rimmed glasses, of about average height, wearing a brown cardigan over a white collared shirt\"}]",
@@ -1843,6 +1875,22 @@
    "Juggernaut Z v1 takes no reference pictures; known people are drawn from their look lines only."
   ]
  },
+ "F16_two_women_dancing|interaction|krea2_turbo": {
+  "prompt": "A photograph of two people. On the left, the black-haired woman: a woman in her late twenties, dark brown eyes, straight black hair to the shoulders, a slim build, of about average height, wearing a dark green wool coat over a cream sweater and black trousers. On the right, the auburn-haired woman: a woman in her mid thirties, green eyes, curly auburn hair pinned up, a sturdy build, short for a woman, wearing a mustard yellow raincoat over a white shirt. Half-body shot. The two people are slow dancing close together, one hand on the other's waist. The auburn-haired woman's eyes are level with the black-haired woman's chin. The setting is a softly lit living room, at night, lamplight.",
+  "negative": null,
+  "refs": [
+   "invented/mira_face.png",
+   "invented/lysa_face.png"
+  ],
+  "width": 768,
+  "height": 1344,
+  "upsample": null,
+  "boxes": null,
+  "layout": null,
+  "loras": [],
+  "summary": "medium shot of the black-haired woman and the auburn-haired woman, slow dancing close together, one hand on the other's waist, a softly lit living room, night",
+  "notes": []
+ },
  "F17_face_on_body|face_on_body|flux3": {
   "prompt": "Create a full-color photograph of one person, a woman in her late twenties, dark brown eyes, straight black hair to the shoulders, a slim build, of about average height, wearing a plain fitted grey t-shirt and fitted dark trousers, shown in the first and second images. Take the face, hair and identity from the first image and the build and body shape from the second image. Full-length shot, whole body visible from head to feet. Standing, facing the camera, arms relaxed at the sides. Plain light grey backdrop, soft even light.",
   "negative": "",
@@ -2626,6 +2674,32 @@
   "notes": [
    "Juggernaut Z v1 has no LoRA entry for the man; the trigger word is sent without a LoRA file.",
    "Juggernaut Z v1 takes no reference pictures; known people are drawn from their look lines only."
+  ]
+ },
+ "F21_lora_trigger|interaction|krea2_turbo": {
+  "prompt": "A photograph of two people. On the left, the woman: a woman in her late twenties, dark brown eyes, straight black hair to the shoulders, a slim build, of about average height, wearing a dark green wool coat over a cream sweater and black trousers. On the right, the man: ohwxo man, a man in his early forties, grey-blue eyes, short dark brown hair, a close-trimmed beard, a broad build, tall for a man, wearing a navy canvas work jacket over a grey t-shirt and dark jeans. Half-body shot. The two people are standing close together, looking at each other. The woman on the left is watering a fern. The woman's eyes are level with the man's chin. The setting is a Victorian conservatory full of ferns, in the afternoon, clear daylight.",
+  "negative": null,
+  "refs": [
+   "invented/mira_face.png",
+   "invented/oren_face.png"
+  ],
+  "width": 768,
+  "height": 1344,
+  "upsample": null,
+  "boxes": null,
+  "layout": null,
+  "loras": [
+   {
+    "person": "the man",
+    "trigger": "ohwxo",
+    "file": null,
+    "strength": null,
+    "id": null
+   }
+  ],
+  "summary": "medium shot of the woman and the man, standing close together, looking at each other, a Victorian conservatory full of ferns, afternoon",
+  "notes": [
+   "Krea 2 Turbo has no LoRA entry for the man; the trigger word is sent without a LoRA file."
   ]
  }
 }

@@ -30,6 +30,7 @@ const F = await import('../src/memory/fold.js');
 const S = await import('../src/memory/store.js');
 const SF = await import('../src/memory/story-so-far.js');
 const R = await import('../src/routing.js');
+const C = await import('../src/memory/capture.js');
 
 // ---------------------------------------------------------------- a chat of 300 exchanges and a scripted model
 
@@ -53,7 +54,7 @@ function model({ calls = [], mood = false, repeat = false, keepOpen = false } = 
     return async (chain, options) => {
         const entry = chain[0];
         calls.push({ route: entry.route, job: options.job, user: options.user, label: options.label });
-        const shown = [...options.user.matchAll(/Exchange (\d+) \[(new|recorded)\]\n\[([^\]]+)\] Player: ([\s\S]*?)\n\[([^\]]+)\] [^:\n]+: ([\s\S]*?)(?=\n\nExchange \d+ \[|\n\nThe story goes on|\n\nThe last exchange ends|\n\nThis is the last)/g)]
+        const shown = [...options.user.matchAll(/Exchange (\d+) \[(new|recorded)\]\n\[([^\]]+)\] Player: ([\s\S]*?)\n\[([^\]]+)\] [^:\n]+: ([\s\S]*?)(?=\n\nExchange \d+ \[|\n\nScene records to write)/g)]
             .map(m => ({ n: Number(m[1]), status: m[2], pmark: m[3], rmark: m[5], prose: m[6], i: Number((m[6].match(/counted (\d+) crates/) || [])[1]) / 3 }));
         const ops = shown.filter(x => x.status === 'new' && x.i % 5 === 0).map(x => ({
             op: 'add', id: `shipment-${x.i}`, target: [], kind: 'fact', subject: `Shipment ${x.i}`, text: mood ? `Hale felt terrified about shipment ${x.i}.` : `Hale counted ${x.i * 3} crates of salt for shipment ${x.i}.`,
@@ -74,7 +75,13 @@ function model({ calls = [], mood = false, repeat = false, keepOpen = false } = 
                 summary: mood ? `${lines.join(' ')} Hale felt terrified and the mood was ominous.` : lines.join(' '), people: ['Hale', 'Mira'], places: ['Salt Dock'], threads_opened: [], threads_closed: [], importance: 5, secrets: [],
             });
         }
-        return { ok: true, value: { ops, chapters, scene: { place: 'Salt Dock', time: `Day ${Math.ceil((shown.at(-1)?.i || 1) / 10)}`, present: ['Hale', 'Mira'] } }, route: entry.route, model: entry.model || 'scripted', attempts: [] };
+        const requested = new Set((options.user.match(/Scene records to write by exchange number: ([\d, ]+)/)?.[1] || '').split(', ').map(Number));
+        const scenes = shown.filter(x => requested.has(x.n)).map(x => ({
+            exchange: x.n,
+            scene: { place: 'Salt Dock', time: `Day ${Math.ceil(x.i / 10)}`, present: x.i % 10 === 0 ? ['Hale'] : ['Hale', 'Mira'] },
+            characters: [{ name: 'Hale', ...(x.i === 2 ? { conditions: 'sprained ankle (moderate)', location: 'by the rope store', doing: 'counting crates' } : {}) }],
+        }));
+        return { ok: true, value: { ops, chapters, scenes }, route: entry.route, model: entry.model || 'scripted', attempts: [] };
     };
 }
 
@@ -209,7 +216,7 @@ test('every map call after the first sends the stored records as an exclusion li
     assert.match(calls[0].user, /nothing is on record yet/);
     assert.ok(calls.length >= 2);
     assert.match(calls[1].user, /\| fact \| Shipment \d+ \| Hale counted/, 'the second call lists what the first filed');
-    assert.match(calls[1].user, /Scene at the end of the last stretch: place Salt Dock/);
+    assert.match(calls[1].user, /Scene before the exchanges:\n.*"place":"Salt Dock"/);
     assert.match(calls[1].user, /\[recorded\]/, 'exchanges of an open scene come back as context');
     // a model that answers with the same records again adds none of them twice
     const repeat = setup({ chat: build(80), script: model({ repeat: true }) });
@@ -760,62 +767,33 @@ test('B71: a part on a route this device lacks falls back along the chain at onc
 const ST = await import('../src/state.js');
 const sceneOf = m => m.extra?.[KEY]?.tracker?.scene;
 
-test('B77: a part writes its end scene on its last reply in capture\'s shape, and leaves a scene of the reply\'s own alone', () => {
-    const scene = { place: 'Salt Dock', time: 'Day 2, evening', present: ['Hale', 'Mira'] };
-    const blank = message(5, 'Hale counted crates.');
-    assert.deepEqual(CU.partEndTracker(blank, scene, { key: KEY, reply: 3 }), { scene: { place: 'Salt Dock', time: 'Day 2, evening', present: ['Hale', 'Mira'] } });
-    assert.equal(CU.partEndTracker(blank, { place: '', time: '', present: [] }, { key: KEY }), null, 'an empty scene writes nothing');
-    assert.equal(CU.partEndTracker(blank, null, { key: KEY }), null);
-    // a rebuild reads a reply capture filled: its Characters card stays beside the scene
-    const carded = message(5, 'Hale counted crates.');
-    carded.extra[KEY] = { tracker: { characters: [{ name: 'Hale', outfit: 'a salt-stained coat' }] } };
-    assert.deepEqual(CU.partEndTracker(carded, scene, { key: KEY }).characters, [{ name: 'Hale', outfit: 'a salt-stained coat' }]);
-    // a scene capture saved, one she corrected, a saved scene and a scene header line all stay
-    const captured = message(5, 'x');
-    captured.extra[KEY] = { tracker: { scene: { place: 'Old Wharf' } } };
-    captured.extra.ri_memory = { capture: { route: 'desktop' } };
-    assert.equal(CU.partEndTracker(captured, scene, { key: KEY }), null, 'capture\'s scene stays');
-    const edited = message(5, 'x');
-    edited.extra[KEY] = { sceneSnapshotEdits: { where: 'The north quay' } };
-    assert.equal(CU.partEndTracker(edited, scene, { key: KEY }), null, 'her edit stays');
-    const saved = message(5, 'x');
-    saved.extra[KEY] = { scene: { where: 'The north quay' } };
-    assert.equal(CU.partEndTracker(saved, scene, { key: KEY }), null, 'a saved scene stays');
-    const headed = message(5, '**\u{25C6} The north quay** · \u{25F7} Day 2, 18:00\n\nHale counted crates.');
-    assert.equal(CU.partEndTracker(headed, scene, { key: KEY }), null, 'the reply\'s own header stays');
-    // a scene an earlier catch-up wrote is the model's reading, so a rebuild writes it afresh
-    const earlier = message(5, 'x');
-    earlier.extra[KEY] = { tracker: { scene: { place: 'Old Wharf' } } };
-    earlier.extra.ri_memory = { capture: { route: 'catch-up' } };
-    assert.equal(CU.partEndTracker(earlier, scene, { key: KEY }).scene.place, 'Salt Dock');
-});
-
-test('B77: after catch-up sceneAt finds each part\'s end scene on its last reply and for the replies after it, and an earlier reply of the part reads the part before', async () => {
-    const t = setup({ chat: build(60) });
+test('catch-up saves the scene of each reply, including one with older memory and a correction', async () => {
+    const input = build(60);
+    C.stampMessage(input[4], { hash: F.revisionOf(input[4]).hash, at: t0, route: 'desktop', key: KEY });
+    input[4].extra[KEY] = { sceneSnapshotEdits: { where: 'Rope store' } };
+    const t = setup({ chat: input });
     const seen = await t.runner.assess({});
     await t.runner.start({ mode: 'auto', route: 'desktop', tokens: seen.tokens, count: seen.count, est: seen.decision.est });
     await t.queue.pump();
     const chat = t.state.chat;
-    const ends = chat.map((m, i) => (sceneOf(m) ? i : -1)).filter(i => i >= 0);
-    assert.ok(ends.length >= 2, `parts with an end scene: ${ends.length}`);
-    for (const i of ends) assert.equal(sceneOf(chat[i]).place, 'Salt Dock');
+    const replies = chat.slice(1).filter(m => !m.is_user);
+    assert.equal(replies.length, 60);
+    assert.ok(replies.every(m => C.replySceneTracked(m, KEY)));
+    assert.equal(sceneOf(chat[4]).place, 'Rope store');
+    assert.equal(chat[4].extra.ri_memory.capture.route, 'desktop');
+    assert.equal(chat[4].extra[KEY].tracker.characters[0].conditions, 'sprained ankle (moderate)');
+    assert.equal(chat[6].extra[KEY].tracker.characters[0].conditions.v, 'sprained ankle (moderate)');
     host.chat = chat;
     host.chatMetadata = t.state.meta;
     try {
-        const [first, second] = ends;
-        assert.equal(ST.sceneAt(first + 1).where, 'Salt Dock', 'the last reply of the part reads its own scene');
-        assert.match(ST.sceneAt(first + 1).present, /Hale/);
-        // a reply of the next part, before that part's end, inherits it by the backward walk
-        const between = chat.findIndex((m, i) => i > first + 1 && i < second && !m.is_user);
-        assert.ok(between > 0);
-        assert.equal(ST.sceneAt(between + 1).where, 'Salt Dock');
-        // an earlier reply of the first part has no scene before it: the shot call reads its place from the reply (B77 item 2)
-        const early = chat.findIndex((m, i) => i > 0 && i < first && !m.is_user);
-        assert.equal(ST.sceneAt(early + 1).where, undefined);
+        assert.equal(ST.sceneAt(3).where, 'Salt Dock');
+        assert.equal(ST.sceneAt(20).present, 'Hale, Mira');
+        assert.equal(ST.sceneAt(21).present, 'Hale');
+        assert.equal(ST.sceneAt(23).present, 'Hale, Mira');
     } finally { host.chat = []; host.chatMetadata = {}; }
 });
 
-test('B77: a rebuild keeps each reply\'s Characters card and a scene capture saved, and adds the end scene where none was', async () => {
+test('rebuild preserves existing character facts and fills missing scene snapshots', async () => {
     const card = [{ name: 'Hale', outfit: 'a salt-stained coat' }];
     const withCard = build(40);
     for (const m of withCard.slice(1).filter(m => !m.is_user)) m.extra[KEY] = { tracker: { characters: structuredClone(card) } };
@@ -824,10 +802,10 @@ test('B77: a rebuild keeps each reply\'s Characters card and a scene capture sav
     await a.queue.pump();
     const replies = a.state.chat.slice(1).filter(m => !m.is_user);
     assert.ok(replies.every(m => m.extra[KEY].tracker.characters?.[0]?.outfit === 'a salt-stained coat'), 'every card stays');
-    assert.ok(replies.some(m => sceneOf(m)?.place === 'Salt Dock'), 'the end scene joins the card');
+    assert.ok(replies.every(m => sceneOf(m)?.place === 'Salt Dock'), 'the scene joins each reply\'s card');
     const withScene = build(40);
     for (const m of withScene.slice(1).filter(m => !m.is_user)) {
-        m.extra[KEY] = { tracker: { characters: structuredClone(card), scene: { place: 'Old Wharf', present: ['Hale'] } } };
+        C.storeReplyTracker(m, KEY, { characters: structuredClone(card), scene: { place: 'Old Wharf', present: ['Hale'] }, sceneTracked: true });
         m.extra.ri_memory = { capture: { route: 'desktop', hash: 'x' } };
     }
     const b = setup({ chat: withScene });

@@ -265,7 +265,7 @@ test('no Shift-click, right-click or hover hints remain', () => {
 // ---------------------------------------------------------------------------------------------
 // 4. Every screen reference matches the navigation list (DESIGN.md 2.3 item 1)
 // ---------------------------------------------------------------------------------------------
-function navigation(destinations) {
+async function navigation(destinations) {
     const norm = text => String(text).toLowerCase().replace(/&/g, 'and').replace(/\s+/g, ' ').trim();
     const tabs = new Map();
     for (const top of destinations.tabs) tabs.set(norm(top.label), { top, names: new Set(top.nested.map(nested => norm(nested.label))) });
@@ -287,6 +287,14 @@ function navigation(destinations) {
             if (label) entry.names.add(norm(label));
             if (sub) entry.names.add(norm(sub));
         }
+    }
+    // Validate current groups against the live registry snapshot as well as the searchable legacy destinations.
+    const {featureLabel}=await import(pathToFileURL(path.join(root,'src/ui/feature-dock.js')).href);
+    const inventory=JSON.parse(fs.readFileSync(path.join(root,'assets/help/generated/app.json'),'utf8'));
+    for (const page of inventory.pages) {
+        const group=norm(featureLabel(page.id));
+        if (!tabs.has(group)) tabs.set(group,{names:new Set()});
+        tabs.get(group).names.add(norm(page.label));
     }
     return { tabs, norm, all: new Set([...tabs.values()].flatMap(entry => [...entry.names]).concat([...tabs.keys()])) };
 }
@@ -310,7 +318,7 @@ const DEAD = [
 
 test('every screen reference names a page the navigation lists', async () => {
     const destinations = await import(pathToFileURL(path.join(root, 'src/ui/destinations.js')).href);
-    const nav = navigation(destinations);
+    const nav = await navigation(destinations);
     const bad = [];
     for (const item of allTexts()) {
         if (isAlias(item)) continue;
@@ -325,7 +333,7 @@ test('every screen reference names a page the navigation lists', async () => {
 
 test('the reference check reads the navigation and fails a name that is not in it', async () => {
     const destinations = await import(pathToFileURL(path.join(root, 'src/ui/destinations.js')).href);
-    const nav = navigation(destinations);
+    const nav = await navigation(destinations);
     const ok = text => [...text.matchAll(REFERENCE)].every(match => namesPage(nav, nav.tabs.get(nav.norm(match[1])), match[2]));
     assert.ok(ok('Turn it on in Setup, Memory.'));
     assert.ok(ok('Open Setup, Prompts'));
@@ -367,7 +375,7 @@ function guideLines() {
 
 test('the guide follows the glossary, names screens the navigation lists and uses no emoji or dashes', async () => {
     const destinations = await import(pathToFileURL(path.join(root, 'src/ui/destinations.js')).href);
-    const nav = navigation(destinations);
+    const nav = await navigation(destinations);
     const bad = [];
     for (const item of guideLines()) {
         for (const [pattern, use] of RETIRED) if (pattern.test(item.text)) bad.push(`${show(item)}  [use: ${use}]`);

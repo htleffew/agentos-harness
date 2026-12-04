@@ -1,45 +1,31 @@
 # Getting around the menu
 
-The menu has five top tabs, each with a row of nested tabs under it, so any page is two taps away.
-
-- **Story**: the scene, the characters, Story World (the lasting records of the chat) and World Info.
-- **Direction**: random sets, goals and writing guidance.
-- **Quick actions**: the bar above the message box and the library of saved quick actions.
-- **Review**: what was sent, the context and the request log.
-- **Setup**: features, presets, memory, connections, the look, prompts and this guide.
+Open Roleplay Instructions in the Extensions drawer. On a phone the feature buttons sit at the bottom. On a wide screen, expand the menu to full screen to move the buttons to the left.
 
 ## What it does
 
-### The header
+### Choose a feature
 
-The first row holds the switch that turns the whole extension on or off, Back when there is somewhere to go back to, the search button and the full screen button. The second row holds the five top tabs and the third the nested tabs of the open top tab; the nested row scrolls sideways and keeps the open tab in view. A top tab always opens its first nested tab.
+Tap **Story now** for the current scene and characters, **Pictures** for a scene picture or character sheet, **Direction** for sets and goals, or **Quick actions** for the bar and library. Tap **More** to find the remaining features. For example, open **Memory and World Info** to manage story memory, or **Connections and models** to choose a route. If a feature has several pages, their buttons appear below the page title.
 
-### A page
+### Change a setting
 
-Every page starts the same way:
+The switch at the top turns the whole extension on or off. Some features also have their own switch. For example, turn on a character goal before you edit its wording. The header shows **Settings saved** when SillyTavern confirms an extension settings change. An editor with a Save button keeps its draft until you save it.
 
-- its icon and title;
-- a status pill, such as ON, OFF, NO CHAT, or a count like 3 ON for how many features on the page are on;
-- a **Help** link that opens its entry in [Setup, Help](page:help);
-- one line of help.
+### Find a control
 
-A nested tab that holds several pages shows them as a row of sections under the help line. A feature's settings appear under its switch only while it is on, and a page lists its own prompts at its foot, with a link to [Setup, Prompts](page:prompts).
+Tap the magnifying glass and enter a page, section, setting or prompt name. You can also type SillyTavern terms such as Author's Note, World Info or QR. Tap a result to open its page. If the control is inside a folded section, search opens the section and focuses the control.
 
-### Search
+Each page has a **Help** button. Pages with editable prompts also have a link to [Prompts](page:prompts).
 
-The search button opens one field that finds pages, sections and single settings by their words. It knows SillyTavern's own words too; Author's Note, impersonate, summarize, World Info, pronouns and budget each lead to the place that holds them here. A result opens its page, unfolds its section and puts the control in view.
+### Return to a page
 
-### Back and reopening
-
-Back appears after you follow a link from one page to another, or arrive from the chat, and names where it goes ("Back to chat"). The menu reopens on the last page you reached through the tabs.
+After you follow a link, Back names the page or chat it returns to. Reopening the menu takes you to the last page you chose using the feature buttons.
 
 ## Model calls and cost
 
-Moving around the menu, search and Back make no model call.
+Browsing pages, searching and going back run locally.
 
 ## Why it works this way
 
-- Every page is two taps away, and the nested row always shows, so nothing hides behind an extra menu.
-- Five top tabs fit a phone screen with readable labels.
-- Screens are named the same way everywhere, for example "Setup, Prompts", so a name in a help line matches the tabs you tap.
-- A page folds at most two levels deep, a section and one item inside it, so settings stay findable on a small screen.
+Only the open page draws its controls. Search uses a local list of pages and settings to find a control before you open it.

@@ -10,7 +10,7 @@ export const DEFAULT_CEILING = 5;
 export const DEFAULT_WARNING = 4;
 
 /** B59: the line a paid call refused at the ceiling shows, with where to raise it. */
-export const CEILING_LINE = 'The monthly spend ceiling is reached. Raise it in Setup, Connections, Spend.';
+export const CEILING_LINE = 'The monthly spend ceiling is reached. Raise it in Connections and models › Spend.';
 
 const listeners = new Set();
 const reservations = new Map();

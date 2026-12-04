@@ -200,8 +200,8 @@ async function run(browser, tag, viewport) {
     assert.equal(list.buttons.filter(text => text === 'Add set').length, 1, `${tag}: one Add set button`);
     assert.deepEqual(list.buttons.filter(text => /^Add (instruction|story event|writing style) set$/.test(text)), [], `${tag}: no per-kind add buttons`);
     for (const title of ['Instruction sets', 'Story event sets', 'Writing style sets']) assert.ok(list.titles.includes(title), `${tag}: the list has the group "${title}"`);
-    // B41 adds Story rules beside the sets
-    assert.deepEqual(list.sections, ['All sets', 'Story rules', 'Sets and pacing'], `${tag}: the sections row lists the list, Story rules and Sets and pacing only`);
+    assert.deepEqual(list.sections, ['All sets','Sets and pacing','Story rules','Stats','Character goals','Story outline','Writing guidance','Notes inside your message'],
+        `${tag}: Direction offers one page for each destination, including Story rules`);
     for (const name of ['B27 orders', 'B27 happenings', 'B27 voice']) assert.ok(list.cards.some(card => card.startsWith(name)), `${tag}: the list shows ${name}`);
     for (const key of ['instruction-wording', 'event-wording', 'style-wording']) assert.equal(list.controls.filter(item => item === key).length, 1, `${tag}: ${key} has one home on the list`);
     keep('sets', list);

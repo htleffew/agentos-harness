@@ -51,7 +51,7 @@ No control on this page makes a model call; pronouns and record edits [run in co
 
 - The records that fit the scene go out in [Recall](help:glossary) inside SillyTavern's reply request.
 - The Character knowledge check rides the same request while [Continuity guidance](help:glossary) and Character knowledge are both on in [Setup, Features](page:v10).
-- Recording portrayal and growth and Recording character knowledge are sent with Draft or read an opening on [Story, First message](page:opening), which is 1 model call on the connection set for it in [Setup, Connections](page:settings).
+- Recording portrayal and growth and Recording character knowledge are sent with Draft or read an opening on [Story, First message](page:opening), which is 1 model call on the connection set for it in [Connections and models › Connections](page:settings).
 
 ## Why it works this way
 

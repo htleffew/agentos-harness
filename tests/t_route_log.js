@@ -462,7 +462,7 @@ test('B72: Test on the Main API on a plan or free source sends one token and sho
         assert.match(fine.text, /^Answered a one-token request in \d+ ms\. Healthy\.$/);
         // An OpenRouter free model and Google AI Studio are free sources too.
         host.chatCompletionSettings = { chat_completion_source: 'openrouter' };
-        model = 'inclusionai/ling-3.2-flash:free';
+        model = 'openrouter/free';
         await BJ.testRoute({ route: 'main' });
         assert.equal(direct.at(-1).chat_completion_source, 'openrouter');
         host.chatCompletionSettings = { chat_completion_source: 'makersuite' };

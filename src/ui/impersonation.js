@@ -103,7 +103,7 @@ export function impersonationInspector({ operation = 'playerDraft', guidance = (
             },{'aria-label':'Base for direct Impersonate'})));
     if (editable && initial.writable) editors.append(sharedFieldEditor(initial,refresh));
     if (editable) editors.append(slot(['playerDraft','playerChoices','playerExpansion'],'Impersonation prompts',{bare:true,onChange:refresh}));
-    root.append(preview,editable ? editors : link ? homeLink(null,'impersonation-prompts','The impersonation prompts are edited in Setup, Features, Advanced prompts.') : '',note);
+    root.append(preview,editable ? editors : link ? homeLink(null,'impersonation-prompts','The impersonation prompts are edited in {page}, Advanced prompts.') : '',note);
     root.addEventListener('toggle',refresh);
     refresh();
     return root;

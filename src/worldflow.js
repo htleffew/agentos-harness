@@ -897,6 +897,7 @@ async function invalidateFrom(id, onDone) {
             if (!waitingForBranch && rec.time && log.items[String(rec.time)]) log.items[String(rec.time)].changes = [];
         }
         rec.stateStale = true;
+        if (rec.tracker) delete rec.tracker.sceneTracked;
         rec.stateOutdated = true;
         const info = m.swipe_info?.[m.swipe_id];
         if (info) { info.extra ||= {}; info.extra[KEY] = JSON.parse(JSON.stringify(rec)); }

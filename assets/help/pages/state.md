@@ -35,7 +35,7 @@ One fold per character, showing Mind, Heart, Body and Psyche where they hold a v
 
 ## Model calls and cost
 
-Nothing on this page makes a model call; every edit [runs in code](help:model-calls). The values themselves arrive from the background call the extension makes after each reply to record what changed, on the routes in [Setup, Background jobs](page:background-jobs). The Recording story time and weather prompt goes out with the opening request on [Story, Scene, First message](page:opening).
+Nothing on this page makes a model call; every edit [runs in code](help:model-calls). The values themselves arrive from the background call the extension makes after each reply to record what changed, on the routes in [Connections and models › Background jobs](page:background-jobs). The Recording story time and weather prompt goes out with the opening request on [Story, Scene, First message](page:opening).
 
 ## Why it works this way
 

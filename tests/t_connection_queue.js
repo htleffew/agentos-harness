@@ -407,6 +407,41 @@ test('B67: a job shown in the bar says it waits for its connection, with its pla
     assert.equal(activity.activityView(Date.now() + 5000).running.find(item => item.id === id).waiting, '');
 });
 
+test('switched off while a background job stands in line: it sends nothing when its turn comes, and no later try goes either', async () => {
+    reset();
+    const other = await Q.acquireConnection(LINE, { label: 'another request' });
+    const waiting = runChain([DESKTOP, CLOUD], { job: 'capture', user: 'ORDER offline' });
+    await sleep(100);
+    host.extensionSettings[KEY].enabled = false;
+    other.release();
+    const held = await waiting;
+    assert.deepEqual([held.ok, held.reason, held.attempts.length], [false, routing.EXTENSION_OFF, 0]);
+    assert.equal(rows().filter(r => markOf(r) === 'offline').length, 0, 'nothing reached a model');
+    // The slot went back: a tapped call on the same connection goes at once.
+    const tapped = await runChain([DESKTOP], { job: 'carryOver', user: 'ORDER tapoff', background: false });
+    assert.equal(tapped.ok, true);
+    // Off after a first try failed: the next route in the chain is not tried.
+    reset({ rateLimit: { times: 9, model: 'mock-a', message: 'Too many requests.' } });
+    const seen = [];
+    const falling = runChain([DESKTOP, CLOUD], { job: 'capture', user: 'ORDER fallback', onAttempt: a => { seen.push(a.route); host.extensionSettings[KEY].enabled = false; } });
+    const stopped = await falling;
+    assert.ok(seen.length >= 1, 'the first route was tried and refused');
+    assert.deepEqual([stopped.ok, stopped.reason, rows().filter(r => markOf(r) === 'fallback' && r.model === 'mock-b').length], [false, routing.EXTENSION_OFF, 0]);
+});
+
+test('switched off after a first answer came back unusable: the repair request is not sent, and the route is not set aside', async () => {
+    reset();
+    const real = host.generateRaw;
+    let calls = 0;
+    host.generateRaw = async () => { calls++; host.extensionSettings[KEY].enabled = false; return 'not json at all'; };
+    try {
+        const schema = { name: 'answer', value: { type: 'object', additionalProperties: false, required: ['ok'], properties: { ok: { type: 'boolean' } } } };
+        const stopped = await runChain([MAIN], { job: 'capture', user: 'ORDER repair', schema });
+        assert.deepEqual([calls, stopped.ok, stopped.off, stopped.reason], [1, false, true, routing.EXTENSION_OFF]);
+        assert.ok(!(routeHealth().main?.downUntil > Date.now()), 'the Main API is not set aside for it');
+    } finally { host.generateRaw = real; }
+});
+
 test('the image desk goes before background jobs: a background job waits while the desk draws, a tapped call does not, and the reply hold is heard', { timeout: 30000 }, async () => {
     reset({ delayMs: 20 });
     let drawing = true;

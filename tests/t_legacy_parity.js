@@ -51,11 +51,12 @@ async function trayLines(page, index) {
     return page.evaluate(index => {
         const mes = document.querySelector(`#chat .mes[mesid="${index}"]`);
         const tray = mes?.querySelector('.ri-tray:not(.ri-tray-loading)');
-        if (!tray) return { tray: false, lines: [], text: '' };
+        if (!tray) return { tray: false, lines: [], cast: [], text: '' };
         // B80: in Compact the Scene card's closed row is the scene banner at the top of the tray.
         const banner = tray.querySelector('button.ri-tray-banner');
         const lines = [...tray.querySelectorAll('.ri-tray-line')].map(line => line.innerText.replace(/\s+/g, ' ').trim());
-        return { tray: true, lines: banner ? [`Scene ${banner.innerText.replace(/\s+/g, ' ').trim()}`, ...lines] : lines, text: tray.innerText.replace(/\s+/g, ' ') };
+        const cast = [...tray.querySelectorAll('.ri-blend-person summary .ri-blend-name')].filter(node => node.getClientRects().length).map(node => node.textContent);
+        return { tray: true, cast, lines: banner ? [`Scene ${banner.innerText.replace(/\s+/g, ' ').trim()}`, ...lines] : lines, text: tray.innerText.replace(/\s+/g, ' ') };
     }, index);
 }
 
@@ -141,7 +142,7 @@ async function trayLines(page, index) {
         check('legacy state', /harbor clerk/.test(fixture.profile?.text || '') && fixture.profile?.voice === 'Clipped and dry' && fixture.converted === 1 && fixture.swipeConverted === 1, 'the profile block\'s lasting lines become the portrayal the Characters card reads');
         const oldTray = await trayLines(page, fixture.index);
         const oldText = oldTray.lines.join(' | ');
-        check('legacy stack', oldTray.tray && /Old mill/.test(oldText) && /Hale/.test(oldText) && /Fog again/.test(oldText), `the old reply's tray shows its scene, its character and its roast (${oldText})`);
+        check('legacy stack', oldTray.tray && /Old mill/.test(oldText) && oldTray.cast.includes('Hale') && /Fog again/.test(oldText), `the old reply's tray shows its scene, its character and its roast (${oldText}, cast ${oldTray.cast.join(', ')})`);
         await page.evaluate(index => document.querySelector(`#chat .mes[mesid="${index}"] .ri-tray`)?.scrollIntoView({ block: 'center' }), fixture.index);
         await shot(page, 'old-chat-tray');
         // Characters card, expanded: the converted Mind value and the portrayal.

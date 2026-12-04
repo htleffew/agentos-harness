@@ -38,16 +38,16 @@ export function renderWorld(body, app) {
         if (app.wroute.sheet) { body.appendChild(chapterSheet(app)); return; }
         const components = memoryComponents();
         renderStoryWorld(body, app, { reviewView: reviewListView,
-            chapterControl: h('div', {}, components.chapters ? writeChapterControl(() => app.render()) : null, newChapterBlock(app), homeLink(app, 'catch-up', 'Catch up and rebuild a chat in Setup, Memory.')) });
+            chapterControl: h('div', {}, components.chapters ? writeChapterControl(() => app.render()) : null, newChapterBlock(app), homeLink(app, 'catch-up', 'Catch up and rebuild a chat in {page}.')) });
         // the records are this page's Story World entries (one home, linked from Story, World Info)
         const records = body.querySelector('#ri-world-records');
         if (records) home('world-entries', records);
         // where the settings this page used to hold live now (one home each, UI design 3.4)
         body.append(section('Related settings',
-            homeLink(app, 'next-preview', 'What the next request will carry is shown in Review, Context.'),
-            homeLink(app, ['world-budget', 'world-update'], 'The memory budgets and keeping the records up to date are set in Setup, Memory.'),
-            homeLink(app, ['world-create', 'world-export', 'world-delete'], 'The book this chat keeps its records in is created, exported or deleted in Story, World Info.'),
-            homeLink(app, 'world-orders', 'World orders are set in Direction, Random sets.')));
+            homeLink(app, 'next-preview', 'What the next request will carry is shown in {page}.'),
+            homeLink(app, ['world-budget', 'world-update'], 'The memory budgets and keeping the records up to date are set in {page}.'),
+            homeLink(app, ['world-create', 'world-export', 'world-delete'], 'The book this chat keeps its records in is created, exported or deleted in {page}.'),
+            homeLink(app, 'world-orders', 'World orders are set in {page}.')));
         return;
     }
     if (app.wroute.view === 'edit') return renderEdit(body, app);
@@ -74,7 +74,7 @@ function worldPicker(app) {
             select(options, id, (v) => { setChatWorld(v); go(app, { view: 'list' }); })),
         id ? keptIn(id) : null,
         id && chatState()?.worldFrom && knownWorlds().includes(chatState().worldFrom) && chatState().worldFrom !== id ? h('div', { class: 'ri-note' }, `This chat uses its own copy of "${setName(chatState().worldFrom)}", so what happens here changes only the copy. To share the original world with the chat this came from, choose "${setName(chatState().worldFrom)}" above.`) : null,
-        homeLink(app, ['world-create','world-export','world-delete'], 'Create, export or delete the Story World in World Info, Story World.'),
+        homeLink(app, ['world-create','world-export','world-delete'], 'Create, export or delete the Story World in {page}.'),
         id ? h('div', { class: 'ri-row' }, button('Fill this world from the character card', () => { app.wroute.sheet = { kind: 'starter', busy: false, error: '', result: null }; app.render(); },
             { title: 'One model call reads the character card, its own World Info book and the opening message, and proposes entries. Nothing is added until you say so.' })) : null);
 }
@@ -109,7 +109,7 @@ function summarySection(app, id) {
             'SillyTavern’s own Summarize is also adding a summary to the prompt in this chat. Choose which summary source to use.'),
         h('p', { class: 'ri-help' }, 'Chapters and the condensed account of this story. Chapter schedules and history windows are set in Setup, Memory.'),
         lastRunLine('chapter') ? h('p', { class: 'ri-help', 'data-ri-last-run': 'chapter' }, lastRunLine('chapter')) : null,
-        homeLink(app, 'catch-up', 'Catch up and rebuild a chat in Setup, Memory.'),
+        homeLink(app, 'catch-up', 'Catch up and rebuild a chat in {page}.'),
         id ? components.chapters && writeChapterControl(() => app.render())
             : h('div', { class: 'ri-muted' }, 'Choose or create a Story World to store chapters.'),
         newChapterBlock(app));
@@ -220,10 +220,10 @@ function renderList(body, app) {
     home('world-entries', listBox);
     listBox.id = 'ri-world-entries';
     body.appendChild(listBox);
-    body.appendChild(homeLink(app, 'next-preview', 'What would be sent with the next reply is shown in Review, Context.'));
-    body.appendChild(homeLink(app, 'world-budget', 'How Recall are sent (room, placement, messages read for names) is set in Setup, Memory.'));
-    body.appendChild(homeLink(app, 'world-update', 'Keeping the world up to date from each reply is set in Setup, Memory.'));
-    body.appendChild(homeLink(app, 'world-orders', 'World orders (what can be ordered into the scene) are set in Direction, Random sets.'));
+    body.appendChild(homeLink(app, 'next-preview', 'What would be sent with the next reply is shown in {page}.'));
+    body.appendChild(homeLink(app, 'world-budget', 'Choose how much room Recall gets, where it appears and how many messages it checks for names in {page}.'));
+    body.appendChild(homeLink(app, 'world-update', 'Keeping the world up to date from each reply is set in {page}.'));
+    body.appendChild(homeLink(app, 'world-orders', 'World orders (what can be ordered into the scene) are set in {page}.'));
     body.appendChild(summarySection(app, id));
 
     entries.load(id).then(async (data) => {

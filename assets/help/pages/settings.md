@@ -28,7 +28,7 @@ Inside each fold:
 - **When the connection is busy** sets what a tap does while its connection is sending another request, such as your chat reply: **Wait 5 s, then next route** (recommended), **Wait in its queue**, or **Next route at once**. A call with only one route, such as Fixed with fallback off, always waits. Time in line never counts toward its time limit. An automatic start follows its job's choice in [Background jobs](page:background-jobs).
 - **Automatic requests** appears for the jobs that can start without a tap and says when each fires. Write a chapter summary, Combine older chapters and Check whether directions happened start on; Automatically replace a missed reply starts off. Each automatic start makes at most one call. Automatically replace a missed reply removes the reply it replaced, as a Swipe from the Generate sheet does, since both fix a reply that went wrong; **Undo** under **Old version removed** in the bar puts it back for about a minute.
 
-The Automatic list of each job is the one shown in [Setup, Background jobs](page:background-jobs):
+The Automatic list of each job is the one shown in [Connections and models › Background jobs](page:background-jobs):
 
 - Write a chapter summary uses the Chapter close list, and Combine older chapters the Story so far list. These two folds decide where every chapter is written, by hand or on its own.
 - Check whether directions happened and Suggest Primary Keywords use the Capture list.
@@ -65,7 +65,7 @@ Links to the one home of each setting:
 
 ## Model calls and cost
 
-Each job in the list is 1 model call when it runs, on the connection or route list set here ([how model calls work](help:model-calls)). Write my next message, Swipe an earlier reply, Continue a historical reply and Automatically replace a missed reply ride SillyTavern's reply request through Main API, so like every chat reply they stay outside the ceiling. The other calls are metered: when a paid route answers, including a Main API on a paid provider or a fixed paid Connection Profile, the cost counts toward the monthly ceiling in [Setup, Connections, Spend](page:spend). Every button that starts one of these calls is metered the same way, Write a chapter now and Close the chapter here on [Story, Story World](page:world) included. The word list and the backup run in code.
+Each job in the list is 1 model call when it runs, on the connection or route list set here ([how model calls work](help:model-calls)). Write my next message, Swipe an earlier reply, Continue a historical reply and Automatically replace a missed reply ride SillyTavern's reply request through Main API, so like every chat reply they stay outside the ceiling. The other calls are metered: when a paid route answers, including a Main API on a paid provider or a fixed paid Connection Profile, the cost counts toward the monthly ceiling in [Connections and models › Spend](page:spend). Every button that starts one of these calls is metered the same way, Write a chapter now and Close the chapter here on [Story, Story World](page:world) included. The word list and the backup run in code.
 
 ## Why it works this way
 

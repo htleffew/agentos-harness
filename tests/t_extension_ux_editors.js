@@ -26,7 +26,8 @@ const L = require('./lib.js');
         await L.openChat(page);
         await openDrawer();
         await L.openPanel(page);
-        assert.equal((await panel.locator('[data-ri-heading]').innerText()).toLowerCase(),'scene');
+        assert.equal(await body.getAttribute('data-page'),'state');
+        assert.equal((await panel.locator('[data-ri-heading]').innerText()).toLowerCase(),'current scene');
         L.resetLog();
         evidence.push({case:'first open with and without a chat',destinations:['Preset & Extension','Current scene']});
 
@@ -61,6 +62,8 @@ const L = require('./lib.js');
         await page.locator('dialog[open] .popup-button-ok').tap();
         L.mode({});
         L.resetLog();
+        const goalSwitch=body.getByRole('switch',{name:'Turn the goal on or off for this chat'});
+        if (await goalSwitch.getAttribute('aria-checked')==='false') await goalSwitch.tap();
         const step=body.getByRole('textbox',{name:'New one-time step'});
         await step.fill('Show the keeper a red key');
         await click('Add this step',body);

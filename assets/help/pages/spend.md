@@ -15,7 +15,7 @@ The meter resets on the first of each month. Every paid model call the extension
 - roll judgments, the call before a reply that decides whether an attempt needs a dice roll
 - Options for the Choices card after each reply
 
-Tapped calls count the same way, among them the functions in [Setup, Connections](page:settings), Write a chapter now, Close the chapter here, Write the synopsis and start, Draft entries and help questions. The Main API counts when your chat connection is a paid provider; it reports no price, so its calls show at US$0.00, and at the ceiling a tap fixed to it is refused. At the ceiling a tap with no free or local route left sends nothing and says the ceiling is reached. Chat replies through your main connection stay outside the ceiling.
+Tapped calls count the same way, among them the functions in [Connections and models › Connections](page:settings), Write a chapter now, Close the chapter here, Write the synopsis and start, Draft entries and help questions. The Main API counts when your chat connection is a paid provider; it reports no price, so its calls show at US$0.00, and at the ceiling a tap fixed to it is refused. At the ceiling a tap with no free or local route left sends nothing and says the ceiling is reached. Chat replies through your main connection stay outside the ceiling.
 
 ### Notices
 
@@ -81,7 +81,7 @@ A fold, with the count in its name, lists the last 20 paid calls, newest first, 
 
 ## Model calls and cost
 
-Nothing on this page calls a model; it reads the meter, the request stats and the route log. The order of routes per job is set in [Setup, Background jobs](page:background-jobs), and the connection for each tapped job in Setup, Connections.
+Nothing on this page calls a model; it reads the meter, the request stats and the route log. The order of routes per job is set in [Connections and models › Background jobs](page:background-jobs), and the connection for each tapped job in Setup, Connections.
 
 ## Why it works this way
 

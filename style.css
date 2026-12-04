@@ -604,7 +604,7 @@ body.ri-has-backdrop #chat { background-color: transparent !important; backdrop-
 .ri-sheet-row > * { flex: 1 1 180px; min-width: 0; }
 .ri-sheet-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; }
 .ri-sheet-tile { margin: 0; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
-.ri-sheet-tile figcaption { font-size: 0.85em; overflow-wrap: anywhere; }
+.ri-sheet-tile figcaption { font-size: max(12px, 0.85em); overflow-wrap: anywhere; }
 .ri-sheet-img, .ri-sheet-crop { width: 100%; height: auto; border-radius: var(--ri-radius); display: block; }
 .ri-sheet-gapbox { aspect-ratio: 1; border: 1px dashed currentColor; border-radius: var(--ri-radius); opacity: 0.4; }
 .ri-sheet-panel { border: 1px solid currentColor; border-radius: var(--ri-radius); padding: var(--ri-pad, 8px); margin-top: 8px; }

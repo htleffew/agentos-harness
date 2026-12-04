@@ -144,7 +144,7 @@ async function setExtension(page, on) {
         throw new Error('The extension switch was not saved.');
     }, on);
     await reload(page);
-    const loaded = await page.evaluate(() => !!document.querySelector('#ri_root, .ri-composer-bar, [data-ri-tab]'));
+    const loaded = await page.evaluate(() => !!document.querySelector('#ri_root, .ri-composer-bar, [data-ri-feature]'));
     return loaded;
 }
 

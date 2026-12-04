@@ -52,7 +52,7 @@ test('every Recording prompt of the modules that are on, in her saved wording, i
         // Stable before volatile: the Recording text sits in the system part, after the fixed rules and before the field list.
         const at = system.indexOf('Recording guidance');
         assert.ok(at > system.indexOf(C.CAPTURE_RULES.split('\n').at(-1)), 'after the capture rules');
-        assert.ok(at < system.indexOf('No state fields are switched on'), 'before the field list');
+        assert.ok(at < system.indexOf('Fields to fill in state:'), 'before the required reply scene fields, even with the tray cards off');
     } finally { delete host.extensionSettings[KEY].prompts; }
 });
 

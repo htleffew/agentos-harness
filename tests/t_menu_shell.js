@@ -38,8 +38,8 @@ const shell = page => page.evaluate(() => {
     const head = document.querySelector('.ri-shell-head');
     return {
         head: box(head), rows: [...head.children].map(row => box(row).h),
-        top: document.querySelector('[data-ri-tab][aria-current="page"]')?.dataset.riTab,
-        nested: document.querySelector('[data-ri-nested][aria-current="page"]')?.dataset.riNested,
+        top: document.querySelector('[data-ri-feature][aria-current="page"]')?.dataset.riFeature,
+        nested: document.querySelector('.ri-feature-pages [aria-current="page"]')?.dataset.riPage,
         title: document.querySelector('[data-ri-heading]')?.textContent,
         pill: document.querySelector('.ri-shell-pill')?.textContent,
         help: document.querySelector('.ri-shell-help')?.textContent,
@@ -55,6 +55,8 @@ async function tap(page, selector) {
     await page.waitForTimeout(250);
 }
 
+const { tapFeature: feature } = require('./lib');
+
 async function run(browser, viewport, tag) {
     const { page, errors } = await boot(browser, viewport);
     const out = { viewport, tag };
@@ -66,76 +68,58 @@ async function run(browser, viewport, tag) {
     }, BASE);
     await page.waitForTimeout(400);
 
-    // Five top tabs, the nested row, and the header measured in Compact and Comfortable.
-    await tap(page, '[data-ri-tab="story"]');
+    await feature(page,'story');
     out.compact = await shell(page);
-    assert.equal(out.compact.head.h, 120);
-    assert.deepEqual(out.compact.rows, [40, 48, 32]);
-    assert.equal(await page.locator('[data-ri-tab]').count(), 5);
+    assert.equal(out.compact.rows.length,1);
+    await page.evaluate(async BASE=>{
+        const registry=await import(`${BASE}/src/ui/page-registry.js`);
+        window.probeRenders=0;
+        registry.registerPage({id:'unvisited-probe',label:'Unvisited probe',group:'settings',withoutChat:true,
+            render:body=>{window.probeRenders++;body.append('Visible probe');}});
+    },BASE);
+    await tap(page,'[data-ri-search]');
+    await page.fill('#ri-menu-search','Dialogue and thought attribution');
+    const prepared=page.locator('.ri-shell-result').filter({hasText:'Dialogue and thought attribution'}).first();
+    await prepared.waitFor();
+    assert.equal(await page.evaluate(()=>window.probeRenders),0,'search never renders the probe or any other unvisited page');
+    await prepared.tap();
+    await page.waitForFunction(()=>document.activeElement?.tagName==='TEXTAREA');
+    assert.equal(await page.evaluate(()=>window.probeRenders),0);
+    await page.evaluate(async BASE=>(await import(`${BASE}/src/ui/page-registry.js`)).unregisterPage('unvisited-probe'),BASE);
+    await feature(page,'story');
+    const primary = await page.locator('.ri-feature-dock > button').count();
+    assert.equal(primary,4);
+    const power=page.getByRole('switch',{name:'Turn the whole extension on or off'});
+    await power.tap();
+    await page.waitForFunction(()=>document.querySelector('[data-ri-saved]')?.textContent==='Settings saved');
+    await power.tap();
     await shot('header-compact');
-    await page.evaluate(async BASE => (await import(`${BASE}/src/ui/theme/styles.js`)).saveLook({ targets: 'comfortable' }), BASE);
-    await page.waitForTimeout(250);
-    out.comfortable = await shell(page);
-    assert.equal(out.comfortable.head.h, 148);
+    await page.evaluate(async BASE => (await import(`${BASE}/src/ui/theme/styles.js`)).saveLook({ targets: 'comfortable',text:'comfortable',textScale:130 }), BASE);
+    out.comfortable=await shell(page);
     await shot('header-comfortable');
-    await page.evaluate(async BASE => (await import(`${BASE}/src/ui/theme/styles.js`)).saveLook({ targets: 'compact' }), BASE);
-    await page.waitForTimeout(250);
-
-    // Two taps to any page: from a page in another top tab, tap the top tab then the nested tab.
-    const tree = await page.evaluate(() => [...document.querySelectorAll('[data-ri-tab]')].map(node => node.dataset.riTab));
-    out.twoTaps = [];
-    for (const top of tree) {
-        const start = top === 'story' ? 'review' : 'story';
-        await tap(page, `[data-ri-tab="${start}"]`);
-        await tap(page, `[data-ri-tab="${top}"]`);
-        const nested = await page.evaluate(() => [...document.querySelectorAll('[data-ri-nested]')].map(node => ({ id: node.dataset.riNested, label: node.textContent })));
-        for (const item of nested) {
-            await tap(page, `[data-ri-tab="${start}"]`);
-            await tap(page, `[data-ri-tab="${top}"]`);
-            await tap(page, `[data-ri-nested="${item.id}"]`);
-            const now = await shell(page);
-            assert.equal(now.nested, item.id);
-            assert.equal(now.title, item.label);
-            // The active nested tab is wholly inside the visible row.
-            const inView = await page.evaluate(() => {
-                const row = document.querySelector('.ri-shell-nested').getBoundingClientRect();
-                const tab = document.querySelector('[data-ri-nested][aria-current="page"]').getBoundingClientRect();
-                return tab.left >= row.left - 1 && tab.right <= row.right + 1;
-            });
-            assert(inView, `${item.id} active tab out of view`);
-            out.twoTaps.push({ from: start, top, nested: item.id, taps: 2, title: now.title, pill: now.pill, inView });
+    out.pages=[];
+    for (const group of await page.locator('[data-ri-feature]').evaluateAll(nodes=>nodes.map(node=>node.dataset.riFeature))) {
+        await feature(page,group);
+        const options=await page.locator('.ri-feature-pages [data-ri-page]').evaluateAll(nodes=>nodes.map(node=>node.dataset.riPage));
+        if (!options.length) options.push((await shell(page)).page);
+        for (const id of options) {
+            const target=page.locator(`.ri-feature-pages [data-ri-page="${id}"]`);
+            if (await target.count()) await target.tap();
+            await page.waitForTimeout(80);
+            const state=await shell(page);
+            assert.equal(state.page,id);
+            assert.equal(state.top,group);
+            assert(state.title && state.help && state.pill);
+            const fit=await page.locator('#ri_panel_page').evaluate(node=>node.scrollWidth<=node.clientWidth+2);
+            assert.ok(fit,`${group}/${id} overflows at ${viewport.width}`);
+            out.pages.push({group,id});
         }
+        await shot('feature-'+group);
     }
-    await tap(page, '[data-ri-tab="story"]');
-    await tap(page, '[data-ri-nested="world-info"]');
-    out.nestedScroll = await page.evaluate(() => { const row = document.querySelector('.ri-shell-nested'); return { scrollLeft: row.scrollLeft, scrollWidth: row.scrollWidth, clientWidth: row.clientWidth }; });
-    await shot('nested-scrolled');
-    await tap(page, '[data-ri-tab="setup"]');
-    await tap(page, '[data-ri-nested="prompts"]');
-    await shot('setup-prompts');
-    // With Comfortable text at 130% the nested row overflows; it scrolls and keeps the active tab in view.
-    await page.evaluate(async BASE => (await import(`${BASE}/src/ui/theme/styles.js`)).saveLook({ text: 'comfortable', textScale: 130, targets: 'comfortable' }), BASE);
-    out.overflow = [];
-    for (const [top, nested] of [['setup', 'prompts'], ['story', 'world-info'], ['story', 'scene']]) {
-        await tap(page, `[data-ri-tab="${top}"]`);
-        await tap(page, `[data-ri-nested="${nested}"]`);
-        await page.waitForTimeout(200);
-        const state = await page.evaluate(() => {
-            const row = document.querySelector('.ri-shell-nested');
-            const box = row.getBoundingClientRect();
-            const tab = document.querySelector('[data-ri-nested][aria-current="page"]').getBoundingClientRect();
-            return { scrollLeft: Math.round(row.scrollLeft), scrollWidth: row.scrollWidth, clientWidth: row.clientWidth,
-                inView: tab.left >= box.left - 1 && tab.right <= box.right + 1 };
-        });
-        assert(state.inView, `${nested} out of view at large text`);
-        out.overflow.push({ nested, ...state });
-        if (nested === 'world-info') await shot('nested-overflow-scrolled');
-    }
-    await page.evaluate(async BASE => (await import(`${BASE}/src/ui/theme/styles.js`)).saveLook({ text: 'compact', textScale: 100, targets: 'compact' }), BASE);
-    await page.waitForTimeout(200);
+    await page.evaluate(async BASE => (await import(`${BASE}/src/ui/theme/styles.js`)).saveLook({ targets:'compact',text:'compact',textScale:100 }), BASE);
 
     // Page anatomy: icon, title, pill, help and the Prompts foot row.
-    await tap(page, '[data-ri-tab="direction"]');
+    await feature(page, 'direction');
     out.anatomy = await page.evaluate(() => ({
         icon: !!document.querySelector('.ri-shell-pageicon'), pill: document.querySelector('.ri-shell-pill')?.textContent,
         help: document.querySelector('.ri-shell-help')?.textContent, foot: document.querySelector('.ri-shell-foot-link')?.textContent || null,
@@ -145,7 +129,7 @@ async function run(browser, viewport, tag) {
     await shot('page-anatomy');
     await tap(page, '.ri-shell-foot-link');
     out.footOpens = await shell(page);
-    assert.equal(out.footOpens.nested, 'prompts');
+    assert.match(out.footOpens.page, /prompts$/);
     out.footList = await page.locator('.ri-prompts-home [data-ri-prompt]').count();
     assert(out.footList > 0);
     await shot('prompts-filtered');
@@ -158,29 +142,29 @@ async function run(browser, viewport, tag) {
             render: body => body.append(Object.assign(document.createElement('p'), { id: `${id}-body`, textContent: `${label} fixture rendered` })) });
         page('b5-spend', 'setup', 'Spend');
     }, BASE);
-    await tap(page, '[data-ri-tab="quick"]');
+    await feature(page, 'quick');
     out.registered = { bar: await shell(page) };
     assert.equal(out.registered.bar.page, 'quick-bar');
-    await tap(page, '[data-ri-nested="library"]');
+    await tap(page, '.ri-feature-pages [data-ri-page="quick-library"]');
     out.registered.library = (await shell(page)).page;
     assert.equal(out.registered.library, 'quick-library');
     await shot('registered-bar');
-    await tap(page, '[data-ri-tab="setup"]');
-    await tap(page, '[data-ri-nested="presets"]');
+    await feature(page, 'presets');
     out.registered.presets = (await shell(page)).page;
     assert.equal(out.registered.presets, 'presets');
-    await tap(page, '[data-ri-nested="look"]');
+    await feature(page, 'appearance');
     out.registered.look = (await shell(page)).page;
     assert.equal(out.registered.look, 'look');
-    out.registered.spendTab = await page.evaluate(() => [...document.querySelectorAll('[data-ri-nested]')].at(-1).textContent);
+    await feature(page, 'settings');
+    assert.equal(await page.locator('[data-ri-page="b5-spend"]').textContent(), 'Spend');
     await page.evaluate(async BASE => {
         const { unregisterPage } = await import(`${BASE}/src/ui/page-registry.js`);
         for (const id of ['b5-spend']) unregisterPage(id);
     }, BASE);
 
     // Search: SillyTavern words, landing on the control with its folds open, and a Back that names its place.
-    await tap(page, '[data-ri-tab="review"]');
-    await tap(page, '[data-ri-nested="request-log"]');
+    await feature(page, 'review');
+    await tap(page, '.ri-feature-pages [data-ri-page="log"]');
     out.search = {};
     const search = async (query, name, ready) => {
         if (!await page.locator('#ri-menu-search').count()) await tap(page, '[data-ri-search]');
@@ -227,14 +211,20 @@ async function run(browser, viewport, tag) {
     assert.equal(out.search.summarize.landed.page, 'world');
     out.search.worldInfo = await search('World Info');
     assert.equal(out.search.worldInfo.landed.page, 'books');
+    out.search.quickReply = await search('QR');
+    assert.equal(out.search.quickReply.landed.page, 'quick-bar');
+    out.search.regenerate = await search('regenerate');
+    assert.equal(out.search.regenerate.landed.page, 'quick-bar');
+    assert.equal(await page.locator('#ri-menu-search').count(), 0, 'choosing the open page also closes search');
+    assert.equal((await search('preset')).landed.page, 'presets');
     out.search.foldedPrompt = await search('Dialogue and thought attribution', 'search-folded', /Dialogue and thought attribution PROMPT/);
     assert.equal(out.search.foldedPrompt.landed.tag, 'TEXTAREA');
     assert(out.search.foldedPrompt.landed.foldsOpen.length && out.search.foldedPrompt.landed.foldsOpen.every(Boolean));
     await shot('landed-folded-prompt');
 
     // Reopening lands on the last page reached through tabs, after a cross-link and after a reload.
-    await tap(page, '[data-ri-tab="review"]');
-    await tap(page, '[data-ri-nested="request-log"]');
+    await feature(page, 'review');
+    await tap(page, '.ri-feature-pages [data-ri-page="log"]');
     await search('pronouns');
     await page.evaluate(async BASE => { const { app } = await import(`${BASE}/src/ui/panel.js`); await app.setExpanded(false); await app.setExpanded(true); }, BASE);
     await page.waitForTimeout(300);
@@ -259,7 +249,7 @@ async function run(browser, viewport, tag) {
         const name = await createSet(`B5 crumbs ${Date.now() % 100000}`);
         return name;
     }, BASE);
-    await tap(page, '[data-ri-tab="direction"]');
+    await feature(page, 'direction');
     await page.evaluate(async ({ BASE, setName }) => { const { app } = await import(`${BASE}/src/ui/panel.js`); app.cache = {}; await app.openPage('instructions', { editor: { view: 'set', name: setName } }); }, { BASE, setName });
     await page.waitForTimeout(900);
     const crumbState = () => page.evaluate(() => ({
@@ -292,6 +282,7 @@ async function run(browser, viewport, tag) {
     await page.evaluate(async ({ BASE, setName }) => { const { deleteSet } = await import(`${BASE}/src/books.js`); await deleteSet?.(setName); }, { BASE, setName }).catch(() => {});
 
     out.errors = errors;
+    assert.deepEqual(errors,[],`${tag}: no browser errors`);
     results.runs.push(out);
     await page.close();
 }

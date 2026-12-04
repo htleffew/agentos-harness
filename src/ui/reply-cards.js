@@ -18,7 +18,7 @@ import { sceneEditor, stateEditor } from './state.js';
 import { JOB_LABELS, restoreRecord, storyChanges, undoChange } from '../memory/upkeep.js';
 import { installParityCards } from './cards/index.js';
 import { installDiceCards } from './cards/roll.js';
-import { changesHeadline, charactersHeadline, emotionsHeadline, knowledgeHeadline, loreHeadline, plotHeadline, relationshipsHeadline } from './cards/headlines.js';
+import { castMeters, changesHeadline, charactersHeadline, emotionsHeadline, knowledgeHeadline, loreHeadline, plotHeadline, relationshipsHeadline } from './cards/headlines.js';
 import { readSecret } from './cards/knowledge.js';
 import { itemsOf } from './cards/shared.js';
 import { threadsAt } from './cards/plot.js';
@@ -132,6 +132,7 @@ function peopleOf(view, tracked) {
         const entry = byName.get(fold(item.name)) || touch(item.name);
         if (entry) entry.tracked = item;
     }
+    for (const name of view.presentNames || []) touch(name);
     return [...byName.values()];
 }
 
@@ -256,6 +257,7 @@ function personSection(person, env) {
             pin, sheet),
         person.absent && !hasValues ? h('p', { class: 'ri-c-unrequested' }, 'No values recorded for this character yet.') : null,
         rows(STATE_FIELDS.map(([key, label]) => line(key, label))),
+        rows([!person.absent && line('location', 'Location in the scene')]),
         rows([line('thoughts', 'Thoughts', { quote: true })]),
         rows([line('facet', 'Facet'), line('voice', 'Voice'), line('outfit', 'Outfit'), line('holding', 'Holding'), line('who', 'Who they are')]),
         faculty.length ? h('div', { class: 'ri-c-faculty' }, faculty) : null,
@@ -279,7 +281,20 @@ registerCardRenderer('characters', env => {
     // B80: the closed row shows who is here, each with a short mood.
     const inReply = shown.filter(person => !person.absent);
     const line = guardLine(() => charactersHeadline(id, { people: inReply.length ? [...inReply, ...more] : shown, avatarOf: env.on('avatar') ? avatarSource : () => '', modules: view.modules }));
-    return { first: line?.text || first, headline: line?.nodes, names: view.presentNames, body };
+    const cast = () => {
+        const castPeople = [...shown, ...more];
+        const showMeters = cardMode(env.config, 'emotions') === 'tray' && fieldOn(env.config, 'emotions', 'axes');
+        const scores = showMeters ? castMeters(id, { people: castPeople, modules: view.modules }) : new Map();
+        return castPeople.map((person, index) => {
+            const read = key => env.on(key) ? unwrap(person.tracked?.[key]).value || person.fields?.[key] || '' : '';
+            return {
+                name: person.name, extra: index >= shown.length, absent: person.absent,
+                mood: read('heart') || (!person.absent && read('doing')),
+                outfit: read('outfit'), meters: scores.get(fold(person.name)) || [],
+            };
+        });
+    };
+    return { first: line?.text || first, headline: line?.nodes, names: view.presentNames, body, cast };
 });
 
 // The saved-record cards: Emotions, Relationships, Knowledge and secrets, Plot.
@@ -410,6 +425,7 @@ installDiceCards({ register: registerCardRenderer, core: id => RENDERERS.get(id)
  */
 export function buildTrayCards(view, config = trayCardConfig()) {
     const cards = [];
+    const compactOrder = config.order?.length ? [] : ['plot','relationships','knowledge','changes','lore','plan'];
     // While capture of this reply is pending (memory DESIGN 7.2), story cards name the reply their state describes, so a fast
     // next message never shows earlier state as this reply's own.
     const asOf = view.capture?.pending ? view.capture.label : '';
@@ -427,7 +443,9 @@ export function buildTrayCards(view, config = trayCardConfig()) {
             part = { ...part, asOf,
                 ...(typeof body === 'function' ? { body: () => [h('p', { class: 'ri-c-source ri-c-as-of' }, asOf), ...[].concat(body())] } : {}) };
         }
-        cards.push({ id: def.id, label: def.label, icon: def.icon, family: def.family, module: def.module || undefined, stripOnly: mode === 'strip' || undefined, ...part });
+        const rank = compactOrder.indexOf(def.id);
+        cards.push({ id: def.id, label: def.label, icon: def.icon, family: def.family, module: def.module || undefined, stripOnly: mode === 'strip' || undefined,
+            compactRank: rank < 0 ? undefined : rank, ...part });
     }
     return cards;
 }

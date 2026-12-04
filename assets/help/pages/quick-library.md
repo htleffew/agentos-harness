@@ -33,7 +33,7 @@ Every kind:
 - **Show on the bar**; turning it off keeps the action in More (the More menu at the end of the Quick action bar) and the Library.
 - **Order the bar** opens [Quick actions, Bar](page:quick-bar).
 
-Options, Swipe, Continue and Impersonate also show **Connection**, the route the action uses, with **Open Setup, Connections**.
+Options, Swipe, Continue and Impersonate also show **Connection**, the route the action uses, with the link to Connections.
 
 Options:
 
@@ -62,7 +62,7 @@ Action check has **Stat**, **Difficulty** and **Who rolls** (Me or The character
 
 ## Model calls and cost
 
-Editing the library [runs in code](help:model-calls). When used, Options is 1 model call with the amber dot, on the connection chosen for Give me choices in [Setup, Connections](page:settings) (the Main API until you choose a Connection Profile or Automatic). It is metered: when a paid route answers, including a Main API on a paid provider, the cost counts toward the monthly ceiling in [Setup, Connections, Spend](page:spend). The Choices card in the reply tray is separate; it fills itself after each reply on the Capture list in [Setup, Background jobs](page:background-jobs). Swipe, Continue and Impersonate ride SillyTavern's reply request. Action check, Review and Direction run in code.
+Editing the library [runs in code](help:model-calls). When used, Options is 1 model call with the amber dot, on the connection chosen for Give me choices in [Connections and models › Connections](page:settings) (the Main API until you choose a Connection Profile or Automatic). It is metered: when a paid route answers, including a Main API on a paid provider, the cost counts toward the monthly ceiling in [Connections and models › Spend](page:spend). The Choices card in the reply tray is separate; it fills itself after each reply on the Capture list in [Connections and models › Background jobs](page:background-jobs). Swipe, Continue and Impersonate ride SillyTavern's reply request. Action check, Review and Direction run in code.
 
 ## Why it works this way
 

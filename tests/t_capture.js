@@ -8,7 +8,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const EVIDENCE = path.join(here, '..', 'docs', 'ux-overhaul', 'memory', 'evidence', 'MB3');
+const EVIDENCE = process.env.RI_EVIDENCE || path.join(here, '..', 'docs', 'ux-overhaul', 'memory', 'evidence', 'MB3');
 const KEY = 'roleplay_instructions';
 const t0 = Date.parse('2026-11-23T10:00:00Z');
 
@@ -87,18 +87,18 @@ test('the capture request imports its field list from the card catalog; a field 
 
 // ---------------------------------------------------------------- the checks
 
-test('the quote check replaces supportsClaim: the three M1a completions it rejected now pass with a model ruling', () => {
-    // The three scripted completions of the M1a run (memory/evidence/m1a/harness/turns.js), each rejected by supportsClaim (M1a W2).
+test('the quote check accepts a model ruling when the quote supplies indirect evidence of completion', () => {
+    // Synthetic equivalents of the amount, purpose and arrival cases in M1a W2.
     const cases = [
-        { claim: "Hale paid a hundred silver from Aldric's purse.", record: { id: 'valen-toll', kind: 'thread', threadType: 'Seed', subject: 'Darius', text: 'Lord Darius doubled the toll at Valen Ford, and every rider must pay.', status: 'current' },
-            prose: 'At Valen Ford a toll keeper stood on the bank with a tally stick. "Two silver a rider," he said. Hale counted out a hundred silver from Aldric\'s purse and the column crossed the river.',
-            op: { op: 'complete', id: 'valen-toll', target: ['valen-toll'], kind: 'thread', subject: 'Darius', text: 'The toll was paid.', outcome: "Hale paid a hundred silver from Aldric's purse.", quote: "Hale counted out a hundred silver from Aldric's purse" } },
-        { claim: 'the edge of the Northwood', record: { id: 'northwood-riders', kind: 'thread', threadType: 'Plan', subject: 'Northwood riders', text: 'Twenty bannerless riders are moving in the Northwood.', status: 'current' },
-            prose: 'Twenty riders came out of the Northwood at first light. Their leader showed the black tower of Crossroads on his shield. "Lord Darius sends his patrol to escort you," he said. Hale lowered his sword.',
-            op: { op: 'complete', id: 'northwood-riders', target: ['northwood-riders'], kind: 'thread', subject: 'Northwood riders', text: 'The riders are an escort.', outcome: 'The Northwood riders are a Crossroads patrol sent by Lord Darius as an escort.', quote: 'Lord Darius sends his patrol to escort you' } },
-        { claim: 'The column reached Crossroads Keep on the fourth day.', record: { id: 'reach-crossroads', kind: 'thread', threadType: 'Plotline', subject: 'Hale', text: 'Hale must bring the column to Crossroads Keep within six days.', status: 'current' },
-            prose: 'Lord Darius met them in the gate yard in a plain coat. He clasped Hale\'s arm too long and smiled too widely. "The General\'s hound," Darius said. "Welcome." Hale returned the grip and said nothing.',
-            op: { op: 'complete', id: 'reach-crossroads', target: ['reach-crossroads'], kind: 'thread', subject: 'Hale', text: 'The column reached Crossroads Keep.', outcome: 'The column reached Crossroads Keep on the fourth day.', quote: 'Lord Darius met them in the gate yard' } },
+        { claim: 'The survey crew paid the forty-crown mooring fee.', record: { id: 'mooring-fee', kind: 'thread', threadType: 'Seed', subject: 'Survey crew', text: 'The survey crew owes forty crowns for mooring at the quay.', status: 'current' },
+            prose: 'The survey crew gave the clerk four ten-crown notes. The clerk stamped the invoice and waved them through.',
+            op: { op: 'complete', id: 'mooring-fee', target: ['mooring-fee'], kind: 'thread', subject: 'Survey crew', text: 'The mooring fee was paid.', outcome: 'The survey crew paid the forty-crown mooring fee.', quote: 'The clerk stamped the invoice' } },
+        { claim: 'the eastern bend of the canal', record: { id: 'canal-launch', kind: 'thread', threadType: 'Plan', subject: 'Canal launch', text: 'A launch has followed the survey vessel since the eastern bend.', status: 'current' },
+            prose: 'The canal launch pulled alongside. Its pilot held up the dockmaster’s badge and called, "Follow my wake. I know the shallows."',
+            op: { op: 'complete', id: 'canal-launch', target: ['canal-launch'], kind: 'thread', subject: 'Canal launch', text: 'The launch is a guide boat.', outcome: 'The launch was sent to guide the survey vessel through the shoals.', quote: 'Follow my wake. I know the shallows.' } },
+        { claim: 'The survey crew reached Bell Wharf by Thursday.', record: { id: 'reach-wharf', kind: 'thread', threadType: 'Plotline', subject: 'Survey crew', text: 'The survey crew must reach Bell Wharf by Thursday.', status: 'current' },
+            prose: 'At Bell Wharf on Thursday, the harbor clerk took the bow line from the survey crew and recorded the berth assignment.',
+            op: { op: 'complete', id: 'reach-wharf', target: ['reach-wharf'], kind: 'thread', subject: 'Survey crew', text: 'The crew arrived at Bell Wharf.', outcome: 'The survey crew reached Bell Wharf by Thursday.', quote: 'the harbor clerk took the bow line' } },
     ];
     // supportsClaim as it stood in src/v10.js before MB3, kept here only to show what it decided on these three.
     const normalize = v => String(v || '').toLowerCase().replace(/[^\p{L}\p{N} ]+/gu, ' ').replace(/\s+/g, ' ').trim();
@@ -113,21 +113,21 @@ test('the quote check replaces supportsClaim: the three M1a completions it rejec
     };
     const rows = [];
     for (const c of cases) {
-        // The claim each was checked against in M1a: the outcome, or for an agenda its whereabouts (M1a W2).
+        // The old check compared the quote to the outcome or, for an agenda, its whereabouts.
         const old = supportsClaim(c.claim, c.op.quote, c.record.subject, c.prose);
         const res = V.checkCapture({ decisions: { durable_change: true }, ops: [c.op] }, { prose: c.prose, player: '', mark: 'm', swipe: 0 }, { records: [c.record] });
         rows.push({ id: c.record.id, supportsClaim: old, quoteCheck: V.quoteIn(c.op.quote, c.prose), filed: res.inputs.map(i => i.op) });
         assert.equal(old, false, `${c.record.id}: supportsClaim rejected it`);
         assert.deepEqual(res.inputs.map(i => i.op), ['complete'], `${c.record.id}: the quote check passes the model's ruling`);
     }
-    out.m1aCompletions = rows;
+    out.syntheticCompletions = rows;
 });
 
 test('quotes are stored as the message has them, and a quote not in the exchange drops its entry', () => {
-    const prose = 'Hale ran his hand down Night’s left foreleg and lifted the hoof. The shoe was loose.';
+    const prose = 'The fitter lifted the cart’s rear axle with a jack. The wheel was loose.';
     const res = V.checkCapture({ decisions: { durable_change: true }, ops: [
-        op({ op: 'add', id: 'night-shoe', subject: 'Night', text: 'Night\'s left fore shoe is loose.', quote: "Hale ran his hand down Night's left foreleg and lifted the hoof... The shoe was loose" }),
-        op({ op: 'add', id: 'made-up', subject: 'Night', text: 'Night threw a shoe.', quote: 'Night threw his shoe in the mud' }),
+        op({ op: 'add', id: 'cart-wheel', subject: 'Cart', text: 'The cart has a loose wheel.', quote: "The fitter lifted the cart's rear axle with a jack... The wheel was loose" }),
+        op({ op: 'add', id: 'made-up', subject: 'Cart', text: 'The cart lost a wheel.', quote: 'The rear wheel fell into the mud' }),
     ] }, { prose, player: '', mark: 'm', swipe: 0 }, { records: [] });
     assert.equal(res.inputs.length, 1);
     assert.ok(prose.includes(res.inputs[0].evidence[0].quote), 'the stored quote is in its message word for word');
@@ -244,10 +244,13 @@ const today = { trayCards: {} };
 
 test('capture runs after a reply and fills the tray; the watermark is kept per chat and a pending reply shows "As of reply N"', async () => {
     const before = host.chat.length;
-    const i1 = say('I ask Hale where we sleep tonight.', 'Hale pointed at the ridge. "Crying Rock," he said. "The spring there never freezes." They made camp under the rock before dark.');
+    const i1 = say('Where will we sleep?', 'Hale lifted his lantern and found Cedar Shelter by the trail. "The roof still holds," he said. Casey stacked firewood by the entrance.');
     const answer = { decisions: { durable_change: true, scene_ended: false, out_of_character: false },
-        ops: [op({ op: 'add', id: 'crying-rock', kind: 'place', subject: 'Crying Rock', text: 'Crying Rock has a spring that does not freeze.', quote: 'The spring there never freezes' })],
-        state: { scene: { place: 'Crying Rock', time: 'Blossomtide 17, 348, dusk', present: ['Hale', 'Heather'] }, characters: [{ name: 'Hale', mind: 'Choosing the camp', body: 'Unhurt', doing: 'not asked' }] } };
+        ops: [op({ op: 'add', id: 'cedar-shelter', kind: 'place', subject: 'Cedar Shelter', text: 'Cedar Shelter has an intact roof.', quote: 'The roof still holds' })],
+        state: { scene: { place: 'Cedar Shelter', time: 'dusk on the second day', present: ['Hale', 'Casey'] }, characters: [
+            { name: 'Hale', mind: 'Choosing the camp', body: 'Unhurt', doing: 'setting up camp', location: 'under the roof', outfit: 'wool coat', conditions: 'none', holding: 'a lantern', thoughts: 'not asked' },
+            { name: 'Casey', outfit: 'blue scarf', conditions: 'bandaged wrist', location: 'at the entrance', doing: 'stacking firewood' },
+        ] } };
     const events = [];
     const off = C.onCapture(e => events.push(e.phase));
     const chain = scripted(answer);
@@ -260,15 +263,18 @@ test('capture runs after a reply and fills the tray; the watermark is kept per c
     assert.equal(chain.sent[0].schema.name, 'capture');
     assert.ok(chain.sent[0].schema.value.properties.ops && chain.sent[0].schema.value.properties.state);
     const rec = host.chat[i1].extra[KEY];
-    assert.equal(rec.tracker.scene.place, 'Crying Rock');
+    assert.equal(rec.tracker.scene.place, 'Cedar Shelter');
     assert.equal(rec.tracker.characters[0].mind, 'Choosing the camp');
-    assert.equal(rec.tracker.characters[0].doing, undefined, 'a field that was not asked is not kept');
+    assert.equal(rec.tracker.characters[0].doing, 'setting up camp');
+    assert.equal(rec.tracker.characters[0].holding, 'a lantern');
+    assert.equal(rec.tracker.characters[0].thoughts, undefined, 'an optional card field that was not asked is not kept');
+    assert.ok(C.replySceneTracked(host.chat[i1], KEY));
     assert.ok(C.isCaptured(host.chat[i1]));
     const wm = C.watermarkOf(host.chat);
     assert.equal(wm.index, i1);
     assert.equal(host.chatMetadata.ri_memory.capture.watermark.reply, wm.reply);
     // A fast next send: the new reply waits for capture, and its cards say which reply their state describes.
-    const i2 = say('I take first watch.', 'Heather sat by the fire with her sword across her knees.');
+    const i2 = say('I take first watch.', 'Casey sat at the entrance beside a lantern.');
     const status = C.captureStatus(host.chat, i2);
     assert.equal(status.pending, true);
     assert.equal(status.label, `As of reply ${wm.reply}`);
@@ -278,12 +284,12 @@ test('capture runs after a reply and fills the tray; the watermark is kept per c
 
 test('a capture that returns after a swipe commits nothing to the new swipe and is logged; a swipe shows its own tracker values', async () => {
     const i = host.chat.length - 1;   // the reply waiting from the last test
-    const answer = { decisions: { durable_change: false }, ops: [], state: { scene: { place: 'Crying Rock', time: 'night' } } };
+    const answer = { decisions: { durable_change: false }, ops: [], state: { scene: { place: 'Cedar Shelter', time: 'night' } } };
     const slow = async () => {
         // SillyTavern swipes: the shown extra goes to its slot, the new swipe starts from a copy, the text changes.
         const m = host.chat[i];
         m.swipe_info[0].extra = structuredClone(m.extra);
-        m.swipes.push('Heather slept while Hale kept the watch.');
+        m.swipes.push('Casey slept while Hale kept watch.');
         m.swipe_info.push({ send_date: new Date().toISOString(), extra: structuredClone(m.extra) });
         m.swipe_id = 1; m.mes = m.swipes[1];
         return { ok: true, value: answer, route: 'desktop', model: 'gemma4:12b' };
@@ -293,9 +299,16 @@ test('a capture that returns after a swipe commits nothing to the new swipe and 
     assert.match(res.commits[0].reason, /another version/);
     assert.ok(!C.isCaptured(host.chat[i]));
     // Capture the new swipe, then swipe back: each swipe shows its own tracker values.
-    await C.runCapture([i], { runChainFn: scripted({ decisions: { durable_change: false }, ops: [], state: { scene: { place: 'Crying Rock', time: 'midnight' } } }).run, store, settingsValue: today });
+    await C.runCapture([i], { runChainFn: scripted({ decisions: { durable_change: false }, ops: [], state: { scene: { place: 'Cedar Shelter', time: 'midnight', present: ['Hale'] }, characters: [{ name: 'Hale', doing: 'keeping watch' }] } }).run, store, settingsValue: allOff });
     const m = host.chat[i];
     assert.equal(m.extra[KEY].tracker.scene.time, 'midnight');
+    assert.deepEqual(m.extra[KEY].tracker.scene.present, ['Hale']);
+    const [hale] = m.extra[KEY].tracker.characters;
+    assert.equal(m.extra[KEY].tracker.characters.length, 1);
+    assert.equal(hale.outfit.v, 'wool coat');
+    assert.equal(hale.conditions.v, 'none');
+    assert.equal(hale.location.v, 'under the roof');
+    assert.equal(hale.doing, 'keeping watch');
     assert.equal(m.swipe_info[1].extra[KEY].tracker.scene.time, 'midnight');
     m.swipe_info[1].extra = structuredClone(m.extra); m.swipe_id = 0; m.mes = m.swipes[0]; m.extra = structuredClone(m.swipe_info[0].extra);
     assert.equal(m.extra[KEY]?.tracker, undefined, 'the first swipe was never captured, so it shows no captured values');
@@ -313,6 +326,33 @@ test('out-of-character exchanges skip capture', () => {
     assert.ok(!C.isOutOfCharacter('I open the door.'));
     const i = say('(OOC: what time is it in the story?)', 'It is dusk on the 17th.');
     assert.ok(!C.uncaptured(host.chat).includes(i));
+});
+
+test('a returning character keeps clothing and conditions from the last reply where they appeared', async () => {
+    const i = say('I return to the shelter.', 'Casey joins Hale under the roof and keeps the wrist wrapped.');
+    const answer = { decisions: { durable_change: false }, ops: [], state: {
+        scene: { present: ['Hale', 'Casey'] }, characters: [{ name: 'Casey', doing: 'joining Hale under the roof' }],
+    } };
+    const res = await C.runCapture([i], { runChainFn: scripted(answer).run, settingsValue: allOff, store });
+    assert.ok(res.commits[0].committed);
+    const returning = host.chat[i].extra[KEY].tracker.characters.find(person => person.name === 'Casey');
+    assert.equal(returning.outfit.v, 'blue scarf');
+    assert.equal(returning.conditions.v, 'bandaged wrist');
+    assert.equal(returning.location, 'Cedar Shelter');
+    assert.equal(returning.doing, 'joining Hale under the roof');
+});
+
+test('surroundings carry within a place and expire when the story moves', () => {
+    const chat = ['Hale waits outside.', 'He looks toward the gate.', 'He goes into the gatehouse.']
+        .map(mes => ({ mes, is_user: false, extra: {} }));
+    const yard = C.sceneTracker(chat, 0, KEY, { scene: { place: 'Garrison Yard', environment: 'a muddy courtyard', present: ['Hale'] } });
+    C.storeReplyTracker(chat[0], KEY, yard);
+    const waiting = C.sceneTracker(chat, 1, KEY, { scene: { present: ['Hale'] } });
+    assert.equal(waiting.scene.environment.v, 'a muddy courtyard');
+    C.storeReplyTracker(chat[1], KEY, waiting);
+    const inside = C.sceneTracker(chat, 2, KEY, { scene: { place: 'Stone Gatehouse', present: ['Hale'] } });
+    assert.equal(inside.scene.environment, undefined);
+    assert.equal(inside.characters[0].location, 'Stone Gatehouse');
 });
 
 test('with the state cards off, uncaptured exchanges batch every five replies and the rest ride with the chapter', async () => {
@@ -452,6 +492,7 @@ test('the story clock moves by the minutes capture reports; a reply with no time
 });
 
 test.after(() => {
+    if (!process.env.RI_WRITE_EVIDENCE && !process.env.RI_EVIDENCE) return;
     fs.mkdirSync(EVIDENCE, { recursive: true });
     fs.writeFileSync(path.join(EVIDENCE, 'capture-node.json'), JSON.stringify(out, null, 1));
 });

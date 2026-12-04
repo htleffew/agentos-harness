@@ -11,7 +11,7 @@
 // The first half of this file is pure (request, schema, level 0 scene, tracker shape); the second half wires it to the host.
 import { MEMORY, fold as foldChat, hashText, proseOf, revisionOf, storedMark, swipeOf, chatMemory } from './fold.js';
 import { checkCapture, quoteIn, KINDS, THREAD_TYPES } from './validate.js';
-import { captureFields, normalizeConfig } from '../cards/catalog.js';
+import { allFields, captureFields, normalizeConfig } from '../cards/catalog.js';
 import { parseSceneHeader, headerMode } from '../scene-header.js';
 import { outcome } from '../dice.js';
 import { sameStoryDay } from '../story-clock.js';
@@ -25,6 +25,14 @@ export const BATCH_EVERY = 5;
 export const RECORDS_BUDGET_CHARS = 4000;     // about 1,000 tokens of current records on a local route (DESIGN 7.2)
 const PER_SUBJECT = Object.freeze({ characters: 'name', emotions: 'name', relationships: 'name' });
 const SCENE_FROM_HEADER = ['place', 'time', 'present'];
+const CARRIED_PERSON_FIELDS = ['outfit', 'conditions'];
+const SCENE_PERSON_FIELDS = [...CARRIED_PERSON_FIELDS, 'location', 'doing', 'holding'];
+export const SCENE_FIELDS = allFields()
+    .filter(({ card, field }) => (card.id === 'scene' && ['place', 'time', 'weather', 'environment', 'present'].includes(field.id))
+        || (card.id === 'characters' && SCENE_PERSON_FIELDS.includes(field.id)))
+    .map(({ card, field, key }) => ({ card: card.id, field: field.id, key, label: field.label, type: field.type }));
+
+const withSceneFields = fields => [...fields, ...SCENE_FIELDS.filter(core => !fields.some(f => f.card === core.card && f.field === core.field))];
 
 // ---------------------------------------------------------------- out of character (DESIGN 3.4)
 
@@ -108,6 +116,10 @@ export function stateSchema(fields, loose = false) {
     }
     return { type: 'object', properties };
 }
+
+export const REPLY_SCENE_SCHEMA = stateSchema(SCENE_FIELDS);
+REPLY_SCENE_SCHEMA.required = ['scene', 'characters'];
+REPLY_SCENE_SCHEMA.properties.scene.required = ['present'];
 
 const opSchema = loose => ({
     type: 'object',
@@ -234,7 +246,8 @@ export const CAPTURE_RULES = [
 ].join('\n');
 
 const STATE_RULE = 'state: the values of the listed fields for the newest reply, as the story stands at its end, each in a few words. Leave out a field the story does not establish. Per-character cards list one object per character present, by name.';
-const HEADER_RULE = 'The reply opens with a scene header line. Copy place, time and who is present from it; report weather from the prose when it changes after the header.';
+export const SCENE_STATE_RULE = 'For each reply, give scene.present as the complete list of people physically there at the end, using their story names. Include arrivals, remove departures, and leave out anyone only mentioned, remembered or elsewhere. An empty list means the scene is empty. Give the place and its visible surroundings (environment). Describe surfaces and nearby objects from the current exchange in ordinary words, such as "stone walls and a hearth". For each person there, give what they are wearing (outfit), their physical condition (conditions, with mild, moderate or severe for injuries when known), where they are (location), their current visible action (doing), and what they physically hold (holding). Use short phrases. Give changed details from the exchange, including when a condition clears (none) or a person stops an action (at rest). Set holding to none when someone puts down their last held item. Code carries unchanged details forward. When a detail first becomes known, give the detail.';
+const HEADER_RULE = 'The scene header gives the starting place, time and people. Read the prose for changes by the end of this reply.';
 const DUE_RULE = 'Pending threads listed as due during the time skip fell due while the story jumped ahead. Use op complete, op revise or no op for each, by what the newest reply shows.';
 const dueOf = rec => { const b = rec?.v10SceneBreak; return b && b.ruled !== true && Array.isArray(b.due) ? b.due.filter(d => d && String(d.text || '').trim()) : []; };
 const STEP_RULE = 'Meters and levels report movement. Each meter and each relationship level is { step, reason }: step is a whole number from -5 to 5 for how far the newest reply moved it, 0 when it moved nothing; reason is a quote from the reply or an action a character takes in it. Code keeps the running value.';
@@ -275,12 +288,13 @@ export function recordsFor(text, records, { budget = RECORDS_BUDGET_CHARS, prese
  *   records: the fold's records; suspects: records held as suspects; fields: from captureFields; cast: names
  *   recording: the Recording prompt texts of the modules that are on (src/v10.js recordingPrompts, B60)
  */
-export function buildCaptureRequest({ exchanges, records = [], fields = [], suspects = [], cast = [], headerReliable = true, recording = [], looks = [] }) {
+export function buildCaptureRequest({ exchanges, records = [], fields = [], suspects = [], cast = [], headerReliable = true, recording = [], looks = [], previous = null }) {
     const batch = exchanges.length > 1;
     const askFields = askedFields(fields);
     const system = [
         CAPTURE_RULES,
         askFields.length && STATE_RULE,
+        askFields.some(f => f.card === 'characters' && f.field === 'location') && SCENE_STATE_RULE,
         askFields.some(f => MOVES.has(f.type)) && STEP_RULE,
         askFields.length && headerReliable && askFields.some(f => f.card === 'scene' && SCENE_FROM_HEADER.includes(f.field)) && HEADER_RULE,
         suspects.length && SUSPECT_RULE,
@@ -297,6 +311,7 @@ export function buildCaptureRequest({ exchanges, records = [], fields = [], susp
         cast.length ? `Cast: ${cast.join(', ')}.` : '',
         aliases.length ? `Names in use:\n${aliases.join('\n')}` : '',
         `Stored records (id | kind | subject | text):\n${known.map(recordLine).join('\n') || '(none yet)'}`,
+        sceneContext(previous),
         suspects.length ? `Suspects to rule (each resembles a stored record):\n${suspects.map(s => `${s.id} resembles ${s.suspectOf} (raised at reply ${s.raisedAt ?? '?'}): ${s.text}`).join('\n')}` : '',
         ...exchanges.map((x, i) => [
             batch ? `Exchange ${i + 1} (reply ${x.reply}):` : 'Newest exchange:',
@@ -322,7 +337,21 @@ export function rollLine(check) {
 // ---------------------------------------------------------------- level 0: the scene in code (DESIGN 7.1)
 
 const scenePart = v => (v && typeof v === 'object' && !Array.isArray(v) && Object.hasOwn(v, 'v') ? v.v : v);
-const presentList = v => (Array.isArray(v) ? v : String(v || '').split(/\s*,\s*|\s+and\s+/)).map(s => String(s).trim()).filter(Boolean);
+export const presentList = v => {
+    const list = scenePart(v);
+    return [...new Set((Array.isArray(list) ? list : String(list || '').split(/\s*[,;]\s*|\s+and\s+/i))
+        .filter(n => typeof n === 'string').map(n => n.trim()).filter(Boolean))];
+};
+
+/** Only the facts the next exchange needs, with carried values unwrapped. */
+export function sceneContext(tracker) {
+    if (!tracker?.scene) return '';
+    const scene = Object.fromEntries(['place', 'time', 'weather', 'environment', 'present'].map(field => [field, scenePart(tracker.scene[field])]).filter(([, value]) => value != null));
+    const characters = (Array.isArray(tracker.characters) ? tracker.characters : []).map(person => ({
+        name: person.name, ...Object.fromEntries(SCENE_PERSON_FIELDS.map(field => [field, scenePart(person[field])]).filter(([, value]) => value != null)),
+    }));
+    return `Scene before the exchanges:\n${JSON.stringify({ scene, characters })}`;
+}
 
 /**
  * The scene of a reply: the header line when it is reliable, else capture's state alone; weather from the prose when
@@ -520,6 +549,67 @@ export function trackerFrom(state, fields, { scene = null } = {}) {
     return out;
 }
 
+/** Merge scene facts into the tracker the story cards already use. */
+export function sceneTracker(chat, index, key, state, { tracker, header = null } = {}) {
+    const record = chat[index]?.extra?.[key];
+    tracker ??= record?.tracker || {};
+    const { tracker: previous, reply: previousReply } = previousSceneOf(chat, index, key);
+    const edits = record?.sceneSnapshotEdits || {};
+    const current = state?.scene || {};
+    const scene = sceneFor({ header, captured: current, previous: previous.scene, previousReply });
+    for (const field of ['place', 'time']) {
+        if (typeof current[field] === 'string' && current[field].trim()) scene[field] = current[field];
+    }
+    const explicitCast = Array.isArray(current.present) || typeof current.present === 'string' && !!current.present.trim();
+    if (explicitCast) scene.present = presentList(current.present);
+    const manual = { place: edits.where ?? edits.place, time: edits.when ?? edits.time, weather: edits.weather, environment: edits.environment, present: edits.present };
+    for (const [field, value] of Object.entries(manual)) {
+        if (value != null) scene[field] = field === 'present' ? presentList(value) : value;
+    }
+    const own = Array.isArray(tracker.characters) ? tracker.characters : [];
+    const incoming = Array.isArray(state?.characters) ? state.characters : [];
+    const priorPeople = Array.isArray(previous.characters) ? previous.characters : [];
+    const names = Array.isArray(scenePart(scene.present)) ? presentList(scene.present) : own.map(person => person.name);
+    const place = scenePart(scene.place);
+    const placeChanged = place && foldName(place) !== foldName(scenePart(previous.scene?.place));
+    if (placeChanged && !current.environment && manual.environment == null) delete scene.environment;
+    const characters = names.map(name => {
+        const matches = x => foldName(x?.name) === foldName(name);
+        const person = { ...own.find(matches), name };
+        const update = incoming.find(matches) || {};
+        const before = priorPeople.find(matches);
+        const returning = before || CARRIED_PERSON_FIELDS.every(field => scenePart(update[field] ?? person[field]))
+            ? null : lastSeenPerson(chat, index, key, matches);
+        for (const field of SCENE_PERSON_FIELDS) {
+            const value = update[field] ?? person[field];
+            const durable = CARRIED_PERSON_FIELDS.includes(field);
+            const changesWithPlace = field === 'location' || field === 'holding';
+            const prior = changesWithPlace && placeChanged ? null : before?.[field] ?? (durable ? returning?.person[field] : null);
+            if (typeof scenePart(value) === 'string' && scenePart(value).trim()) person[field] = value;
+            else if (Array.isArray(scenePart(value)) && scenePart(value).length) person[field] = value;
+            else if (prior != null) person[field] = carrySceneValue(prior, before ? previousReply : returning?.reply);
+            else person[field] = field === 'location' ? place || null : null;
+        }
+        return person;
+    });
+    return { ...tracker, scene, characters, sceneTracked: explicitCast || manual.present != null };
+}
+
+const carrySceneValue = (value, reply) => (value && typeof value === 'object' && Object.hasOwn(value, 'v') ? value : { v: value, from: reply || null });
+
+/** Clothes and physical conditions still apply when someone returns after an absence. */
+function lastSeenPerson(chat, index, key, matches) {
+    for (let i = index - 1; i >= 0; i--) {
+        const message = chat[i];
+        const record = message?.extra?.[key];
+        if (!isReply(message) || !Array.isArray(record?.tracker?.characters)) continue;
+        if (record.tracker.sceneTracked ? !replySceneTracked(message, key) : record.stateStale) continue;
+        const person = record.tracker.characters.find(matches);
+        if (person) return { person, reply: replyNumber(chat, i) };
+    }
+    return null;
+}
+
 // ---------------------------------------------------------------- capture marks and the watermark (pure over the chat)
 
 const holderOf = (message, swipe = swipeOf(message)) => (swipe === swipeOf(message) ? message?.extra : message?.swipe_info?.[swipe]?.extra) || null;
@@ -576,11 +666,24 @@ export function stampMessage(message, { hash, at, route = '', model = '', ops = 
             rec.v10Elapsed = { minutes: clock.minutes, cue: clock.cue, source: clock.source };
             if (Number.isSafeInteger(clock.base)) rec.v10Minutes = clock.base + clock.minutes;
         }
-        if (tracker && key) {
-            const rec = holder[key] && typeof holder[key] === 'object' ? holder[key] : (holder[key] = {});
-            rec.tracker = structuredClone(tracker);
-        }
     }
+    if (tracker && key) storeReplyTracker(message, key, tracker);
+}
+
+/** Save the tracker on the same reply and swipe as its source text. */
+export function storeReplyTracker(message, key, tracker) {
+    const active = message.extra ||= {};
+    const slot = message.swipe_info?.[swipeOf(message)];
+    const saved = tracker.sceneTracked ? { ...tracker, sceneTracked: revisionOf(message).hash } : tracker;
+    for (const holder of slot ? [active, slot.extra ||= {}] : [active]) {
+        const rec = holder[key] && typeof holder[key] === 'object' ? holder[key] : (holder[key] = {});
+        rec.tracker = structuredClone(saved);
+    }
+}
+
+export function replySceneTracked(message, key, hash) {
+    const tracker = message?.extra?.[key]?.tracker;
+    return !!tracker?.sceneTracked && Array.isArray(scenePart(tracker.scene?.present)) && tracker.sceneTracked === (hash ?? revisionOf(message).hash);
 }
 
 // ---------------------------------------------------------------- applying an answer
@@ -645,7 +748,7 @@ export const stateCardsOff = fields => !fields.length;
 
 /** The capture setting: 'reply' (after each reply) or 'five' (every five replies while the state cards are off). */
 export function captureEvery(settingsValue, fields) {
-    return settingsValue?.memory?.capture === 'five' && stateCardsOff(fields) ? 'five' : 'reply';
+    return settingsValue?.memory?.capture === 'five' && stateCardsOff(fields) && !settingsValue?.imageDesk?.address ? 'five' : 'reply';
 }
 
 /** The pieces a capture call reads for some replies, with the request built. */
@@ -656,14 +759,15 @@ export function captureCall(chat, indices, { records, suspects = [], fields = []
         const rec = key ? chat[index]?.extra?.[key] : null;
         return { ...ex, reply: replyNumber(chat, index), headerFields: header, header: header ? [header.place, header.time, header.weather, header.present?.join(', ')].filter(Boolean).join(' · ') : '', roll: rollOf(rec, chat[index]), fired: firedOf(rec, chat[index]), dueSkip: dueOf(rec), cast };
     });
-    return { exchanges, ...buildCaptureRequest({ exchanges, records, fields, suspects, cast, headerReliable, recording, looks }) };
+    return { exchanges, ...buildCaptureRequest({ exchanges, records, fields: withSceneFields(fields), suspects, cast, headerReliable, recording, looks,
+        previous: previousSceneOf(chat, indices[0], key).tracker }) };
 }
 
 /**
  * Commit one checked answer to its reply through the store, with the tracker values and the capture stamp, only while the
  * revision it read still shows. Resolves the store's result plus { inputs, dropped }.
  */
-export async function commitExchange({ store, chat, exchange, answer, foldResult, fields, key, route, model, callId, headerReliable, previousScene = {}, previousReply = 0, baseMinutes = null, chatMeta = null, now = Date.now() }) {
+export async function commitExchange({ store, chat, exchange, answer, foldResult, fields, key, route, model, callId, headerReliable, baseMinutes = null, chatMeta = null, now = Date.now() }) {
     const meta = chatMeta || {};
     const existing = chat?.[exchange.index]?.extra?.[key]?.tracker || null;
     const temperaments = temperamentMap(foldResult?.records || [], answer?.ops);
@@ -673,8 +777,9 @@ export async function commitExchange({ store, chat, exchange, answer, foldResult
     checked.state = applied.state;
     const stepNotes = [...stepped.notes, ...applied.notes];
     const header = headerReliable ? exchange.headerFields : null;
-    const scene = sceneFor({ header, captured: checked.state?.scene || {}, previous: previousScene, headerReliable, reply: exchange.reply, previousReply });
-    const tracker = trackerFrom(checked.state, fields, { scene });
+    const tracker = sceneTracker(chat, exchange.index, key, checked.state, {
+        tracker: trackerFrom(checked.state, withSceneFields(fields)), header,
+    });
     if (checked.decisions.scene_ended) tracker.sceneEnded = true;
     if (existing?.locks?.length) tracker.locks = [...existing.locks];
     const job = { chatId: exchange.chatId, index: exchange.index, mark: exchange.mark, swipe: exchange.swipe, hash: exchange.hash };
@@ -687,12 +792,18 @@ export async function commitExchange({ store, chat, exchange, answer, foldResult
 
 /** The scene of the newest captured reply before `index`, with its reply number, for carrying values forward. */
 export function previousSceneOf(chat, index, key) {
-    for (let i = index - 1; i > 0; i--) {
+    for (let i = index - 1; i >= 0; i--) {
         if (!isReply(chat[i])) continue;
-        const scene = chat[i]?.extra?.[key]?.tracker?.scene;
-        if (scene) return { scene, reply: replyNumber(chat, i) };
+        const { tracker, stateStale } = chat[i]?.extra?.[key] || {};
+        if (!tracker?.scene) continue;
+        const reply = replyNumber(chat, i);
+        if (replySceneTracked(chat[i], key)) return { tracker, reply, index: i };
+        if (!tracker.sceneTracked && !stateStale) {
+            const { environment, ...scene } = tracker.scene;
+            return { tracker: { ...tracker, scene }, reply, index: i };
+        }
     }
-    return { scene: {}, reply: 0 };
+    return { tracker: {}, reply: 0, index: -1 };
 }
 
 const suspectsIn = (result, chat) => (result?.records || []).filter(r => r.status === 'suspect').map(r => ({ ...r, raisedAt: (() => { const v = r.versions?.at(-1); return v?.index != null ? replyNumber(chat, v.index) : undefined; })() }));
@@ -728,13 +839,13 @@ export async function runCapture(indices, { signal, chain, runChainFn, context, 
     for (const i of live) tell({ index: i, phase: 'capturing' });
     const exchanges = call.exchanges.map(x => ({ ...x, chatId }));
     const run = runChainFn || ((options) => H.routing.runChain(chain || H.routing.chainFor('capture'), { job: 'capture', ...options }));
-    const res = await run({ system: call.system, user: call.user, schema: { name: 'capture', value: call.schema, read: call.read }, tokens: Math.min(2400, 500 + 120 * fields.length + 200 * live.length), signal, replies: live, label: live.length > 1 ? `Capture, replies ${exchanges[0].reply} to ${exchanges.at(-1).reply}` : `Capture, reply ${exchanges[0].reply}` });
+    const tokens = Math.min(3600, 500 + 120 * withSceneFields(fields).length + 240 * live.length);
+    const res = await run({ system: call.system, user: call.user, schema: { name: 'capture', value: call.schema, read: call.read }, tokens, signal, replies: live, label: live.length > 1 ? `Capture, replies ${exchanges[0].reply} to ${exchanges.at(-1).reply}` : `Capture, reply ${exchanges[0].reply}` });
     if (!res.ok) { for (const i of live) tell({ index: i, phase: res.waiting ? 'waiting' : 'failed' }); return { ok: false, waiting: res.waiting, reason: res.reason, route: '', model: '', commits: [] }; }
     const commits = [];
     for (const part of splitAnswer(res.value, exchanges)) {
-        const prev = previousSceneOf(c.chat || [], part.index, key);
         const baseMinutes = minutesBefore(c.chat || [], part.index, key, c.chatMetadata?.[key]?.v10ClockSeed);
-        const out = await commitExchange({ store: memoryStore, chat, exchange: part.exchange, answer: part.answer, foldResult, fields, key, route: res.route, model: res.model, callId: `${res.route}:${now()}`, headerReliable: reliable, previousScene: prev.scene, previousReply: prev.reply, baseMinutes, chatMeta: c.chatMetadata, now: now() });
+        const out = await commitExchange({ store: memoryStore, chat, exchange: part.exchange, answer: part.answer, foldResult, fields, key, route: res.route, model: res.model, callId: `${res.route}:${now()}`, headerReliable: reliable, baseMinutes, chatMeta: c.chatMetadata, now: now() });
         commits.push({ index: part.index, ...out });
         tell({ index: part.index, phase: out.committed ? 'done' : 'failed', result: out });
     }
@@ -811,9 +922,8 @@ export async function remainderForChapter(upTo, options = {}) {
         commit: async (answer, { route = 'chapter', model = '' } = {}) => {
             const out = [];
             for (const part of splitAnswer(answer, call.exchanges.map(x => ({ ...x, chatId })))) {
-                const prev = previousSceneOf(chat, part.index, H.st.KEY);
                 const baseMinutes = minutesBefore(chat, part.index, H.st.KEY, c.chatMetadata?.[H.st.KEY]?.v10ClockSeed);
-                out.push(await commitExchange({ store, chat, exchange: part.exchange, answer: part.answer, foldResult, fields, key: H.st.KEY, route, model, callId: `chapter:${Date.now()}`, headerReliable: headerMode() !== 'tray', previousScene: prev.scene, previousReply: prev.reply, baseMinutes, chatMeta: c.chatMetadata }));
+                out.push(await commitExchange({ store, chat, exchange: part.exchange, answer: part.answer, foldResult, fields, key: H.st.KEY, route, model, callId: `chapter:${Date.now()}`, headerReliable: headerMode() !== 'tray', baseMinutes, chatMeta: c.chatMetadata }));
             }
             return out;
         },

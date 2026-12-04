@@ -244,12 +244,12 @@ export function renderSettings(body, app) {
 
     body.appendChild(section('Settings that moved',
         h('p', { class: 'ri-help' }, 'Each of these has one home. The links open it.'),
-        homeLink(app, 'pronouns', 'Pronouns are set in Story, Characters.'),
-        homeLink(app, 'set-storage', 'Where your sets are kept is set in Direction, Random sets.'),
-        homeLink(app, ['pacing','per-reply'], 'Pacing and the number of new things in one reply are set in Direction, Random sets.'),
-        homeLink(app, 'follow-through', 'Follow-through checks are set in Direction, Random sets.'),
-        homeLink(app, 'dice-stats', 'Dice stats are set in Story, Characters, Stats.'),
-        homeLink(app, 'state-budget', 'The current state prompt budget is set in Setup, Memory.')));
+        homeLink(app, 'pronouns', 'Pronouns are set in {page}.'),
+        homeLink(app, 'set-storage', 'Choose where to store your sets in {page}.'),
+        homeLink(app, ['pacing','per-reply'], 'Pacing and the number of new things in one reply are set in {page}.'),
+        homeLink(app, 'follow-through', 'Follow-through checks are set in {page}.'),
+        homeLink(app, 'dice-stats', 'Choose which stats to use in {page}.'),
+        homeLink(app, 'state-budget', 'The current state prompt budget is set in {page}.')));
 }
 
 /** The version line, at the foot of Setup. */

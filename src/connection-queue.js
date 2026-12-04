@@ -118,7 +118,7 @@ export function connectionKey(entry, target) {
 
 const SOURCE_NAMES = { nanogpt: 'NanoGPT', openrouter: 'OpenRouter', makersuite: 'Google AI Studio', custom: 'Custom' };
 
-/** A connection in her words: "the Main API", "the model server at 100.97.15.107:11434", "NanoGPT (glm-5.3)". */
+/** A connection in her words: "the Main API", "the model server at 100.64.0.1:11434", "NanoGPT (glm-5.3)". */
 export function connectionName(key) {
     const text = String(key || '');
     if (text === 'main') return 'the Main API';

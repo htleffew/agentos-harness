@@ -50,7 +50,7 @@ const HOW = {
 };
 
 const INVENTORY = {
-    'src/image/scene-picture-page.js': { counts: { runChain: 1 }, how: ['chain'], note: 'The Picture shot call (IG6), on its own chain, the desktop alone by default (her answer of 30 November: it waits, no cloud)' },
+    'src/image/scene-picture-page.js': { counts: { runChain: 2 }, how: ['chain'], note: 'The older-reply scene read (B77) and Picture shot (IG6) each use the shot chain and its spend check.' },
     'src/image/desk-client.js': { counts: { fetchImpl: 2 }, how: ['noModel'], note: 'Image desk jobs and Test over the tailnet, and the photo upload of Use a picture (IG4); no model call' },
     'src/ai.js': { counts: { askFull: 1, runOperationChain: 1, runAdditional: 1 }, how: ['meter', 'chain'],
         note: 'request(): the chain path (Automatic, or Fixed with fallback) and the direct path (Fixed alone), metered' },
@@ -240,7 +240,7 @@ test('at the ceiling a tapped paid step is refused with the ceiling line and sen
     assert.equal(res.waiting, true);
     assert.equal(res.reason, spend.CEILING_LINE);
     assert.match(res.reason, /monthly spend ceiling is reached/);
-    assert.match(res.reason, /Setup, Connections, Spend/);
+    assert.match(res.reason, /Connections and models › Spend/);
     assert.equal(paidRequests(), 0);
     assert.match(res.attempts[0].receipt, /skipped, the monthly spend ceiling is reached/);
     // A background job still reads the paused line, which the queue and Spend look for.

@@ -39,18 +39,6 @@ async function memory(page) {
     },L.BASE);
 }
 
-// B28: the menu opens through app.setExpanded and moves by the shell's top and nested tabs (data-ri-tab, data-ri-nested).
-const TOP_TABS = { Story: 'story', Direction: 'direction', 'Quick actions': 'quick', Review: 'review', Setup: 'setup' };
-const NESTED_TABS = { 'Context & Memory': 'context', Context: 'context', 'Story World': 'story-world', Corrections: 'scene', Scene: 'scene', Memory: 'memory' };
-async function tapPanel(page,group,target) {
-    const root = page.locator('#ri_root');
-    await L.openPanel(page);
-    await page.locator('#ri_root.ri-expanded').waitFor();
-    await root.locator(`[data-ri-tab="${TOP_TABS[group] || group}"]`).tap();
-    await root.locator(`[data-ri-nested="${NESTED_TABS[target] || target}"]`).tap();
-    return root.locator('#ri_panel_page');
-}
-
 async function closePanel(page) {
     const close = page.locator('#ri_root').getByRole('button',{name:'Close full screen',exact:true});
     if (await close.isVisible()) {
@@ -79,4 +67,4 @@ const assertOnlyExtension = async (page) => {
     return L.assertQuietHost(page);
 };
 
-module.exports={...L,openMemory,newWorld,memory,tapPanel,closePanel,repairSheet,fact,due,result,closeSheet,assertOnlyExtension};
+module.exports={...L,openMemory,newWorld,memory,closePanel,repairSheet,fact,due,result,closeSheet,assertOnlyExtension};

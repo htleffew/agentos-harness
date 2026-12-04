@@ -125,14 +125,11 @@ async function assertQuietHost(page) {
     if (!state.disabled.includes('memory') && state.summary) throw new Error('The host Summarize extension adds text to the prompt: ' + state.summary.slice(0, 80));
     return state.disabled;
 }
-// Two taps through the shell: the top tab, then the nested tab (ids from src/ui/destinations.js).
-async function goTab(page, top, nested) {
-    await openPanel(page);
-    await page.evaluate(({ top, nested }) => {
-        document.querySelector(`#ri_root [data-ri-tab="${top}"]`).click();
-        if (nested) document.querySelector(`#ri_root [data-ri-nested="${nested}"]`).click();
-    }, { top, nested });
-    await page.waitForTimeout(300);
+// Open a feature through the dock or its More sheet.
+async function tapFeature(page,id) {
+    const target=page.locator(`[data-ri-feature="${id}"]`);
+    if (!await target.isVisible()) await page.locator('.ri-feature-more > summary').tap();
+    await target.tap();
 }
 // B27: one list of sets with one Add set button. Kinds: instructions, events, style. The new set opens in its editor.
 async function addSet(page, kind, name) {
@@ -143,4 +140,4 @@ async function addSet(page, kind, name) {
     await page.locator('#ri_root').getByRole('button', { name: 'Create', exact: true }).click();
     await page.waitForTimeout(1200);
 }
-Object.assign(module.exports, { openPanel, assertQuietHost, goTab, addSet });
+Object.assign(module.exports, { openPanel, assertQuietHost, tapFeature, addSet });

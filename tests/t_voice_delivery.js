@@ -55,7 +55,7 @@ async function unit() {
     const C = await import(src('voice/client.js'));
     const P = await import(src('voice/player.js'));
     const LOG = await import(src('log.js'));
-    store.roleplay_instructions.voice = { url: 'http://100.97.15.107:8125', key: 'k', verify: true, voices: {
+    store.roleplay_instructions.voice = { url: 'http://100.64.0.1:8125', key: 'k', verify: true, voices: {
         'char:hale.png': { id: 'ri-char-hale', delivery: { ...D.DELIVERY_DEFAULT } },
         'persona:Sam': { id: 'ri-persona-sam', delivery: { ...D.DELIVERY_DEFAULT } },
     } };

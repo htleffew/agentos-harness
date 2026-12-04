@@ -26,7 +26,7 @@ A fold with the route, the number of calls and the outcome of the last run. Its 
 - **Wrong wording, optional** is the exact phrase to look for, up to 400 characters.
 - **Find source matches** searches the sources by that wording or by the corrected fact.
 - **Trace and draft with AI** searches the same way and has a model propose edits.
-- **Connection settings** opens the route for corrections in [Setup, Connections](page:settings).
+- **Connection settings** opens the route for corrections in [Connections and models › Connections](page:settings).
 
 Each match is a card with its excerpt and where it sits.
 
@@ -54,7 +54,7 @@ Under the form, each saved correction shows its fact, the reply and version it w
 ## Model calls and cost
 
 - Saving with nothing extra ticked, **Find source matches** and **Repair facts only** [run in code](help:model-calls).
-- **Find and update sources with AI** and **Trace and draft with AI** are 1 model call each, marked with the amber dot. They use the route set for corrections in [Setup, Connections](page:settings), which starts on Automatic and tries the routes in [Setup, Background jobs](page:background-jobs) in order; a paid route counts toward the monthly ceiling in [Setup, Connections, Spend](page:spend).
+- **Find and update sources with AI** and **Trace and draft with AI** are 1 model call each, marked with the amber dot. They use the route set for corrections in [Connections and models › Connections](page:settings), which starts on Automatic and tries the routes in [Connections and models › Background jobs](page:background-jobs) in order; a paid route counts toward the monthly ceiling in [Connections and models › Spend](page:spend).
 - **Regenerate the latest reply** is 1 model call, a swipe through SillyTavern's reply request on the Main API with the correction as its Direction. The new version replaces the one with the wrong fact, which is removed from the reply; **Undo** under **Old version removed** in the bar puts it back for about a minute. The removal runs in code.
 - Saved corrections ride later replies inside SillyTavern's reply request.
 

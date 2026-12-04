@@ -7,6 +7,7 @@
 // It answers one-word items only (an attempt, a difficulty step, an aside, a changed fact); writing jobs never reach
 // it, because the route chains skip the phone for every job that is not a judgment call.
 import { registerPhoneModel } from '../routing.js';
+import { settings } from '../store.js';
 
 export const PHONE_MODEL = Object.freeze({
     id: 'gemma-4-e2b-litert',
@@ -143,7 +144,8 @@ export async function autoDownloadPhoneModel({ connection = globalThis.navigator
     // No 2.0 GB download for a model this build cannot run.
     try { await runtimeLoader(); } catch { return 'unsupported'; }
     const start = async () => {
-        if (state.status === 'downloading') return;
+        // A download that was waiting for Wi-Fi or an idle moment does not start while the whole extension is off.
+        if (state.status === 'downloading' || settings().enabled === false) return;
         let shown = -1;
         note?.(`Downloading the on-phone model for judgment calls (${PHONE_MODEL.label}, ${PHONE_MODEL.size}).`);
         try {
@@ -162,6 +164,8 @@ export async function autoDownloadPhoneModel({ connection = globalThis.navigator
     if (type === 'wifi' || type === 'ethernet') { start(); return 'downloading'; }
     if (type && type !== 'unknown' && type !== 'other') {
         const onChange = () => {
+            // Off: keep listening, so the download starts at the next network change after the extension is on again.
+            if (settings().enabled === false) return;
             if (connection.type === 'wifi' || connection.type === 'ethernet') {
                 connection.removeEventListener?.('change', onChange);
                 start();

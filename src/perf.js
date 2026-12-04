@@ -10,12 +10,23 @@ const SEND_MS = 60 * 1000;
 const KEEP = 400;
 const rows = [];
 let started = false;
+let sending = false;
 
 const short = url => String(url || '').replace(/^.*\/(third-party\/roleplay-instructions\/|scripts\/|lib\/)/, '$1').slice(0, 120);
 const add = row => { rows.push({ at: Date.now(), ...row }); if (rows.length > KEEP) rows.splice(0, rows.length - KEEP); };
 
 /** Time one event handler: its first synchronous run and, when it returns a promise, the time until it settles. */
 export function timed(name, fn) {
+    // V8 keeps the registration stack until we read it. Only a slow unnamed chat listener needs its source line.
+    const registered = name === 'CHAT_CHANGED' && !fn.name ? new Error() : null;
+    const handlerName = () => {
+        if (!registered) return fn.name || '';
+        const frames = String(registered.stack || '').matchAll(/\/(src\/[\w./-]+\.js|index\.js)(?:\?[^\s():]*)?:(\d+):\d+/g);
+        for (const [, file, line] of frames) {
+            if (file !== 'src/st.js' && file !== 'src/perf.js') return file + ':' + line;
+        }
+        return '';
+    };
     return function (...args) {
         const t0 = performance.now();
         let out;
@@ -23,8 +34,9 @@ export function timed(name, fn) {
         finally {
             const sync = performance.now() - t0;
             if (out && typeof out.then === 'function') {
-                out.then(() => { const all = performance.now() - t0; if (sync >= SLOW_HANDLER_MS || all >= 1000) add({ kind: 'handler', event: name, fn: fn.name || '', sync: Math.round(sync), total: Math.round(all) }); }, () => {});
-            } else if (sync >= SLOW_HANDLER_MS) add({ kind: 'handler', event: name, fn: fn.name || '', sync: Math.round(sync) });
+                const finished = () => { const all = performance.now() - t0; if (sync >= SLOW_HANDLER_MS || all >= 1000) add({ kind: 'handler', event: name, fn: handlerName(), sync: Math.round(sync), total: Math.round(all) }); };
+                out.then(finished, finished);
+            } else if (sync >= SLOW_HANDLER_MS) add({ kind: 'handler', event: name, fn: handlerName(), sync: Math.round(sync) });
         }
         return out;
     };
@@ -48,14 +60,23 @@ function watchFrames() {
 }
 
 async function send(address, version) {
-    if (!rows.length || !address) return;
+    if (sending || !rows.length || !address) return;
     const base = /^https?:\/\//.test(address) ? address.replace(/\/+$/, '') : `http://${address.replace(/\/+$/, '')}`;
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), SEND_MS);
+    sending = true;
     const batch = rows.splice(0, rows.length);
     try {
-        const res = await fetch(`${base}/api/desk/perf`, { method: 'POST', headers: { 'content-type': 'application/json' },
+        const res = await fetch(`${base}/api/desk/perf`, { method: 'POST', signal: controller.signal, headers: { 'content-type': 'application/json' },
             body: JSON.stringify({ device: navigator.userAgent.replace(/^.*?\(([^)]*)\).*$/, '$1'), version, chatLength: (ctx().chat || []).length, rows: batch }) });
         if (!res.ok) throw new Error(String(res.status));
-    } catch { rows.unshift(...batch.slice(-KEEP)); }
+    } catch {
+        const available = KEEP - rows.length;
+        if (available > 0) rows.unshift(...batch.slice(-available));
+    } finally {
+        clearTimeout(timeout);
+        sending = false;
+    }
 }
 
 /** Start once: watch slow frames and send what was kept every minute to the desk named by address(). */

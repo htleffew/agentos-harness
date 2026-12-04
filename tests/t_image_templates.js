@@ -4,6 +4,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
+import { fixtureProfiles } from './image_fixtures.js';
 import { ImagePromptError, buildImagePrompt, reviseImagePrompt } from '../src/image/prompt-builder.js';
 import { render, slotsOf } from '../src/image/prompt-templates.js';
 import { resolveTemplate, workflowFor } from '../src/image/template-resolve.js';
@@ -13,6 +14,7 @@ import {
 } from '../src/image/template-store.js';
 
 const profiles = JSON.parse(readFileSync(new URL('../src/image/model-profiles.json', import.meta.url), 'utf8'));
+const configured = fixtureProfiles(profiles);
 const ref = (who, ...views) => views.map(view => ({ view, file: `invented/${who}_${view}.png` }));
 const MIRA = { name: 'Mira Vance', aliases: ['Mira'], noun: 'the woman', sex: 'female', heightCm: 165, refs: ref('mira', 'face', 'three_quarter', 'body'),
     look: 'a woman in her late twenties, dark brown eyes, straight black hair to the shoulders', outfit: 'a dark green wool coat' };
@@ -267,7 +269,7 @@ test('every workflow names a model or variant, its characters\' LoRAs exist, and
         for (const m of models) {
             for (const p of people.filter(x => x.lora)) {
                 const lm = r.loraModel || modelOf(m);
-                assert.ok(profiles.models[lm].loras[`character-${p.character.toLowerCase()}`], `${id}: ${lm} has a LoRA for ${p.character}`);
+                assert.ok(configured.models[lm].loras[`character-${p.character.toLowerCase()}`], `${id}: ${lm} has a LoRA for ${p.character}`);
             }
         }
         const text = r.prompt || (r.promptFrom && R.list[r.promptFrom].prompt) || r.request;
@@ -306,7 +308,7 @@ test('the workflow settings match what she rated: steps, CFG, sampler, LoRA and 
     const m = profiles.models;
     assert.deepEqual([m.zimage_base.settings.steps, m.zimage_base.settings.cfg, m.zimage_base.settings.sampler, m.zimage_base.settings.shift, m.zimage_base.settings.cfgNorm], [50, 4.0, 'res_multistep', 3.0, 1.0]);
     assert.deepEqual([m.juggernaut_z.settings.steps, m.juggernaut_z.settings.cfg, m.juggernaut_z.settings.scheduler, m.juggernaut_z.settings.shift, m.juggernaut_z.settings.refine], [22, 5.0, 'beta', null, { steps: 3, denoise: 0.15, scheduler: 'normal' }]);
-    assert.deepEqual(m.zimage_base.loras['character-c'], { file: 'bakeoff_C_zbase_prodigy.safetensors', strength: 1.0, trigger: 'zkc7', source: m.zimage_base.loras['character-c'].source });
+    assert.deepEqual(configured.models.zimage_base.loras['character-c'], { file: 'fictional_c_portrait.safetensors', strength: 1, trigger: 'fixture_c' });
     // Her ruling of 28 November: FLUX 3 runs on the int8 file for every picture job, so the model blocks name it themselves.
     assert.equal(m.flux3_distilled.settings.unet, 'flux3-image-klein-int8-convrot.safetensors');
     assert.equal(profiles.workflows.list.character_sheet.model, 'flux3_distilled');

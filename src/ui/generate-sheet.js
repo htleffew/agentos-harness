@@ -49,7 +49,7 @@ export function promptNote({ kind, saved = '', edited = false, follows = false, 
     if (edited) return 'Edited. Generate uses your edit for this run only, unless you save it.';
     if (follows) return 'Empty, so it follows its World Info book entry.';
     if (!String(saved).trim()) {
-        if (kind === 'impersonate') return 'Empty, so Impersonate uses its prompt in Setup, Prompts.';
+        if (kind === 'impersonate') return 'Empty, so Impersonate uses its prompt in Prompts and presets › Prompts.';
         return `Empty, so this is a plain ${kind === 'continue' ? 'continue' : 'swipe'}. Write a standing direction to keep with it.`;
     }
     if (original !== null && saved === original) return 'The built-in prompt.';
@@ -68,7 +68,7 @@ function promptBlock(prompt, id) {
     const boxId = `${id}-prompt`;
     const box = h('textarea', { class: 'ri-gsheet-prompt-box', id: boxId, rows: 3, 'data-folded': 'true', enterkeyhint: 'done',
         'aria-label': 'The prompt this action sends', value: prompt.draft ?? saved,
-        placeholder: prompt.kind === 'impersonate' ? 'Uses the Impersonate prompt in Setup, Prompts.' : 'Nothing added to this run.' });
+        placeholder: prompt.kind === 'impersonate' ? 'Uses the Impersonate prompt in Prompts and presets › Prompts.' : 'Nothing added to this run.' });
     const fold = h('button', { type: 'button', class: 'ri-bar-btn ri-bar-btn-text ri-gsheet-fold', 'data-ri-prompt-fold': '', 'aria-expanded': 'false', 'aria-controls': boxId,
         onclick: () => setFolded(box.dataset.folded !== 'true') }, 'Show all');
     const note = h('p', { class: 'ri-gsheet-prompt-note', 'data-ri-prompt-note': '', role: 'status' });

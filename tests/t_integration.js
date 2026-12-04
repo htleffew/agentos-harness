@@ -152,14 +152,13 @@ async function run(browser, tag, viewport) {
     await shot('7-search');
     await tap(page, '.ri-shell-result');
     await page.waitForTimeout(400);
-    out.checks.search.landed = await page.evaluate(() => ({ page: document.querySelector('#ri_panel_page')?.dataset.page, nested: document.querySelector('[data-ri-nested][aria-current="page"]')?.dataset.riNested }));
+    out.checks.search.landed = await page.evaluate(() => ({ page: document.querySelector('#ri_panel_page')?.dataset.page, feature: document.querySelector('[data-ri-feature][aria-current="page"]')?.dataset.riFeature }));
     await shot('8-world-info');
-    assert.equal(out.checks.search.landed.nested, 'world-info');
+    assert.equal(out.checks.search.landed.feature, 'memory');
 
     // Setup, Presets: flip Dice from its starting side. Sides saved by earlier runs on this host would hide the default.
     await page.evaluate(async BASE => { delete (await import(`${BASE}/src/store.js`)).settings().presetSwitches; }, BASE);
-    await tap(page, '[data-ri-tab="setup"]');
-    await tap(page, '[data-ri-nested="presets"]');
+    await require('./lib').tapFeature(page,'presets');
     // B36: the Ours or Theirs switches are gone; the stack and its By feature view decide who supplies Dice.
     await page.waitForSelector('#ri-bank-page', { state: 'attached', timeout: 30000 }).catch(async error => { await shot('fail-presets'); throw error; });
     assert.equal(await page.locator('#ri-preset-switches, [id^="ri-switch-"], .ri-ps-segmented[aria-label^="Who supplies"]').count(), 0, 'no Ours or Theirs control remains');
@@ -236,8 +235,7 @@ async function run(browser, tag, viewport) {
     await page.waitForTimeout(500);
     out.checks.afterReload.reopenedPage = await page.evaluate(() => document.querySelector('#ri_panel_page')?.dataset.page);
     if (!await page.locator('#ri-bank-page').count()) {
-        await tap(page, '[data-ri-tab="setup"]');
-        await tap(page, '[data-ri-nested="presets"]');
+        await require('./lib').tapFeature(page,'presets');
     }
     await page.waitForSelector('#ri-bank-page', { state: 'attached', timeout: 15000 });
     await openDiceLane(page);

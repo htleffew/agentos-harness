@@ -131,7 +131,7 @@ export function renderCurrentState(body, refresh) {
     body.append(h('div', { class: 'ri-h2' }, 'Current story state'), h('div', { class: 'ri-help' }, 'These details guide future replies, and your edits are protected until you allow automatic changes. Lasting facts can be saved to Story World.'));
     if (ctx().chatMetadata?.[KEY]?.branchHistoryNotice) body.append(h('div', { class: 'ri-note' }, 'This branch has its own story world. Review it for older edits or changes made outside this extension; those may not have a history to rewind.'), button('Dismiss branch note', () => { ctx().chatMetadata[KEY].branchHistoryNotice = false; try { ctx().saveMetadataDebounced?.(); } catch {} refresh(); }, { kind: 'ghost' }));
     if (needsReview) {
-        const recovery = homeLink(null, 'catch-up', 'Rebuild from all chat history is in Setup, Memory, This chat.');
+        const recovery = homeLink(null, 'catch-up', 'Rebuild from all chat history is in {page}, This chat.');
         body.append(h('div', { class: 'ri-note ri-note-warn' }, ['A previous reply was edited, so its generated state and later automatic world changes were withdrawn. Review this state, Story World and any hand-edited summaries.', howItWorks('Overlapping chapter summaries are withheld until you mark the story reviewed.')]), recovery, button('I have reviewed the story', () => { ctx().chatMetadata[KEY].historyNeedsReview = false; delete ctx().chatMetadata[KEY].historyInvalidFrom; try { ctx().saveMetadataDebounced?.(); } catch {} refresh(); }, { kind: 'ghost' }));
     }
     const sceneCard = h('details', { class: 'ri-profile', id: 'ri-scene-card' }, h('summary', { class: 'ri-profile-name' }, 'Scene'));
@@ -142,7 +142,7 @@ export function renderCurrentState(body, refresh) {
     content.append(button('Draw backdrop', async () => { const { tapBackdrop } = await import('../image/backdrop-page.js'); await tapBackdrop(); },
         { kind: 'ghost', title: 'Draw this place, with nobody in it, on the image desk and show it behind the chat' }));
     sceneCard.append(content); body.append(sceneCard);
-    body.append(homeLink(null, 'event-tags', 'Story event limits (tags to skip) are set in Direction, Random sets.'));
+    body.append(homeLink(null, 'event-tags', 'Story event limits (tags to skip) are set in {page}.'));
     const values = Object.values(stateAt());
     if (!values.length) body.append(h('div', { class: 'ri-empty' }, 'No character state has been recorded yet.'));
     else values.forEach(p => body.append(characterStateCard(p, id, refresh)));

@@ -1,17 +1,9 @@
-/* Menu shell (DESIGN.md 3.2 and 3.3): header rows, top and nested tabs, page header, breadcrumbs,
+/* Menu shell: feature dock, page header, breadcrumbs,
    search and the Prompts foot row. Colors and sizes come from src/ui/theme/tokens.css. */
 
 .ri-shell {
-    --ri-shell-one: 40px;
-    --ri-shell-two: 48px;
-    --ri-shell-three: 32px;
     --ri-shell-ink: var(--ri-setup);
     --ri-shell-line: var(--ri-setup-line);
-}
-:root[data-ri-targets="comfortable"] .ri-shell {
-    --ri-shell-one: 48px;
-    --ri-shell-two: 56px;
-    --ri-shell-three: 44px;
 }
 .ri-shell[data-family="story"], .ri-shell [data-family="story"] { --ri-shell-ink: var(--ri-story); --ri-shell-line: var(--ri-story-line); }
 .ri-shell[data-family="direction"], .ri-shell [data-family="direction"] { --ri-shell-ink: var(--ri-direction); --ri-shell-line: var(--ri-direction-line); }
@@ -28,10 +20,9 @@
     border-radius: var(--ri-radius);
 }
 
-/* Header: three rows of fixed height, 120 px Compact and 148 px Comfortable. */
+/* Header with the extension switch, Back, search and close. */
 .ri-shell-head {
-    display: grid;
-    grid-template-rows: var(--ri-shell-one) var(--ri-shell-two) var(--ri-shell-three);
+    display: block;
     background: var(--ri-bg);
     flex: none;
     min-width: 0;
@@ -83,6 +74,7 @@
 }
 .ri-shell-back span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ri-shell-tools { display: flex; gap: var(--ri-gap); margin-left: auto; flex: none; }
+.ri-save-status { align-self:center; max-width:9ch; color:var(--ri-text-muted); font-size:var(--ri-type-label); }
 .ri-shell-icon {
     width: var(--ri-hit-size);
     height: var(--ri-hit-size);
@@ -97,65 +89,7 @@
 }
 .ri-shell-icon[aria-expanded="true"] { border-color: var(--ri-focus); color: var(--ri-focus); }
 
-/* Top tabs: icon over a short uppercase label, the family ink underlines the active one. */
-.ri-shell-tabs { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); border-bottom: 1px solid var(--ri-line-faint); }
-.ri-shell-tab {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    gap: 2px;
-    min-width: 0;
-    height: 100%;
-    padding: 0 2px;
-    background: none;
-    border: 0;
-    color: var(--ri-text-muted);
-    font-size: var(--ri-type-label);
-    letter-spacing: var(--ri-track-label);
-    text-transform: uppercase;
-    cursor: pointer;
-}
-.ri-shell-tab i { font-size: var(--ri-icon-size); color: var(--ri-shell-ink); }
-.ri-shell-tab span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.ri-shell-tab[aria-current="page"] {
-    color: var(--ri-shell-ink);
-    font-weight: 700;
-    box-shadow: inset 0 -2px 0 var(--ri-shell-ink), 0 6px 6px -6px color-mix(in srgb, var(--ri-shell-ink) 45%, transparent);
-}
-
-/* Nested tabs: one row that scrolls sideways; icons show on wide screens. */
-.ri-shell-nested {
-    display: flex;
-    overflow-x: auto;
-    overflow-y: hidden;
-    scrollbar-width: thin;
-    border-bottom: 1px solid var(--ri-line-faint);
-}
-.ri-shell-subtab {
-    flex: none;
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    height: 100%;
-    padding: 0 10px;
-    background: none;
-    border: 0;
-    color: var(--ri-text-muted);
-    font-size: var(--ri-type-label);
-    letter-spacing: var(--ri-track-label);
-    text-transform: uppercase;
-    white-space: nowrap;
-    cursor: pointer;
-}
-.ri-shell-subtab i { display: none; font-size: var(--ri-icon-size); }
-.ri-shell-subtab[aria-current="page"] { color: var(--ri-text); font-weight: 700; box-shadow: inset 0 -2px 0 var(--ri-shell-ink); }
-.ri-shell-subtab[aria-current="page"] i { color: var(--ri-shell-ink); }
-@media (min-width: 700px) {
-    .ri-shell-subtab i { display: inline-block; }
-}
-
-.ri-shell :is(.ri-shell-tab, .ri-shell-subtab, .ri-shell-section, .ri-shell-icon, .ri-shell-back, .ri-shell-crumb, .ri-shell-result, .ri-shell-foot-link):focus-visible {
+.ri-shell :is(.ri-feature-pill, .ri-feature-dock summary, .ri-shell-section, .ri-shell-icon, .ri-shell-back, .ri-shell-crumb, .ri-shell-result, .ri-shell-foot-link):focus-visible {
     outline: 2px solid var(--ri-focus);
     outline-offset: -2px;
 }
@@ -312,9 +246,50 @@ button.ri-shell-crumb { cursor: pointer; text-decoration: underline; text-underl
 }
 .ri-root.ri-shell.ri-expanded .ri-body { padding-right: max(4px, calc((100% - 720px) / 2)); }
 
+.ri-feature-dock span { min-width:0; max-width:100%; overflow-wrap:anywhere; }
+.ri-shell [data-page="image-desk"] :is(.ri-btn, .ri-input, .ri-shell-helplink) { min-height: 44px; }
+.ri-shell [data-page="image-desk"] .ri-btn { min-width: 44px; max-width: 100%; }
+.ri-shell .ri-desk-address-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: var(--ri-gap); }
+.ri-shell .ri-desk-address-row .ri-input { box-sizing: border-box; min-width: 0; }
+.ri-shell .ri-feature-dock {
+    position: relative; z-index: 3; display: grid; grid-template-columns: repeat(5,minmax(0,1fr));
+    flex: none; gap: 3px; padding: 6px 2px max(6px,env(safe-area-inset-bottom));
+    background: var(--ri-bg); border-top: 1px solid var(--ri-line-faint);
+}
+.ri-feature-dock :is(.ri-feature-pill,summary) {
+    display: flex; flex-direction: column; justify-content: center; align-items: center;
+    min-height: 44px; min-width: 0; width: 100%; gap: 2px; margin: 0; padding: 3px;
+    border: 1px solid transparent; border-radius: 9px; background: transparent;
+    color: var(--ri-text); font: inherit; font-size: max(12px,var(--ri-type-label)); line-height: 1.2; text-align: center;
+    cursor: pointer; list-style: none;
+}
+.ri-feature-dock summary::-webkit-details-marker { display:none; }
+.ri-feature-pill[aria-current="page"],.ri-feature-more[open]>summary,.ri-feature-more:has([aria-current="page"])>summary {
+    color: var(--ri-text); background: var(--ri-surface); border-color: var(--ri-shell-line);
+}
+.ri-feature-pill[aria-current="page"],.ri-feature-more:has([aria-current="page"]) > summary { box-shadow: inset 0 -2px 0 var(--ri-shell-ink); }
+.ri-feature-options {
+    position: absolute; bottom: 100%; right: 0; width: min(100%,400px); max-height: min(55dvh,380px); overflow: auto;
+    display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 5px; padding: 8px;
+    border: 1px solid var(--ri-line-faint); border-radius: var(--ri-radius); background: var(--ri-bg);
+}
+.ri-feature-options .ri-feature-pill { flex-direction: row; justify-content:flex-start; gap:8px; padding-inline:8px; text-align:left; }
+.ri-shell .ri-feature-pages { flex-wrap:wrap; gap:4px; }
+.ri-shell .ri-feature-pages .ri-shell-section { min-height:44px; white-space:normal; }
+@media (min-width:900px) {
+    .ri-root.ri-shell.ri-expanded { display:grid; grid-template-columns:150px minmax(0,1fr);grid-template-rows:auto auto minmax(0,1fr); }
+    .ri-root.ri-shell.ri-expanded .ri-feature-dock { grid-row:1 / 4; grid-column:1; display:flex; flex-direction:column; padding:8px 6px; border-top:0; border-right:1px solid var(--ri-line-faint); }
+    .ri-root.ri-shell.ri-expanded .ri-feature-dock :is(.ri-feature-pill,summary) { flex-direction:row; justify-content:flex-start; gap:8px; text-align:left; padding-inline:8px; }
+    .ri-root.ri-shell.ri-expanded .ri-feature-options { position:static; width:auto; display:block; max-height:50vh; }
+    .ri-root.ri-shell.ri-expanded :is(.ri-feature-head,.ri-body,.ri-shell-search) { grid-column:2; padding-inline:max(8px,calc((100% - 720px)/2)); }
+    .ri-root.ri-shell.ri-expanded .ri-feature-head { grid-row:1; }
+    .ri-root.ri-shell.ri-expanded .ri-shell-search { grid-row:2; }
+    .ri-root.ri-shell.ri-expanded .ri-body { grid-row:3; min-height:0; }
+}
+
 @media (prefers-reduced-motion: reduce) {
     .ri-shell * { scroll-behavior: auto; }
 }
 @media (forced-colors: active) {
-    .ri-shell-tab[aria-current="page"], .ri-shell-subtab[aria-current="page"] { border-bottom: 2px solid CanvasText; }
+    .ri-feature-pill[aria-current="page"], .ri-feature-more:has([aria-current="page"]) > summary { border-bottom: 2px solid CanvasText; }
 }

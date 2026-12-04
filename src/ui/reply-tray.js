@@ -338,14 +338,65 @@ function lineValue(card) {
     return h('span', { class: 'ri-tray-line-value', 'data-rich': nodes?.length ? 'true' : undefined }, nodes?.length ? nodes : h('span', { class: 'ri-tray-line-text' }, card.first));
 }
 
-/** Compact: the scene banner and one closed row per card, all in the chat's story style (B80). */
-function compactLines(cards, select, { scene, asOf } = {}) {
+// Keep the open cast tiles when a tray redraws or the reader returns from an expanded card.
+const rememberedCast = new WeakMap();
+const extraCast = Symbol('additional cast');
+
+function castFolds(root) {
+    const cast = root?.querySelector('.ri-blend-cast');
+    if (!cast) return root ? rememberedCast.get(root) : undefined;
+    return new Set([...cast.querySelectorAll('details[open]')].map(item => item.dataset.castName ?? extraCast));
+}
+
+function castMeter({ id, label, value, delta }) {
+    const change = delta > 0 ? `+${delta}` : String(delta);
+    return h('div', { 'data-meter': id },
+        h('dt', {}, label),
+        h('dd', {},
+            h('span', { class: 'ri-blend-track', 'aria-hidden': 'true' }, h('i', { style: { width: `${value * 10}%` } })),
+            h('span', { class: 'ri-blend-score' }, String(value)),
+            delta ? h('span', { class: 'ri-blend-delta', 'aria-label': `Change ${change}` }, change) : null));
+}
+
+function castOverview(card, people, select, folds) {
+    if (!people.length) return null;
+    const initial = folds || new Set([people[0].name]);
+    const openCharacters = () => select('characters');
+    const personTile = person => {
+        const glance = ['energy', 'scared'].map(id => person.meters.find(meter => meter.id === id)).filter(Boolean)
+            .map(meter => `${meter.label} ${meter.value}`).join(' · ');
+        return h('details', { class: 'ri-blend-person', 'data-cast-name': person.name, open: initial.has(person.name) },
+            h('summary', {}, h('span', { class: 'ri-blend-name' }, person.name),
+                person.absent && h('span', { class: 'ri-blend-mood' }, 'Not in this reply'),
+                person.mood && h('span', { class: 'ri-blend-mood' }, person.mood),
+                glance && h('span', { class: 'ri-blend-glance' }, glance)),
+            person.outfit && h('p', { class: 'ri-blend-outfit' }, person.outfit),
+            person.meters.length ? h('dl', { class: 'ri-blend-meters' }, person.meters.map(castMeter)) : null,
+            !person.outfit && !person.meters.length ? h('button', { type: 'button', class: 'ri-tray-link', onclick: openCharacters }, 'Open character details') : null);
+    };
+    const additional = people.filter(person => person.extra);
+    return h('section', { class: 'ri-blend-cast', 'data-card': 'characters', 'data-family': card.family },
+        h('button', { type: 'button', class: 'ri-tray-line ri-blend-cast-head', onclick: openCharacters, 'aria-label': 'Open the Characters card' },
+            icon(card.icon, 'ri-tray-line-icon'), h('span', { class: 'ri-tray-line-label' }, card.label),
+            h('span', { class: 'ri-tray-line-value' }, String(people.length)), icon('fa-chevron-right', 'ri-tray-line-go')),
+        people.some(person => person.meters.length) && h('p', { class: 'ri-blend-key' }, 'Meters show a score out of 10 and any change since the last reply.'),
+        h('div', { class: 'ri-blend-people' }, people.filter(person => !person.extra).map(personTile)),
+        additional.length ? h('details', { class: 'ri-blend-more', open: initial.has(extraCast) },
+            h('summary', {}, `${additional.length} more ${additional.length === 1 ? 'character' : 'characters'}`),
+            h('div', { class: 'ri-blend-people' }, additional.map(personTile))) : null);
+}
+
+/** Compact puts the cast below the scene banner and keeps the enabled story panels within reach. */
+function compactLines(cards, select, { scene, asOf, folds } = {}) {
     const sceneCard = cards.find(card => card.id === 'scene');
     const banner = sceneBanner(scene, sceneCard, asOf, select);
-    const lines = cards.filter(card => (card.first || card.headline) && !(banner && card.id === 'scene'));
-    if (!lines.length && !banner) return null;
-    return h('div', { class: 'ri-tray-sheet' }, banner,
-        lines.length ? h('ul', { class: 'ri-tray-lines' }, lines.map(card => h('li', { 'data-family': card.family || 'story', 'data-card': card.id },
+    const personCard = cards.find(card => card.id === 'characters');
+    const cast = personCard?.cast && castOverview(personCard, personCard.cast(), select, folds);
+    const lines = cards.filter(card => (card.first || card.headline) && !(banner && card.id === 'scene') && !(cast && card.id === 'characters'));
+    lines.sort((a, b) => (a.compactRank ?? Infinity) - (b.compactRank ?? Infinity));
+    if (!lines.length && !banner && !cast) return null;
+    return h('div', { class: 'ri-tray-sheet ri-blend-sheet' }, banner, cast,
+        lines.length ? h('ul', { class: 'ri-tray-lines ri-blend-panels' }, lines.map(card => h('li', { 'data-family': card.family || 'story', 'data-card': card.id },
             h('button', { type: 'button', class: 'ri-tray-line', onclick: () => select(card.id), 'aria-label': `${card.label}: ${card.first || ''}`.trim() },
                 icon(card.icon || 'fa-circle', 'ri-tray-line-icon'),
                 h('span', { class: 'ri-tray-line-label' }, card.label),
@@ -398,6 +449,8 @@ export function replyTray({ id, latest, cards, modules, previous }) {
         picking: false,
     };
     const draw = () => {
+        const folds = castFolds(root);
+        if (folds) rememberedCast.set(root, folds);
         root.dataset.riStoryStyle = effectiveStoryStyle();
         root.dataset.view = state.view;
         root.dataset.position = position;
@@ -407,7 +460,7 @@ export function replyTray({ id, latest, cards, modules, previous }) {
         const open = () => { if (state.view === 'strip') { state.view = 'compact'; draw(); } };
         const togglePicker = () => { state.picking = !state.picking; draw(); };
         const closePicker = () => { state.picking = false; draw(); };
-        const compact = state.view === 'compact' ? compactLines(drawn, select, { scene: marks.scene, asOf }) : null;
+        const compact = state.view === 'compact' ? compactLines(drawn, select, { scene: marks.scene, asOf, folds }) : null;
         root.replaceChildren(...[
             stripRow(marks, { view: state.view, choose, open, banner: !!compact?.querySelector?.('.ri-tray-banner') }),
             latest ? suggestionRow(togglePicker, state.picking) : null,
@@ -418,6 +471,7 @@ export function replyTray({ id, latest, cards, modules, previous }) {
             state.view === 'expanded' ? expandedPanel(drawn, state.selected, select) : null,
         ].flat().filter(Boolean));
     };
+    if (previous) rememberedCast.set(root, castFolds(previous));
     draw();
     return shown.length || marks.scene ? root : null;
 }

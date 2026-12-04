@@ -10,13 +10,19 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import needsDocs from './needs-docs.cjs';
-needsDocs('t_memory_store', ['docs/ux-overhaul/memory/evidence/m1a']);
 import { MEMORY, fold, historyOf, hashText, proseOf, storedMark, swipeEntries, memoryBytes, makeEntry, entrySum } from '../src/memory/fold.js';
 import { createStore } from '../src/memory/store.js';
-import { Play, fresh, story, clone } from './fixtures/mb2/story-play.mjs';
 import { memoryItems } from '../src/memory/device-db.js';
 import { createSearchIndex, sourcesFromChat } from '../src/memory/index.js';
 import { hashEmbedder } from '../src/memory/embed.js';
+
+const legacySnapshots = ['chat-records-after-turn-32.json', 'chat-metadata-after-turn-32.json', 'story-world-after-turn-32.json'];
+needsDocs('t_memory_store', [
+    ...legacySnapshots.map(file => `docs/ux-overhaul/memory/evidence/m1a/${file}`),
+    'docs/ux-overhaul/memory/evidence/MB11/fixtures/story100.json',
+    'docs/ux-overhaul/memory/evidence/m1g/harness/mb11/ref/engine.js',
+]);
+const { Play, fresh, story, clone } = await import('./fixtures/mb2/story-play.mjs');
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const EVIDENCE = path.join(here, '..', 'docs', 'ux-overhaul', 'memory', 'evidence', 'MB2');
@@ -262,7 +268,7 @@ test('memory data averages 1.5 KB a reply or less on the 54-turn story; a 1,000-
     big.store.view({ cache: false });
     const foldMs = time(() => fold(big.chat, big.meta, { cache: false }));
     const m1a = path.join(here, '..', 'docs', 'ux-overhaul', 'memory', 'evidence', 'm1a');
-    const today = ['chat-records-after-turn-32.json', 'chat-metadata-after-turn-32.json', 'story-world-after-turn-32.json'].map(f => JSON.parse(fs.readFileSync(path.join(m1a, f), 'utf8')));
+    const today = legacySnapshots.map(f => JSON.parse(fs.readFileSync(path.join(m1a, f), 'utf8')));
     const todayAll = JSON.stringify({ parts: Array.from({ length: 16 }, () => today) });
     const todayMs = time(() => fs.writeFileSync(path.join(tmp, 'today.json'), todayAll));
     const mem = JSON.stringify({ meta: big.meta[MEMORY], extras: big.chat.map(m => [m.extra?.[MEMORY], ...(m.swipe_info || []).slice(1).map(s => s.extra?.[MEMORY])]) });

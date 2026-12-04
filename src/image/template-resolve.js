@@ -14,6 +14,7 @@
 
 export const DEFAULT = 'default';
 export const templateKey = (model, job) => `${model}|${job}`;
+export const referenceLimit = (profile, job) => profile.references?.maxByJob?.[job] ?? profile.references?.max ?? 0;
 
 const JOB_LABELS = { new_person: 'new person', one_known: 'one known person', group: 'two or more people', interaction: 'people interacting', face_on_body: 'face on body', edit: 'edit or repaint' };
 

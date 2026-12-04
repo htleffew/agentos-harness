@@ -149,15 +149,15 @@ async function unit() {
     check(String.fromCharCode(...wav.slice(0, 4)) === 'RIFF' && wav.length === 50 && A.pcm16ToFloat(wav.slice(44))[1] > 0.49, 'clips are sent as 16-bit WAV');
 
     // The voice route stays on her devices.
-    const refused = ['https://msi-aegis.tail7b1d19.ts.net', 'https://msi-aegis.tail7b1d19.ts.net:8443', 'https://msi-aegis.tail7b1d19.ts.net:10000', 'http://192.168.1.20:8125', 'https://voice.example.com', 'http://100.128.0.1:8125', 'ftp://100.97.15.107'];
+    const refused = ['https://desk.tailnet-example.ts.net', 'https://desk.tailnet-example.ts.net:8443', 'https://desk.tailnet-example.ts.net:10000', 'http://192.168.1.20:8125', 'https://voice.example.com', 'http://100.128.0.1:8125', 'ftp://100.64.0.1'];
     check(refused.every(url => R.voiceUrlProblem(url)), 'Funnel ports, LAN addresses and public hosts are refused as the voice address');
-    const allowed = ['http://100.97.15.107:8125', 'http://[fd7a:115c:a1e0::6401:fc5]:8125', 'http://msi-aegis.tail7b1d19.ts.net:8125', 'http://127.0.0.1:9000'];
+    const allowed = ['http://100.64.0.1:8125', 'http://[fd7a:115c:a1e0::1]:8125', 'http://desk.tailnet-example.ts.net:8125', 'http://127.0.0.1:9000'];
     check(allowed.every(url => !R.voiceUrlProblem(url)), 'tailnet addresses, a ts.net name on its own port and this machine are allowed');
     check(/Funnel/.test(R.voiceUrlProblem('https://x.ts.net:8443')), 'the refusal names Funnel');
     check(R.ROUTES.voice?.kind === 'voice' && !('voice' in R.detectRoutes()), 'the voice route is its own route and joins no text chain');
 
     // The client sends only what she changed and reads the server's answer.
-    settingsStore.roleplay_instructions.voice = { url: 'http://100.97.15.107:8125', key: 'k', voices: {} };
+    settingsStore.roleplay_instructions.voice = { url: 'http://100.64.0.1:8125', key: 'k', voices: {} };
     const ok = stubFetch();
     const probed = await C.probe({ fetcher: ok.fetcher });
     check(probed.ok && probed.mode === 'direct' && probed.status.speed === false, 'the probe reaches the server directly and reads its defaults');
@@ -337,7 +337,7 @@ async function browserHalf() {
             await page.evaluate(async ({ BASE }) => { const { app } = await import(BASE + '/src/ui/panel.js'); await app.openPage('voices', { focusPage: true }); await app.setExpanded(true); }, { BASE });
             await page.waitForSelector('#ri-voice-page', { timeout: 10000 });
             const urlBox = page.locator('#ri-voice-page input[type="url"]');
-            await urlBox.fill('https://msi.tail7b1d19.ts.net:8443');
+            await urlBox.fill('https://desk.tailnet-example.ts.net:8443');
             await urlBox.dispatchEvent('change');
             check(/Funnel/.test(await page.locator('.ri-voice-url-problem').textContent()), `${tag}: a Funnel address is refused on the page`);
             await urlBox.fill(voiceUrl);

@@ -5,6 +5,7 @@ import { ctx, KEY, isReply } from './st.js';
 import { separateReply } from './reply-format.js';
 import { fantasyCalendarGuidance, parseFantasyDate, recoverSceneDate, sameStoryDay, weekdayAtOffset } from './story-clock.js';
 import { parseSceneHeader } from './scene-header.js';
+import { replySceneTracked } from './memory/capture.js';
 
 export const STATE_FIELDS = [['mind', 'Mind'], ['heart', 'Heart'], ['body', 'Body'], ['psyche', 'Psyche']];
 export const SCENE_FIELDS = [['present', 'Present'], ['where', 'Where'], ['when', 'When'], ['time', 'Time'], ['date', 'Date'], ['weather', 'Weather'], ['environment', 'Environment']];
@@ -194,15 +195,16 @@ function historicalHeader(message) {
 }
 
 const trackedValue = value => value && typeof value === 'object' && !Array.isArray(value) && Object.hasOwn(value,'v') ? null : value;
-/** The scene capture saved with a reply (memory DESIGN 7.2), in the scene's own field names. Carried values are left to older replies. */
-function trackedScene(saved) {
+/** The scene capture saved with a reply, in the state reader's field names. */
+function trackedScene(saved, complete = false) {
     if (!saved || typeof saved !== 'object') return {};
     const out = {};
-    const place = trackedValue(saved.place), time = trackedValue(saved.time), weather = trackedValue(saved.weather), present = trackedValue(saved.present), environment = trackedValue(saved.environment);
+    const read = complete ? value => value?.v ?? value : trackedValue;
+    const place = read(saved.place), time = read(saved.time), weather = read(saved.weather), present = read(saved.present), environment = read(saved.environment);
     if (place) out.where = text(place);
     if (time) out.when = text(time);
     if (weather) out.weather = text(weather);
-    if (present) out.present = text(Array.isArray(present) ? present.join(', ') : present);
+    if (present != null) out.present = text(Array.isArray(present) ? present.join(', ') : present);
     if (environment) out.environment = text(environment);
     return sceneUpdate(out);
 }
@@ -211,8 +213,9 @@ function trackedScene(saved) {
 function dateBefore(chat, i) {
     for (let j = i; j >= 0; j--) {
         const message = chat[j], record = message?.extra?.[KEY];
-        if (!isReply(message) || record?.stateStale) continue;
-        const date = {...historicalHeader(message),...sceneUpdate(record?.scene),...trackedScene(record?.tracker?.scene)}.date;
+        const complete = replySceneTracked(message, KEY);
+        if (!isReply(message) || (record?.stateStale && !complete)) continue;
+        const date = {...historicalHeader(message),...sceneUpdate(record?.scene),...trackedScene(record?.tracker?.scene, complete),...sceneUpdate(record?.sceneSnapshotEdits)}.date;
         if (date) return date;
     }
     return undefined;
@@ -233,12 +236,13 @@ export function sceneAt(before = Infinity, { overrides = before === Infinity } =
     };
     for (let i = Math.min(before, chat.length) - 1; i >= 0; i--) {
         const message = chat[i], record = message?.extra?.[KEY];
-        if (!isReply(message) || record?.stateStale) continue;
+        const complete = replySceneTracked(message, KEY);
+        if (!isReply(message) || (record?.stateStale && !complete)) continue;
         const saved = sceneUpdate(record?.scene);
         const inline = historicalHeader(message);
-        const tracked = trackedScene(record?.tracker?.scene);
+        const tracked = trackedScene(record?.tracker?.scene, complete);
         if (saved.lastKnownDate && !saved.date) delete inline.date;
-        const values = {...inline,...saved,...tracked};
+        const values = {...inline,...saved,...tracked,...sceneUpdate(record?.sceneSnapshotEdits)};
         // Weather from an earlier story day is not current any more (memory DESIGN 7.1, M1a W11, M1g B4).
         if (Object.hasOwn(scene,'date') && values.weather && !Object.hasOwn(scene,'weather') && sameStoryDay(scene.date,values.date ?? dateBefore(chat,i)) === false) delete values.weather;
         collect(values,savedSnapshot);
@@ -442,7 +446,14 @@ export function editScene(field, value, locked = true) {
         delete root.sceneOverrides[field];
         const chat = ctx().chat || [];
         const m = [...chat].reverse().find(x => !x?.is_user && x?.extra?.[KEY]);
-        if (m) { const rec = m.extra[KEY]; rec.scene ||= sceneAt(Infinity,{overrides:false}); rec.scene[field] = text(value); const info = m.swipe_info?.[m.swipe_id]; if (info) { info.extra ||= {}; info.extra[KEY] = clone(rec); } }
+        if (m) {
+            const rec = m.extra[KEY];
+            rec.scene ||= sceneAt(Infinity,{overrides:false});
+            rec.scene[field] = entry.value;
+            (rec.sceneSnapshotEdits ||= {})[field] = entry.value;
+            const info = m.swipe_info?.[m.swipe_id];
+            if (info) { info.extra ||= {}; info.extra[KEY] = clone(rec); }
+        }
         else { root.sceneSeed ||= {}; root.sceneSeed[field] = text(value); }
     }
     save(); return true;

@@ -24,3 +24,30 @@
     --ri-style-chip: #2C2315;
     --ri-style-line-tint: #231B11;
 }
+
+/* The Compact tray uses a light paper body and a dark scene header. */
+.ri-tray[data-ri-story-style="parchment"] .ri-blend-sheet {
+    --ri-style-ink: #322a22;
+    --ri-style-muted: #62513f;
+    --ri-style-rule: #89744e;
+    --ri-style-accent: #794439;
+    --ri-style-chip: #e9d7b4;
+    --ri-style-track: #c4b08b;
+    --ri-style-fill: linear-gradient(90deg, #805a37, #996f46);
+    --ri-style-fill-2: linear-gradient(90deg, #52613c, #738352);
+    --ri-style-surface: #f7ecd7;
+    --ri-style-line-tint: transparent;
+    --ri-style-sheet: linear-gradient(125deg, #f7ecd7, #e9d9ba);
+    --ri-style-face: 'RI EB Garamond', Georgia, serif;
+    --ri-style-corner: 2px;
+    border-color: #b59c70;
+}
+.ri-tray[data-ri-story-style="parchment"] .ri-blend-sheet .ri-tray-banner {
+    --ri-style-ink:#f8ead2; --ri-style-muted:#e1cda8; --ri-style-accent:#e8ce97;
+    background:linear-gradient(100deg,#3d3329,#534835,#3d3329); border-bottom:3px double #bba277;
+}
+.ri-tray[data-ri-story-style="parchment"] .ri-blend-cast { background:#efe2c9; }
+.ri-tray[data-ri-story-style="parchment"] .ri-blend-person:nth-child(3n+2) { border-top-color:#58613d; }
+.ri-tray[data-ri-story-style="parchment"] .ri-blend-person:nth-child(3n) { border-top-color:#806436; }
+.ri-tray[data-ri-story-style="parchment"] .ri-blend-panels > [data-card="plot"] { background:#d9dfc9; border-inline-start-color:#58613d; }
+.ri-tray[data-ri-story-style="parchment"] .ri-blend-panels > li:not([data-card="plot"]) { background:#f7ecd7; }

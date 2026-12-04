@@ -17,6 +17,7 @@ import { BUSY_CHOICES, rateBackoffMs, acquireConnection, busyText, connectionKey
 export const PROBE_MS = 4000;
 export const DOWN_MS = 10 * 60 * 1000;
 export const WARM_MS = 10 * 60 * 1000;
+export const EXTENSION_OFF = 'Roleplay Instructions is off, so nothing was sent.';
 const PROBE_FRESH_MS = 60 * 1000;
 const CLOUD_TIMEOUT_MS = 90 * 1000;
 const DESKTOP_TIMEOUT_MS = 8000;
@@ -81,7 +82,7 @@ const TAILNET_V4 = ip => ip.length === 4 && ip.every(n => Number.isInteger(n) &&
 /** Why a voice server address is refused, or '' when it stays on her own devices. */
 export function voiceUrlProblem(url) {
     let parsed;
-    try { parsed = new URL(String(url || '').trim()); } catch { return 'Enter the desktop voice address, for example http://100.97.15.107:8125.'; }
+    try { parsed = new URL(String(url || '').trim()); } catch { return 'Enter the desktop voice address, for example http://100.64.0.1:8125.'; }
     if (!/^https?:$/.test(parsed.protocol)) return 'The voice address starts with http:// or https://.';
     const host = parsed.hostname.replace(/^\[|\]$/g, '').toLowerCase();
     const port = parsed.port || (parsed.protocol === 'https:' ? '443' : '80');
@@ -170,7 +171,7 @@ const DESKTOP = 'gemma4:12b';
 const FLASH = 'deepseek/deepseek-v4.1-flash';
 const FLASH_PRICE = { in: 0.0498, out: 0.1992 };
 const HAIKU = { route: 'openrouter', model: 'anthropic/claude-haiku-5.5', price: { in: 0.10, out: 0.50 } };
-const OPENROUTER_FREE = 'inclusionai/ling-3.2-flash:free';
+const OPENROUTER_FREE = 'openrouter/free';
 const GEMMA_FREE = 'gemma-4-31b-it';
 const PHONE_MODEL = 'gemma-4-e2b-litert';
 
@@ -857,6 +858,8 @@ export async function runChain(chain, { job = 'capture', system = '', user = '',
     // B67: a call no tap started is a background job and takes its job's choice for a busy connection; a tapped call (a
     // tapped function, a help question, a tapped outline) waits 5 s unless its own setting (busy) says otherwise.
     const tapped = !!tap || !background;
+    // The whole extension is off: nothing the extension starts by itself reaches a model. A call the user taps for still goes.
+    if (!tapped && settings().enabled === false) return { ok: false, value: null, text: '', route: '', model: '', attempts: [], waiting: false, off: true, reason: EXTENSION_OFF };
     const busyChoice = BUSY_CHOICES.includes(busy) ? busy : tapped ? 'tap' : jobBusyChoice(job);
     const rank = rankFor(job, { tap: tapped });
     // A job whose later routes are all missing here, or set aside, has only this route left, so it always waits for it.
@@ -931,6 +934,12 @@ export async function runChain(chain, { job = 'capture', system = '', user = '',
                     note({ ...base, outcome: 'skipped', busy: true, reason: `${connectionName(conn)} is ${busyText(conn, pause)}, so the job moved on${waitMs > 0 ? ` after ${Math.round(waitMs / 1000)} s in line` : ' at once'}` });
                     continue chainLoop;
                 }
+                // Switched off while this job stood in line, or between two of its tries: it gives the slot back and sends nothing.
+                if (!tapped && settings().enabled === false) {
+                    slot.release();
+                    updateLog(entry, { ok: false, status: 'Waiting', result: EXTENSION_OFF });
+                    return { ok: false, value: null, text: '', route: '', model: '', attempts, waiting: false, off: true, reason: EXTENSION_OFF };
+                }
                 if (slot.waitedMs >= 50) updateLog(entry, { details: [`Waited ${(slot.waitedMs / 1000).toFixed(1)} s in line for ${connectionName(conn)}.`] });
                 let again = false;
                 try {
@@ -980,6 +989,8 @@ export async function runChain(chain, { job = 'capture', system = '', user = '',
                         return { usd, basis };
                     };
                     const send = async ({ system: s, user: u, tokens: t }) => {
+                        // The switch is read before every request a background job sends: after its server check, and before a repair or a second try.
+                        if (!tapped && settings().enabled === false) throw Object.assign(new Error(EXTENSION_OFF), { off: true });
                         let res;
                         // B62: every request this step sends is one entry in the request stats, answered or not, free or paid.
                         const stat = (answer, ok) => recordRequest({ job: statJob || job, route: item.route, model: item.model || '', usage: answer?.usage || null,
@@ -1043,6 +1054,12 @@ export async function runChain(chain, { job = 'capture', system = '', user = '',
                         report({ job, background, ok: true, route: item.route, model: item.model || '', ...(base.profileId ? { profileId: base.profileId } : {}), waiting: false, attempts });
                         return { ok: true, value: res.value, text: res.text, route: item.route, model: item.model || '', attempts, waiting: false, reason: '' };
                     } catch (error) {
+                        // Stopped by the off switch: what was already answered is billed, no route is blamed, and the job says why.
+                        if (error?.off) {
+                            if (paid && reservation) bill();
+                            updateLog(entry, { ok: false, status: 'Waiting', result: EXTENSION_OFF });
+                            return { ok: false, value: null, text: '', route: '', model: '', attempts, waiting: false, off: true, reason: EXTENSION_OFF };
+                        }
                         const ms = clock() - started;
                         const cancelled = signal?.aborted;
                         const outcome = cancelled ? 'cancelled' : classify(error, error?.timedOut);
