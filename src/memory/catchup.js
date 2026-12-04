@@ -52,8 +52,8 @@ const CONTEXT = Object.freeze({ desktop: 32768, nanogpt: 128000, phone: 4096, go
 /** These models start on the list of supported catch-up routes. */
 export const PROVEN = Object.freeze(['gemma4:12b', 'deepseek/deepseek-v4.1-flash']);
 const PAID = new Set(['openrouter', 'main']);
-const WORDS = Object.freeze({ desktop: 'the desktop', nanogpt: 'NanoGPT', phone: 'the phone', googleFree: 'Google AI Studio', openrouterFree: 'OpenRouter', openrouter: 'OpenRouter', main: 'the Main API' });
-const LABELS = Object.freeze({ desktop: 'Desktop', nanogpt: 'NanoGPT', phone: 'The on-phone model', googleFree: 'Google AI Studio free tier', openrouterFree: 'OpenRouter free model', openrouter: 'OpenRouter', main: 'The Main API' });
+const WORDS = Object.freeze({ desktop: 'the desktop', nanogpt: 'NanoGPT', phone: 'the phone', googleFree: 'Google AI Studio', openrouterFree: 'OpenRouter', openrouter: 'OpenRouter', main: 'the Main API', override: 'a saved connection profile' });
+const LABELS = Object.freeze({ desktop: 'Desktop', nanogpt: 'NanoGPT', phone: 'The on-phone model', googleFree: 'Google AI Studio free tier', openrouterFree: 'OpenRouter free model', openrouter: 'OpenRouter', main: 'The Main API', override: 'A saved connection profile' });
 export const routeWord = route => WORDS[route] || route;
 export const routeLabel = route => LABELS[route] || route;
 

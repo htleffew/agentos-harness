@@ -48,6 +48,27 @@ export function captureView(root) {
         [disclosureKey(node),node.open])};
 }
 
+/**
+ * The nearest ancestor that scrolls up and down, such as SillyTavern's Extensions drawer while the menu sits inside it.
+ * The menu's own page body scrolls only in full screen, so a redraw in the drawer has to keep this one in place too.
+ */
+export function scrollParent(node) {
+    for (let at = node?.parentElement; at; at = at.parentElement) {
+        const flow = globalThis.getComputedStyle?.(at)?.overflowY;
+        if ((flow === 'auto' || flow === 'scroll') && at.scrollHeight > at.clientHeight) return at;
+    }
+    return null;
+}
+
+/** Remember where the outer scroller is. The returned function puts it back; with onlyFromTop it acts only on a jump to the top. */
+export function keepOuterScroll(node) {
+    const scroller = scrollParent(node), top = scroller?.scrollTop || 0;
+    return ({ onlyFromTop = false } = {}) => {
+        if (!scroller?.isConnected || !top) return;
+        if (onlyFromTop ? scroller.scrollTop === 0 : Math.abs(scroller.scrollTop - top) > 4) scroller.scrollTop = top;
+    };
+}
+
 export function restoreView(root, view, fallback) {
     if (!root || !view) return;
     const folds=new Map();

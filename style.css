@@ -348,6 +348,10 @@ button.ri-glance-card:hover { border-color: var(--ri-style-accent); }
 .ri-job-list, .ri-job-chain { list-style: none; margin: 0; padding: 0; display: grid; }
 .ri-job { border-top: 1px solid var(--ri-line); padding: 8px 0; display: grid; gap: 4px; min-width: 0; }
 .ri-job-head, .ri-job-route-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; min-width: 0; }
+/* A job's name is the title of its card: larger and in the group colour, so it stands apart from the routes and settings under it. */
+.ri-job { border-top: 2px solid var(--ri-fam-line, var(--ri-line)); margin-top: 10px; padding-top: 12px; }
+.ri-job-head .ri-spend-route { flex: 1 0 100%; font-family: var(--ri-font-heading); font-size: var(--ri-type-title); line-height: 1.25; color: var(--ri-fam); }
+.ri-job-head .ri-spend-kind { text-transform: none; letter-spacing: 0; }
 .ri-job-n { color: var(--ri-text-muted); font-variant-numeric: tabular-nums; }
 .ri-job-route { border-top: 1px solid var(--ri-line-faint); padding: 6px 0; display: grid; gap: 4px; min-width: 0; overflow-wrap: anywhere; }
 .ri-job-actions { display: flex; flex-wrap: wrap; gap: 6px; }

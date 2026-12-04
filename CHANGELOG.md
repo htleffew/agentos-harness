@@ -1,5 +1,12 @@
 # Changelog
 
+## 10.0.84
+
+- With the menu open inside SillyTavern's Extensions panel, picking from a dropdown could throw the panel back to its top. It happened, for example, while editing a set on the **Random writing style** page. The extension now tries to put the panel back where you were after the page redraws. This fix has passed its tests, and nobody has yet seen it work in the app.
+- When you tap **Catch up this chat**, **Rebuild from all chat history** or **Run now**, a message now appears at once, such as "Checking which route can catch up." The extension checks your routes before it starts, and that can take several seconds.
+- The catch-up status line used the word "override" for one of your saved connection profiles. It now reads "a saved connection profile".
+- On the **Background jobs** page, each job's name is now larger, in the group's color and on a line of its own. The line about the model it suits sits under the name in ordinary sentence case. In 10.0.83 that line showed in capitals beside the name. Each job also has a thicker line above it in the group's color.
+
 ## 10.0.83
 
 - The row of groups you use to move around the menu is now at the top, under the menu's header. It was the bottom row of the menu. The list that **More** opens now drops down from the row.

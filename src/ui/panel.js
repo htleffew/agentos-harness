@@ -1,7 +1,7 @@
 import { refreshComposerToolbar } from './quick-actions.js';
 import { renderV10 } from './v10.js';
 // A feature dock in the Extensions drawer and full screen. Existing links keep their registered page IDs.
-import { h, clear, toggle, button, captureView, restoreView } from './dom.js';
+import { h, clear, toggle, button, captureView, restoreView, keepOuterScroll } from './dom.js';
 import { settings, saveSettings, settingsEditRevision } from '../store.js';
 import { onChange } from '../engine.js';
 import { renderInstructions } from './sets.js';
@@ -679,6 +679,8 @@ export function render() {
     // Keep the page from jumping while the panel is rebuilt.
     const unchanged=!app.resetScroll && app.body?.dataset.page===app.tab;
     const previous=unchanged && captureView(app.body);
+    // In the Extensions drawer the drawer scrolls, and a redraw from a dropdown threw the page to its top.
+    const outer=unchanged && keepOuterScroll(app.root);
     const searchFocused=app.root.querySelector('#ri-menu-search')===document.activeElement;
     app.resetScroll = false;
     app.root.style.minHeight = `${app.root.offsetHeight}px`;
@@ -760,10 +762,16 @@ export function render() {
         queueMicrotask(()=>{ if (app.body===body && body.isConnected && body.scrollTop!==previous.scroll) body.scrollTop=previous.scroll; });
     }
     if (searchFocused && app.searchOpen) app.root.querySelector('#ri-menu-search')?.focus({preventScroll:true});
+    if (outer) outer();
     requestAnimationFrame(() => {
         if (!app.root) return;
         app.root.style.minHeight = '';
         if (sections) keepActiveInView(sections);
+        if (outer) {
+            outer();
+            // A phone's own picker can move the page once more as it closes.
+            setTimeout(() => outer({ onlyFromTop: true }), 250);
+        }
     });
 }
 

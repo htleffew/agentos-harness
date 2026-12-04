@@ -71,14 +71,16 @@ function historyTools(app, components) {
     const on = isChatOpen() && memoryActive();
     const memory = () => (settings().memory ||= {});
     const holder = h('div', { class: 'ri-catchup', 'data-ri-catchup': '' });
-    const run = async (work, done) => {
+    // A tap is answered at once: checking the routes can take several seconds before the plan starts.
+    const run = async (work, done, begun) => {
+        if (begun) toast('info', begun);
         try { const out = await work(); if (done) toast('success', done(out)); }
         catch (error) { toast('error', error.message); }
         finally { refreshUnderReplies(); paint(); }
     };
     const runner = () => catchUpRunner();
-    const catchUpButton = executionAction(button('Catch up this chat', () => run(async () => (await runner()).startTapped(), plan => `Catching up on ${routeWord(plan.route)}. The status line shows each part.`), { kind: 'primary' }), 'Catch-up calls, counted when the route is checked');
-    const rebuildButton = executionAction(button('Rebuild from all chat history', () => run(async () => (await runner()).rebuild(), plan => `Rebuilding on ${routeWord(plan.route)}. Undo is on this page until you start something else.`), { kind: 'ghost' }), 'Rebuild calls, counted when the route is checked');
+    const catchUpButton = executionAction(button('Catch up this chat', () => run(async () => (await runner()).startTapped(), plan => `Catching up on ${routeWord(plan.route)}. The status line shows each part.`, 'Checking which route can catch up.'), { kind: 'primary' }), 'Catch-up calls, counted when the route is checked');
+    const rebuildButton = executionAction(button('Rebuild from all chat history', () => run(async () => (await runner()).rebuild(), plan => `Rebuilding on ${routeWord(plan.route)}. Undo is on this page until you start something else.`, 'Rebuild started. Checking which route can run it.'), { kind: 'ghost' }), 'Rebuild calls, counted when the route is checked');
     const win = components.hide && !!chatWorld() && button('Apply to saved chapters now', async () => {
         win.disabled = true;
         try { await applyHistoryWindow(); refreshUnderReplies(); app.render(); }
@@ -114,7 +116,7 @@ function historyTools(app, components) {
             parts.push(h('div', { class: 'ri-card ri-tight', 'data-ri-catchup-ask': '' },
                 h('p', {}, `Catch-up would use ${routeWord(ask.route)}: ${ask.line}.`),
                 h('div', { class: 'ri-row' },
-                    executionAction(button('Run now', () => run(async () => (await runner()).runNow(), p => `Catching up on ${routeWord(p.route)}.`), { kind: 'primary' }), ask.line),
+                    executionAction(button('Run now', () => run(async () => (await runner()).runNow(), p => `Catching up on ${routeWord(p.route)}.`, 'Starting catch-up.'), { kind: 'primary' }), ask.line),
                     view.state === 'asking' ? button('Wait for the desktop', () => run(async () => (await runner()).waitForDesktop()), { kind: 'ghost' }) : null,
                     button('Not now', () => run(async () => (await runner()).notNow()), { kind: 'ghost' }))));
         }
