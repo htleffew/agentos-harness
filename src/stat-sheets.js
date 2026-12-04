@@ -11,8 +11,9 @@ import { settings, chatState, saveChatState } from './store.js';
 import { runJob } from './routing.js';
 
 export const DEFAULT_STATS = ['Strength', 'Agility', 'Wits', 'Charm', 'Will', 'Senses'];
-export const MOD_MIN = -20;
-export const MOD_MAX = 20;
+// The sheet range. At +10 a character can no longer fail a Fair task (a roll of 1 plus 10 meets 11), and the range stops there.
+export const MOD_MIN = -10;
+export const MOD_MAX = 10;
 /** The range inference keeps to: 0 is average, +5 exceptional, as the Setup help describes. */
 export const INFER_MIN = -3;
 export const INFER_MAX = 5;

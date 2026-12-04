@@ -40,7 +40,8 @@ export function sheetSummary(sheet) {
 
 /** One stat: a number box with the stat's name, the "yours" mark and the reason inference gave. */
 function statBox(subject, sheet, stat, onChange) {
-    const value = Number(sheet.stats?.[stat]) || 0;
+    // An older value outside the range shows as the end a roll counts it as.
+    const value = Math.max(MOD_MIN, Math.min(MOD_MAX, Math.round(Number(sheet.stats?.[stat]) || 0)));
     const mine = !!sheet.mine?.[stat];
     const input = h('input', { type: 'number', class: 'ri-stat-input', min: String(MOD_MIN), max: String(MOD_MAX), step: '1', value: String(value), inputmode: 'numeric',
         'aria-label': `${sheet.name} ${stat}`, 'data-stat': stat, style: STYLE.input,

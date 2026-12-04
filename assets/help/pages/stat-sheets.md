@@ -1,12 +1,12 @@
 # Stats
 
-Stats holds this chat's stat sheets, one for your [Persona](help:glossary), one for the character and one for each NPC who has acted. Every [Action check](help:glossary), the die roll for an uncertain attempt, adds the actor's modifier for the stat it uses, from -20 to +20 with 0 as ordinary. The page also sets which stats the sheets use. While Dice is off in [Setup, Features](page:v10), the sheets are kept for when you turn it on.
+Stats holds this chat's stat sheets, one for your [Persona](help:glossary), one for the character and one for each NPC who has acted. Every [Action check](help:glossary), the die roll for an uncertain attempt, adds the actor's modifier for the stat it uses, from -10 to +10 with 0 as ordinary. The page also sets which stats the sheets use. While Dice is off in [Setup, Features](page:v10), the sheets are kept for when you turn it on.
 
 ## What it does
 
 ### The sheets
 
-Each sheet shows the name, whether it is the persona, the character or an NPC, and where it came from (the card, a World Info book, made during play, set by you, or a saved sheet). Each stat has a number box from -20 to +20.
+Each sheet shows the name, whether it is the persona, the character or an NPC, and where it came from (the card, a World Info book, made during play, set by you, or a saved sheet). Each stat has a number box from -10 to +10. A value saved outside that range, from before 10.0.86, counts as the nearest end.
 
 - Typing a value saves it and marks the stat **yours**; inference leaves it alone from then on.
 - Tapping **yours** lets inference set that stat again.

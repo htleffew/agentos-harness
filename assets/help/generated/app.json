@@ -704,7 +704,7 @@
    {
     "kind": "setting",
     "label": "Stats in use",
-    "help": "Separate them with commas. Each sheet gives every stat a modifier from -20 to +20."
+    "help": "Separate them with commas. Each sheet gives every stat a modifier from -10 to +10."
    }
   ],
   "voices": [

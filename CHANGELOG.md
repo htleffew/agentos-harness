@@ -1,5 +1,13 @@
 # Changelog
 
+## 10.0.86
+
+- Stat modifiers on the character sheets now run from -10 to +10. They ran from -20 to +20. From +13 up, a character could not fail a Hard task, because even a 1 on the die plus the modifier reached the difficulty, and from +19 up the same held for an Extreme task. The number box on each sheet now stops at -10 and +10. At +10 a roll of 1 meets a Fair task's 11, so a character can no longer fail a Fair task, and the range stops there.
+- A value you set outside the new range now counts as -10 or +10, whichever is nearer, and its box shows that number. Values inside the range stay as you set them.
+- When a model fills in a sheet, the extension still keeps the numbers it writes between -3 and +5, where 0 is an ordinary person.
+- On the **Goal** page, **Remove** on a repeatable action or a one-time step did nothing. It now removes the task. **Edit** and the tick beside a task could also fail to save, for example after a reply came in while the page was open, and both now save.
+- These changes have passed their tests, and nobody has yet seen them in the app.
+
 ## 10.0.85
 
 - **Next-reply guidance** from a quick action now reaches the model as a bracketed note, so a preset that tells the model to obey bracketed notes can recognise it. Private guidance goes out as `[System note: your text]` in the system role, just before your message. Until now it went out as "Directions for the current reply." followed by "Direction: your text". Visible guidance is added to your own message as `[OOC: your text]`, in square brackets where it used round ones. The extension does not change your wording, apart from filling in variables such as {{user}} as it did before.

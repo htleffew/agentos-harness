@@ -27,7 +27,10 @@ export function goals() {
     for (const k of Object.keys(d)) if (g[k] === undefined) g[k] = d[k];
     for (const list of ['actions', 'steps']) {
         if (!Array.isArray(g[list])) g[list] = [];
-        g[list] = g[list].filter(t => t && String(t.text || '').trim()).map(t => ({ ...t, id: String(t.id || newId()), text: String(t.text), on: t.on !== false }));
+        // Tidy each task in place. A copy here left the task objects the open page holds out of the list, so Remove,
+        // Edit and the tick changed a stale copy and nothing happened.
+        g[list] = g[list].filter(t => t && String(t.text || '').trim());
+        for (const t of g[list]) { t.id = String(t.id || newId()); t.text = String(t.text); t.on = t.on !== false; }
     }
     g.chance = num(g.chance, 0, 100, 35);
     g.waitMin = num(g.waitMin, 0, 200, 6);

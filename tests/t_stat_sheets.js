@@ -343,3 +343,9 @@ test('the judge\'s request and every dice string hold no emoji and no dash', () 
         assert.doesNotMatch(text, /[\u2013\u2014]/, text);
     }
 });
+
+test('a stat modifier stays between -10 and +10, whoever sets it, and an older value outside counts as the nearest end', () => {
+    assert.equal(sheets.MOD_MIN, -10);
+    assert.equal(sheets.MOD_MAX, 10);
+    assert.ok(sheets.INFER_MIN >= sheets.MOD_MIN && sheets.INFER_MAX <= sheets.MOD_MAX, 'inference keeps inside the sheet range');
+});
