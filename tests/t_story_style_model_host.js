@@ -1,10 +1,10 @@
-// B61 browser suite: the Suggest with a model button in the story style pickers, on a real SillyTavern 1.19 host at 360 px.
-//   1. Opening a chat, the Story style page and the tray picker send no request.
-//   2. On Setup, Look, Story style: the button fits at 360 px under the style list (no sideways scroll, the list's own
+// Suggest with a model on the Reply panel theme page of SillyTavern 1.19 at 360 px.
+//   1. Opening a chat or the Reply panel theme page sends no request.
+//   2. Under Appearance, Reply panel theme: the button fits at 360 px under the style list (no sideways scroll, the list's own
 //      columns unchanged), one tap sends one request carrying the four ids and the card text, the answer shows as a
 //      suggestion, the chat's style is unchanged until Use is tapped, and Use changes it.
 //   3. The mock answering an unknown id: nothing changes and the note says the model gave no usable answer.
-//   4. The tray picker carries the same button and the same one-request behavior.
+//   4. A chat following the Setup default can also apply a suggestion.
 //   5. At the ceiling with only a paid route, the button sends nothing and the chat keeps its style.
 // The paid route is a Connection Profile at the mock's IPv4-mapped IPv6 address, billed as a paid provider. No real model.
 // Run with the host variables of tests/README.md. Evidence goes to RI_EVIDENCE.
@@ -45,7 +45,7 @@ const paidRows = () => L.requests('all').filter(row => row.model === PAID_MODEL 
         }, B);
         await page.waitForTimeout(1500);
 
-        // 1. No request from a chat load, the page opening or the picker opening.
+        // Opening the page sends no request.
         await L.openPanel(page, 'look-story-style');
         await page.waitForSelector('#ri-story-style .ri-style-sample', { timeout: 10000 });
         await page.waitForTimeout(800);
@@ -99,7 +99,7 @@ const paidRows = () => L.requests('all').filter(row => row.model === PAID_MODEL 
         out.checks.unusable = unusable;
         await page.screenshot({ path: path.join(dir, `page-unusable-${WIDTH}.png`) });
 
-        // 4. Open the picker from the Expanded tray with the chat following the default.
+        // Suggest a theme while the chat follows the default.
         await page.evaluate(async B => {
             (await import(`${B}/src/ui/panel.js`)).app.setExpanded(false);
             const S = await import(`${B}/src/story-style.js`);
@@ -112,20 +112,22 @@ const paidRows = () => L.requests('all').filter(row => row.model === PAID_MODEL 
         await page.waitForSelector(tray, { timeout: 30000 });
         await page.waitForTimeout(900);
         L.resetLog();
-        const expanded = page.locator(`${tray} .ri-tray-view[aria-label="Expanded"]`);
-        if (await expanded.getAttribute('aria-pressed') !== 'true') await tap(expanded);
-        await tap(page.locator(`${tray} .ri-tray-style-open`));
-        await page.waitForSelector(`${tray} #ri-style-ask-model`, { timeout: 8000 });
-        assert.equal(styleRows().length, 0, 'opening the tray picker sends nothing');
+        await L.openPanel(page, 'look-story-style');
+        const appearance = page.locator('#ri-story-style');
+        const suggest = appearance.locator('#ri-style-ask-model');
+        await suggest.waitFor({ timeout: 8000 });
+        assert.equal(styleRows().length, 0, 'opening Reply panel theme sends nothing');
         L.mode({ reply: 'parchment' });
-        await tap(page.locator(`${tray} #ri-style-ask-model`));
-        await page.waitForFunction(sel => /A model suggests Parchment/.test(document.querySelector(`${sel} #ri-style-model-note`)?.textContent || ''), tray, { timeout: 30000 });
-        assert.equal(styleRows().length, 1, 'the tray picker sends one request');
+        await tap(suggest);
+        await waitNote(/A model suggests Parchment/);
+        assert.equal(styleRows().length, 1, 'Suggest with a model sends one request');
         assert.equal(await chatStyle(), '', 'nothing applied yet');
-        await page.screenshot({ path: path.join(dir, `tray-suggested-${WIDTH}.png`) });
-        await tap(page.locator(`${tray} #ri-style-use-model`));
-        assert.equal(await chatStyle(), 'parchment', 'Use in the tray applies it');
-        out.checks.tray = true;
+        await page.screenshot({ path: path.join(dir, `default-suggested-${WIDTH}.png`) });
+        await tap(appearance.locator('#ri-style-use-model'));
+        assert.equal(await chatStyle(), 'parchment', 'Use applies the suggestion to the chat');
+        assert.equal(styleRows().length, 1, 'applying sent nothing');
+        await page.waitForFunction(sel => document.querySelector(sel)?.dataset.riStoryStyle === 'parchment', tray);
+        out.checks.defaultSuggestion = true;
 
         // 5. The ceiling with only a paid route.
         await page.evaluate(async ({ B, url, model }) => {

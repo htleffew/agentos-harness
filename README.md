@@ -42,7 +42,7 @@ The extension requests and files generated story state only under the applicable
 
 ## Quick actions
 
-Use the chevron above the message box to unfold the bar. Under **More quick actions › All quick actions**, you can find **Next-reply guidance**, **Swipe**, **Continue** and **Impersonate**.
+Use the chevron above the message box to unfold the bar. Under **More quick actions › All quick actions**, you can find **Next-reply guidance**, **Swipe**, **Continue** and **Impersonate**. **Find in chat** is there too. With it you can search the chat and replace text. [Find in chat](assets/help/pages/find-in-chat.md)
 
 In **Quick actions › Bar**, you can choose which shortcuts to pin and arrange them. In **Quick actions › Library**, you can create or edit a **Reply suggestions** action and set its name, icon, count and prompt. You can also choose a **Random instruction list** that is on for this chat. The extension rolls one eligible instruction from that list for the request. You can review the suggestions and tap **Insert** to put one in the composer.
 

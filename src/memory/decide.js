@@ -206,16 +206,19 @@ export function resetJudgmentHealth() {
 
 const desktopDown = now => now < desktopMissUntil || Object.entries(routeHealth(now)).some(([key, value]) => key.startsWith('desktop') && value.down);
 
-async function askDesktop({ system, user, schema, signal }) {
+async function askDesktop({ system, user, schema, signal, onEffortRetry }) {
     const entry = chainFor('judgment').find(item => item.route === 'desktop') || { route: 'desktop', model: 'gemma4:12b' };
     const target = resolveRoute(entry);
     if (!target || target.kind !== 'profile' && !target.local) return { skipped: 'no desktop connection on this host' };
     // The Ollama found on this computer goes through SillyTavern's Custom source at its loopback address.
     const via = target.local ? { source: 'custom', customUrl: target.url } : { profileId: target.profileId };
     let res = null;
-    // The request is one entry in the request stats, answered or not.
-    try { res = await askFull({ system, user, tokens: 120, ...via, model: entry.model, schema, mode: 'schema', effort: 'none', signal }); }
-    finally { recordRequest({ job: 'judgment', route: 'desktop', model: entry.model, usage: res?.usage || null, inChars: String(system).length + String(user).length, outChars: String(res?.raw ?? '').length, ok: !!res }); }
+    const stat = answer => recordRequest({ job: 'judgment', route: 'desktop', model: entry.model, usage: answer?.usage || null,
+        inChars: String(system).length + String(user).length, outChars: String(answer?.raw ?? '').length, ok: !!answer });
+    try {
+        res = await askFull({ system, user, tokens: 120, ...via, model: entry.model, schema, mode: 'schema', effort: 'none', signal,
+            onEffortRetry: retry => { stat(null); onEffortRetry?.(retry); } });
+    } finally { stat(res); }
     return { ...res, model: entry.model };
 }
 
@@ -311,7 +314,7 @@ export async function judge(def, input = {}, deps = {}) {
 function reportJudgment(result) {
     const pooled = { desktop: 'desktop', phone: 'phone', jev: 'openrouter' };
     const attempts = result.attempts.filter(item => pooled[item.route])
-        .map(item => ({ route: pooled[item.route], outcome: item.outcome === 'answered' ? 'completed' : item.outcome, reason: item.reason || '', ...(item.diagnosis ? { diagnosis: item.diagnosis } : {}) }));
+        .map(item => ({ ...item, route: pooled[item.route], outcome: item.outcome === 'answered' ? 'completed' : item.outcome }));
     reportChainResult({ job: 'judgment', background: true, ok: result.route !== 'code', route: pooled[result.route] || '', model: result.model || '', waiting: false, attempts });
 }
 
@@ -332,14 +335,15 @@ async function runJudgment(def, input, deps) {
         const deadline = t0 + DESKTOP_LIMIT_MS;
         const controller = new AbortController();
         let timer;
+        const retries = [];
         try {
             const res = await Promise.race([
-                d.lane(async () => d.desktop({ system, user, schema: def.schema, signal: controller.signal }), { withinMs: DESKTOP_LIMIT_MS }),
+                d.lane(async () => d.desktop({ system, user, schema: def.schema, signal: controller.signal, onEffortRetry: retry => retries.push(retry) }), { withinMs: DESKTOP_LIMIT_MS }),
                 new Promise(resolve => { timer = setTimeout(() => resolve({ late: true }), Math.max(0, deadline - d.clock())); }),
             ]);
             if (res?.late) {
                 controller.abort(new Error('The judgment call ran past its 1 s limit.'));
-                attempts.push({ route: 'desktop', outcome: 'late', ms: d.clock() - t0 });
+                attempts.push({ route: 'desktop', outcome: 'late', ms: d.clock() - t0, retries });
             } else if (res?.skipped) {
                 attempts.push({ route: 'desktop', outcome: 'skipped', reason: res.skipped });
             } else {
@@ -347,10 +351,10 @@ async function runJudgment(def, input, deps) {
                 const problem = raw ? schemaAnswerProblem(raw, def.schema.value) : 'no JSON';
                 const value = problem ? null : def.normalize(raw);
                 if (value) {
-                    attempts.push({ route: 'desktop', outcome: 'answered', ms: d.clock() - t0 });
+                    attempts.push({ route: 'desktop', outcome: 'answered', ms: d.clock() - t0, effort: res.effort, retries });
                     return done(value, 'desktop', res.model || '');
                 }
-                attempts.push({ route: 'desktop', outcome: 'invalid', reason: problem || 'out of range', ms: d.clock() - t0 });
+                attempts.push({ route: 'desktop', outcome: 'invalid', reason: problem || 'out of range', ms: d.clock() - t0, retries });
             }
         } catch (error) {
             // A desktop that does not answer at all is skipped by later judgment calls for a minute.
@@ -362,7 +366,7 @@ async function runJudgment(def, input, deps) {
                 const url = resolveRoute(chainFor('judgment').find(item => item.route === 'desktop') || { route: 'desktop' })?.url || '';
                 if (url && !controller.signal.aborted) diagnosis = diagnoseLocal(/\b5\d\d\b|refused|status/i.test(reason) ? 'refused' : 'silent', url);
             } catch { /* the line is a courtesy; the fallback goes on without it */ }
-            attempts.push({ route: 'desktop', outcome: 'failed', reason, ms: d.clock() - t0, ...(diagnosis ? { diagnosis } : {}) });
+            attempts.push({ route: 'desktop', outcome: 'failed', reason, ms: d.clock() - t0, retries, ...(diagnosis ? { diagnosis } : {}) });
         } finally {
             clearTimeout(timer);
         }

@@ -345,36 +345,27 @@ div.ri-tray-banner { cursor: default; }
 
 /* Touch: every control at least 44 px (her target size setting can make it larger). */
 @media (pointer: coarse) {
-    .ri-tray :is(.ri-tray-line, .ri-tray-banner, .ri-tray-chip, .ri-tray-view, .ri-tray-link, .ri-tray-summary, .ri-tray-style-open, .ri-btn, .ri-bar-btn, .ri-style-sample, .ri-tray-warn),
+    .ri-tray :is(.ri-tray-line, .ri-tray-banner, .ri-tray-chip, .ri-tray-view, .ri-tray-link, .ri-tray-summary, .ri-btn, .ri-bar-btn, .ri-tray-warn),
     .ri-tray .ri-tray-panel :is(.ri-c-fold > summary, .ri-c-link, button) { min-height: max(44px, var(--ri-hit-size)); }
     .ri-tray .ri-tray-view { width: max(44px, var(--ri-hit-size)); }
 }
 
-/* Expanded: a chip row and one card. */
+/* Expanded: card tabs above the open card. */
 .ri-tray-chips {
     display: flex;
+    flex-wrap: wrap;
     gap: var(--ri-gap);
-    overflow-x: auto;
     padding: 4px var(--ri-pad);
     border: 1px solid var(--ri-style-rule);
     border-top: 0;
-    background:
-        linear-gradient(to right, var(--ri-style-surface) 35%, transparent) left / 24px 100% local,
-        linear-gradient(to left, var(--ri-style-surface) 35%, transparent) right / 24px 100% local,
-        linear-gradient(to right, color-mix(in srgb, var(--ri-style-rule) 60%, transparent), transparent) left / 12px 100% scroll,
-        linear-gradient(to left, color-mix(in srgb, var(--ri-style-rule) 60%, transparent), transparent) right / 12px 100% scroll,
-        var(--ri-style-surface);
-    background-repeat: no-repeat;
-    color-scheme: dark;
-    scrollbar-width: thin;
-    scrollbar-color: var(--ri-style-rule) var(--ri-style-surface);
-    scroll-padding-inline: var(--ri-pad);
+    background: var(--ri-style-surface);
 }
 .ri-tray-chip {
     display: inline-flex;
     flex: none;
     align-items: center;
     gap: 4px;
+    max-width: 100%;
     min-height: var(--ri-hit-min);
     padding: 0 8px;
     margin: 0;
@@ -386,7 +377,7 @@ div.ri-tray-banner { cursor: default; }
     font-family: var(--ri-style-face);
     font-size: var(--ri-card-label);
     text-shadow: none;
-    white-space: nowrap;
+    white-space: normal;
     cursor: pointer;
 }
 .ri-tray-chip i { color: var(--ri-style-accent); }
@@ -436,13 +427,10 @@ div.ri-tray-banner { cursor: default; }
 }
 .ri-tray .ri-tray-panel :is(.ri-btn,.ri-bar-btn):hover:not(:disabled,[aria-disabled="true"]) { border-color: var(--ri-style-accent); }
 .ri-tray .ri-tray-panel :is(.ri-btn,.ri-bar-btn)[aria-pressed="true"] { border-color: var(--ri-select-line); }
-.ri-tray :is(.ri-tray-panel,.ri-tray-sheet,.ri-tray-style-bar) :is(button,a) {
+.ri-tray :is(.ri-tray-panel,.ri-tray-sheet) :is(button,a) {
     font-family: var(--ri-style-face);
     text-shadow: none;
 }
-.ri-tray .ri-tray-style-bar { background: var(--ri-style-surface); border-color: var(--ri-style-rule); }
-.ri-tray .ri-tray-style-open { color: var(--ri-style-ink); border-color: var(--ri-style-rule); border-radius: var(--ri-style-corner); }
-.ri-tray .ri-tray-style-open[aria-expanded="true"] { border-color: var(--ri-select-line); }
 .ri-tray :is(.ri-tray-panel,.ri-tray-sheet) :is(a,.ri-tray-link) { color: var(--ri-style-accent); }
 .ri-tray :is(.ri-tray-panel,.ri-tray-sheet) :is(a,.ri-tray-link):focus-visible { outline: 2px solid var(--ri-focus); }
 .ri-tray-panel :is(.ri-label, .ri-k, dt, .ri-state-label) { font-family: var(--ri-style-face); font-size: var(--ri-card-label); color: var(--ri-style-muted); text-transform: none; }

@@ -94,6 +94,7 @@ const expected = {
         heading: ['.ri-bar-status-button', '.ri-bar-pop-title', '.ri-bar-pop-group', '.ri-gsheet-title', '.ri-gsheet-label:not(label)', '.ri-look legend'],
         code: ['.ri-gsheet-prompt-box'],
     },
+    'src/ui/chat-find.css': { sentence: ['#ri_find_bar'] },
     'src/ui/results-sheet.css': {
         sentence: ['.ri-results-count', '.ri-gsheet .ri-option-card .ri-option-body'],
         heading: ['.ri-option-title'],
@@ -124,7 +125,6 @@ const expected = {
         heading: ['.ri-help-title', '.ri-help-h', '.ri-help-settings-fold > summary'],
         code: ['.ri-help-entry code'],
     },
-    'src/ui/theme/themes/chrome.css': { sentence: ['.ri-tray-style-picker'] },
     'src/chapters.js': { sentence: ['.ri-chapter-divider > button'], heading: ['.ri-chapter-divider'] },
     'src/ui/message-select.js': { sentence: ['#ri_select_bar'] },
     'src/ui/stat-sheet.js': { code: ['.ri-stat-input'] },

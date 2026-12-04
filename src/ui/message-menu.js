@@ -28,6 +28,9 @@ export const MENU_ENTRIES = Object.freeze([
 export const SELECT_ENTRY = Object.freeze({ id: 'select', label: 'Select messages', icon: 'fa-list-check',
     run: id => import('./message-select.js').then(m => m.startSelection(id)) });
 
+const findEntry = Object.freeze({ id: 'find', label: 'Find in chat', icon: 'fa-magnifying-glass',
+    run: (id, trigger) => import('./chat-find.js').then(m => m.startChatFind(id, trigger)) });
+
 /** The Select messages entry for a message: every message but SillyTavern's own notices, while the extension is on. */
 export function selectEntryFor(message, { enabled = true } = {}) {
     return enabled && message && !isNotice(message) ? [SELECT_ENTRY] : [];
@@ -66,10 +69,10 @@ function entryNode(entry) {
 }
 
 async function open(control) {
-    const entry = [...MENU_ENTRIES, SELECT_ENTRY].find(item => item.id === control.dataset.riEntry);
+    const entry = [...MENU_ENTRIES, SELECT_ENTRY, findEntry].find(item => item.id === control.dataset.riEntry);
     const id = Number(control.closest('.mes')?.getAttribute('mesid'));
     if (!entry || !Number.isInteger(id)) return;
-    if (entry.run) return entry.run(id);
+    if (entry.run) return entry.run(id, control);
     const { app } = await import('./panel.js');
     entry.prepare?.(app, id);
     await app.openReplyTask(entry.page, id, control, entry.anchor(id));
@@ -103,7 +106,8 @@ export function refreshMessageMenu() {
         const holder = node.querySelector('.extraMesButtons');
         if (!holder) continue;
         const message = chat[Number(node.getAttribute('mesid'))];
-        const want = [...entriesFor(message, state), ...selectEntryFor(message, state)];
+        const select = selectEntryFor(message, state);
+        const want = [...entriesFor(message, state), ...select, ...(select.length ? [findEntry] : [])];
         const have = [...holder.querySelectorAll(':scope > .ri-mes-button')];
         if (have.map(item => item.dataset.riEntry).join() === want.map(entry => entry.id).join()) continue;
         for (const item of have) item.remove();

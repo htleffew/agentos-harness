@@ -6,8 +6,8 @@ import { isChatOpen } from '../st.js';
 import { h } from './dom.js';
 import { registerPage } from './page-registry.js';
 import { renderCardSettings } from './tray-settings.js';
-import { chatStoryStyle, effectiveStoryStyle, onStoryStyleChange, setChatStoryStyle, styleLabel } from '../story-style.js';
-import { loadThemeSheets, modelSuggestControl, mountThemes, STORY_STYLE_HELP, styleChoices } from './themes.js';
+import { effectiveStoryStyle, onStoryStyleChange } from '../story-style.js';
+import { loadThemeSheets, mountThemes } from './themes.js';
 import { fallbackNote, headerMode, headerSetting, headerState, HEADER_MODES, setHeaderSetting, tryHeaderInReplyAgain } from '../scene-header.js';
 
 export const TRAY_VIEWS = Object.freeze({ strip: 'Strip', compact: 'Compact', expanded: 'Expanded' });
@@ -255,24 +255,6 @@ function viewSwitch(current, choose) {
             onclick: event => { event.stopPropagation(); choose(value, event.currentTarget === document.activeElement); } }, icon(VIEW_ICONS[value]))));
 }
 
-function stylePicker(close) {
-    const own = chatStoryStyle();
-    const choose = id => { setChatStoryStyle(id); close(); };
-    return h('div', { class: 'ri-tray-style-picker' },
-        h('p', { class: 'ri-help' }, STORY_STYLE_HELP),
-        styleChoices(own, choose),
-        modelSuggestControl(choose),
-        own ? h('button', { type: 'button', class: 'ri-bar-btn ri-tray-style-reset', onclick: () => choose('') },
-            'Use Setup default') : null);
-}
-
-function styleBar(picking, toggle) {
-    const label = styleLabel(chatStoryStyle());
-    return h('div', { class: 'ri-tray-style-bar' },
-        h('button', { type: 'button', class: 'ri-tray-style-open', 'aria-expanded': String(picking), onclick: toggle },
-            icon('fa-feather-pointed'), label ? ` Reply panel theme: ${label}` : ' Reply panel theme'));
-}
-
 function stripRow(marks, { view, choose, open, banner, problemsId, problemsOpen, toggleProblems }) {
     // B80: in Compact the scene banner below carries place, time and people, so the Strip keeps only its marks.
     const summary = [
@@ -452,7 +434,6 @@ export function replyTray({ id, latest, cards, modules, previous, warnings = [] 
     const state = {
         view: previous?.dataset.view && previous.dataset.position === position ? previous.dataset.view : trayView(latest),
         selected: previous?.dataset.selected || '',
-        picking: false,
         problemsOpen: previous?.dataset.problemsOpen === undefined ? undefined : previous.dataset.problemsOpen === 'true',
     };
     const draw = () => {
@@ -464,7 +445,6 @@ export function replyTray({ id, latest, cards, modules, previous, warnings = [] 
         root.dataset.selected = state.selected;
         const choose = (view, focus) => {
             state.view = view;
-            if (view !== 'expanded') state.picking = false;
             saveChatTray({ [position]: view });
             draw();
             if (focus) root.querySelector('.ri-tray-view[aria-pressed="true"]')?.focus();
@@ -476,8 +456,6 @@ export function replyTray({ id, latest, cards, modules, previous, warnings = [] 
             if (focus) root.querySelector('.ri-tray-chip[aria-selected="true"]')?.focus();
         };
         const open = () => { if (state.view === 'strip') { state.view = 'compact'; draw(); } };
-        const togglePicker = () => { state.picking = !state.picking; draw(); };
-        const closePicker = () => { state.picking = false; draw(); };
         const compact = state.view === 'compact' ? compactLines(drawn, select, { scene: marks.scene, asOf, folds }) : null;
         const problemsId = `ri-tray-problems-${id}`;
         const problemsOpen = state.problemsOpen ?? (state.view !== 'strip');
@@ -492,8 +470,6 @@ export function replyTray({ id, latest, cards, modules, previous, warnings = [] 
         root.replaceChildren(...[
             stripRow(marks, { view: state.view, choose, open, banner: !!compact?.querySelector?.('.ri-tray-banner'), problemsId, problemsOpen, toggleProblems }),
             problems,
-            state.view === 'expanded' ? styleBar(state.picking, togglePicker) : null,
-            state.picking ? stylePicker(closePicker) : null,
             latest && headerMode() === 'tray' ? headerNote() : null,
             compact,
             state.view === 'expanded' ? expandedPanel(drawn, state.selected, select) : null,

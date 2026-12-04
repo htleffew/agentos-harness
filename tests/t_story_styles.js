@@ -49,10 +49,13 @@ test('each style carries the colors and the ratios of the 1.12 table, and none u
 test('Blend and Expanded share Parchment and the story controls have readable ink without glow', () => {
     const trayCss = readFileSync(join(root, 'src/ui/reply-tray.css'), 'utf8');
     assert.doesNotMatch(read('parchment.css'), /\.ri-blend/);
-    assert.match(trayCss, /\.ri-tray-chips\s*\{[^}]*overflow-x:\s*auto;[^}]*local,[^}]*scrollbar-color:\s*var\(--ri-style-rule\) var\(--ri-style-surface\)/);
+    const chipRules = trayCss.match(/\.ri-tray-chips\s*\{([^}]*)\}/)[1];
+    assert.match(chipRules, /flex-wrap:\s*wrap;/);
+    assert.match(chipRules, /background:\s*var\(--ri-style-surface\);/);
+    assert.doesNotMatch(chipRules, /overflow(?:-x)?:\s*(?:auto|scroll)|scrollbar|gradient\(|mask(?:-image)?:/);
     assert.match(trayCss, /\.ri-tray-chip\s*\{[^}]*color:\s*var\(--ri-style-ink\)[^}]*font-family:\s*var\(--ri-style-face\)[^}]*text-shadow:\s*none/);
     assert.match(trayCss, /\.ri-tray-panel :is\(\.ri-btn,\.ri-bar-btn\):not\([^}]*background:\s*var\(--ri-style-surface\)[^}]*color:\s*var\(--ri-style-ink\)/);
-    assert.match(trayCss, /:is\(\.ri-tray-panel,\.ri-tray-sheet,\.ri-tray-style-bar\) :is\(button,a\)\s*\{[^}]*font-family:\s*var\(--ri-style-face\)[^}]*text-shadow:\s*none/);
+    assert.match(trayCss, /:is\(\.ri-tray-panel,\.ri-tray-sheet\) :is\(button,a\)\s*\{[^}]*font-family:\s*var\(--ri-style-face\)[^}]*text-shadow:\s*none/);
     assert.match(trayCss, /:is\(a,\.ri-tray-link\)\s*\{\s*color:\s*var\(--ri-style-accent\)/);
     assert.match(trayCss, /\.ri-tray-view\[aria-pressed="true"\]\s*\{[^}]*color:\s*var\(--ri-select\)/);
     for (const [id, row] of Object.entries(TABLE)) {

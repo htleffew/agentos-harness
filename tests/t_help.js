@@ -40,7 +40,10 @@ test('every menu page, card, quick action, background job and setting has a guid
         const lead = app.pages.find(item => !item.sub && item.top === page.top && item.nested === page.nested);
         if (!lead || !exists(`pages/${lead.id}.md`) || !prose(`pages/${lead.id}.md`).includes(fold(page.label))) missing.push(`page ${page.id}: its label "${page.label}" is not in the entry of ${lead?.id}`);
     }
-    for (const feature of FEATURES) if (!exists(`features/${feature.id}.md`)) missing.push(`feature ${feature.id}: no features/${feature.id}.md`);
+    for (const feature of FEATURES) {
+        const file = feature.path || `features/${feature.id}.md`;
+        if (!exists(file)) missing.push(`feature ${feature.id}: no ${file}`);
+    }
     const cards = prose('features/reply-cards.md');
     for (const card of app.cards) if (!cards.includes(fold(card.label))) missing.push(`card ${card.id} "${card.label}": not in features/reply-cards.md`);
     const quick = prose('features/quick-actions.md');
@@ -113,7 +116,7 @@ test('the guide data agrees with the pages, cards, quick actions, jobs and promp
 test('each entry has its title, the three hand-written sections and some words of its own', async () => {
     const { FEATURES } = await load('src/help.js');
     const bad = [];
-    const files = [...pagesWithFiles().map(page => `pages/${page.id}.md`), ...FEATURES.map(feature => `features/${feature.id}.md`)];
+    const files = [...pagesWithFiles().map(page => `pages/${page.id}.md`), ...FEATURES.map(feature => feature.path || `features/${feature.id}.md`)];
     for (const file of files.filter(exists)) {
         const text = read(file);
         if (!/^# \S/.test(text)) bad.push(`${file}: no title line`);
@@ -176,6 +179,7 @@ async function guideWithIndex() {
 test('search finds a control by its label, and an entry by its words', async () => {
     const { guide, index } = await guideWithIndex();
     assert.ok(guide.docs.every(doc => !doc.missing), 'every entry file loads');
+    assert.ok(index.search('Find in chat', 3).some(hit => hit.doc.id === 'find-in-chat'));
     const control = app.controls.memory.find(item => item.kind === 'setting');
     const hits = index.search(control.label);
     assert.equal(hits[0].control?.label, control.label, `"${control.label}" finds that control first`);

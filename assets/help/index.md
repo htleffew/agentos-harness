@@ -91,6 +91,7 @@ Choose a feature to find its pages. The Help button on an open page takes you to
 - [Model calls, routes and cost](help:model-calls)
 - [Reply tray cards](help:reply-cards)
 - [Quick actions](help:quick-actions)
+- [Find in chat](help:find-in-chat)
 - [Background jobs](help:jobs)
 - [Prompts](help:prompt-list)
 - [Words this guide uses](help:glossary)

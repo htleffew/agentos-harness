@@ -1,7 +1,7 @@
 // B17 in the browser: reply tray styles, the Setup pages, and the matching SillyTavern theme.
 // Drives SillyTavern 1.19.0 with the mock model at RI_WIDTH (default 390 x 780, touch).
 //   - four fixture cards (noir, sci-fi, fantasy, plain) all draw the same default with only the reply and its memory calls;
-//   - the Expanded picker and Setup change the chat's style, and the chat can go back to the Setup default;
+//   - Reply panel theme changes the chat's style and restores the Setup default;
 //   - the page network log lists no address outside the host, and the four bundled font files load from the extension folder;
 //   - Setup, Look, Theme: pick, Save as, Export, Import (a file with CSS is refused), Bind to this chat, and the matching
 //     SillyTavern theme saves under "Roleplay Instructions, Emerald" without switching the current theme.
@@ -84,6 +84,13 @@ const REPLY = 'Vesk pushes the door open and the hall beyond is dark. "Stay clos
     // SillyTavern offers to import a card's embedded World Info book when the card is selected; the fixtures decline.
     const decline = async () => { for (let i = 0; i < 3; i++) { const button = page.locator('dialog[open] .popup-button-cancel, dialog[open] .popup-button-close').first(); if (!await button.count()) break; await button.click(); await page.waitForTimeout(300); } };
     const tap = async locator => { await decline(); await locator.scrollIntoViewIfNeeded(); await locator.tap(); await page.waitForTimeout(350); };
+    const appearance = page.locator('#ri-story-style');
+    const chatStyles = appearance.locator('.ri-style-grid').nth(1);
+    const openStoryStyle = async () => {
+        await L.openPanel(page, 'look-story-style');
+        await chatStyles.waitFor();
+    };
+    const closeStoryStyle = () => tap(page.getByRole('button', { name: 'Close full screen', exact: true }));
 
     results.defaults = {};
     for (const [fixture, text] of Object.entries(CARDS)) {
@@ -101,30 +108,28 @@ const REPLY = 'Vesk pushes the door open and the hall beyond is dark. "Stay clos
 
     await newChat(CARDS.noir);
     await reply();
-    const expanded = page.locator(`${tray} .ri-tray-view[aria-label="Expanded"]`);
-    if (await expanded.getAttribute('aria-pressed') !== 'true') await tap(expanded);
-    await tap(page.locator(`${tray} .ri-tray-style-open`));
-    assert.ok(await page.locator(`${tray} .ri-style-grid`).isVisible(), 'the Reply panel theme button opens the picker');
-    assert.equal(await page.locator(`${tray} .ri-style-sample[aria-pressed="true"]`).count(), 0, 'no chat choice is marked');
-    assert.equal(await page.locator(`${tray} .ri-tray-style-reset`).count(), 0, 'the chat already follows the default');
+    await openStoryStyle();
+    assert.ok(await chatStyles.isVisible(), 'Reply panel theme shows the chat choices');
+    assert.equal(await chatStyles.locator('.ri-style-sample[aria-pressed="true"]').count(), 0, 'no chat choice is marked');
+    assert.equal(await appearance.locator('#ri-style-use-default').count(), 0, 'the chat already follows the default');
     await shot('picker-open');
-    await tap(page.locator(`${tray} .ri-style-sample[data-style="noir"]`));
+    await tap(chatStyles.locator('.ri-style-sample[data-style="noir"]'));
     assert.equal(await chatStyle(), 'noir');
     assert.equal(await page.evaluate(() => SillyTavern.getContext().chatMetadata.roleplay_instructions.storyStyle), 'noir', 'saved in the chat file');
+    await closeStoryStyle();
     assert.equal(await trayStyle(), 'noir');
-    mark('a choice in the tray saves with the chat');
+    mark('a theme choice saves with the chat');
 
     // Draw the same reply in each style in the Expanded view.
     results.styles = {};
-    // Pick through the Expanded header, as she does; a module the test imports would not reach the extension's own listeners.
-    const pickInTray = async id => {
-        if (!await page.locator(`${tray} .ri-style-grid`).count()) await tap(page.locator(`${tray} .ri-tray-style-open`));
-        await tap(page.locator(`${tray} .ri-style-sample[data-style="${id}"]`));
+    const pickChatStyle = async id => {
+        await tap(chatStyles.locator(`.ri-style-sample[data-style="${id}"]`));
         await page.waitForFunction(({ sel, id }) => document.querySelector(sel)?.dataset.riStoryStyle === id, { sel: tray, id }, { timeout: 8000 });
-        await page.waitForTimeout(300);
     };
     for (const id of ['parchment', 'noir', 'scifi', 'modern']) {
-        await pickInTray(id);
+        await openStoryStyle();
+        await pickChatStyle(id);
+        await closeStoryStyle();
         if (!await page.locator(`${tray} .ri-tray-view[aria-label="Expanded"][aria-pressed="true"]`).count()) await tap(page.locator(`${tray} .ri-tray-view[aria-label="Expanded"]`));
         const read = await page.evaluate(sel => {
             const root = document.querySelector(sel);
@@ -151,19 +156,14 @@ const REPLY = 'Vesk pushes the door open and the hall beyond is dark. "Stay clos
         assert.ok(await page.evaluate(family => document.fonts.check(`16px "${family}"`), family), `${family} is available`);
     }
 
-    // Expanded header
-    await tap(page.locator(`${tray} .ri-tray-style-open`));
-    await shot('expanded-header-picker', '#chat .last_mes');
-    await pickInTray('scifi');
+    await openStoryStyle();
+    await shot('reply-panel-theme');
+    await pickChatStyle('scifi');
     assert.equal(await chatStyle(), 'scifi');
     assert.equal(await trayStyle(), 'scifi');
-    mark('Expanded header changes the style');
+    mark('Reply panel theme updates the Expanded tray');
 
-    // Setup, Look, Story style
-    await L.openPanel(page, 'look-story-style');
-    await page.waitForSelector('#ri-story-style .ri-style-sample', { timeout: 10000 });
-    await shot('setup-story-style');
-    await tap(page.locator('#ri-story-style .ri-style-sample[data-style="parchment"]').nth(1));
+    await tap(chatStyles.locator('.ri-style-sample[data-style="parchment"]'));
     assert.equal(await chatStyle(), 'parchment', 'the This chat grid changes the chat');
     await tap(page.locator('#ri-story-style .ri-style-sample[data-style="noir"]').first());
     const defaults = await page.evaluate(async BASE => (await import(`${BASE}/src/story-style.js`)).defaultStoryStyle(), B);
@@ -171,7 +171,7 @@ const REPLY = 'Vesk pushes the door open and the hall beyond is dark. "Stay clos
     await tap(page.locator('#ri-style-use-default'));
     assert.equal(await chatStyle(), '', 'the Setup button clears this chat\'s choice');
     await page.waitForFunction(sel => document.querySelector(sel)?.dataset.riStoryStyle === 'noir', tray, { timeout: 8000 });
-    mark('Setup, Look, Story style');
+    mark('Appearance, Reply panel theme');
 
     // The Setup default applies to a chat that has chosen nothing.
     await page.evaluate(async BASE => { (await import(`${BASE}/src/ui/panel.js`)).app.setExpanded(false); }, B);

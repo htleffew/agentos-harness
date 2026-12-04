@@ -1066,6 +1066,11 @@ const barRunner = {
                 await barPicture(trigger);
                 return;
             }
+            if (kind === 'find') {
+                const { startChatFind } = await import('./chat-find.js');
+                startChatFind(0, trigger);
+                return;
+            }
             if (kind === 'select') {
                 // B75: tick messages to hide or show them together; nothing is ticked until she taps.
                 const { startSelection } = await import('./message-select.js');

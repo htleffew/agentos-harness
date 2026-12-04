@@ -706,8 +706,12 @@ export function render() {
     const heading=h('h2',{class:'ri-page-title',tabIndex:-1,'data-ri-heading':''},page.label);
     const listed=feature.pages.filter(item=>!item.sub);
     const sections=listed.length>1 && h('nav',{class:'ri-shell-sections ri-feature-pages','aria-label':feature.label+' pages',onkeydown:arrowKeys},
-        listed.map(item=>h('button',{type:'button',class:'ri-shell-section','data-ri-page':item.id,
-            'aria-current':item.id===page.id ? 'page' : null,onclick:()=>navigate(item.id,{via:'tab'})},item.label)));
+        listed.map(item=>{
+            const icon=item.explain?.steps?.[0]?.icon;
+            return h('button',{type:'button',class:'ri-shell-section','data-ri-page':item.id,
+                'aria-current':item.id===page.id ? 'page' : null,onclick:()=>navigate(item.id,{via:'tab'})},
+                icon && h('i',{class:`fa-solid ${icon} ri-shell-section-icon`,'aria-hidden':'true'}),item.label);
+        }));
     const crumbs=h('nav',{class:'ri-shell-crumbs','aria-label':'Breadcrumb',hidden:true});
     app.body = h('div',{id:'ri_panel_page',class:'ri-body','data-page':app.tab},
         h('div',{class:'ri-shell-page','data-ri-shell':''},

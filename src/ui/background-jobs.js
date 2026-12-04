@@ -1,19 +1,19 @@
 // Setup, Connections, Background jobs: each job in src/routing.js JOBS with its chain of routes, Up and Down to reorder,
-// Reset to the recommended chain, and Test per route. Routing stays automatic with no approval
-// step; this section shows and adjusts. Test makes one request that lists a route's models, so it
-// costs nothing; on a plan or free route it sends one request of one output token, since only an answer shows a quota. It lives apart from connections-spend.js, which keeps no probes of its own (t_spend_ceiling.js).
+// Reset to the recommended chain, and Test per route. Test checks status or sends a short completion to
+// check quota and reasoning. The Spend page reads the route log and keeps no probes of its own.
 // Users can change routes for each job. A follower can take a separate copy of the
 // chain it follows, and the desktop's Test checks the job's model is on the desktop and offers to download it when it is
 // missing. A failed local route says why as far as RI can tell (routing.js diagnoseLocal).
 import { h, howItWorks } from './dom.js';
 import { settings } from '../store.js';
-import { askFull, ctx, downloadOllamaModel, hasModel, ollamaLoaded, probeStatus, profileDetails, wholeSentences } from '../st.js';
+import { askFull, clearEffortFloor, ctx, downloadOllamaModel, effortFloorFor, effortKey, hasModel, ollamaLoaded, probeStatus, profileDetails, wholeSentences } from '../st.js';
 import { JOBS, LOCAL_OLLAMA_URL, LOCAL_TRUST_MS, MODEL_ROUTES, RECOMMENDED_CHAINS, ROUTES, addRouteToChain, addableRoutes, chainFor, desktopHost, detectLocalOllama, diagnoseLocal, followedJob,
-    localOllamaProbe, localOllamaTrusted, mainCostClass, noteRouteTested, onLocalOllama, profileCostClass, recommendedModel, removeRouteFromChain, resolveRoute, routeDownUntil, routeHealth, setJobChain, untilText, useOwnChain } from '../routing.js';
+    localOllamaProbe, localOllamaTrusted, mainCostClass, meterCall, noteRouteTested, onLocalOllama, profileCostClass, recommendedModel, removeRouteFromChain, resolveRoute, routeDownUntil, routeHealth, setJobChain, untilText, useOwnChain } from '../routing.js';
 import { costClassOf, routeName } from './connections-spend.js';
 import { lastAnswer, onRouteLog } from '../route-log.js';
 import { whenText } from '../job-activity.js';
 import { recordRequest } from '../request-stats.js';
+import { catalogCost } from '../spend.js';
 import { connectionKey, connectionLimit, connectionName, jobBusyChoice, mainConnectionKey, setConnectionLimit, setJobBusyChoice } from '../connection-queue.js';
 
 const hint = text => h('p', { class: 'ri-help' }, text);
@@ -75,30 +75,44 @@ async function testLocal(entry, target, { probeMs, clock }) {
 /** What Test says on a device without the on-phone model. */
 export const PHONE_SETUP_LINE = 'The on-phone model runs only inside the app on your phone, after Gemma 4 E2B downloads there (On-phone model, below). This device has no copy, so judgment calls here skip it.';
 
-/**
- * one request of one output token on a plan or free route, the way a job sends (askFull through its profile or
- * saved key). This reports quota or rate limits because the status endpoint only lists models. It counts in the request stats
- * under Route test and costs nothing on a plan or a free tier.
- */
-async function testCompletion(entry, target, { clock, timeoutMs, model: chosen = '' }) {
+function completionRoute(entry, target) {
+    if (target.kind === 'main') return {};
+    if (target.kind === 'profile') return { profileId: target.profileId, model: entry.model || '' };
+    return { source: target.source, model: entry.model || '', ...(target.local ? { customUrl: target.url } : {}) };
+}
+
+const floorText = floor => floor === 'default' ? 'This model uses its own reasoning setting.' : `This model needs reasoning at ${floor} or higher.`;
+const routeEffortKey = (entry, target) => target && target.kind !== 'phone' ? effortKey(completionRoute(entry, target)) : '';
+
+/** A short completion checks quota and which reasoning setting the model accepts. */
+async function testCompletion(entry, options, { clock, timeoutMs, floorKey, paid = false }) {
     const started = clock();
     const controller = new AbortController();
-    // A hard limit, so a host call that never ends cannot hold Test.
     let expire;
     const expired = new Promise((_, reject) => { expire = reject; });
     expired.catch(() => {});
     const timer = setTimeout(() => { const why = new Error('timed out'); controller.abort(why); expire(why); }, timeoutMs);
-    const model = String(chosen || entry.model || '');
+    const model = options.model || entry.model || '';
+    const user = 'Reply with OK.';
+    const stat = res => recordRequest({ job: 'routeTest', route: entry.route, model, usage: res?.usage || null,
+        inChars: user.length, outChars: String(res?.raw ?? '').length, ok: !!res });
+    const send = () => {
+        clearEffortFloor(floorKey);
+        return Promise.race([askFull({ user, tokens: 1, signal: controller.signal, ...options, effort: 'none', floorKey,
+            onEffortRetry: () => stat(null) }), expired]);
+    };
     try {
-        const res = await Promise.race([askFull({ user: 'Reply with OK.', tokens: 1, signal: controller.signal, model,
-            ...(target.kind === 'profile' ? { profileId: target.profileId } : { source: target.source }) }), expired]);
+        if (paid) {
+            await meterCall({ cost: 'paid', route: entry.route, model, job: 'routeTest', chars: user.length, profileId: options.profileId,
+                estimate: catalogCost(entry.price, Math.ceil(user.length / 4), 1) ?? 0, signal: controller.signal, label: 'Route test' }, send);
+        } else {
+            stat(await send());
+        }
         const ms = clock() - started;
-        recordRequest({ job: 'routeTest', route: entry.route, model, usage: res?.usage || null, inChars: 15, outChars: String(res?.raw ?? '').length, ok: true });
         return { ok: true, ms, text: `Answered a one-token request in ${took(ms)}. Healthy.` };
     } catch (error) {
         const ms = clock() - started;
-        recordRequest({ job: 'routeTest', route: entry.route, model, inChars: 15, ok: false });
-        // The provider's sentence stays whole; a fixed 200 characters cut NanoGPT's quota message mid-sentence.
+        if (!paid) stat(null);
         const reason = controller.signal.aborted ? `no answer within ${took(timeoutMs)}` : wholeSentences(String(error?.message || error), 600).replace(/[.\s]+$/, '');
         return { ok: false, ms, text: `A one-token request failed after ${took(ms)}: ${reason}. Unhealthy.` };
     } finally { clearTimeout(timer); }
@@ -151,11 +165,8 @@ export function localDesktopLine(target, { testing = false } = {}) {
 export const TRUST_STEP = `Jobs can use Ollama on this computer at ${bareUrl(LOCAL_OLLAMA_URL)} once TauriTavern trusts that address. Tap Test, then choose Trust & Connect in TauriTavern's Allow custom endpoint window.`;
 
 /**
- * Test one route. A route on a local address is probed the way jobs probe it and checked for its model (testLocal). A
- * plan or free route sends one request of one output token (testCompletion), since only an answer shows its quota. A
- * paid route and the Main API on a paid source ask SillyTavern's status endpoint, which lists models and costs nothing;
- * the Main API on a plan or free source sends the one-token request too. The on-phone
- * model and a route no connection carries make no request. Returns { ok, ms, text }.
+ * A local Test checks whether the route lists the model. Plan and free routes send a short completion to check quota.
+ * A saved reasoning floor also calls for a completion so Test can start again at off. Paid completions use the spend meter.
  */
 export async function testRoute(entry, { probeMs = 4000, clock = Date.now, completionMs = 20000, trustMs = LOCAL_TRUST_MS } = {}) {
     let target = resolveRoute(entry);
@@ -168,17 +179,20 @@ export async function testRoute(entry, { probeMs = 4000, clock = Date.now, compl
     }
     if (!target) return { ok: false, ms: 0, text: (entry?.route === 'desktop' && !entry.profileId && localDesktopLine(null)) || NOT_SET_UP };
     if (target.kind === 'phone') return { ok: true, ms: 0, text: 'On the phone. Nothing to ask over the network.' };
-    if (target.local) {
-        const found = `Found Ollama on this computer at ${String(target.url).replace(/\/v1$/, '')}, with no saved connection.`;
+    const floorKey = routeEffortKey(entry, target);
+    const options = completionRoute(entry, target);
+    const check = { clock, timeoutMs: completionMs, floorKey };
+    const knownFloor = effortFloorFor(floorKey);
+    const cost = target.kind === 'main' ? mainCostClass() : entryCost(entry);
+    if (target.local || target.kind === 'profile' && target.api === 'custom') {
         const result = await testLocal(entry, target, { probeMs, clock });
-        return { ...result, text: `${found} ${result.text}` };
+        const found = target.local ? `Found Ollama on this computer at ${bareUrl(target.url)}, with no saved connection. ` : '';
+        if (!knownFloor || !result.ok) return { ...result, text: `${found}${result.text}` };
+        const tested = await testCompletion(entry, options, { ...check, paid: cost === 'paid' });
+        return { ...tested, ms: result.ms + tested.ms, text: `${found}${result.text} ${tested.text}` };
     }
-    if (target.kind === 'profile' && target.api === 'custom') return testLocal(entry, target, { probeMs, clock });
     const started = clock();
-    // A plan or free route can list its models while its account is out of quota, so its Test sends one request of
-    // one output token and shows the provider's own error. A paid route keeps the status check, so Test stays free.
-    const cost = target.kind === 'main' ? 'main' : entryCost(entry);
-    if (target.kind !== 'main' && (cost === 'plan' || cost === 'free')) return testCompletion(entry, target, { clock, timeoutMs: completionMs });
+    if (target.kind !== 'main' && (cost === 'plan' || cost === 'free')) return testCompletion(entry, options, check);
     let source;
     if (target.kind === 'main') {
         source = String(ctx().chatCompletionSettings?.chat_completion_source || '');
@@ -186,8 +200,9 @@ export async function testRoute(entry, { probeMs = 4000, clock = Date.now, compl
         // The Main API on a plan or free source sends the plan routes' one-token request to the same source and model,
         // so a used-up quota shows; its model list answered Healthy while NanoGPT refused every completion for the week.
         const main = mainTestPlan();
-        if (main) return testCompletion({ ...entry, route: 'main' }, { kind: 'direct', source: main.source }, { clock, timeoutMs: completionMs, model: main.model });
+        if (main) return testCompletion(entry, main, check);
     } else source = target.api || target.source || ROUTES[entry.route]?.source || '';
+    if (knownFloor) return testCompletion(entry, options, { ...check, paid: cost === 'paid' });
     const up = (await probeStatus({ chat_completion_source: source }, { timeoutMs: probeMs, clock })).ok;
     const ms = clock() - started;
     return up ? { ok: true, ms, text: `Answered in ${took(ms)}. Healthy.` } : { ok: false, ms, text: `No answer in ${took(ms)}. Unhealthy.` };
@@ -271,6 +286,7 @@ function routeRow(jobId, chain, index, ui, redraw, followed) {
         redraw();
     } }, 'Remove');
     const target = (() => { try { return resolveRoute(entry); } catch { return null; } })();
+    const floor = effortFloorFor(routeEffortKey(entry, target));
     const health = routeHealth()[target?.profileId ? `${entry.route}:${target.profileId}` : entry.route];
     // The same time the Spend page shows, read from one place.
     const downUntil = routeDownUntil(entry.profileId ? `override:${entry.profileId}` : entry.route);
@@ -284,6 +300,7 @@ function routeRow(jobId, chain, index, ui, redraw, followed) {
         entry.model ? h('div', { class: 'ri-spend-fact ri-job-model' }, entry.model) : null,
         downUntil ? h('div', { class: 'ri-spend-chip ri-spend-down' }, `Skipped until ${untilText(downUntil)}`) : null,
         downUntil && health?.diagnosis ? h('div', { class: 'ri-job-diag ri-spend-down' }, health.diagnosis) : null,
+        floor ? h('p', { class: 'ri-help ri-job-effort' }, floorText(floor)) : null,
         h('div', { class: 'ri-job-actions' }, ...(followed ? [test] : [mover('up', -1, index === 0), mover('down', 1, index === chain.length - 1), test, remove])),
         localLine ? h('p', { class: `ri-help ri-job-local${target ? '' : ' ri-spend-down'}`, 'data-local': target ? 'found' : 'missing' }, localLine) : null,
         resultView(jobId, index, entry, result, ui, redraw));
@@ -508,6 +525,17 @@ export function jobsSection() {
     const stop = onRouteLog(() => {
         if (!list.isConnected) { stop(); return; }
         for (const node of list.querySelectorAll('.ri-job-last')) node.textContent = lastRunText(node.dataset.lastJob);
+        for (const row of list.querySelectorAll('.ri-job-route')) {
+            const job = row.closest('[data-job]')?.dataset.job;
+            if (!job || ui.busy.has(`${job}:${row.dataset.index}`)) continue;
+            const entry = chainFor(job)[Number(row.dataset.index)];
+            if (!entry) continue;
+            const line = row.querySelector('.ri-job-effort');
+            const floor = effortFloorFor(routeEffortKey(entry, resolveRoute(entry)));
+            if (!floor) line?.remove();
+            else if (line) line.textContent = floorText(floor);
+            else row.querySelector('.ri-job-actions')?.before(h('p', { class: 'ri-help ri-job-effort' }, floorText(floor)));
+        }
     });
     // On a desktop host the page looks for Ollama on this computer as it opens (at most every 10 minutes, as jobs
     // do), and each finished look updates the desktop rows in place.
@@ -527,6 +555,6 @@ export function jobsSection() {
     });
     if (desktopHost()) detectLocalOllama().catch(() => {});
     return h('div', { class: 'ri-jobs' }, h('h4', { class: 'ri-spend-head' }, 'Jobs and their routes'),
-        hint(['Routing is automatic: each job tries free and local routes first, then paid routes within your monthly ceiling. Add, remove or reorder a job\'s routes, and Test checks one route at no cost.', howItWorks('A job moves to its next route when one does not answer, and a fallback shows in the bar. The ceiling is US$5 unless you changed it. On the desktop route, Test also checks that the job\'s model is on the desktop and offers to download it. On a plan or free route, Test sends one request of one output token, so a used-up quota or a rate limit shows in the provider\'s words; it counts under Route test in the request stats on Spend. A paid route and the Main API are asked only for their list of models.')]),
+        hint(['Jobs try free and local routes first, then paid routes within your monthly ceiling. A test can count toward your ceiling when it checks a saved reasoning setting on a paid route.', howItWorks('A job moves to its next route when one does not answer, and a fallback shows in the bar. The ceiling is US$5 unless you changed it. On the desktop route, Test also checks that the job\'s model is on the desktop and offers to download it. On a plan or free route, Test sends a one-token request to check quota and reasoning. It may send again if the model refuses the reasoning setting. If a paid route has a saved reasoning setting, Test sends a one-token request to check it again. A paid test may count toward your monthly ceiling.')]),
         list, conns);
 }

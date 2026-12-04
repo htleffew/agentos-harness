@@ -172,16 +172,16 @@ export function includeBodyWith(text, key, value) {
         try { return JSON.stringify({ ...JSON.parse(base), [key]: value }); } catch { /* read it as YAML lines below */ }
     }
     const kept = base.split(/\r?\n/).filter(line => line.trim() && !new RegExp(`^\\s*${key}\\s*:`).test(line));
-    return [...kept, `${key}: ${value}`].join('\n');
+    return (value === undefined ? kept : [...kept, `${key}: ${value}`]).join('\n');
 }
 
 /**
  * The extra request fields for one structured background call, as SillyTavern's chat completion request reads them.
  * schema: { name, value, description }. mode: 'schema' sends the JSON schema (SillyTavern turns it into
- * response_format), 'tool' forces one tool whose parameters are the schema. effort: none, low or high.
+ * response_format), 'tool' forces one tool whose parameters are the schema.
  * includeBody: the profile's Additional Parameters, which a Custom source needs for its reasoning effort.
  */
-export function overridePayloadFor(source, { schema, mode = 'schema', effort = '', toolName = '', includeBody = '', model = '', form = '' } = {}) {
+export function overridePayloadFor(source, { schema, mode = 'schema', effort = '', toolName = '', includeBody = '', model = '', form = '', raised = false } = {}) {
     const payload = {};
     // A saved profile may name Google AI Studio 'google' or 'makersuite'; Vertex AI is 'vertexai'. All three reach Gemini.
     const gemini = geminiSource(source);
@@ -206,14 +206,19 @@ export function overridePayloadFor(source, { schema, mode = 'schema', effort = '
         payload.tools = [{ type: 'function', function: { name, description: String(schema.description || 'Record the answer.'), parameters } }];
         payload.tool_choice = { type: 'function', function: { name } };
     }
-    if (effort) {
+    if (effort === 'default') {
+        payload.reasoning_effort = undefined;
+        payload.include_reasoning = undefined;
+        if (source === 'custom') payload.custom_include_body = includeBodyWith(includeBody, 'reasoning_effort', undefined);
+    } else if (effort) {
         // A Custom source forwards reasoning_effort only for OpenAI's own models, so it travels in Additional Parameters.
         if (source === 'custom') payload.custom_include_body = includeBodyWith(includeBody, 'reasoning_effort', effort);
         else if (source === 'nanogpt') payload.reasoning_effort = NANOGPT_EFFORT[effort] || effort;
-        else if (gemini !== 'makersuite') payload.reasoning_effort = effort;
+        else if (gemini !== 'makersuite' || raised) payload.reasoning_effort = effort;
         // Reasoning off also turns off SillyTavern's "Request model reasoning" a saved preset may carry, which the
         // server reads as thinking on for Claude, Gemini, Moonshot and Z.AI.
         if (source === 'openrouter' || effort === 'none') payload.include_reasoning = false;
+        else if (raised && (gemini || source === 'claude')) payload.include_reasoning = true;
     }
     return payload;
 }
@@ -484,9 +489,9 @@ export function wholeSentences(text, max = 600) {
 export function providerError(error) {
     let inner = error;
     for (let depth = 0; depth < 5 && inner?.cause && /^API request failed\.?$/i.test(String(inner.message || '').trim()); depth++) inner = inner.cause;
-    let text = String(inner?.message ?? inner ?? '').replace(/\s+/g, ' ').trim();
+    let text = String(inner?.error?.message ?? inner?.message ?? inner ?? '').replace(/\s+/g, ' ').trim();
     if (!text) text = String(error?.message ?? error ?? '').replace(/\s+/g, ' ').trim();
-    const status = Number(inner?.status ?? inner?.code);
+    const status = Number(inner?.status ?? inner?.code ?? inner?.error?.status ?? inner?.error?.code);
     if (HTTP_STATUS[text]) text = `${HTTP_STATUS[text]} ${text}`;
     else if (Number.isInteger(status) && status >= 400 && status < 600 && !text.startsWith(String(status))) text = `${status} ${text}`;
     return wholeSentences(text, 600);
@@ -498,6 +503,7 @@ async function withProviderError(send, signal) {
         const answer = await send();
         // TauriTavern can wrap an upstream HTTP failure in a successful assistant completion.
         const content = typeof answer === 'string' ? answer : answer?.choices?.[0]?.message?.content ?? answer?.content;
+        if (answer?.error?.message) throw Object.assign(new Error(answer.error.message), { status: answer.error.status ?? answer.error.code });
         if (typeof content === 'string' && (/^tauritavern-error-/.test(answer?.id || '') || /^\[API Error\]\s+[^\n]*\bstatus\s+[45]\d\d\b/i.test(content))) {
             throw new Error(content.replace(/^\[API Error\]\s*/i, ''));
         }
@@ -515,7 +521,25 @@ async function withProviderError(send, signal) {
 /** The schema forms in the order a refusal steps through them. */
 export const SCHEMA_FORMS = Object.freeze(['native', 'gemini', 'prompt']);
 export const FORM_TEXT = Object.freeze({ native: 'the schema as written', gemini: 'the Gemini-safe schema', prompt: 'the schema in the prompt' });
-const FORMS_KEPT = 40;
+const MODELS_KEPT = 40;
+const EFFORTS = Object.freeze(['none', 'minimal', 'low', 'medium', 'high', 'default']);
+export const reasoningWords = effort => effort === 'none' ? 'reasoning off' : effort === 'default' ? 'the model default for reasoning' : `reasoning at ${effort}`;
+export const effortRetryWords = retry => `${reasoningWords(retry.effort)}. Sent again ${retry.nextEffort === 'default' ? 'with the model default' : `at ${retry.nextEffort}`}.`;
+
+const REASONING_SETTING = String.raw`\b(?:reasoning(?:[ .](?:effort|level|budget|mode|enabled))?|thinking(?:[ .]?(?:config|budget|level|mode|type))?|effort)\b(?!\s+(?:models?|tokens?|output)\b)`;
+const SETTING_REFUSAL = String.raw`(?:not supported|unsupported|does not support|invalid|must be|must not be|cannot be disabled|can t be disabled|required|mandatory|not allowed|cannot be set|must remain enabled|input should be)`;
+const REASONING_REFUSAL = new RegExp([
+    String.raw`${REASONING_SETTING}(?:[\s:=]*(?:off|none|minimal|low|medium|high|disabled|enabled|false|true)\b)?[:\s]*(?:(?:is|are|was|value|setting|parameter|for this model)\s+)*${SETTING_REFUSAL}\b`,
+    String.raw`\b(?:unsupported|invalid|unknown|unrecognized)(?:\s+(?:parameter|value for|field|name|setting))?[:\s]+${REASONING_SETTING}`,
+    String.raw`\b(?:does not support|only supports|requires?|not supported (?:with|for))\s+(?:(?:disabling|enabled|a|the)\s+)*${REASONING_SETTING}`,
+].join('|'));
+
+/** A provider validation error that names the reasoning control or its value. */
+export function effortRejected(message) {
+    const text = String(message ?? '').toLowerCase().replace(/[_'"`-]/g, ' ').replace(/\s+/g, ' ');
+    if (/^(?:\d{3}\s+)?(?:unauthorized|forbidden|rate limit|quota)|(?:^|\b(?:http|status)\s+)(?:401|402|403|404|408|429|5\d\d)\b/.test(text)) return false;
+    return REASONING_REFUSAL.test(text);
+}
 
 /** The wording the Main API route uses (routing.js schemaInstruction), for the prompt form. */
 const schemaInPrompt = schema => `Answer with one JSON value and nothing else. It matches this JSON schema:\n${JSON.stringify(schema.value)}`;
@@ -523,45 +547,100 @@ const schemaInPrompt = schema => `Answer with one JSON value and nothing else. I
 /** The key a remembered form is kept under: the profile id or source, and the model. */
 const formKey = (route, model) => `${String(route || '')}|${String(model || '')}`;
 
+const effortAddress = value => {
+    try {
+        const url = new URL(value);
+        return `${url.origin}${url.pathname}`;
+    } catch { return ''; }
+};
+
+/** The model and connection used by the request, including the active Main API source. */
+export function effortKey({ profileId = '', source = '', model = '', customUrl = '' } = {}) {
+    if (profileId || source) {
+        const id = model || (profileId ? profileDetails().find(p => p.id === String(profileId))?.model : '');
+        return id ? formKey(profileId || (customUrl ? `${source}:${effortAddress(customUrl)}` : source), id) : '';
+    }
+    const host = ctx();
+    const cc = host.chatCompletionSettings || {};
+    const api = String(cc.chat_completion_source || '');
+    let active = '';
+    try { active = String(host.getChatCompletionModel?.() || ''); } catch { /* The host may have no active model. */ }
+    return api && active ? formKey(`main:${api}${api === 'custom' && cc.custom_url ? `:${effortAddress(cc.custom_url)}` : ''}`, active) : '';
+}
+
+export function effortFloorFor(key) {
+    const effort = key && ctx().extensionSettings?.[KEY]?.effortFloors?.[key]?.effort;
+    return EFFORTS.indexOf(effort) > 0 ? effort : '';
+}
+
+export function clearEffortFloor(key) {
+    const host = ctx();
+    const floors = host.extensionSettings?.[KEY]?.effortFloors;
+    if (floors && Object.hasOwn(floors, key)) {
+        delete floors[key];
+        host.saveSettingsDebounced?.();
+    }
+}
+
 /** The form that last worked for a route and model, or ''. */
 export function schemaFormFor(key) {
     const form = ctx().extensionSettings?.[KEY]?.schemaForms?.[key]?.form;
     return SCHEMA_FORMS.includes(form) ? form : '';
 }
 
-function rememberSchemaForm(key, form) {
+function rememberModelSetting(field, key, value) {
     const host = ctx();
+    if (!key || !host.extensionSettings) return;
     const store = host.extensionSettings[KEY] ||= {};
-    const forms = store.schemaForms && typeof store.schemaForms === 'object' ? store.schemaForms : {};
-    forms[key] = { form, at: Date.now() };
-    // A small record: the newest 40 route and model pairs.
-    store.schemaForms = Object.fromEntries(Object.entries(forms).sort((a, b) => (b[1]?.at || 0) - (a[1]?.at || 0)).slice(0, FORMS_KEPT));
+    const values = store[field] && typeof store[field] === 'object' ? store[field] : {};
+    store[field] = Object.fromEntries([[key, { ...value, at: Date.now() }], ...Object.entries(values).filter(([id]) => id !== key)]
+        .sort((a, b) => (b[1]?.at || 0) - (a[1]?.at || 0)).slice(0, MODELS_KEPT));
     host.saveSettingsDebounced?.();
 }
 
 /**
- * Send a structured request in its schema form, and when the provider refuses the schema, once more with the
- * Gemini-safe schema and then once with the schema in the prompt. The form that answers is kept for the route and model
- * and tried first next time. Each refused request is logged and counted in the request stats under schemaRetry.
- * Returns { json, form, retries: [{ form, reason }] }; a last failure carries every step's reason in its message.
+ * Retry the setting the provider refused while keeping the other setting in place. Remember schema forms and effort
+ * floors for the next request. Return refusals in send order, including when the last request fails.
  */
-async function withSchemaLadder(send, { key, start = 'native', signal }) {
-    const remembered = schemaFormFor(key);
+async function withRequestLadder(send, { key = '', start = '', effortKey: floorKey = '', effort = '', signal, beforeSend, onEffortRetry }) {
+    const remembered = key ? schemaFormFor(key) : '';
     let form = SCHEMA_FORMS.indexOf(remembered) > SCHEMA_FORMS.indexOf(start) ? remembered : start;
+    const floor = EFFORTS.includes(effort) ? effortFloorFor(floorKey) : '';
+    const fromFloor = EFFORTS.indexOf(floor) >= EFFORTS.indexOf(effort);
+    let sentEffort = floor && fromFloor ? floor : effort;
+    const firstEffort = sentEffort;
     const retries = [];
     for (;;) {
         try {
-            const json = await send(form);
-            if (form !== start && form !== remembered) rememberSchemaForm(key, form);
-            return { json, form, retries };
+            if (retries.length) signal?.throwIfAborted();
+            beforeSend?.();
+            const json = await send(form, sentEffort);
+            if (!signal?.aborted) {
+                if (form !== start && form !== remembered) rememberModelSetting('schemaForms', key, { form });
+                if (sentEffort !== firstEffort && (effort === 'none' || fromFloor) && effortFloorFor(floorKey) === floor) {
+                    rememberModelSetting('effortFloors', floorKey, { effort: sentEffort });
+                }
+            }
+            return { json, form, retries, effort: sentEffort };
         } catch (error) {
-            const next = SCHEMA_FORMS[SCHEMA_FORMS.indexOf(form) + 1];
             const reason = String(error?.message || error);
-            if (!next || signal?.aborted || error?.name === 'AbortError' || !schemaRejected(reason)) {
-                if (!retries.length) throw error;
-                const steps = [...retries.map((r, i) => i ? `retried with ${FORM_TEXT[r.form]}: ${r.reason}` : r.reason), `retried with ${FORM_TEXT[form]}: ${reason}`];
-                // Each refused form is its own attempt line in the route log.
-                throw Object.assign(new Error(steps.join('; '), { cause: error }), { retries: [...retries] });
+            const refusedEffort = sentEffort && effortRejected(reason);
+            const nextEffort = EFFORTS[EFFORTS.indexOf(sentEffort) + 1];
+            const stopped = signal?.aborted || error?.name === 'AbortError' || error?.off;
+            if (!stopped && refusedEffort && nextEffort && EFFORTS.includes(sentEffort)) {
+                const retry = { effort: sentEffort, nextEffort, reason: reason.slice(0, 200) };
+                retries.push(retry);
+                onEffortRetry?.(retry);
+                sentEffort = nextEffort;
+                continue;
+            }
+            const next = form && SCHEMA_FORMS[SCHEMA_FORMS.indexOf(form) + 1];
+            if (stopped || refusedEffort || !next || !schemaRejected(reason)) {
+                const schemaRetries = retries.filter(retry => retry.form);
+                const steps = schemaRetries.length ? [...schemaRetries.map((r, i) => i ? `retried with ${FORM_TEXT[r.form]}: ${r.reason}` : r.reason), `retried with ${FORM_TEXT[form]}: ${reason}`] : [];
+                const failure = steps.length && !stopped ? new Error(steps.join('; '), { cause: error }) : error;
+                if (retries.length) Object.assign(failure, { retries });
+                throw failure;
             }
             retries.push({ form, reason: reason.slice(0, 200) });
             console.info(LOG, `The provider refused ${FORM_TEXT[form]} on ${key} (${reason.slice(0, 200)}). Retrying once with ${FORM_TEXT[next]}.`);
@@ -581,7 +660,7 @@ async function withSchemaLadder(send, { key, start = 'native', signal }) {
  * only (the one whose messages hold RI's own text and whose type is quiet), with the same fields a routed step sends
  * (overridePayloadFor). Her own replies and her saved preset are untouched. Returns a function that removes the listener.
  */
-export function mainEffortHook(c, effort, mark) {
+export function mainEffortHook(c, effort, mark, raised = false) {
     const type = c?.eventTypes?.CHAT_COMPLETION_SETTINGS_READY || c?.event_types?.CHAT_COMPLETION_SETTINGS_READY;
     const source = c?.eventSource;
     if (!type || typeof source?.on !== 'function') return () => {};
@@ -592,8 +671,12 @@ export function mainEffortHook(c, effort, mark) {
         if (used || !ours(data)) return;
         used = true;
         const { reasoning_effort: effortField, include_reasoning: include, custom_include_body: body } = overridePayloadFor(String(data.chat_completion_source || ''),
-            { effort, includeBody: data.custom_include_body ?? '' });
-        if (effortField !== undefined) data.reasoning_effort = effortField;
+            { effort, raised, includeBody: data.custom_include_body ?? '' });
+        if (effort === 'default') {
+            delete data.reasoning_effort;
+            delete data.include_reasoning;
+        }
+        else if (effortField !== undefined) data.reasoning_effort = effortField;
         if (include !== undefined) data.include_reasoning = include;
         if (body !== undefined) data.custom_include_body = body;
     };
@@ -606,12 +689,14 @@ export function mainEffortHook(c, effort, mark) {
  * With a connection profile: ConnectionManagerRequestService. Otherwise generateRaw on the chat's own connection.
  */
 export async function askFull({ system = '', user = '', tokens = 600, profileId = '', signal, useProfilePreset = true,
-    source = '', model = '', schema = null, mode = 'schema', effort = '', toolName = '', customUrl = '' }) {
+    source = '', model = '', schema = null, mode = 'schema', effort = '', toolName = '', customUrl = '', beforeSend, onEffortRetry,
+    floorKey = effort ? effortKey({ profileId, source, model, customUrl }) : '' }) {
     const c = ctx();
     const messages = [{ role: 'user', content: String(user) }];
     const msgs = [...(system ? [{ role: 'system', content: String(system) }] : []), ...messages];
     let raw = '';
     let reasoning = '';
+    let transport = {};
     // A schema, a forced tool, a reasoning effort or a model of the route's own needs the override payload and the raw
     // response, which also carries the usage and cost the spend meter records.
     const routed = !!(schema?.value || effort || model);
@@ -631,8 +716,8 @@ export async function askFull({ system = '', user = '', tokens = 600, profileId 
                 if (preset) includeBody = preset.custom_include_body ?? c.chatCompletionSettings?.custom_include_body ?? '';
             } catch { /* The preset is read for its Additional Parameters only. */ }
         }
-        const send = form => {
-            const override = overridePayloadFor(api, { schema, mode, effort, toolName, includeBody, model, form });
+        const send = (form, sentEffort) => {
+            const override = overridePayloadFor(api, { schema, mode, effort: sentEffort, raised: sentEffort !== effort, toolName, includeBody, model, form });
             // The prompt form states the schema in the system text, as the Main API route does.
             const sent = form === 'prompt' ? [{ role: 'system', content: [system, schemaInPrompt(schema)].filter(Boolean).join('\n\n') }, ...messages] : msgs;
             return withProviderError(() => quietRequest(() => profile
@@ -641,18 +726,20 @@ export async function askFull({ system = '', user = '', tokens = 600, profileId 
                 }, override)
                 : c.ChatCompletionService.processRequest({ stream: false, messages: sent, max_tokens: tokens, chat_completion_source: api, ...(customUrl ? { custom_url: String(customUrl) } : {}), ...override }, {}, false, signal), { signal }), signal);
         };
-        const { json, form, retries } = schema?.value
-            ? await withSchemaLadder(send, { key: formKey(profile ? profile.id : api, model || profile?.model), start: geminiSource(api) || geminiModel(model || profile?.model, api) ? 'gemini' : 'native', signal })
-            : { json: await send('native'), form: '', retries: [] };
+        const { json, form, retries, effort: sentEffort } = await withRequestLadder(send, { effort, effortKey: floorKey, signal, beforeSend, onEffortRetry,
+            ...(schema?.value ? { key: formKey(profile ? profile.id : api, model || profile?.model),
+                start: geminiSource(api) || geminiModel(model || profile?.model, api) ? 'gemini' : 'native' } : {}) });
         const read = readCompletion(json);
         raw = mode === 'tool' && read.toolArguments != null && !read.text.trim()
             ? (typeof read.toolArguments === 'string' ? read.toolArguments : JSON.stringify(read.toolArguments)) : read.text;
         reasoning = read.reasoning;
         const text = stripThinking(raw);
         return { text, raw: reasoning ? `[thinking]\n${reasoning}\n[answer]\n${raw}` : raw, thinking: reasoning.length,
-            usage: read.usage, cost: read.cost, finish: read.finish, source: api, ...(form ? { schemaForm: form, retries } : {}) };
+            usage: read.usage, cost: read.cost, finish: read.finish, source: api,
+            ...(form ? { schemaForm: form } : {}), ...(form || effort ? { retries } : {}), ...(sentEffort ? { effort: sentEffort } : {}) };
     }
     if (profileId) {
+        beforeSend?.();
         if (!canUseProfiles() || !listProfiles().some(p => p.id === String(profileId))) {
             throw new Error('The saved connection profile is unavailable in this SillyTavern. Choose an available connection in Execution settings.');
         }
@@ -663,15 +750,20 @@ export async function askFull({ system = '', user = '', tokens = 600, profileId 
         reasoning = String((r && typeof r === 'object' && r.reasoning) || '');
     } else {
         if (typeof c.generateRaw !== 'function') throw new Error('SillyTavern does not expose direct generation on Main API.');
-        const unhook = effort ? mainEffortHook(c, effort, String(user)) : () => {};
-        try {
-            raw = String(await withProviderError(() => quietRequest(() => c.generateRaw({ prompt: messages, systemPrompt: String(system), responseLength: tokens, trimNames: false }), { signal }), signal) ?? '');
-        } finally { unhook(); }
+        const send = async (_form, sentEffort) => {
+            const unhook = sentEffort ? mainEffortHook(c, sentEffort, String(user), sentEffort !== effort) : () => {};
+            try {
+                return await withProviderError(() => quietRequest(() => c.generateRaw({ prompt: messages, systemPrompt: String(system), responseLength: tokens, trimNames: false }), { signal }), signal);
+            } finally { unhook(); }
+        };
+        const result = await withRequestLadder(send, { effort, effortKey: floorKey, signal, beforeSend, onEffortRetry });
+        raw = String(result.json ?? '');
+        if (effort) transport = { effort: result.effort, retries: result.retries };
     }
     const text = stripThinking(raw);
     // How many characters were the model thinking: a reasoning field, or thinking tags inside the answer.
     const thinking = reasoning.length + (raw.length - text.length > 0 && /<\s*(think|thinking|reasoning)\s*>/i.test(raw) ? raw.length - text.length : 0);
-    return { text, raw: reasoning ? `[thinking]\n${reasoning}\n[answer]\n${raw}` : raw, thinking };
+    return { text, raw: reasoning ? `[thinking]\n${reasoning}\n[answer]\n${raw}` : raw, thinking, ...transport };
 }
 
 /** The text of the answer only. */

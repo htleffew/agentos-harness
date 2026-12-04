@@ -1,0 +1,120 @@
+#ri_find_bar {
+    --ri-find-target: max(44px, var(--ri-hit-size));
+    box-sizing: border-box;
+    flex: 0 0 auto;
+    width: 100%;
+    min-width: 0;
+    padding: var(--ri-gap) var(--ri-pad);
+    border-top: 1px solid var(--ri-review);
+    background: var(--ri-bg);
+    color: var(--ri-text);
+    font-family: var(--ri-font-read);
+    font-size: var(--ri-type-body);
+}
+
+#ri_find_bar.ri-find-keyboard {
+    position: fixed;
+    z-index: 30;
+    left: var(--ri-find-left);
+    bottom: var(--ri-find-bottom);
+    width: var(--ri-find-width);
+    max-height: var(--ri-find-room);
+    overflow: auto;
+    overscroll-behavior: contain;
+    padding-bottom: max(var(--ri-gap), env(safe-area-inset-bottom));
+}
+
+#ri_find_bar .ri-find-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--ri-gap);
+    min-width: 0;
+}
+
+#ri_find_bar .ri-find-row + .ri-find-row,
+#ri-find-replacement {
+    margin-top: var(--ri-gap);
+}
+
+#ri_find_bar [hidden],
+#ri_find_bar .ri-find-note:empty {
+    display: none;
+}
+
+#ri_find_bar :is(input, button) {
+    box-sizing: border-box;
+    min-height: var(--ri-find-target);
+    max-width: 100%;
+    margin: 0;
+    padding: var(--ri-gap) var(--ri-pad);
+    border: 1px solid var(--ri-line);
+    border-radius: var(--ri-radius);
+    background: var(--ri-surface);
+    color: inherit;
+    font: inherit;
+}
+
+#ri_find_bar input {
+    flex: 1 0 10em;
+    min-width: 0;
+    width: 0;
+}
+
+#ri_find_bar input::placeholder {
+    color: var(--ri-text-muted);
+    opacity: 1;
+}
+
+#ri_find_bar button {
+    min-width: var(--ri-find-target);
+    white-space: normal;
+    overflow-wrap: anywhere;
+    cursor: pointer;
+    touch-action: manipulation;
+}
+
+#ri_find_bar button:disabled {
+    opacity: .5;
+    cursor: default;
+}
+
+#ri_find_bar button[aria-pressed="true"],
+#ri_find_bar button[aria-expanded="true"] {
+    border-color: var(--ri-select);
+    background: var(--ri-review-tint);
+}
+
+#ri_find_bar :is(input, button):focus-visible {
+    outline: 2px solid var(--ri-focus);
+    outline-offset: -2px;
+}
+
+#ri_find_bar .ri-find-count {
+    font-variant-numeric: tabular-nums;
+}
+
+#ri_find_bar :is(.ri-find-note, .ri-find-help) {
+    margin: var(--ri-gap) 0 0;
+    color: var(--ri-text-help);
+    font-size: var(--ri-type-help);
+    overflow-wrap: anywhere;
+}
+
+#chat .mes_text::highlight(ri-chat-find) {
+    background-color: var(--ri-review);
+    color: var(--ri-on-ink);
+}
+
+@media (forced-colors: active) {
+    #ri_find_bar button[aria-pressed="true"],
+    #ri_find_bar button[aria-expanded="true"],
+    #ri_find_bar :is(input, button):focus-visible {
+        outline: 2px solid Highlight;
+        outline-offset: -2px;
+    }
+    #chat .mes_text::highlight(ri-chat-find) {
+        background-color: Highlight;
+        color: HighlightText;
+    }
+}

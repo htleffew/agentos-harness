@@ -14,6 +14,7 @@ A quick action is a saved tap. The quick action bar above the message box holds 
 - **Review** opens what was sent with the newest reply and runs in code.
 - **Picture** draws the newest reply's moment on your image desk ([Scene pictures](page:scene-pictures)); it is 1 model call, extra request (the Picture shot), and its icon carries the amber dot.
 - **Select messages** puts a tick box on every message so you can hide or show several at once, and runs in code. Each message's menu has Select messages too, which starts with that message ticked.
+- [**Find in chat**](help:find-in-chat) searches the conversation and can replace text.
 
 ### The bar to start with
 

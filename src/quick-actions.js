@@ -35,6 +35,7 @@ export const QUICK_ACTION_KINDS = Object.freeze({
     picture: { name: 'Picture', family: 'picture', ink: 'review', icon: 'fa-image', call: 'extra', sheet: false },
     // Tick messages to hide or show them together (src/ui/message-select.js), in code.
     select: { name: 'Select messages', family: 'select', ink: 'review', icon: 'fa-list-check', call: 'code', sheet: false },
+    find: { name: 'Find in chat', family: 'find', ink: 'review', icon: 'fa-magnifying-glass', call: 'code', sheet: false },
 });
 const kindByFamily = Object.fromEntries(Object.entries(QUICK_ACTION_KINDS).map(([kind, def]) => [def.family, kind]));
 const legacyFamilies = new Set(['steer', 'swipe', 'continue', 'draft']);
@@ -125,6 +126,7 @@ const builtinActions = [
     builtIn('check', 'd20', 'Action check', '', { kind: 'check', who: 'user', barOnly: true }),
     builtIn('picture', 'scene', 'Picture', '', { kind: 'picture', barOnly: true }),
     builtIn('select', 'messages', 'Select messages', '', { kind: 'select', barOnly: true }),
+    builtIn('find', 'messages', 'Find in chat', '', { kind: 'find', barOnly: true }),
     // The one Direction pin of 4.11, a built-in direction of the Direction kind.
     builtIn('steer', 'conflict', 'Bring in conflict', sharedDirections.find(([key]) => key === 'conflict')[2], { kind: 'direction', barOnly: true }),
 ];

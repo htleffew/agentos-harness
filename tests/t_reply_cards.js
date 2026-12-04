@@ -93,6 +93,10 @@ test('changing the tray view keeps Parchment and supports keyboard navigation in
     tabs[0].focus();
     tablist.listeners.keydown[0]({ key: 'End', currentTarget: tablist, target: tabs[0], preventDefault() {} });
     assert.equal(document.activeElement, tabs[2]);
+    tablist.listeners.keydown[0]({ key: 'ArrowRight', currentTarget: tablist, target: tabs[2], preventDefault() {} });
+    assert.equal(document.activeElement, tabs[0]);
+    tablist.listeners.keydown[0]({ key: 'ArrowLeft', currentTarget: tablist, target: tabs[0], preventDefault() {} });
+    assert.equal(document.activeElement, tabs[2]);
     tabs[2].listeners.click[0]({ currentTarget: tabs[2] });
     assert.equal(document.activeElement.getAttribute('aria-selected'), 'true');
     assert.equal(document.activeElement.textContent, 'Notes');
@@ -102,6 +106,18 @@ test('changing the tray view keeps Parchment and supports keyboard navigation in
     assert.ok(root.byClass('ri-blend-sheet').length);
     const sent = readFileSync(new URL('../src/ui/sent.js', import.meta.url), 'utf8');
     assert.match(sent, /old\.replaceWith\(tray\);\s*if \(viewHadFocus\) tray\.querySelector\('\.ri-tray-view\[aria-pressed="true"\]'\)\?\.focus\(/);
+});
+
+test('Expanded renders the cards without theme controls', () => {
+    setChatStoryStyle('parchment');
+    const cards = [{ id: 'scene', label: 'Scene', first: 'Scene', body: () => new El_('p') }];
+    const previous = Object.assign(new El_('div'), { dataset: { position: 'latest', view: 'expanded' } });
+    const root = tray.replyTray({ id: 2, latest: true, cards, previous });
+    assert.equal(root.dataset.view, 'expanded');
+    assert.equal(root.byClass('ri-tray-chips').length, 1);
+    for (const name of ['ri-tray-style-bar', 'ri-tray-style-open', 'ri-tray-style-picker']) {
+        assert.equal(root.byClass(name).length, 0, name);
+    }
 });
 
 test('the visible warning opens a named problem list for a saved guidance error', () => {

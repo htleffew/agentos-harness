@@ -19,6 +19,7 @@ export const FEATURES = Object.freeze([
     { id: 'model-calls', title: 'Model calls, routes and cost' },
     { id: 'reply-cards', title: 'Reply tray cards' },
     { id: 'quick-actions', title: 'Quick actions' },
+    { id: 'find-in-chat', title: 'Find in chat', path: 'pages/find-in-chat.md' },
     { id: 'jobs', title: 'Background jobs' },
     { id: 'prompt-list', title: 'Prompts' },
     { id: 'glossary', title: 'Words this guide uses' },
@@ -114,7 +115,7 @@ export async function loadGuide(read) {
     const app = JSON.parse(await read('generated/app.json'));
     const pages = app.pages.filter(page => !page.sub);
     const files = [...pages.map(page => ({ id: page.id, kind: 'page', path: `pages/${page.id}.md` })),
-        ...FEATURES.map(feature => ({ id: feature.id, kind: 'feature', path: `features/${feature.id}.md` }))];
+        ...FEATURES.map(feature => ({ id: feature.id, kind: 'feature', path: feature.path || `features/${feature.id}.md` }))];
     const texts = await Promise.all(files.map(file => read(file.path).catch(() => '')));
     const docs = files.map((file, index) => {
         const parsed = parseGuide(texts[index]);

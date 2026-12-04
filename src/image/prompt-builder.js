@@ -795,6 +795,7 @@ function loraScene(people, frame, parts, scene, out, names) {
         people: people.map((p, i) => ({
             id: p.handle, character: p.character, lora: p.lora?.file || null, loraTrigger: p.lora?.trigger || null, sex: p.sex || null,
             look: p.look, makeup: p.bareFace ? 'none' : p.makeup || '', outfit: p.outfit,
+            ...(p.nude ? { nude: true } : {}),
             ...(parts.individualActions[i] ? { doing: parts.individualActions[i] } : {}),
             ...(p.holding ? { holding: p.holding } : {}),
             ...(p.expression ? { expression: p.expression } : {}), ...(p.gaze ? { gaze: p.gaze } : {}),

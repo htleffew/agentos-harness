@@ -1326,15 +1326,15 @@
   "quick-bar": [
    {
     "kind": "section",
+    "label": "Pin a quick action · 24"
+   },
+   {
+    "kind": "section",
     "label": "Pin a quick action · 23"
    },
    {
     "kind": "section",
     "label": "Pin a quick action · 22"
-   },
-   {
-    "kind": "section",
-    "label": "Pin a quick action · 21"
    }
   ],
   "quick-library": [
@@ -1373,6 +1373,10 @@
    {
     "kind": "section",
     "label": "Select messages · 1"
+   },
+   {
+    "kind": "section",
+    "label": "Find in chat · 1"
    }
   ],
   "sent": [],
@@ -2714,6 +2718,11 @@
    "kind": "select",
    "name": "Select messages",
    "call": "code"
+  },
+  {
+   "kind": "find",
+   "name": "Find in chat",
+   "call": "code"
   }
  ],
  "builtinQuickActions": [
@@ -2856,6 +2865,11 @@
    "id": "builtin:select:messages",
    "kind": "select",
    "title": "Select messages"
+  },
+  {
+   "id": "builtin:find:messages",
+   "kind": "find",
+   "title": "Find in chat"
   },
   {
    "id": "builtin:steer:conflict",

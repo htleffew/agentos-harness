@@ -7,7 +7,7 @@
 // diagnostics log are text; so this small store keeps the attempts themselves, trimmed on every write. It sends nothing.
 import { settings, saveSettings } from './store.js';
 import { onChainResult } from './routing.js';
-import { profileDetails } from './st.js';
+import { effortRetryWords, profileDetails } from './st.js';
 
 /** The attempts kept, newest last. The Spend page shows the newest of them. */
 export const ATTEMPTS_KEPT = 120;
@@ -62,20 +62,23 @@ function line(result, attempt, at) {
         t: Number(attempt.at) || at, job: String(result.job || ''), jobLabel: text(result.label, 80), route: String(attempt.route || ''),
         ...(attempt.profileId ? { profileId: String(attempt.profileId) } : {}), routeLabel: text(attempt.label, 80),
         model: text(attempt.model || (attempt.profileId ? profileModel(attempt.profileId) : ''), 80),
-        outcome: String(attempt.outcome || ''), reason: text(last ? last[2] : attempt.reason, 300), ...(last ? { form: FORM_OF[last[1]] } : {}), ...(attempt.finish ? { finish: String(attempt.finish) } : {}),
+        outcome: String(attempt.outcome || ''), reason: text(last ? last[2] : attempt.reason, 300), ...(last ? { form: FORM_OF[last[1]] } : {}), ...(attempt.finish ? { finish: String(attempt.finish) } : {}), ...(attempt.effort ? { effort: attempt.effort } : {}),
         ...(Number.isFinite(attempt.ms) ? { ms: Math.round(attempt.ms) } : {}), n: Number(attempt.n) || 0, of: Number(attempt.of) || 0,
         background: result.background !== false, chatId: String(result.chatId || ''),
     };
 }
 
-/** The lines of one chain: each refused schema form first, then the attempt itself. */
+/** The lines of one chain, with each refusal before its retry. */
 export function chainLines(result, at = Date.now()) {
     const out = [];
     for (const attempt of Array.isArray(result?.attempts) ? result.attempts : []) {
         if (!attempt || typeof attempt !== 'object') continue;
         const own = line(result, attempt, at);
         for (const retry of Array.isArray(attempt.retries) ? attempt.retries : []) {
-            out.push({ ...own, outcome: 'schema', form: String(retry.form || ''), reason: text(retry.reason, 300), finish: undefined, ms: undefined });
+            out.push({ ...own, finish: undefined, ms: undefined,
+                ...(retry.effort
+                    ? { outcome: 'refusal', form: undefined, effort: retry.effort, nextEffort: retry.nextEffort, reason: effortRetryWords(retry) }
+                    : { outcome: 'schema', form: String(retry.form || ''), effort: undefined, reason: text(retry.reason, 300) }) });
         }
         out.push(own);
     }

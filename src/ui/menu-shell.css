@@ -171,6 +171,10 @@
     list-style: none;
 }
 .ri-shell-section {
+    display: inline-flex;
+    flex-direction: row;
+    align-items: center;
+    gap: 8px;
     flex: none;
     min-height: var(--ri-hit-size);
     padding: 0 10px;
@@ -181,6 +185,7 @@
     white-space: nowrap;
     cursor: pointer;
 }
+.ri-shell-section-icon { flex: none; color: var(--ri-fam); font-size: var(--ri-icon-size); }
 .ri-shell-sections { padding-bottom: var(--ri-pad); border-bottom: 1px solid var(--ri-fam-line); }
 .ri-shell-section[aria-current="page"] {
     background: var(--ri-fam-tint);

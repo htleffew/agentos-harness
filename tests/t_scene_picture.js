@@ -1,8 +1,7 @@
 // IG6: who is drawn and how, the request the desk gets, the per-swipe record, the token in later requests and the
-// prompt-first setting. A fake desk on a free port stands in for her desktop. Made-up people only.
+// prompt-first setting. A fake fetch tests the Desk requests. Made-up people only.
 // Run with: node --test tests/t_scene_picture.js
 import assert from 'node:assert/strict';
-import http from 'node:http';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { regionFromPoints } from '../src/image/region-editor.js';
@@ -10,7 +9,7 @@ import {
     DESK_GAPS, PICTURE_KEY, POV_WORDS, RATING_SET, addPictureTokens, allPictures, buildPicture, builderPeople, builderShot, cardFacts, nextNumber, pictureJob,
     pictureOf, planPerson, planPicture, promptFirstOn, readShot, receiptLines, recordFromBuilt, revisePicture, sendPicture, stillThere, storePicture,
     targetOf, tokenOf, waitingPictures, faceFixJob, fixablePeople, keepFaceFix, nudeWordsFor, trainLetter, everyVariationOn, adultShot, chatAdultSetting, setChatAdult,
-    pictureScene, peopleSources, comparePictures, pictureReceipt, pictureVersions, pendingComparison, setPendingComparison, savePictureComparison,
+    pictureScene, peopleSources, comparePictures, pictureReceipt, pictureVersions, pendingComparison, setPendingComparison, savePictureComparison, recoveryRedraw,
 } from '../src/image/scene-picture.js';
 import { profileMismatches } from '../src/image/desk-client.js';
 import { applyLooks, description, linkSheet, resolve, newSheet, editSheet, sheetStore } from '../src/image/sheets.js';
@@ -424,6 +423,36 @@ test('an edited prompt keeps its story names for the desk\'s check, and its warn
 
 const reply = (texts, at = 0) => ({ mes: texts[at], swipe_id: at, swipes: [...texts], swipe_info: texts.map(() => ({ extra: {} })), extra: {} });
 
+test('a nude picture keeps its scene flag through the prompt panel edit and recovery redraw', () => {
+    const shot = { shot: 'close', adult: true, adultSource: 'picture' };
+    const plan = planPicture({ people: [planPerson(LENA)], shot, profiles });
+    const people = builderPeople(plan, [LENA], { shot });
+    const built = buildPicture({ profiles, plan, people, scene: {}, shot, pov: 'third', seed: 9 });
+    const original = pictureJob(built, { profiles });
+    assert.equal(original.request.scene.people[0].nude, true);
+
+    const words = 'A person reading beside a window.';
+    const edited = pictureJob(revisePicture(built, words), { profiles });
+    assert.equal(edited.request.prompt, words);
+    assert.equal(edited.request.scene.people[0].nude, true);
+    const recovered = recoveryRedraw({ body: edited }, 'Reading in daylight.', 101);
+    assert.equal(recovered.request.prompt, 'Reading in daylight.');
+    assert.equal(recovered.request.scene.people[0].nude, true);
+
+    const legacy = structuredClone(original);
+    delete legacy.request.scene.people[0].nude;
+    assert.equal(recoveryRedraw({ body: legacy }, words, 101).request.scene.people[0].nude, true);
+    legacy.request.prompt = 'A person wearing a nude-colored dress.';
+    assert.equal(recoveryRedraw({ body: legacy }, words, 101).request.scene.people[0].nude, undefined);
+});
+
+test('the picture receipt shows a note from the Desk about wider framing', () => {
+    const note = 'I widened the picture to show the person from the knees up.';
+    const receipt = pictureReceipt({ notes: [{ text: 'I left out a comparison.' }], people: { notes: [note] } });
+    const lines = receiptLines({ receipt }).lines;
+    assert.deepEqual(lines.filter(([label]) => label === 'Desk note'), [['Desk note', 'I left out a comparison.'], ['Desk note', note]]);
+});
+
 test('the record lives on the swipe it was drawn for, and swiping back shows that swipe\'s own picture', () => {
     const m = reply(['First take.', 'Second take.']);
     const r0 = storePicture(m, { target: targetOf(m), number: 1, state: 'done', pictureUrl: 'u1' });
@@ -531,36 +560,36 @@ test('a cleared held object never appears in the Picture prompt', () => {
 test('a fake desk: the job body, the waiting note, an unreachable desk and the picture address', async () => {
     const posts = [];
     let polls = 0;
-    const server = http.createServer((req, res) => {
-        let body = '';
-        req.on('data', c => { body += c; });
-        req.on('end', () => {
-            const send = (code, v) => { res.writeHead(code, { 'content-type': 'application/json' }); res.end(JSON.stringify(v)); };
-            if (req.url === '/api/desk/jobs' && req.method === 'POST') { posts.push(JSON.parse(body)); return send(202, { id: 'p1', state: 'waiting', note: 'Waiting for the graphics card: 2 jobs ahead of this one.' }); }
-            if (req.url === '/api/desk/jobs/p1') return send(200, ++polls < 2 ? { id: 'p1', state: 'running' } : { id: 'p1', state: 'done', receipt: { model: 'zimage_base', recipe: 'character-c-one-person' } });
-            send(404, { error: 'no' });
-        });
-    });
-    await new Promise(r => server.listen(0, '127.0.0.1', r));
-    const address = `127.0.0.1:${server.address().port}`;
-    try {
-        const p = plan([LENA]);
-        const built = buildPicture({ profiles, plan: p, people: builderPeople(p, [LENA], { codes: [{ code: 'P1' }] }), scene: {}, shot: {}, pov: 'third', seed: 5 });
-        const m = reply(['Take.']);
-        const notes = [];
-        const fast = (a, b, o) => import('../src/image/desk-client.js').then(d => d.drawOnDesk(a, b, { ...o, pollMs: 10 }));
-        const r = await sendPicture({ address, message: m, record: { target: targetOf(m), number: 1, ...recordFromBuilt(built, pictureJob(built, { profiles })) }, onNote: w => notes.push(w), draw: fast });
-        assert.equal(posts.length, 1, 'one desk job');
-        assert.equal(posts[0].function, 'one_known');
-        assert.deepEqual(profileMismatches(posts[0].request, profiles), []);
-        assert.ok(notes.some(n => /2 jobs ahead/.test(n)), notes.join(' | '));
-        assert.equal(r.state, 'done');
-        assert.equal(r.pictureUrl, `http://${address}/api/desk/picture/p1`);
-        assert.equal(r.receipt.recipe, 'character-c-one-person');
-        assert.equal(pictureOf(m).jobId, 'p1');
-    } finally { server.close(); }
+    const address = '127.0.0.1:8123';
+    const fetchImpl = async (url, { method, body }) => {
+        if (url === `http://${address}/api/desk/jobs` && method === 'POST') {
+            posts.push(JSON.parse(body));
+            return Response.json({ id: 'p1', state: 'waiting', note: 'Waiting for the graphics card: 2 jobs ahead of this one.' }, { status: 202 });
+        }
+        if (url === `http://${address}/api/desk/jobs/p1` && method === 'GET') {
+            return Response.json(++polls < 2 ? { id: 'p1', state: 'running' }
+                : { id: 'p1', state: 'done', receipt: { model: 'zimage_base', recipe: 'character-c-one-person' } });
+        }
+        return Response.json({ error: 'Unknown request.' }, { status: 404 });
+    };
+    const p = plan([LENA]);
+    const built = buildPicture({ profiles, plan: p, people: builderPeople(p, [LENA], { codes: [{ code: 'P1' }] }), scene: {}, shot: {}, pov: 'third', seed: 5 });
+    const m = reply(['Take.']);
+    const notes = [];
+    const fast = (a, b, o) => import('../src/image/desk-client.js').then(d => d.drawOnDesk(a, b, { ...o, pollMs: 10 }));
+    const r = await sendPicture({ address, message: m, record: { target: targetOf(m), number: 1, ...recordFromBuilt(built, pictureJob(built, { profiles })) },
+        onNote: w => notes.push(w), draw: fast, fetchImpl });
+    assert.equal(posts.length, 1, 'one desk job');
+    assert.equal(posts[0].function, 'one_known');
+    assert.deepEqual(profileMismatches(posts[0].request, profiles), []);
+    assert.ok(notes.some(n => /2 jobs ahead/.test(n)), notes.join(' | '));
+    assert.equal(r.state, 'done');
+    assert.equal(r.pictureUrl, `http://${address}/api/desk/picture/p1`);
+    assert.equal(r.receipt.recipe, 'character-c-one-person');
+    assert.equal(pictureOf(m).jobId, 'p1');
     const m2 = reply(['Take.']);
-    const down = await sendPicture({ address: '127.0.0.1:9', message: m2, record: { target: targetOf(m2), number: 1, body: { function: 'one_known', request: {} } } });
+    const down = await sendPicture({ address, message: m2, record: { target: targetOf(m2), number: 1, body: { function: 'one_known', request: {} } },
+        fetchImpl: async () => { throw new TypeError('Desk offline'); } });
     assert.equal(down.state, 'waiting');
     assert.match(down.error, /did not answer/);
 });

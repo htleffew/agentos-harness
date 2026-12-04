@@ -4,7 +4,7 @@
 //   - every closed row shows its own headline (the strongest feelings as bars, the closest relationship shift, the newest
 //     secret, the active thread, the latest story change, who is here with their mood); no row reads "As of reply" alone;
 //   - story card labels are never uppercase and the Strip keeps its own face;
-//   - the Expanded picker sets a style for this chat and can return it to the Setup default;
+//   - Reply panel theme sets a style for this chat and restores the Setup default;
 //   - every tray control is at least 44 px tall, nothing scrolls sideways, and the tray never covers the composer.
 // Environment: RI_HOST_URL, RI_PLAYWRIGHT, RI_CHROME, RI_MOCK_*, RI_EVIDENCE, RI_WIDTH (default 523), RI_HEIGHT.
 const L = require('./lib.js');
@@ -138,9 +138,12 @@ const REPLY = '**◆ Garrison Yard, Elerian Keep** · ◷ Leafturn 28, 348, 6:40
             const small = [...root.querySelectorAll('button, summary, a, [role="tab"]')].filter(el => el.offsetParent && (el.getBoundingClientRect().height < 44 || compact && el.getBoundingClientRect().width < 44))
                 .map(el => `${el.className || el.tagName} ${Math.round(el.getBoundingClientRect().height)}`);
             const edge = root.getBoundingClientRect().right + 1;
-            const past = [...root.querySelectorAll('*')].filter(el => el.offsetParent && !el.closest('.ri-tray-chips') && el.getBoundingClientRect().right > edge)
+            const past = [...root.querySelectorAll('*')].filter(el => el.offsetParent && el.getBoundingClientRect().right > edge)
                 .slice(0, 3).map(el => `${el.className || el.tagName} ${Math.round(el.getBoundingClientRect().right)}`);
-            const wide = document.documentElement.scrollWidth > document.documentElement.clientWidth + 1 || past.length ? past.join('; ') || 'page' : false;
+            const tabs = root.querySelector('.ri-tray-chips');
+            const tabsOverflow = tabs && tabs.scrollWidth > tabs.clientWidth + 1;
+            const wide = tabsOverflow || document.documentElement.scrollWidth > document.documentElement.clientWidth + 1 || past.length
+                ? past.join(', ') || (tabsOverflow ? 'card tabs' : 'page') : false;
             const form = document.querySelector('#send_form').getBoundingClientRect();
             const at = document.elementFromPoint(form.left + form.width / 2, form.top + Math.min(20, form.height / 2));
             const covered = !!at?.closest('.ri-tray');
@@ -252,18 +255,23 @@ const REPLY = '**◆ Garrison Yard, Elerian Keep** · ◷ Leafturn 28, 348, 6:40
     await page.waitForFunction(sel=>document.querySelector(sel)?.style.getPropertyValue('--ri-card-text-scale')==='1.3',tray);
     await touchAndLayout('comfortable text at 130%');
     await view('expanded');
-    await page.locator(`${tray} .ri-tray-style-open`).tap();
-    await page.locator(`${tray} .ri-style-sample[data-style="noir"]`).tap();
+    await L.openPanel(page, 'look-story-style');
+    const appearance = page.locator('#ri-story-style');
+    const noir = appearance.locator('.ri-style-grid').nth(1).locator('.ri-style-sample[data-style="noir"]');
+    await noir.scrollIntoViewIfNeeded();
+    await noir.tap();
     await page.waitForFunction(sel => document.querySelector(sel)?.dataset.riStoryStyle === 'noir', tray);
     assert.equal(await page.evaluate(() => SillyTavern.getContext().chatMetadata.roleplay_instructions.storyStyle), 'noir', 'the picker saves the choice');
-    await page.locator(`${tray} .ri-tray-style-open`).tap();
-    await touchAndLayout('story style picker');
-    await page.locator(`${tray} .ri-tray-style-reset`).tap();
+    const useDefault = appearance.getByRole('button', { name: 'Use Setup default', exact: true });
+    await useDefault.scrollIntoViewIfNeeded();
+    await useDefault.tap();
     await page.waitForFunction(sel => document.querySelector(sel)?.dataset.riStoryStyle === 'modern', tray);
     assert.equal(await page.evaluate(() => SillyTavern.getContext().chatMetadata.roleplay_instructions.storyStyle), undefined, 'the reset clears the chat choice');
+    await page.getByRole('button', { name: 'Close full screen', exact: true }).tap();
+    await touchAndLayout('Expanded after restoring the Setup default');
     await view('compact');
     await shot('setup-default');
-    ok('the picker sets and clears a chat style');
+    ok('Reply panel theme sets and clears a chat style');
 
     assert.deepEqual(errors.filter(line => !/ResizeObserver|net::ERR/.test(line)), [], 'no page errors');
     fs.writeFileSync(path.join(OUT, `b80-w${WIDTH}-results.json`), JSON.stringify(results, null, 2));

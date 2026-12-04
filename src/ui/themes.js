@@ -369,20 +369,16 @@ function styleSample(style, pressed, choose) {
         h('span', { class: 'ri-style-line' }, style.face));
 }
 
-export const STORY_STYLE_HELP = 'You can pick a reply panel theme for this chat or use your Setup default.';
+const STORY_STYLE_HELP = 'You can pick a reply panel theme for this chat or use your Setup default.';
 
-export function styleChoices(current, choose) {
+function styleChoices(current, choose) {
     loadThemeSheets();
     return h('div', { class: 'ri-style-grid', role: 'group', 'aria-label': 'Reply panel theme' },
         STORY_STYLES.map(style => styleSample(style, style.id === current, () => choose(style.id))));
 }
 
-/**
- * the Suggest with a model button, the status line under it and, once a usable answer is in, a button that applies
- * it. Nothing is sent until she taps; the answer is a suggestion and the chat's style changes only on the second tap.
- * apply(id) makes the choice. The state lives in story-style.js, so a redraw of the tray keeps it.
- */
-export function modelSuggestControl(apply) {
+// Show the suggestion before offering to apply it.
+function modelSuggestControl(apply) {
     const box = h('div', { class: 'ri-style-model' });
     const draw = () => {
         const now = modelSuggestion();

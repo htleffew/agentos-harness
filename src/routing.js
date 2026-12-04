@@ -6,7 +6,7 @@
 // (connection-queue.js); a rate limit rests the connection for its stated wait, else 30 s then 60 s, and only a third
 // in a row pauses the route for 10 minutes. A rate limit whose words name a usage limit (isUsageLimit) sets the
 // route aside at once and the job moves on.
-import { FORM_TEXT, askFull, ctx, isLocalUrl, parseJson, probeStatus, profileDetails, wholeSentences } from './st.js';
+import { FORM_TEXT, askFull, ctx, effortRetryWords, isLocalUrl, reasoningWords, parseJson, probeStatus, profileDetails, wholeSentences } from './st.js';
 import { settings, saveSettings } from './store.js';
 import { addLog, logEntries, updateLog } from './log.js';
 import { CEILING_LINE, canSpend, catalogCost, recordSpend, releaseSpend, reserveSpend } from './spend.js';
@@ -874,14 +874,22 @@ export async function runChain(chain, { job = 'capture', system = '', user = '',
     const report = result => reportChainResult({ ...result, label: label || def.label, chatId, replies: Array.isArray(replies) ? replies.filter(Number.isInteger) : [], statJob, at: clock() });
     const note = attempt => {
         attempt.at = clock();
-        // Each schema form the provider refused on this step is its own line before the step's own line.
-        for (const retry of attempt.retries || []) updateLog(entry, { details: [retryLine(attempt, retry)] });
+        const retryReceipts = [];
+        for (const retry of attempt.retries || []) {
+            const detail = retry.effort
+                ? `Attempt ${attempt.n} of ${of}: ${attempt.label} refused ${effortRetryWords(retry)}`
+                : retryLine(attempt, retry);
+            updateLog(entry, { details: [detail] });
+            if (retry.effort) retryReceipts.push(detail);
+        }
         attempts.push(attempt);
         // A rate limit whose words name a usage limit reads "hit its usage limit", as the bar note does.
         const failed = attempt.outcome === 'rate-limit' && attempt.usageLimit ? 'hit its usage limit' : OUTCOME_TEXT[attempt.outcome] || 'failed';
-        const line = `Attempt ${attempt.n} of ${of}: ${attempt.label}${attempt.model ? ` (${attempt.model})` : ''} ${attempt.outcome === 'completed' ? 'answered' : attempt.outcome === 'skipped' ? `skipped, ${attempt.reason}` : `${failed}: ${attempt.reason}`}${attempt.ms != null ? ` in ${(attempt.ms / 1000).toFixed(1)} s` : ''}${attempt.cost ? `, US$${attempt.cost.toFixed(4)}` : ''}.`;
-        attempt.receipt = attempt.diagnosis ? `${line} ${attempt.diagnosis}` : line;
-        updateLog(entry, { details: [attempt.receipt] });
+        const effort = attempt.effort ? ` with ${reasoningWords(attempt.effort)}` : '';
+        const line = `Attempt ${attempt.n} of ${of}: ${attempt.label}${attempt.model ? ` (${attempt.model})` : ''} ${attempt.outcome === 'completed' ? `answered${effort}` : attempt.outcome === 'skipped' ? `skipped, ${attempt.reason}` : `${failed}: ${attempt.reason}`}${attempt.ms != null ? ` in ${(attempt.ms / 1000).toFixed(1)} s` : ''}${attempt.cost ? `, US$${attempt.cost.toFixed(4)}` : ''}.`;
+        const receipt = attempt.diagnosis ? `${line} ${attempt.diagnosis}` : line;
+        attempt.receipt = [...retryReceipts, receipt].join('\n');
+        updateLog(entry, { details: [receipt] });
         try { onAttempt?.(attempt); } catch { /* a listener must not stop the chain */ }
     };
     // A chain that stops on an unexpected error still closes its log entry, so no entry reads Running forever.
@@ -972,6 +980,7 @@ export async function runChain(chain, { job = 'capture', system = '', user = '',
                     // Every answer the provider sent back on this step, so each paid request is billed once, a repair request and an
                     // answer that could not be used included.
                     const answered = [];
+                    const refusedEfforts = [];
                     // What one answered request cost: the provider's figure, else the catalog price for its usage, else the estimate.
                     const priceOf = res => {
                         const usage = res?.usage || {};
@@ -982,21 +991,24 @@ export async function runChain(chain, { job = 'capture', system = '', user = '',
                         return { usd, basis };
                     };
                     const send = async ({ system: s, user: u, tokens: t }) => {
-                        // The switch is read before every request a background job sends: after its server check, and before a repair or a second try.
-                        if (!tapped && settings().enabled === false) throw Object.assign(new Error(EXTENSION_OFF), { off: true });
+                        const beforeSend = () => {
+                            if (!tapped && settings().enabled === false) throw Object.assign(new Error(EXTENSION_OFF), { off: true });
+                        };
+                        beforeSend();
                         let res;
                         // Every request this step sends is one entry in the request stats, answered or not, free or paid.
                         const stat = (answer, ok) => recordRequest({ job: statJob || job, route: item.route, model: item.model || '', usage: answer?.usage || null,
                             inChars: String(s || '').length + String(u || '').length, outChars: String(answer?.raw ?? answer?.text ?? '').length,
                             usd: paid && answer ? priceOf(answer).usd : 0, ok });
+                        const onEffortRetry = retry => { refusedEfforts.push(retry); stat(null, false); };
                         try {
                             if (target.kind === 'phone') res = await phoneModel({ system: s, user: u, schema, tokens: t, signal: controller.signal });
-                            else if (target.kind === 'main') res = await askFull({ system: s, user: u, tokens: t, signal: controller.signal, ...(effort ? { effort } : {}) });
-                            else res = await askFull({ system: s, user: u, tokens: t, signal: controller.signal, model: item.model || '', effort,
+                            else if (target.kind === 'main') res = await askFull({ system: s, user: u, tokens: t, signal: controller.signal, ...(effort ? { effort } : {}), beforeSend, onEffortRetry });
+                            else res = await askFull({ system: s, user: u, tokens: t, signal: controller.signal, model: item.model || '', effort, beforeSend, onEffortRetry,
                                 ...(target.kind === 'profile' ? { profileId: target.profileId } : { source: target.source, ...(target.local ? { customUrl: target.url } : {}) }),
                                 ...(schema && mode !== 'prompt' ? { schema, mode, toolName } : {}) });
                         } catch (error) {
-                            stat(null, false);
+                            if (!error?.off) stat(null, false);
                             throw error;
                         }
                         stat(res, true);
@@ -1041,7 +1053,7 @@ export async function runChain(chain, { job = 'capture', system = '', user = '',
                         state.fails = 0;
                         state.rateHits = 0;
                         const usd = paid ? bill() : 0;
-                        note({ ...base, outcome: 'completed', reason: '', ms, cost: usd, finish: finishWord(answered.at(-1)?.finish), retries: retriesOf(answered) });
+                        note({ ...base, outcome: 'completed', reason: '', ms, cost: usd, finish: finishWord(answered.at(-1)?.finish), effort: res.effort, retries: retriesOf(answered) });
                         const got = res.raw || res.text || '';
                         updateLog(entry, { ok: true, result: `Answered on attempt ${n} of ${of}.`, got: unusable.length ? [...unusable, `Attempt ${n} answered:\n${got}`].join('\n\n') : got });
                         report({ job, background, ok: true, route: item.route, model: item.model || '', ...(base.profileId ? { profileId: base.profileId } : {}), waiting: false, attempts });
@@ -1147,11 +1159,13 @@ export async function runChain(chain, { job = 'capture', system = '', user = '',
                         if (mainStep && /^No message generated\.?$/i.test(message.trim())) message = 'No message generated: the answer came back empty, as it does when a reasoning model spends its whole output limit reasoning';
                         // What set the route aside, so a later job that skips it can say why (a usage limit reads apart from a busy route).
                         if (!cancelled && state.downUntil > clock()) state.cause = { outcome, reason: message.slice(0, 300) };
+                        const retries = [...retriesOf(answered), ...(Array.isArray(error?.retries) ? error.retries : [])];
+                        if (outcome === 'timeout') retries.push(...refusedEfforts.filter(retry => !retries.includes(retry)));
                         note({ ...base, outcome, reason: deskDrew ? `${message.replace(/\.$/, '')}; the image desk was drawing, so ${again ? 'it waits for the desk and sends again' : 'this job moves on and the route stays in use'}`
                             : slowNotDown ? `${message.replace(/\.$/, '')}; it answered its probe, so only this job moves on`
                             : mainNote || rateNote ? `${message.replace(/\.$/, '')}${rateNote || mainNote}` : message, ms, diagnosis,
                             ...(usageLimit ? { usageLimit: true } : {}),
-                            ...(finish ? { finish } : {}), retries: [...retriesOf(answered), ...(Array.isArray(error?.retries) ? error.retries : [])] });
+                            ...(finish ? { finish } : {}), retries });
                         if (cancelled) break chainLoop;
                     } finally {
                         signal?.removeEventListener?.('abort', stop);

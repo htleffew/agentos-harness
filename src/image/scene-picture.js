@@ -681,10 +681,17 @@ export function recoveryRedraw(record, words, newSeed) {
     if (!source?.request?.prompt) throw new PictureError('This picture has no saved scene request. Open See the prompt to build one.');
     const edited = revisePicture({ ...source.request, seed: source.seed }, words);
     const changed = edited.prompt !== source.request.prompt;
+    let scene = source.request.scene;
+    // Older saved scenes can carry nude intent in the prompt alone.
+    const person = scene?.people?.length === 1 ? scene.people[0] : null;
+    const original = source.request.prompt.replace(/\b(?:(?:not|never|without)\s+(?:fully\s+)?(?:nude|naked|unclothed|undressed)|nude[- ](?:colou?r(?:ed)?|makeup|lipstick|dress|heels|shoes|underwear))\b/gi, '');
+    if (person && person.nude == null && /\b(?:nude|naked|unclothed|undressed|no (?:clothes|clothing)|wearing nothing)\b/i.test(original)) {
+        scene = { ...scene, people: [{ ...person, nude: true }] };
+    }
     const { variations, ...body } = source;
     return { ...body, ...(record.sceneRecipe ? { recipe: record.sceneRecipe, variation: record.sceneVariation ?? null } : {}),
         seed: changed ? (source.seed ?? record.seed) : newSeed,
-        request: { ...source.request, prompt: edited.prompt, boxes: edited.boxes } };
+        request: { ...source.request, scene, prompt: edited.prompt, boxes: edited.boxes } };
 }
 
 /** Keep flat snapshots, one per completed desk job, including the request and receipt for that version. */
@@ -772,7 +779,9 @@ export function pictureReceipt(rc = {}) {
     return { model: rc.model ?? null, recipe: rc.recipe?.name || rc.recipe?.id || rc.recipe || null,
         ...(rc.request?.region ? { areaEdit: { fromJob: rc.request.fromJob, region: rc.request.region, prompt: rc.request.prompt } } : {}),
         variation: rc.variation?.name || rc.variation?.id || rc.variation || null,
-        untested: rc.untested ?? rc.casting?.untested ?? null, notes: rc.notes || rc.casting?.notes || [],
+        untested: rc.untested ?? rc.people?.untested ?? rc.casting?.untested ?? null,
+        notes: [...new Set([...(rc.notes || []).map(note => typeof note === 'string' ? note : note?.text),
+            ...(rc.people?.notes || []), ...(rc.casting?.notes || [])].filter(Boolean))],
         function: rc.function, graphHash: rc.graphHash, stack: rc.stack, photos: rc.photos, seed: rc.seed, promptAsSent: rc.promptAsSent };
 }
 

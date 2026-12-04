@@ -27,6 +27,8 @@ test('the dock can scroll its intact labels without clipping More, and Story now
     assert.match(css, /\.ri-feature-dock :is\(\.ri-feature-pill,summary\)\s*\{[^}]*min-height:\s*max\(44px,[^}]*overflow-wrap:\s*normal;\s*word-break:\s*normal;\s*hyphens:\s*none/);
     assert.match(css, /\.ri-shell \.ri-feature-pages\s*\{[^}]*flex-flow:\s*row wrap/);
     assert.match(css, /\.ri-shell \.ri-feature-pages \.ri-shell-section\s*\{[^}]*flex:\s*0 0 auto;\s*width:\s*auto/);
+    assert.match(css, /\.ri-shell-section\s*\{[^}]*display:\s*inline-flex;\s*flex-direction:\s*row;\s*align-items:\s*center;\s*gap:\s*8px/);
+    assert.match(css, /\.ri-shell-section-icon\s*\{[^}]*color:\s*var\(--ri-fam\);\s*font-size:\s*var\(--ri-icon-size\)/);
     assert.match(css, /\.ri-shell-section\[aria-current="page"\]\s*\{[^}]*border-color:\s*var\(--ri-select-line\)/);
     assert.match(css, /\.ri-feature-pill\[aria-current="page"\][^\n]*\{[^}]*border-color:\s*var\(--ri-select-line\)/);
 });
@@ -200,12 +202,21 @@ test('quick-action and preset searches reach the installed pages when they repla
     assert.deepEqual(matches('preset'),['presets']);
 });
 
-test('old menu names find the current pages by their original routes', async t => {
+function mockMenuHost(t, dom = {}) {
+    const globals = { document: globalThis.document, SillyTavern: globalThis.SillyTavern, MutationObserver: globalThis.MutationObserver };
+    t.after(async () => {
+        await new Promise(resolve => setTimeout(resolve, 0));
+        for (const [key, value] of Object.entries(globals)) {
+            if (value === undefined) delete globalThis[key];
+            else globalThis[key] = value;
+        }
+    });
     const host = { extensionSettings: {} };
     globalThis.SillyTavern = { getContext: () => host };
     globalThis.document = {
         head: { append() {} }, documentElement: { dataset: {} }, styleSheets: [],
         createElement: () => ({ setAttribute() {} }), getElementById: () => null, addEventListener() {}, dispatchEvent() {},
+        ...dom,
     };
     const profiles = new URL('../../src/image/model-profiles.json', import.meta.url);
     t.mock.method(globalThis, 'fetch', async url => {
@@ -213,6 +224,10 @@ test('old menu names find the current pages by their original routes', async t =
         return { ok: true, json: async () => JSON.parse(readFileSync(profiles, 'utf8')) };
     });
     globalThis.MutationObserver = class { observe() {} };
+}
+
+test('old menu names find the current pages by their original routes', async t => {
+    mockMenuHost(t);
     await import('../../src/ui/settings.js');
     await import('../../src/ui/world.js');
     await import('../../src/ui/presets-page.js');
@@ -256,6 +271,73 @@ test('old menu names find the current pages by their original routes', async t =
     assert.equal(searchMenu(entries, 'Presets')[0].synonym, 'Presets');
     assert.equal(searchMenu(entries, "Author's Note")[0].synonym, 'Author’s Note');
     assert.equal(locate(tree, 'preset-cleanup').nested.id, 'presets');
+});
+
+test('menu tabs show the first explanation icon before the label', async t => {
+    class Element {
+        constructor(tag, text = '') {
+            this.tag = tag;
+            this.text = text;
+            this.childNodes = [];
+            this.attributes = new Map();
+            this.classList = { contains: () => false };
+            this.dataset = {};
+            this.style = {};
+        }
+        get firstChild() { return this.childNodes[0]; }
+        get textContent() { return this.text + this.childNodes.map(node => node.textContent).join(''); }
+        appendChild(node) { this.childNodes.push(node); }
+        append(...nodes) { this.childNodes.push(...nodes); }
+        removeChild(node) { this.childNodes.splice(this.childNodes.indexOf(node), 1); }
+        getAttribute(name) { return this.attributes.get(name) ?? null; }
+        setAttribute(name, value) { this.attributes.set(name, String(value)); }
+        addEventListener() {}
+        querySelector(tag) { return this.childNodes.find(node => node.tag === tag) ?? null; }
+        querySelectorAll() { return []; }
+    }
+    const previous = { Node: globalThis.Node, requestAnimationFrame: globalThis.requestAnimationFrame };
+    t.after(() => {
+        for (const [key, value] of Object.entries(previous)) {
+            if (value === undefined) delete globalThis[key];
+            else globalThis[key] = value;
+        }
+    });
+    mockMenuHost(t, { activeElement: null,
+        createElement: tag => new Element(tag), createTextNode: text => new Element('#text', text) });
+    globalThis.Node = Element;
+    globalThis.requestAnimationFrame = fn => fn();
+    const { app } = await import('../../src/ui/panel.js');
+    const { registerPage, registeredPages } = await import('../../src/ui/page-registry.js');
+    const id = 'tab-without-explanation';
+    t.after(registerPage({ id, group: 'setup', label: 'Plain label', render }));
+    const dock = buildDock(buildTree(registeredPages()));
+    const expected = dock.find(group => group.id === 'settings').pages.filter(page => !page.sub);
+    const appState = { ...app };
+    t.after(() => Object.assign(app, appState));
+    app.root = new Element('div');
+    app.tab = id;
+    app.render();
+
+    const shell = app.body.childNodes[0];
+    const row = shell.childNodes.find(node => node.className?.split(' ').includes('ri-shell-sections'));
+    assert.deepEqual(row.childNodes.map(button => button.getAttribute('data-ri-page')), expected.map(page => page.id));
+    for (const [index, page] of expected.entries()) {
+        const button = row.childNodes[index];
+        const iconClass = page.explain?.steps[0]?.icon;
+        assert.equal(button.tag, 'button');
+        assert.equal(button.textContent, page.label);
+        assert.equal(button.getAttribute('aria-label'), null);
+        assert.equal(button.getAttribute('aria-current'), page.id === id ? 'page' : null);
+        assert.equal(button.childNodes.at(-1).textContent, page.label);
+        assert.equal(button.childNodes.length, iconClass ? 2 : 1);
+        if (!iconClass) continue;
+        const icon = button.firstChild;
+        assert.equal(icon.tag, 'i');
+        assert.equal(icon.getAttribute('aria-hidden'), 'true');
+        assert.ok(icon.className.split(' ').includes('ri-shell-section-icon'));
+        assert.ok(icon.className.split(' ').includes(iconClass));
+    }
+    assert.ok(expected.some(page => page.explain?.steps[0]?.icon));
 });
 
 test('menu search indexes a prompt fold by its title', () => {
