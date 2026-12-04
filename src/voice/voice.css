@@ -8,6 +8,7 @@
 .ri-voice-result p, .ri-voice-result ul { margin: calc(var(--ri-gap)) 0; }
 .ri-voice-range { width: 100%; min-height: var(--ri-hit-min); accent-color: var(--ri-focus); color-scheme: dark; }
 .ri-voice-value { font-variant-numeric: tabular-nums; min-width: 3em; display: inline-block; }
+.ri-voice-reading-choice { align-items: center; min-height: var(--ri-hit-size); }
 .ri-voice-url-problem:empty, .ri-voice-probe:empty, .ri-voice-result:empty { display: none; }
 .ri-voice-button:focus-visible { outline: 2px solid var(--ri-focus); outline-offset: 1px; }
 .ri-voice-button[data-ri-elapsed]::after { content: attr(data-ri-elapsed); font-family: inherit; font-weight: 400; font-size: 12px; margin-left: 2px; }

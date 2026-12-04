@@ -1,4 +1,4 @@
-// Setup, Presets, Cleanup (DESIGN.md 7, B18): back up every Chat Completion preset, review the copies and Evening Truth
+// Setup, Presets, Cleanup (DESIGN.md 7): back up every Chat Completion preset, review the copies and Evening Truth
 // groups, confirm once, and restore the backup in one step. Nothing changes until she taps the confirm button.
 import { h, button, download } from './dom.js';
 import { registerPage } from './page-registry.js';
@@ -192,8 +192,8 @@ export function mountPresetCleanup() {
     if (mounted || !globalThis.SillyTavern?.getContext) return;
     mounted = true;
     loadStyles();
-    registerPage({ id: PAGE_ID, group: 'setup', subgroup: 'Presets', label: 'Cleanup', withoutChat: true, order: 1,
+    registerPage({ id: PAGE_ID, group: 'setup', subgroup: 'Preset prompts', label: 'Cleanup', withoutChat: true, order: 1,
         help: 'Back up every preset, then retire exact copies and merge Evening Truth presets that differ only in context size.',
         aliases: 'preset cleanup backup restore copies duplicate evening truth merge context size model profile', render: renderCleanupPage });
 }
-try { mountPresetCleanup(); } catch (error) { console.warn('Roleplay Instructions could not add Setup, Presets, Cleanup.', error); }
+try { mountPresetCleanup(); } catch (error) { console.warn('Roleplay Instructions could not add Setup, Preset prompts, Cleanup.', error); }

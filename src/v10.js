@@ -10,13 +10,13 @@ import { validStoryMinute, validElapsed } from './story-clock.js';
 import { promptText, roastVoiceText, withPromptVariant } from './prompts.js';
 import { AXES, axisCell, meterMeanings } from './memory/meters.js';
 // V10's canonical update contract and chat-local configuration.
-import { ctx, KEY, names, loadBook, saveBook, refreshWorldList, worldNames, isGenerating, isReply } from './st.js';
+import { ctx, KEY, names, loadBook, bookIdentity, ownedBook, currentBookChat, worldNames, isGenerating, isReply } from './st.js';
 import { chatState, settings, saveChatState } from './store.js';
-import { rollInt, createSet, cleanSetName, setInfo, setOfEntry } from './books.js';
+import { rollInt, createSet, setInfo, setOfEntry } from './books.js';
 import { chatWorld, setChatWorld, listWorld, newWorldEntry, writeWorldEntry } from './world.js';
 import { loadEffectiveWorld, worldBeforeGeneration, isAsk } from './worldflow.js';
 import { foldRows, memoryActive } from './memory/import.js';
-// The quote check of memory DESIGN 7.2 replaces the old word-overlap test of a claim against its quote (M1a W2).
+// The quote check of memory DESIGN 7.2 replaces the old word-overlap test of a claim against its quote.
 import { quoteIn } from './memory/validate.js';
 
 export const PRESET = 'Roleplay Instructions V10';
@@ -48,7 +48,7 @@ export const WRITING_PROFILES = {
 };
 export const writingProfileText = key => Object.hasOwn(WRITING_PROFILES,key) ? promptText(WRITING_PROFILES[key]) : '';
 export const OPENING = 'Write a rich opening of roughly 350–650 words. Establish the place, who is present and what is already in motion through concrete action and dialogue. Follow the selected point of view, tense and voice. Use normal paragraphs and quoted dialogue, with natural alternation between narration and speech. Default to close third-person past from the viewpoint NPC unless the shared profile specifies otherwise. Describe action in prose and identify speakers through ordinary narration or a speech verb. If using viewpoint NPC thoughts, mark them with asterisks. Leave player thoughts and decisions open. End at a natural opportunity to respond.';
-// B76: the eight meters of src/memory/meters.js (happy, angry, sad, scared, energy, pain, arousal, intoxication).
+// The eight meters of src/memory/meters.js (happy, angry, sad, scared, energy, pain, arousal, intoxication).
 export { AXES };
 export const KIND_MODULE = { fact:'state', profile:'state', knowledge:'knowledge', emotion:'emotions', relationship:'relationships', arc:'plots', seed:'plots', agenda:'plots', event:'worldEvents' };
 export const RECORD_KINDS = Object.keys(KIND_MODULE);
@@ -75,11 +75,21 @@ export function activePreset() {
 
 export function prefs() { return chatState() && (chatState().v10 ||= {}); }
 export function baseWorld(local = chatState()?.v10) {
-    const base = local?.base;
-    return base && (!ctx().getWorldInfoNames || worldNames().includes(base.name)) ? base : null;
+    return Array.isArray(local?.base) ? local.base : local?.base?.name ? [local.base] : [];
+}
+
+export async function readBaseBooks(local = chatState()?.v10) {
+    const listed = ctx().getWorldInfoNames ? new Set(worldNames()) : null;
+    const books = await Promise.all(baseWorld(local).map(async book => {
+        if (listed && !listed.has(book.name)) return null;
+        const data = await loadBook(book.name).catch(() => null);
+        if (data?.entries) return book.name && !bookIdentity(book.name, data) ? { ...book, entries: data.entries } : null;
+        return book.entries ? book : null;
+    }));
+    return books.filter(Boolean);
 }
 export function enabledV10() {
-    // Structured is the one story workflow while the extension is on (B13; the Legacy workflow and Memory only retired).
+    // Structured is the one story workflow while the extension is on.
     return settings().enabled !== false;
 }
 export const HOST_OVERLAPS = {
@@ -277,7 +287,7 @@ export function gate(record, rows, clock, scene) {
     return true;
 }
 
-export function portrayalSources(rows) {
+export function portrayalSources(rows, bases = baseWorld()) {
     const sources = [];
     const context = ctx();
     const card = context.characters?.[context.characterId];
@@ -286,10 +296,9 @@ export function portrayalSources(rows) {
     const text = safeText(['personality','description'].map(field=>correctedCard.get(field) ?? card?.[field] ?? card?.data?.[field]).filter(Boolean).join(' · '),650);
     const voice = safeText(card?.mes_example || card?.data?.mes_example,260);
     if (name && (text || voice)) sources.push({name,text,voice,source:'Character card'});
-    const base = baseWorld();
     const known = [name,...rows.filter(row=>row.on && row.kind==='character').map(row=>row.name),
         ...rows.filter(row=>row.on).map(readRecord).filter(row=>row?.kind==='profile').map(row=>row.subject)];
-    for (const original of Object.values(base?.entries || {})) {
+    for (const base of bases) for (const original of Object.values(base.entries || {})) {
         const entry = correctedLoreEntry(original,base.name);
         if (entry.disable || !(entry.extensions?.ri?.kind==='character' || base.pins?.includes(String(entry.uid)))) continue;
         const aliases = Array.isArray(entry.key) ? entry.key.filter(key=>typeof key==='string' && key.trim()) : [];
@@ -323,6 +332,11 @@ export function effectivePortrayal(record, source) {
     return next;
 }
 
+function baseEntrySource(books, uid, name) {
+    return [].concat(books || []).find(book => (!name || book.name === name) &&
+        Object.values(book.entries || {}).some(entry => String(entry.uid) === String(uid)));
+}
+
 export function normalizeRecord(input, { modules, rows, snapshot, evidence, clock, scene, sceneId, baseline, base, manual = false }) {
     if (!input || !Object.hasOwn(KIND_MODULE,input.kind) || (!manual && !modules[KIND_MODULE[input.kind]]) || !validId(input.id)) return null;
     const kind = input.kind;
@@ -352,8 +366,12 @@ export function normalizeRecord(input, { modules, rows, snapshot, evidence, cloc
         record.link = validId(input.link) ? input.link : previous?.link;
         const uid = input.baseEntry === '' ? undefined : input.baseEntry ?? previous?.baseEntry;
         if (uid !== undefined && /^\d+$/.test(String(uid))) record.baseEntry = String(uid);
-        if (record.baseEntry && !Object.values(base?.entries || {}).some(entry=>String(entry.uid)===record.baseEntry)) return null;
-        if (record.baseEntry) record.baseBook = base.name;
+        if (record.baseEntry) {
+            const bookName = manual ? input.baseBook ?? previous?.baseBook : previous?.baseBook;
+            const source = baseEntrySource(base, record.baseEntry, bookName);
+            if (!source) return null;
+            record.baseBook = source.name;
+        }
         if (record.baseEntry) record.baseRelation = ['extends','updates-present','contradicts'].includes(input.baseRelation) ? input.baseRelation : previous?.baseRelation || 'extends';
         if (!manual && record.baseRelation === 'contradicts') return null;
     }
@@ -392,7 +410,7 @@ export function normalizeRecord(input, { modules, rows, snapshot, evidence, cloc
     if (kind === 'emotion') {
         record.target = safeText(input.target ?? previous?.target,90);
         if (!manual && previous?.target && normalize(record.target)!==normalize(previous.target)) return null;
-        // the previous record's tenderness and yearning stay in its own history, not in the live meters (B76)
+        // the previous record's tenderness and yearning stay in its own history, not in the live meters
         record.axes = {};
         for (const key of AXES) {
             const before = axisCell(previous?.axes, key);
@@ -483,13 +501,18 @@ export function replyDiagnostics(prose, {recent = [], avoid = DEFAULT_STORY_AVOI
 }
 
 export async function ensureWorld() {
-    if (chatWorld()) return chatWorld();
+    const prior = chatWorld();
     const chatId = ctx().getCurrentChatId?.();
     if (!chatId) throw new Error('Open a chat first.');
     const base = `${names().char} — Story World`;
     let label = base;
     for (let i = 2; Object.hasOwn(settings().sets,label) || ctx().getWorldInfoNames?.().includes(label); i++) label = `${base} ${i}`;
     const root = chatState();
+    const priorBook = prior && setInfo(prior).book;
+    const identity = priorBook && await ownedBook(priorBook);
+    if (priorBook && await ownedBook(priorBook, 'memory', String(chatId))) return prior;
+    if (ctx().getCurrentChatId?.() !== chatId || chatState() !== root) throw new Error('The open chat changed.');
+    if (priorBook && !identity && worldNames().includes(priorBook)) await addBaseBook(priorBook);
     const data = {entries:{}};
     if (root?.carried) {
         const chapter = newWorldEntry(data,'chapter');
@@ -500,7 +523,8 @@ export async function ensureWorld() {
     }
     const id = await createSet(label,'world',data,'');
     if (ctx().getCurrentChatId?.() !== chatId || chatState() !== root) throw new Error('The chat changed while creating the story book.');
-    if (!chatWorld()) {
+    if (chatWorld() === prior) {
+        if (prior) root.previousStoryWorlds = [...new Set([...(root.previousStoryWorlds || []), prior])];
         if (root?.carried) delete root.carried;
         setChatWorld(id);
     }
@@ -517,58 +541,22 @@ export function reusableBookNames() {
     return worldNames().filter(name=>name!==managed);
 }
 
-export async function uploadReusableBook(file, role = 'base') {
-    const local = prefs();
-    if (!local || !enabledV10()) {
-        throw new Error('Enable the corresponding World Info workflow before importing a book.');
-    }
-    let data;
-    try { data = JSON.parse(await file.text()); }
-    catch { throw new Error('Choose a valid World Info JSON export.'); }
-    if (prefs() !== local) throw new Error('The chat changed.');
-    if (!data?.entries || typeof data.entries !== 'object' || Array.isArray(data.entries)) {
-        throw new Error('Choose a SillyTavern or TauriTavern World Info JSON export with an entries object.');
-    }
-    const entries = Object.values(data.entries);
-    if (entries.some(entry=>!entry || !Number.isSafeInteger(entry.uid) || typeof entry.content !== 'string' || !Array.isArray(entry.key))
-        || new Set(entries.map(entry=>entry.uid)).size !== entries.length) {
-        throw new Error('Invalid World Info entries. Import other formats through the World Info menu first.');
-    }
-    for (const entry of entries) {
-        const chance = entry.probability;
-        if (typeof chance==='number' && chance>=0 && chance<100 && entry.useProbability===undefined) entry.useProbability = true;
-    }
-    const base = cleanSetName(file.name.replace(/\.json$/i,'')).replace(/^\.+|\.+$/g,'').trim() || 'World Info';
-    const taken = new Set(worldNames().map(name=>name.toLocaleLowerCase()));
-    let name = base;
-    for (let i=2; taken.has(name.toLocaleLowerCase()); i++) name = `${base} (${i})`;
-    await saveBook(name,data);
-    await refreshWorldList();
-    if (!worldNames().includes(name)) throw new Error('SillyTavern did not confirm that the World Info book was saved.');
-    if (prefs() !== local) throw new Error(`Imported "${name}". Assign it in the intended chat.`);
-    if (role === 'base') await pinBase(name);
-    else assignReusableBook(name, role);
-    return name;
-}
-
 function rememberReusableBook(name) {
     const root = chatState();
     if (root && name) root.reusableBookHistory = [...new Set([...(root.reusableBookHistory || []),name])];
 }
 
-export const uploadBaseBook = file => uploadReusableBook(file, 'base');
-
 export const reusableBookRoles = { guidelines: 'Behavior & Guidelines', reference: 'Knowledge & Reference' };
 
 export function reusableAssignments(local = chatState()?.v10) {
     const legacy = local?.guidelines ? [{ name: local.guidelines, role: 'guidelines', on: local.guidelinesOn !== false }] : [];
-    return (local?.reusableBooks || legacy).filter(book => book.name !== local?.base?.name);
+    return (local?.reusableBooks || legacy).filter(book => !baseWorld(local).some(base => base.name === book.name));
 }
 
 export function assignReusableBook(name, role, on = true) {
     const local = prefs();
     if (!local) return;
-    if (!name || name === managedBookName() || name === local.base?.name) throw new Error('Choose a separate World Info book.');
+    if (!name || name === managedBookName() || baseWorld(local).some(base => base.name === name)) throw new Error('Choose a separate World Info book.');
     if (!Object.hasOwn(reusableBookRoles, role)) throw new Error('Choose a book role.');
     const assigned = reusableAssignments(local);
     const book = { name, role, on };
@@ -587,46 +575,32 @@ export function unassignReusableBook(name) {
     saveChatState();
 }
 
-export function selectGuidelines(name) {
-    if (name) assignReusableBook(name, 'guidelines');
-}
-
-export async function pinBase(name) {
+export async function addBaseBook(name) {
     const local = prefs();
     if (!local) throw new Error('Open a chat first.');
-    if (reusableAssignments(local).some(book => book.name === name)) throw new Error('Unassign this reusable book before selecting it as Base World.');
-    if (name && name === managedBookName()) throw new Error('Choose a book separate from this chat’s managed Story World.');
-    const data = name ? await loadBook(name) : null;
+    if (!worldNames().includes(name) || !(await loadBook(name))?.entries) throw new Error(`"${name}" could not be read.`);
+    if (await ownedBook(name)) throw new Error(`"${name}" is a book the extension made. Choose a Base book.`);
     if (prefs() !== local) throw new Error('The chat changed.');
-    if (name && !data?.entries) throw new Error('Could not read the base book.');
-    rememberReusableBook(local.base?.name);
+    const list = baseWorld(local);
+    if (list.some(book => book.name === name)) return;
+    local.reusableBooks = reusableAssignments(local).filter(book => book.name !== name);
     rememberReusableBook(name);
-    local.base = name ? { name, entries:structuredClone(data.entries), pins:local.base?.name === name ? local.base.pins || [] : [] } : null;
     const root = chatState();
-    if (name && root.excludedHostBooks) root.excludedHostBooks = root.excludedHostBooks.filter(book=>book!==name);
+    if (root.excludedHostBooks) root.excludedHostBooks = root.excludedHostBooks.filter(book => book !== name);
+    local.base = [...list.map(({ name, pins }) => ({ name, pins })), { name, pins: [] }];
     saveChatState();
 }
 
-export async function createReusableBook(name, content = '') {
-    name = cleanSetName(name).replace(/^\.+|\.+$/g, '').trim();
-    if (!name) throw new Error('Enter a book name.');
-    if (worldNames().some(existing => existing.toLowerCase() === name.toLowerCase())) throw new Error('This book already exists.');
-    const entries = {};
-    if (clean(content)) {
-        const { blankEntry } = await import('./books.js');
-        entries[0] = { ...blankEntry(0), comment:'Writing guidelines', content, constant:true, useProbability:false, probability:100 };
-    }
-    await saveBook(name,{ entries });
-    await refreshWorldList();
-    if (!worldNames().includes(name)) throw new Error('SillyTavern did not confirm that the World Info book was saved.');
-    return name;
+export function removeBaseBook(name) {
+    const local = prefs();
+    if (!local) return;
+    local.base = baseWorld(local).filter(book => book.name !== name).map(({ name, pins }) => ({ name, pins }));
+    saveChatState();
 }
-
-export const createGuidelines = createReusableBook;
 
 export async function rowsForWorld(type = 'normal') {
     const id = chatWorld();
-    // A chat's records come from chat data, the same fold the Story World page reads (MB2, MB3). Only a chat whose first
+    // A chat's records come from chat data, the same fold the Story World page reads. Only a chat whose first
     // open has not moved it over yet (the settings backup failed) still reads its book.
     if (!id) return [];
     if (memoryActive()) return foldRows(id,{before:worldBeforeGeneration(type)});
@@ -661,7 +635,7 @@ export function emotionReplyAge(record, chat, type = 'normal') {
     return prior + chat.slice(start,replace ? -1 : undefined).filter(isReply).length;
 }
 
-// The extension's group of guidance (B31). preset-bank-ri.js registers a reader that gives the order of the extension's cards
+// The extension's group of guidance. preset-bank-ri.js registers a reader that gives the order of the extension's cards
 // in the stack and, per feature, which wording the stack sends: 'stored' (the stored prompt, which is the shipped default
 // until she saves her own), 'clean' (the shipped default), 'both', or 'none' (her wording card sends it instead). Without a reader
 // the old per-chat module order applies.
@@ -758,7 +732,7 @@ export function sceneCheckPrompt(scene, {modules, type, preflight = PREFLIGHT, o
     ].filter(Boolean).join(' ');
 }
 
-export function prepareTurn(rows, scene, type, modules, check, { schedule = false, recallFacts = true } = {}) {
+export function prepareTurn(rows, scene, type, modules, check, { schedule = false, recallFacts = true, base = baseWorld() } = {}) {
     const history = previousV10(type);
     const latest = history.at(-1);
     const sceneId = latest?.record.v10SceneEnded ? null : latest?.record.v10SceneId ?? latest?.record.time;
@@ -766,7 +740,7 @@ export function prepareTurn(rows, scene, type, modules, check, { schedule = fals
     const records = recordMap(rows);
     const policy = recallPolicy(chatWorld(),type);
     const exposure = new Map(rows.map(entry=>[readRecord(entry)?.id,{entry,...policy(entry)}]).filter(([id])=>id));
-    const baselines = modules.state ? portrayalSources(rows) : new Map();
+    const baselines = modules.state ? portrayalSources(rows, base) : new Map();
     const recent = (ctx().chat || []).slice(0, ['swipe','regenerate'].includes(type) ? -1 : undefined).slice(-5).map(m => m.mes).join('\n');
     const context = normalize(`${scene?.where || ''} ${scene?.present || ''} ${recent}`);
     const cast = normalize(scene?.present);
@@ -775,7 +749,6 @@ export function prepareTurn(rows, scene, type, modules, check, { schedule = fals
     const recalled = [];
     const plotAudit = [];
     const local = prefs() || {};
-    const base = baseWorld(local);
     let offer;
     for (const saved of records.values()) {
         const row = saved.kind === 'profile' ? effectivePortrayal(saved,baselineFor(baselines,saved.subject,saved.aliases)) : saved;
@@ -796,8 +769,8 @@ export function prepareTurn(rows, scene, type, modules, check, { schedule = fals
             let suffix = '';
             if (row.kind === 'profile') suffix = `${row.voice ? ` Voice: ${row.voice}` : ''}${row.facet && row.facetScene!=null && row.facetScene===sceneId ? ` Current facet: ${row.facet}` : ''}`;
             if (row.kind==='fact' && row.baseEntry) {
-                const canonical = !row.baseBook || row.baseBook===base?.name
-                    ? Object.values(base?.entries || {}).find(entry=>String(entry.uid)===row.baseEntry) : undefined;
+                const source = baseEntrySource(base, row.baseEntry, row.baseBook);
+                const canonical = Object.values(source?.entries || {}).find(entry=>String(entry.uid)===row.baseEntry);
                 if (canonical) suffix = ` ${row.baseRelation==='updates-present' ? 'Current condition building on' : row.baseRelation==='contradicts' ? 'Player correction in this chat conflicts with' : 'Builds on'} Base World entry ${canonical.uid} (${canonical.comment || canonical.key?.[0] || 'untitled'}).`;
             }
             if (row.kind === 'relationship') suffix = [row.other,row.perspective].filter(Boolean).join(' · ');
@@ -934,7 +907,7 @@ export function loreReceipt(entries, notes, rows, book, recalled = []) {
             entry.sticky > 0 && `sticky ${entry.sticky}`,
             entry.cooldown > 0 && `cooldown ${entry.cooldown}`,
         ].filter(Boolean).join(' · ');
-        const role = managed || (entry.world === local?.base?.name ? 'Base World' : roles.get(entry.world) || 'World Info');
+        const role = managed || (baseWorld(local).some(base => base.name === entry.world) ? 'Base book' : roles.get(entry.world) || 'World Info');
         add({ book:entry.world, uid:entry.uid, title:entry.comment || entry.key?.[0] || `Entry ${entry.uid}`, role,
             ...(managed ? {managedSet:set} : {}), ...(timing ? { timing } : {}), selected:true, text:entry.content });
     }
@@ -960,11 +933,10 @@ export function guidelineEligible(entry, local, scene, modules, book = local.gui
         (!scope?.location || mentions(scene?.where,scope.location));
 }
 
-export async function addConfiguredBooks(lore, arrays, scene, modules, { base = true, guidelines = true, reference = true } = {}) {
+export async function addConfiguredBooks(lore, arrays, scene, modules, { base = true, guidelines = true, reference = true, bases } = {}) {
     const local = chatState()?.v10;
     if (!local || !Array.isArray(lore.chatLore)) return;
-    const pinned = base && baseWorld(local);
-    if (pinned) {
+    for (const pinned of base ? bases ?? await readBaseBooks(local) : []) {
         for (const list of arrays) for (let i=list.length-1;i>=0;i--) if (list[i].world === pinned.name) list.splice(i,1);
         const opening = !(ctx().chat || []).some(message=>message.is_user && message !== ctx().chat.at(-1));
         lore.chatLore.push(...Object.values(pinned.entries || {}).map(entry => ({
@@ -1094,8 +1066,7 @@ export async function draftOpening({ text = '', direction = '', signal } = {}) {
         if (!row.selective || !secondary.length) return true;
         return [secondary.some(Boolean),secondary.some(value=>!value),secondary.every(value=>!value),secondary.every(Boolean)][row.selectiveLogic || 0];
     }).map(row=>correctedLoreEntry(row,book).content).join('\n').slice(0,6000);
-    const pinned = baseWorld(local);
-    const base = selectEntries(pinned?.entries,pinned?.pins,pinned?.name);
+    const base = (await readBaseBooks(local)).map(book => selectEntries(book.entries, book.pins, book.name)).filter(Boolean).join('\n').slice(0,6000);
     const selected = { guidelines: [], reference: [] };
     const openingScene = { present: `${names().char}, ${names().user}` };
     for (const book of reusableAssignments(local)) {

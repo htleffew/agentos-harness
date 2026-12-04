@@ -2,7 +2,7 @@ import { bookTriggerSource } from './book-triggers.js';
 import { promptText } from './prompts.js';
 // Instruction sets. A set is kept in a lorebook of its own, or as a group inside a shared lorebook.
 // One instruction is one World Info entry.
-import { loadBook, saveBook, refreshWorldList, worldNames } from './st.js';
+import { loadBook, saveBook, createBook, deleteBook, storedBook, ownedBook, requireOwnedBook, currentBookChat, worldNames } from './st.js';
 import { settings, saveSettings, FORMS } from './store.js';
 
 export const USER_LINE = " {{user}}'s words, choices and thoughts are theirs to write.";
@@ -59,7 +59,7 @@ export function instructionTargets(instruction) {
 
 export const LIMITS = {
     none: { label: 'No limit', help: 'Every instruction that passes its own chance and timing is sent. Only-one groups still apply.' },
-    one: { label: 'One per reply', help: 'At most one new instruction from this set is sent with each reply.' },
+    one: { label: 'One per reply', help: 'At most one new instruction from this list is sent with each reply.' },
     together: { label: 'One Send-together group per reply', help: 'Instructions in the same Send-together group can be sent together. Other groups wait for a later reply.' },
     max: { label: 'At most this many per reply', help: 'No more than the number you set are sent with each reply.' },
 };
@@ -400,36 +400,45 @@ export async function loadSet(id) {
     return data;
 }
 
-export async function saveSet(id, data) {
-    const i = setInfo(id);
-    const was = i.was.length ? { was: [...i.was] } : {};
+function setData(i, data) {
+    data = structuredClone(data);
+    const was = i.was?.length ? { was: [...i.was] } : {};
     if (i.shared) {
         const old = data.extensions?.ri?.shared ? data.extensions.ri : {};
         data.extensions = { ...(data.extensions || {}), ri: { v: 2, shared: true, groups: { ...(old.groups || {}), [i.group]: { kind: i.kind, limit: i.limit, max: i.max, ...was } } } };
     } else {
         data.extensions = { ...(data.extensions || {}), ri: { v: 1, limit: i.limit, max: i.max, kind: i.kind, ...was } };
     }
-    await saveBook(i.book, data);
+    return data;
 }
 
-// Serialize extension edits that rewrite the same physical lorebook, including edits from different sets.
-const bookEdits = new Map();
+export async function saveSet(id, data) {
+    const info = setInfo(id);
+    const saved = await saveBook(info.book, setData(info, data), info.kind === 'world' ? { purpose: 'memory', chat: currentBookChat() } : { purpose: 'instruction' });
+    data.extensions = saved.extensions;
+    return saved;
+}
 
-export async function editSet(id, edit, save = data => saveSet(id, data)) {
-    const { book } = setInfo(id);
-    const previous = bookEdits.get(book);
-    const pending = (previous ?? Promise.resolve()).catch(() => {}).then(async () => {
-        if (!settings().sets[id]) throw new Error('This set is no longer in the list.');
+// Shared sets can change both their source and destination.
+let bookEdits = Promise.resolve();
+function queueSetEdit(action) {
+    const pending = bookEdits.then(action);
+    bookEdits = pending.catch(() => {});
+    return pending;
+}
+
+export function editSet(id, edit, save = data => saveSet(id, data)) {
+    return queueSetEdit(async () => {
+        if (!settings().sets[id]) throw new Error('This list is no longer available.');
+        const info = setInfo(id);
+        await requireOwnedBook(info.book, info.kind === 'world' ? 'memory' : 'instruction', info.kind === 'world' ? currentBookChat() : undefined);
         const loaded = await loadSet(id);
-        if (!loaded) throw new Error(`The World Info book "${book}" could not be read.`);
+        if (!loaded) throw new Error(`The World Info book "${info.book}" could not be read.`);
         const data = structuredClone(loaded);
         edit(data);
         await save(data);
         return data;
     });
-    bookEdits.set(book, pending);
-    try { return await pending; }
-    finally { if (bookEdits.get(book) === pending) bookEdits.delete(book); }
 }
 
 export function deleteInstruction(id, uid) {
@@ -446,9 +455,10 @@ export function cleanSetName(name) {
 /** Read a lorebook that is to hold sets as groups. Returns fresh data when the lorebook does not exist yet. */
 async function openShared(book) {
     const st = settings();
-    if (st.sets[book] && !st.sets[book].book) throw new Error(`"${book}" is the World Info book of a set that is kept on its own. Pick another World Info book to share.`);
     if (!worldNames().includes(book)) return { entries: {} };
-    const data = await loadBook(book);
+    await requireOwnedBook(book, 'instruction');
+    if (st.sets[book] && !st.sets[book].book) throw new Error(`"${book}" already holds a standalone set. Choose a shared Instruction book.`);
+    const data = structuredClone(await loadBook(book));
     if (!data || typeof data !== 'object') throw new Error(`The World Info book "${book}" could not be read.`);
     if (!data.entries || typeof data.entries !== 'object') data.entries = {};
     return data;
@@ -460,37 +470,47 @@ function freeGroup(book, data, name) {
     const taken = n => !!st.sets[sharedId(book, n)] || !!data.extensions?.ri?.groups?.[n];
     if (!taken(name)) return name;
     for (let i = 2; i < 500; i++) if (!taken(`${name} ${i}`)) return `${name} ${i}`;
-    throw new Error(`A set named "${name}" is already in the shared World Info book "${book}". Pick another name.`);
+    throw new Error(`A list named "${name}" is already in the shared Instruction book "${book}". Pick another name.`);
 }
 
 /**
  * Make a set. home: '' keeps it in a lorebook of its own with the set's name; a lorebook name keeps it as a group
  * inside that shared lorebook. Left out, the place chosen in Settings is used.
  */
-export async function createSet(name, kind = 'instructions', data = { entries: {} }, home = undefined) {
+export function createSet(name, kind = 'instructions', data = { entries: {} }, home = undefined) {
+    const chat = currentBookChat();
+    return queueSetEdit(() => makeSet(name, kind, data, home, chat));
+}
+
+async function makeSet(name, kind, data, home, chat) {
     name = cleanSetName(name);
     if (!name) throw new Error('Type a name first.');
     const st = settings();
-    home = cleanSetName(home === undefined ? st.home : home);
+    const configured = home === undefined;
+    home = kind === 'world' ? '' : cleanSetName(configured ? st.home : home);
+    const options = { limit: 'none', max: 2, kind };
     if (!home) {
-        if (worldNames().includes(name) || st.sets[name]) throw new Error(`A World Info book named "${name}" already exists. Pick another name.`);
-        st.sets[name] = { limit: 'none', max: 2, kind };
+        const made = await createBook(name, setData(options, data), kind === 'world' ? 'memory' : 'instruction', { chat, reserved: Object.keys(st.sets) });
+        st.sets[made] = options;
         saveSettings();
-        await saveSet(name, data);
-        await refreshWorldList();
-        return name;
+        return made;
     }
-    const book = await openShared(home);
-    const id = sharedId(home, name);
-    if (st.sets[id] || book.extensions?.ri?.groups?.[name]) throw new Error(`A set named "${name}" is already in the shared World Info book "${home}". Pick another name.`);
+    const owned = await ownedBook(home, 'instruction');
+    if (!owned && !configured && worldNames().includes(home)) await requireOwnedBook(home, 'instruction');
+    const book = owned ? await openShared(home) : { entries: {} };
+    if (st.sets[sharedId(home, name)] || book.extensions?.ri?.groups?.[name]) throw new Error(`A list named "${name}" is already in "${home}". Pick another name.`);
     for (const e of Object.values(data.entries || {})) {
         const uid = freeUid(book);
         book.entries[uid] = { ...e, uid, displayIndex: uid, extensions: { ...(e.extensions || {}), ri: { ...(e.extensions?.ri || {}), set: name } } };
     }
-    st.sets[id] = { limit: 'none', max: 2, kind, book: home, group: name };
+    const group = { ...options, shared: true, group: name };
+    const next = setData(group, book);
+    const bookName = owned ? home : await createBook(home, next, 'instruction', { reserved: Object.keys(st.sets) });
+    if (owned) await saveBook(bookName, next, { purpose: 'instruction', id: owned.id });
+    if (configured && st.home === home) st.home = bookName;
+    const id = sharedId(bookName, name);
+    st.sets[id] = { ...options, book: bookName, group: name };
     saveSettings();
-    await saveSet(id, book);
-    await refreshWorldList();
     return id;
 }
 
@@ -522,7 +542,7 @@ export async function copyGuidelinesToInstructions(book) {
 
 /**
  * Add a lorebook that already exists to the list. A lorebook of its own becomes one set and its file is left as it
- * is until you edit it. A shared lorebook adds every set kept inside it. Returns the ids that were added.
+ * is. A shared lorebook adds every set kept inside it. Returns the ids that were added.
  */
 export async function adoptSet(name) {
     const data = await loadBook(name);
@@ -558,20 +578,28 @@ export function forgetSet(id) {
  * chats recorded about it still counts. The lorebook it came from is left in place when it was the set's own.
  * Returns { id, from, keys: [[old key, new key]] }.
  */
-export async function moveSet(id, home) {
+export function moveSet(id, home) {
+    return queueSetEdit(() => relocateSet(id, home));
+}
+
+async function relocateSet(id, home) {
     const st = settings();
     const from = setInfo(id);
     if (!st.sets[id]) throw new Error('That set is no longer in the list.');
     home = cleanSetName(home);
+    if (from.kind === 'world' && home) throw new Error('Keep this Memory book separate from Instruction books.');
     if (from.shared ? home === from.book : !home) return { id, from: id, keys: [] };
-    const source = await loadSet(id);
+    const identity = await requireOwnedBook(from.book, from.kind === 'world' ? 'memory' : 'instruction', from.kind === 'world' ? currentBookChat() : undefined);
+    const source = structuredClone(await loadSet(id));
     if (!source) throw new Error(`The World Info book "${from.book}" could not be read.`);
     const moving = entriesOf(source, id).sort((a, b) => (Number(a.displayIndex ?? a.uid) - Number(b.displayIndex ?? b.uid)) || (a.uid - b.uid));
     const opts = { limit: from.limit, max: from.max, kind: from.kind, was: [...new Set([...from.was, id])] };
     const keys = [];
     let target, newId, group = '';
+    let previousTarget;
     if (home) {
         target = await openShared(home);
+        if (worldNames().includes(home)) previousTarget = structuredClone(target);
         group = freeGroup(home, target, from.name);
         newId = sharedId(home, group);
     } else {
@@ -580,7 +608,7 @@ export async function moveSet(id, home) {
         target = { entries: {} };
         newId = name;
     }
-    const targetBook = home || newId;
+    let targetBook = home || newId;
     for (const e of moving) {
         const uid = freeUid(target);
         const copy = structuredClone(e);
@@ -592,18 +620,29 @@ export async function moveSet(id, home) {
         target.entries[uid] = copy;
         keys.push([`${from.book}.${e.uid}`, `${targetBook}.${uid}`]);
     }
-    st.sets[newId] = group ? { ...opts, book: home, group } : opts;
-    delete st.sets[id];
-    saveSettings();
-    await saveSet(newId, target);
+    const destination = setData({ ...opts, shared: !!group, group }, target);
+    let written;
+    if (previousTarget) written = await saveBook(home, destination, { purpose: 'instruction' });
+    else {
+        targetBook = await createBook(targetBook, destination, from.kind === 'world' ? 'memory' : 'instruction', { reserved: Object.keys(st.sets), exact: !!home });
+        if (!home) newId = targetBook;
+        for (const pair of keys) pair[1] = `${targetBook}.${pair[1].split('.').at(-1)}`;
+    }
     if (from.shared) {
-        // Take the set out of the shared lorebook it came from.
+        // Take the set out of the shared Instruction book it came from.
         for (const e of moving) delete source.entries[e.uid];
         const ri = source.extensions?.ri;
         if (ri?.groups) { const groups = { ...ri.groups }; delete groups[from.group]; source.extensions = { ...source.extensions, ri: { ...ri, groups } }; }
-        await saveBook(from.book, source);
+        try { await saveBook(from.book, source, { id: identity.id, purpose: identity.purpose }); }
+        catch (error) {
+            if (!previousTarget) await deleteBook(targetBook);
+            else if (JSON.stringify(await storedBook(targetBook)) === JSON.stringify(written)) await saveBook(targetBook, previousTarget, { purpose: 'instruction' });
+            throw error;
+        }
     }
-    await refreshWorldList();
+    st.sets[newId] = group ? { ...opts, book: targetBook, group } : opts;
+    delete st.sets[id];
+    saveSettings();
     return { id: newId, from: id, keys };
 }
 
@@ -623,7 +662,7 @@ export async function deleteSet(id) {
             delete data.extensions.ri;
         }
     }, async data => {
-        await saveBook(info.book, data);
+        await saveBook(info.book, data, info.kind === 'world' ? { purpose: 'memory', chat: currentBookChat() } : { purpose: 'instruction' });
         forgetSet(id);
     });
 }
@@ -633,7 +672,11 @@ export async function exportSet(id) {
     const data = await loadSet(id);
     if (!data) return null;
     const i = setInfo(id);
-    if (!i.shared) return data;
+    if (!i.shared) {
+        const exported = structuredClone(data);
+        if (exported.extensions) delete exported.extensions.ri_owned_book;
+        return exported;
+    }
     const out = { entries: {}, extensions: { ri: { v: 1, limit: i.limit, max: i.max, kind: i.kind } } };
     entriesOf(data, id).forEach((e, n) => {
         const copy = structuredClone(e);

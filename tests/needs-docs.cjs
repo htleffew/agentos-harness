@@ -4,10 +4,19 @@
 const fs = require('node:fs');
 const path = require('node:path');
 
-module.exports = function needsDocs(name, relativePaths) {
+function missingDocs(relativePaths) {
     const root = path.join(__dirname, '..');
-    const missing = relativePaths.filter(item => !fs.existsSync(path.join(root, item)));
+    return relativePaths.filter(item => !fs.existsSync(path.join(root, item)));
+}
+
+module.exports = function needsDocs(name, relativePaths) {
+    const missing = missingDocs(relativePaths);
     if (!missing.length) return;
     console.log(`SKIP ${name}: needs ${missing.join(', ')} from the source checkout; docs/ is not shipped with tests/.`);
     process.exit(0);
+};
+
+module.exports.options = function docsOptions(relativePaths) {
+    const missing = missingDocs(relativePaths);
+    return missing.length ? { skip: `Requires private fixtures: ${missing.join(', ')}` } : {};
 };

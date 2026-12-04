@@ -87,9 +87,9 @@ async function run(browser, viewport, tag) {
     assert.equal(await page.evaluate(()=>window.probeRenders),0);
     await page.evaluate(async BASE=>(await import(`${BASE}/src/ui/page-registry.js`)).unregisterPage('unvisited-probe'),BASE);
     await feature(page,'story');
-    const primary = await page.locator('.ri-feature-dock > button').count();
+    const primary = await page.locator('.ri-feature-primary > button').count();
     assert.equal(primary,4);
-    const power=page.getByRole('switch',{name:'Turn the whole extension on or off'});
+    const power=page.getByRole('switch',{name:'Enable the extension'});
     await power.tap();
     await page.waitForFunction(()=>document.querySelector('[data-ri-saved]')?.textContent==='Settings saved');
     await power.tap();
@@ -110,21 +110,48 @@ async function run(browser, viewport, tag) {
             assert.equal(state.page,id);
             assert.equal(state.top,group);
             assert(state.title && state.help && state.pill);
-            const fit=await page.locator('#ri_panel_page').evaluate(node=>node.scrollWidth<=node.clientWidth+2);
-            assert.ok(fit,`${group}/${id} overflows at ${viewport.width}`);
+            const anatomy = await page.locator('#ri_panel_page').evaluate(node => {
+                const figures = node.querySelectorAll('.ri-explainer');
+                const figure = figures[0];
+                return {
+                    fit: node.scrollWidth <= node.clientWidth + 2,
+                    count: figures.length,
+                    afterBand: figure?.previousElementSibling?.classList.contains('ri-shell-band'),
+                    steps: figure?.querySelectorAll('ol > li').length,
+                    role: figure?.getAttribute('role'),
+                    named: !!figure?.getAttribute('aria-label'),
+                    hidden: [...(figure?.children || [])].every(child => child.getAttribute('aria-hidden') === 'true'),
+                };
+            });
+            assert.ok(anatomy.fit, `${group}/${id} overflows at ${viewport.width}`);
+            assert.equal(anatomy.count, 1, id);
+            assert.ok(anatomy.afterBand && anatomy.named && anatomy.hidden, id);
+            assert.equal(anatomy.role, 'img', id);
+            assert.ok(anatomy.steps === 3 || anatomy.steps === 4, id);
             out.pages.push({group,id});
         }
         await shot('feature-'+group);
     }
     await page.evaluate(async BASE => (await import(`${BASE}/src/ui/theme/styles.js`)).saveLook({ targets:'compact',text:'compact',textScale:100 }), BASE);
 
-    // Page anatomy: icon, title, pill, help and the Prompts foot row.
+    // Page anatomy: the group band and the Prompts foot row.
     await feature(page, 'direction');
-    out.anatomy = await page.evaluate(() => ({
-        icon: !!document.querySelector('.ri-shell-pageicon'), pill: document.querySelector('.ri-shell-pill')?.textContent,
-        help: document.querySelector('.ri-shell-help')?.textContent, foot: document.querySelector('.ri-shell-foot-link')?.textContent || null,
-    }));
-    assert(out.anatomy.icon && out.anatomy.pill && out.anatomy.help);
+    out.anatomy = await page.evaluate(() => {
+        const band = document.querySelector('.ri-shell-band');
+        return {
+            icon: band?.querySelector('.ri-shell-pageicon')?.className,
+            title: band?.querySelector('[data-ri-heading]')?.textContent,
+            pill: band?.querySelector('.ri-shell-pill')?.textContent,
+            help: band?.querySelector('[data-ri-help-link]')?.textContent,
+            description: band?.querySelector(':scope > .ri-shell-help')?.textContent,
+            foot: document.querySelector('.ri-shell-foot-link')?.textContent || null,
+        };
+    });
+    assert.match(out.anatomy.icon, /fa-compass/);
+    assert.equal(out.anatomy.title, 'Random instructions');
+    assert.ok(out.anatomy.pill);
+    assert.equal(out.anatomy.help, 'Help');
+    assert.equal(out.anatomy.description, 'Give the model occasional instructions for its next reply.');
     assert.match(out.anatomy.foot, /^Prompts for this page \(\d+ customized\)$/);
     await shot('page-anatomy');
     await tap(page, '.ri-shell-foot-link');
@@ -259,7 +286,7 @@ async function run(browser, viewport, tag) {
     }));
     out.crumbs = { set: await crumbState() };
     assert.equal(out.crumbs.set.visibleInPageBacks, 0);
-    assert.equal(out.crumbs.set.crumbs[0], 'Random sets');
+    assert.equal(out.crumbs.set.crumbs[0], 'Random instructions');
     await shot('breadcrumbs-set');
     const addInstruction = page.locator('#ri_panel_page button', { hasText: /^Add (an )?instruction$/ });
     if (await addInstruction.count()) {
@@ -291,6 +318,7 @@ async function run(browser, viewport, tag) {
     fs.mkdirSync(OUT, { recursive: true });
     const browser = await chromium.launch({ executablePath: CHROME, headless: true });
     try {
+        await run(browser, { width: 339, height: 780 }, 'w339');
         await run(browser, { width: 523, height: 1021 }, 'w523');
         await run(browser, { width: 1006, height: 909 }, 'w1006');
         // The content column at 1006 px caps at 720 px and centers.

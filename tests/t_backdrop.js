@@ -11,11 +11,11 @@ import {
 import { deskJob, profileMismatches } from '../src/image/desk-client.js';
 
 const profiles = JSON.parse(readFileSync(new URL('../src/image/model-profiles.json', import.meta.url), 'utf8'));
-const SCENE = { where: 'The Gilded Hound, taproom', time: 'evening, day 3', weather: 'rain, cold', present: ['Hale', 'Marten'], environment: 'low beams, a fire in the hearth' };
+const SCENE = { where: 'The Copper Lantern, taproom', time: 'evening, day 3', weather: 'rain, cold', present: ['Vesk', 'Corven'], environment: 'low beams, a fire in the hearth' };
 
-test('the backdrop draws on the model her ratings chose for places, with that profile\'s settings and size', () => {
+test('the backdrop draws with the model, settings and size come from the profile', () => {
     assert.equal(backdropModel(profiles), 'zimage_turbo');
-    const b = buildBackdrop({ profiles, scene: SCENE, names: ['The Gilded Hound'], shape: 'portrait' });
+    const b = buildBackdrop({ profiles, scene: SCENE, names: ['The Copper Lantern'], shape: 'portrait' });
     assert.equal(b.model, 'zimage_turbo');
     assert.deepEqual([b.width, b.height], profiles.models.zimage_turbo.sizes.portrait);
     assert.deepEqual(b.settings, profiles.models.zimage_turbo.settings);
@@ -25,8 +25,8 @@ test('the backdrop draws on the model her ratings chose for places, with that pr
 });
 
 test('the prompt holds the place, its surroundings, time and light, and no person and no story name', () => {
-    const b = buildBackdrop({ profiles, scene: SCENE, names: ['The Gilded Hound'], shape: 'portrait' });
-    for (const name of ['Hale', 'Marten', 'Gilded', 'Hound']) assert.ok(!b.prompt.includes(name), `${name} stays out: ${b.prompt}`);
+    const b = buildBackdrop({ profiles, scene: SCENE, names: ['The Copper Lantern'], shape: 'portrait' });
+    for (const name of ['Vesk', 'Corven', 'Copper', 'Lantern']) assert.ok(!b.prompt.includes(name), `${name} stays out: ${b.prompt}`);
     assert.match(b.prompt, /Interior view inside taproom, low beams/);
     assert.match(b.prompt, /low beams, a fire in the hearth/);
     assert.match(b.prompt, /in the evening/);
@@ -35,7 +35,7 @@ test('the prompt holds the place, its surroundings, time and light, and no perso
     assert.ok(b.prompt.includes(EMPTY));
     assert.match(b.prompt, /rain, cold outside the windows/, 'a taproom is indoors, so the rain is what the windows show');
     assert.ok(!/\b(man|woman|person|people|girl|boy)\b/i.test(b.prompt.replace(EMPTY, '')), b.prompt);
-    assert.deepEqual(b.names.sort(), ['Hale', 'Marten', 'The Gilded Hound'].sort());
+    assert.deepEqual(b.names.sort(), ['Vesk', 'Corven', 'The Copper Lantern'].sort());
 });
 
 test('outdoors, the weather and the sky come in', () => {
@@ -59,12 +59,12 @@ test('the shape follows the screen she tapped on: 523 px cover screen portrait, 
 });
 
 test('one tap is one desk job for the desk\'s Backdrop function, with the story names for its final check', () => {
-    const b = buildBackdrop({ profiles, scene: SCENE, names: ['The Gilded Hound'] });
+    const b = buildBackdrop({ profiles, scene: SCENE, names: ['The Copper Lantern'] });
     const body = deskJob(b, { fn: 'backdrop', profiles });
     assert.equal(body.function, 'backdrop');
     assert.equal(body.request.prompt, b.prompt);
     assert.deepEqual(body.request.refs, []);
-    assert.ok(body.request.names.includes('Hale'));
+    assert.ok(body.request.names.includes('Vesk'));
     assert.ok(!JSON.stringify(body.request).includes('present'), 'who is present never travels as a scene field');
 });
 
@@ -167,7 +167,7 @@ test('the scrim keeps WCAG 2.2 AA for light and dark text over the worst pixel',
         assert.ok(s.ratio >= 4.5, `${text} on ${s.colour} at ${s.alpha}: ${s.ratio.toFixed(2)}`);
     }
     assert.ok(contrast([255, 255, 255], [0, 0, 0]) > 20);
-    // The test host's own colours on 30 November: body text, grey narration, orange quotes. Every one keeps 4.5:1.
+    // The test host colors are body text, grey narration, orange quotes. Every one keeps 4.5:1.
     const host = [[220, 220, 210], [145, 145, 145], [225, 138, 36]];
     const s = scrimFor(host);
     assert.ok(s.ratio >= 4.5, `lowest ${s.ratio.toFixed(2)} at ${s.alpha}`);

@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '../..');
 const files = ['style.css', ...readdirSync(join(root, 'src/ui')).filter(name => name.endsWith('.css')).map(name => `src/ui/${name}`)];
-const css = Object.fromEntries(files.map(file => [file, readFileSync(join(root, file), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')]));
+const css = Object.fromEntries(files.map(file => [file, readFileSync(join(root, file), 'utf8').replace(/\r\n/g, '\n').replace(/\/\*[\s\S]*?\*\//g, '')]));
 const outsideTokens = Object.entries(css);
 
 test('no color literal outside the token file', () => {
@@ -35,6 +35,43 @@ test('motion, contrast and forced-colors blocks exist', () => {
     const components = css['src/ui/components.css'];
     for (const query of ['prefers-reduced-motion: reduce', 'prefers-contrast: more', 'forced-colors: active']) assert.ok(components.includes(query), query);
     assert.match(components, /outline:\s*2px solid var\(--ri-focus\)/);
+});
+
+test('the menu group drives shared sections, actions, tabs and dock icons', () => {
+    const components = css['src/ui/components.css'];
+    const shell = css['src/ui/menu-shell.css'];
+    const tokens = readFileSync(join(root, 'src/ui/theme/tokens.css'), 'utf8');
+    const groups = [...tokens.matchAll(/--ri-menu-([\w-]+)-ink:/g)].map(([, group]) => group);
+    assert.equal(groups.length, 12);
+    for (const group of groups) {
+        const scope = `:is(.ri-root[data-ri-group="${group}"], .ri-feature-pill[data-ri-feature="${group}"])`;
+        assert.ok(components.includes(`${scope} {
+    --ri-fam: var(--ri-menu-${group}-ink);
+    --ri-fam-line: var(--ri-menu-${group}-line);
+    --ri-fam-tint: var(--ri-menu-${group}-tint);`), group);
+    }
+    assert.match(components, /\.ri-section\s*\{[^}]*border-top:\s*3px solid var\(--ri-fam\)/);
+    assert.match(components, /\.ri-section-title\s*\{[^}]*color:\s*var\(--ri-fam\)/);
+    assert.match(components, /\.ri-btn-primary\s*\{[^}]*background:\s*var\(--ri-fam\)/);
+    assert.match(shell, /\.ri-feature-pill > i\s*\{[^}]*color:\s*var\(--ri-fam\)/);
+    assert.match(shell, /\.ri-shell-section\[aria-current="page"\]\s*\{[^}]*var\(--ri-fam-tint\)[^}]*var\(--ri-select-line\)/);
+});
+
+test('copy roles keep bright labels, blue notices and neutral dashed prompt folds', () => {
+    const components = css['src/ui/components.css'];
+    assert.match(components, /\.ri-root :is\(\.ri-intro, \.ri-help, \.ri-hint\)\s*\{[^}]*color:\s*var\(--ri-text-help\)/);
+    assert.match(components, /\.ri-field > \.ri-label[^}]*font-weight:\s*700[^}]*color:\s*var\(--ri-text-bright\)/);
+    assert.match(components, /\.ri-note\s*\{[^}]*border-left:\s*5px solid var\(--ri-review\)[^}]*background:\s*var\(--ri-review-tint\)/);
+    assert.match(components, /:is\(details\.ri-prompt-group, details\.ri-prompt-editor\)\s*\{[^}]*border:\s*1px dashed var\(--ri-setup-line\)/);
+    assert.match(components, /\.ri-prompt-advanced\s*\{[^}]*color:\s*var\(--ri-setup\)/);
+});
+
+test('the explainer stacks by default and lays out a motionless row when it has room', () => {
+    const components = css['src/ui/components.css'];
+    assert.match(components, /\.ri-explainer\s*\{[^}]*container-type:\s*inline-size/);
+    assert.match(components, /\.ri-explainer-steps\s*\{[^}]*display:\s*grid/);
+    assert.match(components, /@container \(min-width: 44em\)\s*\{\s*\.ri-explainer-steps\s*\{[^}]*grid-auto-flow:\s*column/);
+    assert.doesNotMatch(components, /\.ri-explainer[^{}]*\{[^}]*(animation|transition):/);
 });
 
 test('the accent picker is removed', () => {

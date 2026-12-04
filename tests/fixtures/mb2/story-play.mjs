@@ -9,17 +9,18 @@ import { hashText, proseOf, storedMark } from '../../../src/memory/fold.js';
 import { createStore } from '../../../src/memory/store.js';
 import needsDocs from '../../needs-docs.cjs';
 
-needsDocs('fixtures/mb2/story-play', [
-    'docs/ux-overhaul/memory/evidence/m1g/harness/mb11/ref/engine.js',
-    'docs/ux-overhaul/memory/evidence/MB11/fixtures/story100.json',
-]);
 const here = path.dirname(fileURLToPath(import.meta.url));
 const require = createRequire(import.meta.url);
 const MB11 = path.join(here, '..', '..', '..', 'docs', 'ux-overhaul', 'memory', 'evidence', 'MB11');
 const HARNESS = path.join(here, '..', '..', '..', 'docs', 'ux-overhaul', 'memory', 'evidence', 'm1g', 'harness', 'mb11');
-const { aliasTable, loadLore } = require(path.join(HARNESS, 'ref', 'engine.js'));
-export const story = JSON.parse(fs.readFileSync(path.join(MB11, 'fixtures', 'story100.json'), 'utf8'));
-const aliases = aliasTable(loadLore());
+export const storyPaths = [
+    'docs/ux-overhaul/memory/evidence/m1g/harness/mb11/ref/engine.js',
+    'docs/ux-overhaul/memory/evidence/MB11/fixtures/story100.json',
+];
+export const storyFixture = needsDocs.options(storyPaths);
+const ref = storyFixture.skip ? null : require(path.join(HARNESS, 'ref', 'engine.js'));
+export const story = ref ? JSON.parse(fs.readFileSync(path.join(MB11, 'fixtures', 'story100.json'), 'utf8')) : null;
+const aliases = ref?.aliasTable(ref.loadLore());
 export const clone = value => JSON.parse(JSON.stringify(value));
 const T0 = Date.parse('2026-11-23T17:00:00.000Z');
 const KIND = { fact: 'fact', arc: 'thread', seed: 'thread', agenda: 'thread', knowledge: 'secret', profile: 'person', emotion: 'emotion', relationship: 'relationship' };
@@ -33,7 +34,7 @@ export class Play {
     }
     add(isUser, text, extra = {}) {
         const send_date = new Date(T0 + (this.minutes++) * 60000).toISOString();
-        const m = { name: isUser ? 'Heather' : 'Hale', is_user: isUser, mes: text, send_date, extra: { ...extra } };
+        const m = { name: isUser ? 'Selka' : 'Vesk', is_user: isUser, mes: text, send_date, extra: { ...extra } };
         if (!isUser) Object.assign(m, { swipe_id: 0, swipes: [text], swipe_info: [{ send_date, extra: clone(m.extra) }] });
         this.chat.push(m);
         this.store.marks();
@@ -55,7 +56,7 @@ export class Play {
         const out = [];
         for (const c of update.changes || []) {
             const record = { id: c.id, kind: KIND[c.kind] || 'fact', ...(THREAD[c.kind] ? { threadType: THREAD[c.kind] } : {}), subject: c.subject, attribute: c.kind, text: c.text,
-                ...(c.kind === 'knowledge' ? { holders: c.subject === 'Hale' ? ['Hale', 'Heather'] : [c.subject] } : {}), aliases: aliases.get(String(c.subject).toLowerCase()) || [],
+                ...(c.kind === 'knowledge' ? { holders: c.subject === 'Vesk' ? ['Vesk', 'Selka'] : [c.subject] } : {}), aliases: aliases.get(String(c.subject).toLowerCase()) || [],
                 status: c.status || (THREAD[c.kind] ? 'open' : 'current'), ...(c.outcome ? { outcome: c.outcome } : {}), importance: IMPORTANCE[c.kind] || 5 };
             const evidence = [{ mark: storedMark(this.chat[at]), swipe: this.chat[at].swipe_id, quote: c.evidence || '' }];
             const exists = f.byId.has(c.id);

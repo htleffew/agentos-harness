@@ -215,7 +215,7 @@ function optionCard(option, index, { insert, send, announce }) {
 
 /**
  * Fill the Generate sheet with option cards.
- * @param {object} sheet the Generate sheet (B1's generate-sheet.js)
+ * @param {object} sheet the Generate sheet (generate-sheet.js)
  * @param {object[]} options titled options from guided-turns.js parseOptions
  * @param {object} handlers
  * @param {(text:string)=>void} handlers.insert puts text at the message box cursor (or replaces it, as the action sets)

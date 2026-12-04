@@ -1,7 +1,7 @@
 // Story event items that need an open thread or a kept secret, in a chat whose memory lives in chat data, on a real
 // SillyTavern host with the mock model. Reply 1: with an open thread on file the thread item rolls and the request carries
 // that thread's text; a paused thread is never used; the secret item waits while nobody is listed in the scene. Reply 2:
-// the scene lists Hale, so his secret fills the secret item; the thread is done, so the thread item waits. No extra
+// the scene lists Vesk, so his secret fills the secret item; the thread is done, so the thread item waits. No extra
 // model call. Set RI_WIDTH (390 or 1006) and RI_EVIDENCE for memory-offers-<width>.json.
 const fs = require('fs');
 const path = require('path');
@@ -14,7 +14,7 @@ const out = { width: WIDTH, checks: [], dumps: {} };
 const check = (name, pass, detail = '') => { out.checks.push({ name, pass: !!pass, detail: String(detail) }); console.log(pass ? 'PASS' : 'FAIL', name, detail ? `| ${detail}` : ''); if (!pass) process.exitCode = 1; };
 
 const OPEN = 'THREAD_ALPHA nobody knows who sent the unsigned letter';
-const SECRET = 'SECRET_ALPHA Hale owes the guild a hundred crowns';
+const SECRET = 'SECRET_ALPHA Vesk owes the guild a hundred crowns';
 const PAUSED = 'THREAD_PAUSED the harvest fair opens on the fifth day';
 const textOf = m => (typeof m.content === 'string' ? m.content : JSON.stringify(m.content));
 const replyRequests = () => L.requests('all').filter(r => /^Reply \d+\./.test(r.answer || ''));
@@ -43,9 +43,9 @@ const storedItems = page => page.evaluate(() => { const c = globalThis.SillyTave
         const world = await page.evaluate(async B => (await import(`${B}/src/world.js`)).chatWorld(), B);
         check('the chat keeps its memory in chat data, with no Story World book', !world, world);
         const seeded = await addRecords(page, [
-            { record: { id: 'letter', kind: 'thread', threadType: 'Plotline', subject: 'Hale', text: OPEN, endsWhen: 'when Hale learns who sent it' } },
-            { record: { id: 'fair', kind: 'thread', threadType: 'Seed', subject: 'Hale', text: PAUSED, paused: true } },
-            { record: { id: 'debt', kind: 'secret', subject: 'Hale', holders: ['Hale'], text: SECRET } },
+            { record: { id: 'letter', kind: 'thread', threadType: 'Plotline', subject: 'Vesk', text: OPEN, endsWhen: 'when Vesk learns who sent it' } },
+            { record: { id: 'fair', kind: 'thread', threadType: 'Seed', subject: 'Vesk', text: PAUSED, paused: true } },
+            { record: { id: 'debt', kind: 'secret', subject: 'Vesk', holders: ['Vesk'], text: SECRET } },
         ]);
         check('an open thread, a paused thread and a secret are filed', seeded?.committed, String(seeded?.entries?.length));
         // Two story event sets: one whose item needs an open thread, one whose item needs a kept secret.
@@ -72,7 +72,7 @@ const storedItems = page => page.evaluate(() => { const c = globalThis.SillyTave
         const first = lastReplyText();
         out.dumps.first = { thread: lineWith(first, 'EVENT_OMEGA'), secret: lineWith(first, 'SECRET_OMEGA') };
         check('the item that needs an open thread rolls', first.includes('EVENT_OMEGA'), out.dumps.first.thread);
-        check('it is filled with the open thread text and its ends-when line', first.includes(`EVENT_OMEGA turns on the open matter (${OPEN}; it ends when Hale learns who sent it)`), out.dumps.first.thread);
+        check('it is filled with the open thread text and its ends-when line', first.includes(`EVENT_OMEGA turns on the open matter (${OPEN}; it ends when Vesk learns who sent it)`), out.dumps.first.thread);
         check('the paused thread is not used by any event', !eventNotes(first).includes('THREAD_PAUSED'), '');
         check('the secret item waits while nobody is listed in the scene', !first.includes('SECRET_OMEGA'), out.dumps.first.secret);
         let kinds = L.requests('all').map(r => r.kind);
@@ -80,15 +80,15 @@ const storedItems = page => page.evaluate(() => { const c = globalThis.SillyTave
         const stored = await storedItems(page);
         check('the reply record keeps the filled item', stored.includes('THREAD_ALPHA'), stored.slice(0, 200));
 
-        // ------------------------------------------------------------ reply 2: Hale is in the scene; the thread is done
-        await addRecords(page, [{ op: 'revise', target: ['letter'], record: { id: 'letter', kind: 'thread', threadType: 'Plotline', subject: 'Hale', text: OPEN, status: 'done' } }]);
+        // ------------------------------------------------------------ reply 2: Vesk is in the scene; the thread is done
+        await addRecords(page, [{ op: 'revise', target: ['letter'], record: { id: 'letter', kind: 'thread', threadType: 'Plotline', subject: 'Vesk', text: OPEN, status: 'done' } }]);
         const scene = await page.evaluate(async B => (await import(`${B}/src/world.js`)).readScene('normal').present, B);
-        check('the capture listed Hale in the scene', /Hale/.test(scene), scene);
+        check('the capture listed Vesk in the scene', /Vesk/.test(scene), scene);
         L.resetLog();
-        await turn(page, 'I ask Hale about the guild.');
+        await turn(page, 'I ask Vesk about the guild.');
         const second = lastReplyText();
         out.dumps.second = { thread: lineWith(second, 'EVENT_OMEGA'), secret: lineWith(second, 'SECRET_OMEGA') };
-        check('the item that needs a kept secret is filled with the secret of Hale, who is present', second.includes(`SECRET_OMEGA presses on Hale's secret (${SECRET})`), out.dumps.second.secret);
+        check('the item that needs a kept secret is filled with the secret of Vesk, who is present', second.includes(`SECRET_OMEGA presses on Vesk's secret (${SECRET})`), out.dumps.second.secret);
         check('with no open thread the thread item waits, and the paused thread is not used', !second.includes('EVENT_OMEGA') && !eventNotes(second).includes('THREAD_PAUSED'), out.dumps.second.thread);
         kinds = L.requests('all').map(r => r.kind);
         check('the second reply makes only the reply and its capture', kinds.filter(k => k === 'reply').length === 1 && kinds.every(k => ['reply', 'capture'].includes(k)), kinds.join(','));

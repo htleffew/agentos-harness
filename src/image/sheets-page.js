@@ -1,7 +1,6 @@
-// IG4 on the page: Story, Characters, Character sheets. One person at a time: the look line, height, noun and sex she can
-// edit, the photos by view, her picks, the LoRA and the "before LoRA" mark, with Create look and Use a picture. Reached
+// Character sheets holds editable descriptions, height, photos and LoRAs. It also provides Create look and Use a picture. Reached
 // from the Characters card and from a person's record in Story World (openPersonPage). A tap that calls the desk opens one
-// small panel with Generate (DECISIONS 2026-11-23, D1 call 4). The rules are in sheets.js and run in node.
+// small panel with Generate. The rules are in sheets.js and run in node.
 import { h, button, clear, chip, field, select, textArea, textInput } from '../ui/dom.js';
 import { registerPage } from '../ui/page-registry.js';
 import { ctx, isChatOpen, toast } from '../st.js';
@@ -77,7 +76,7 @@ function render(body) {
     const entry = list.find(p => foldName(p.name) === foldName(state.selected)) || list[0];
     state.selected = entry.name;
     body.append(
-        h('p', { class: 'ri-help' }, 'Each person RI draws has one sheet: how they look, their height, their photos and their LoRA. Pictures are drawn on the image desk when you tap, and every picture goes to your rating page.'),
+        h('p', { class: 'ri-help' }, 'Each person RI draws has one sheet: how they look, their height, their photos and their LoRA. Pictures are drawn on the image desk when you tap.'),
         h('div', { class: 'ri-sheet-people', role: 'group', 'aria-label': 'People' }, list.map(p => {
             const on = p === entry;
             return h('button', { type: 'button', class: `ri-btn ri-sheet-person${on ? ' ri-btn-primary' : ''}`, 'aria-pressed': String(on), onclick: () => { state.selected = p.name; render(body); } },
@@ -109,7 +108,7 @@ function personSection(sheet, entry, cast, redraw) {
             'Pick a letter to use that character\'s saved LoRA and photos.',
             select(options, sheet.letter || '', v => { linkSheet(store(), { kind: sheet.kind, avatar: sheet.avatar, name: sheet.name, letter: v }); redraw(); }, { 'aria-label': `${r.name} is` })));
     } else {
-        // A side character can be one of hers too: B in A's chat, or a group member (her question of 1 December).
+        // A side character can link to a trained identity from another chat.
         const options = [{ value: '', label: 'Its own sheet' }, ...LETTERS.map(l => ({ value: l, label: `Character ${l}` }))];
         out.append(field('This person is', 'Pick a letter to draw this person with that character\'s LoRA and photos.',
             select(options, sheet.letter || '', v => { editSheet(sheet, { letter: v }); redraw(); }, { 'aria-label': `${r.name} is` })));
@@ -128,7 +127,7 @@ function fields(sheet, r, height, redraw) {
     noun.addEventListener('change', () => edit({ noun: noun.value }));
     const cm = h('input', { type: 'number', inputmode: 'numeric', min: 50, max: 260, class: 'text_pole ri-input-num', value: sheet.heightCm ?? '', 'aria-label': `${r.name} height in centimetres` });
     cm.addEventListener('change', () => edit({ heightCm: cm.value }));
-    const tone = textInput(r.toneTag || '', () => {}, { 'aria-label': `${r.name} skin tone tag`, placeholder: 'Nordic, Mediterranean, British Isles' });
+    const tone = textInput(r.toneTag || '', () => {}, { 'aria-label': `${r.name} skin tone tag`, placeholder: 'An ethnicity or region' });
     tone.addEventListener('change', () => edit({ toneTag: tone.value }));
     return h('div', { class: 'ri-sheet-fields' },
         field('Skin tone tag, pictures only', 'A word the image model reads for skin tone, in place of colour words. It is never part of the story.', tone),
@@ -183,7 +182,7 @@ function actions(sheet, r, cast, redraw) {
     const panel = h('div', { class: 'ri-sheet-panel', hidden: true, role: 'group', 'aria-label': 'Create look' });
     const count = h('input', { type: 'number', inputmode: 'numeric', min: 1, max: CANDIDATES_MAX, class: 'text_pole ri-input-num', value: String(store().candidates), 'aria-label': 'Portrait candidates' });
     const generate = h('button', { type: 'button', class: 'ri-btn ri-btn-primary', onclick: () => { panel.hidden = true; runCreate(sheet, Number(count.value), cast, redraw); } }, 'Generate');
-    panel.append(h('p', { class: 'ri-help' }, `Draws portraits of ${r.name} from the look line on Z-Image Base at different seeds. You pick one face, then the Krea 2 sheet views are made from it. Every picture goes to your rating page.`),
+    panel.append(h('p', { class: 'ri-help' }, `Draws portraits of ${r.name} from the look line on Z-Image Base at different seeds. You pick one face, then the Krea 2 sheet views are made from it.`),
         field('Candidates', 'How many portraits to pick a face from.', count), h('div', { class: 'ri-row' }, generate, button('Cancel', () => { panel.hidden = true; }, { kind: 'ghost' })));
     const file = h('input', { type: 'file', accept: 'image/png,image/jpeg,image/webp', class: 'ri-visually-hidden', 'aria-label': `Photo of ${r.name}` });
     file.addEventListener('change', () => { if (file.files?.[0]) usePicture(sheet, file.files[0], redraw); file.value = ''; });
@@ -209,7 +208,7 @@ async function runCreate(sheet, count, cast, redraw) {
             onChange: () => save(), onNote: words => { if (words) { note(sheet, words); setJobWaiting(id, words.replace(/\.$/, '')); } } });
         const done = sheet.candidates.filter(c => c.state === 'done').length;
         const waiting = sheet.candidates.filter(c => c.state === 'waiting');
-        note(sheet, waiting.length ? `${waiting[0].error} The portraits draw when the desk answers.` : `${done} of ${sheet.candidates.length} portraits drawn. Pick a face below; they are on your rating page under Character sheets.`);
+        note(sheet, waiting.length ? `${waiting[0].error} The portraits draw when the desk answers.` : `${done} of ${sheet.candidates.length} portraits drawn. Pick a face below.`);
         jobFinished(id, { ok: done > 0, text: `${done} portraits for ${sheet.name}`, reason: sheet.candidates.find(c => c.error)?.error || '' });
     } finally { state.busy.delete(sheet.id); save(); redraw(); }
 }
@@ -228,7 +227,7 @@ async function runViews(sheet, photo, redraw, from) {
         await makeViews(sheet, photo, { address: address(), from, everyVariation: everyVariationOn(settings()), onChange: () => save(), onNote: words => { if (words) { note(sheet, words); setJobWaiting(id, words.replace(/\.$/, '')); } } });
         const ok = sheet.viewsJob.state === 'done';
         const arms = sheet.viewsJob.arms?.length || 0;
-        note(sheet, ok ? `The sheet views are drawn. Approve each one you want on the sheet; they are on your rating page too.${arms ? ` ${arms} angle test pictures for the high and low cells are still drawing.` : ''}` : sheet.viewsJob.state === 'waiting' ? `${sheet.viewsJob.error} The views draw when the desk answers.` : sheet.viewsJob.error);
+        note(sheet, ok ? `The sheet views are drawn. Approve each one you want on the sheet.${arms ? ` ${arms} angle test pictures for the high and low cells are still drawing.` : ''}` : sheet.viewsJob.state === 'waiting' ? `${sheet.viewsJob.error} The views draw when the desk answers.` : sheet.viewsJob.error);
         jobFinished(id, { ok, text: `Sheet views for ${sheet.name}`, reason: sheet.viewsJob.error || '' });
     } finally { state.busy.delete(sheet.id); save(); redraw(); }
     // The angle test arms fill the high and low cells as each one finishes.
@@ -279,7 +278,7 @@ async function usePicture(sheet, file, redraw) {
     } finally { state.busy.delete(sheet.id); }
 }
 
-/** Keep face from a scene picture's receipt (her answer of 30 November): starts that side character's sheet from the face. */
+/** Keep a face from a scene-picture receipt as the first reference on a side character sheet. */
 export async function keepFaceFromPicture(name, { job, index = 0 }) {
     const sheet = await keepFace(store(), { name, story: castOf().story, job, index, fromJob });
     save();
@@ -288,7 +287,7 @@ export async function keepFaceFromPicture(name, { job, index = 0 }) {
 }
 
 registerPage({ id: PAGE_ID, group: 'story', tab: 'characters', label: 'Character sheets', order: 5,
-    help: 'Each person\'s look line, height, photos by view and LoRA, with Create look and Use a picture on the image desk.',
+    help: 'Save appearance details and choose reference images the extension uses when it draws a character.',
     aliases: 'person page sheet look photo picture lora face portrait character sheet persona side character height',
     // The page draws into a box of its own, so a redraw leaves the panel's header (and its Help link) as it is.
     render: body => { const box = h('div', { class: 'ri-sheet-page' }); body.append(box); render(box); } });

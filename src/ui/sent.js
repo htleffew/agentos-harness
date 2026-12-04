@@ -5,22 +5,23 @@ import { historySourceMark } from '../history-source.js';
 import { executionAction, executionDetails, functionExecution } from './execution.js';
 import { enabledV10, effectiveModules, KIND_MODULE, checkText } from '../v10.js';
 import { buildTrayCards, replyChip } from './reply-cards.js';
-import { chatTray, inScene, presentNames, replyTray, trayShows, traySettings } from './reply-tray.js';
+import { chatTray, inScene, presentNames, replyProblemText, replyTray, trayShows, traySettings } from './reply-tray.js';
 import { headerMode, headerState, parseSceneHeader } from '../scene-header.js';
 import { replyWorld } from './reply-world.js';
 import { trayCardConfig } from './tray-settings.js';
 import { captureStatus } from '../memory/capture.js';
-import { effectiveStoryStyle, pendingSuggestion } from '../story-style.js';
+import { chatStoryStyle, effectiveStoryStyle } from '../story-style.js';
 import { chatWorld } from '../world.js';
 import { refreshMessageMenu } from './message-menu.js';
-import { snapshotState, snapshotScene, sceneDateLabel } from '../state.js';
+import { snapshotStates, snapshotScene, sceneDateLabel } from '../state.js';
+import { slicedPass } from './sliced-pass.js';
 // What Was Sent tab, and the optional section under each reply.
 import { h, button, foldCard, chip } from './dom.js';
 import { homeLink } from './homes.js';
 import { WHAT_WAS_SENT_PAGE } from './what-was-sent.js';
 import { firedRulesSection } from './story-rules.js';
 import { recentRecords, statusLabel, sendAgain, undoDone, cancelResend, pickAgainNow, overdueList, checkAgain, clearQueue, rerollPartNow, setLock, isLocked } from '../engine.js';
-import { loadSet, saveSet, entriesOf, canonSet, setName, setInfo, readInstruction, setOfEntry } from '../books.js';
+import { loadSet, editSet, entriesOf, canonSet, setName, setInfo, readInstruction, setOfEntry } from '../books.js';
 import { BOOK_TRIGGER_SOURCES } from '../book-triggers.js';
 import { shownChanges, describeChange, undoReplyChanges } from '../worldflow.js';
 import { writeEvent, readEvent } from '../events.js';
@@ -46,6 +47,7 @@ export function deliveredDirections(receipt) {
             cue.evidence && h('blockquote',{},cue.evidence))));
 }
 
+const BOOK_ROLE_LABELS = new Map([['Story World','Memory book'], ['Base World','Base book']]);
 const KIND = { new: 'New', continuing: 'Kept sending', resend: 'Sent again', repeat: 'New' };
 
 function statusChip(it, checking) {
@@ -54,22 +56,23 @@ function statusChip(it, checking) {
     return chip(statusLabel(it), cls);
 }
 
-/** "Keep until I turn it off": change the set itself so this category always uses this item. */
+/** "Keep until I turn it off": change the list itself so this category always uses this item. */
 async function keepInSet(it, part) {
     try {
         // The set may have been moved since this reply, so it is found by its id now and by the category it holds.
         const id = canonSet(it.set || it.world);
-        const data = await loadSet(id);
-        const entry = entriesOf(data, id).find(e => (e.extensions?.ri?.categories || []).some(c => c.id === part.catId));
-        if (!entry) throw new Error('The set could not be read.');
-        const ev = readEvent(entry, String(entry.comment || '').replace(/^(Story event|Writing style): /, ''));
-        const cat = ev.categories.find(c => c.id === part.catId);
-        if (!cat) throw new Error('That category is no longer in the set.');
-        cat.mode = 'keepFixed'; cat.fixed = part.ids[0];
-        writeEvent(data, ev, id);
-        await saveSet(id, data);
-        toast('success', `"${part.name}" now keeps "${part.items[0]}" until you turn it off in the set.`);
-    } catch (e) { toast('error', `Could not change the set: ${e.message}`); }
+        await editSet(id, data => {
+            const entry = entriesOf(data, id).find(item => item.extensions?.ri?.categories?.some(category => category.id === part.catId));
+            if (!entry) throw new Error('That category is no longer in the list.');
+            const event = readEvent(entry, String(entry.comment || '').replace(/^(Story event|Writing style): /, ''));
+            const category = event.categories.find(item => item.id === part.catId);
+            if (!category) throw new Error('That category is no longer in the list.');
+            category.mode = 'keepFixed';
+            category.fixed = part.ids[0];
+            writeEvent(data, event, id);
+        });
+        toast('success', `"${part.name}" now keeps "${part.items[0]}" until you turn it off in the list.`);
+    } catch (e) { toast('error', `Could not change the list: ${e.message}`); }
 }
 
 function partRows(it, isLast, withButtons) {
@@ -77,8 +80,8 @@ function partRows(it, isLast, withButtons) {
         const locked = part.catId ? isLocked(it.key, part.catId) : false;
         const buttons = withButtons && part.catId ? h('div', { class: 'ri-row ri-row-tight' },
             isLast ? button('Pick again', () => rerollPartNow(it.key, part.catId), { kind: 'ghost', title: 'Pick a different item for this category only, and write a new reply' }) : null,
-            button(locked ? 'Unlock for this chat' : 'Lock for this chat', () => setLock(it.key, part.catId, locked ? null : part.ids), { kind: 'ghost', title: locked ? 'Let the dice pick for this category again in this chat' : 'Use this pick for the rest of this chat. The set itself is unchanged.' }),
-            button('Keep until I turn it off', () => keepInSet(it, part), { kind: 'ghost', title: 'Change the set so this category always uses this item, in every chat' })) : null;
+            button(locked ? 'Unlock for this chat' : 'Lock for this chat', () => setLock(it.key, part.catId, locked ? null : part.ids), { kind: 'ghost', title: locked ? 'Let the dice pick for this category again in this chat' : 'Use this pick for the rest of this chat. Other chats keep their own pick.' }),
+            button('Keep until I turn it off', () => keepInSet(it, part), { kind: 'ghost', title: 'Use this item for this category in every chat' })) : null;
         return h('div', { class: 'ri-part' }, h('span', { class: 'ri-k' }, part.name), h('span', { class: 'ri-v' }, part.items.join(' and '), locked ? chip('Locked for this chat', 'ri-chip-keep') : null), buttons);
     }));
 }
@@ -127,8 +130,8 @@ function itemRow(id, rec, it, index, withButtons) {
                 it.notes.place ? kv('Place', it.notes.place) : null,
                 it.notes.missing?.length ? kv('Named in the scene, with no entry yet', it.notes.missing.join(', ')) : null,
                 kv('Size', `about ${it.notes.tokens} tokens, ${it.notes.ids?.length || 0} ${it.notes.ids?.length === 1 ? 'entry' : 'entries'}`),
-            ] : it.pace ? kv('Story phase', it.pace) : it.worldOrder ? kv('From the story world', it.worldOrder.label || it.name) : 'goalTask' in it ? (it.goalTask ? kv(it.goalTask.type === 'step' ? 'One-time step' : 'Repeatable action', it.goalTask.text) : null) : kv('Instruction set', setName(canonSet(it.set || it.world))),
-            kv('Why it was sent', it.notes ? `This chat has a story world${it.repeat ? ', same as before the swipe' : ''}` : `${KIND[it.kind] || 'New'}${it.misses ? ` (reminder ${it.misses})` : ''}${it.repeat ? ', same as before the swipe' : ''}`),
+            ] : it.pace ? kv('Story phase', it.pace) : it.worldOrder ? kv('From the story world', it.worldOrder.label || it.name) : 'goalTask' in it ? (it.goalTask ? kv(it.goalTask.type === 'step' ? 'One-time step' : 'Repeatable action', it.goalTask.text) : null) : kv('From list', setName(set)),
+            kv('Why it was sent', it.notes ? `This chat has a World Info book${it.repeat ? ', same as before the swipe' : ''}` : `${KIND[it.kind] || 'New'}${it.misses ? ` (reminder ${it.misses})` : ''}${it.repeat ? ', same as before the swipe' : ''}`),
             rule && kv('Instruction settings at selection',[
                 rule.when==='always' ? 'Constant' : `${rule.when==='pattern' ? 'Pattern' : 'Keyword'} · ${BOOK_TRIGGER_SOURCES[rule.triggerSource] || 'Recent chat'}`,
                 `${rule.chance}% configured chance`,
@@ -148,9 +151,9 @@ function worldChanges(id, rec, withButtons) {
     const list = shownChanges(rec.update?.changes);
     if (!list.length) return null;
     return h('div', { class: 'ri-sentitem' },
-        h('div', { class: 'ri-sent-top' }, h('span', { class: 'ri-sent-name' }, 'Story world: what this reply changed'), chip(rec.update.undone ? 'Undone' : 'Filed automatically', rec.update.undone ? 'ri-chip-wait' : 'ri-chip-done')),
+        h('div', { class: 'ri-sent-top' }, h('span', { class: 'ri-sent-name' }, 'Memory book changed by this reply'), chip(rec.update.undone ? 'Undone' : 'Filed automatically', rec.update.undone ? 'ri-chip-wait' : 'ri-chip-done')),
         h('ul', { class: 'ri-changes' }, list.map(c => h('li', {}, describeChange(c)))),
-        withButtons && !rec.update.undone ? h('div', { class: 'ri-row ri-row-tight' }, button('Undo these changes', () => undoReplyChanges(id), { kind: 'ghost', title: 'Take back what this reply added to or changed in the story world. Lines you changed since are left as they are.' })) : null);
+        withButtons && !rec.update.undone ? h('div', { class: 'ri-row ri-row-tight' }, button('Undo these changes', () => undoReplyChanges(id), { kind: 'ghost', title: 'Take back what this reply added to or changed in the Memory book. Lines you changed since are left as they are.' })) : null);
 }
 
 /** Pacing: the story phase this reply was written in, and whether new things were held back. */
@@ -190,21 +193,21 @@ function recordBody(id, rec, isLast, withButtons) {
             h('div',{class:'ri-row'},
                 button('Edit writing guidance',()=>open('writing','ri-profile-style'),{kind:'ghost'}),
                 button('Guidance receipt settings',()=>open('display','ri-keepTurnGuidance'),{kind:'ghost'}))),
-        rec.cardIssues?.length ? h('div',{class:'ri-note ri-note-warn'},rec.cardIssues.map(issue=>h('p',{},issue))) : null,
+        rec.cardIssues?.length ? h('div',{class:'ri-note ri-note-warn'},rec.cardIssues.map(issue=>h('p',{},replyProblemText(issue)))) : null,
         rec.v10Check ? h('div',{class:'ri-note'},checkText(rec.v10Check)) : null,
         rec.v10Offer ? h('div',{class:'ri-note'},`Optional plot offer offered: ${rec.v10Offer}`) : null,
         rec.v10Lore?.length ? h('details',{class:'ri-sentitem'},h('summary',{},'World Info selections'),
             h('ul',{class:'ri-changes'},rec.v10Lore.map(entry=>h('li',{},[
-                `${entry.title} · ${entry.book || 'Story World'}${entry.role ? ` (${entry.role})` : ''}`,
+                `${entry.title} · ${entry.book || 'Memory book'}${entry.role ? ` (${(BOOK_ROLE_LABELS.get(entry.role) || entry.role)})` : ''}`,
                 entry.confirmed ? 'Confirmed in prompt' : 'Delivery unconfirmed', entry.delivery, entry.timing,
             ].filter(Boolean).join(' · '), ' ', loreEntryButton(entry,true))))) : null,
         rec.guided ? h('div', { class: 'ri-note' }, `Swipe: ${rec.guided.direction} (${rec.guided.repeatOrders ? 'previous orders repeated' : 'previous orders left out'})`) : null,
-        // B70: the removal line shows on the card itself, since the receipt that also says it sits folded under How it ran.
+        // The removal line shows on the card itself, since the receipt that also says it sits folded under How it ran.
         removedNote(rec) ? h('div', { class: 'ri-note', 'data-ri-removed-version': '' }, removedNote(rec)) : null,
         rec.agency ? h('div', { class: 'ri-note ri-note-warn' }, `The reply wrote for you: "${rec.agency.quote}"`) : null,
         rec.note ? h('div', { class: 'ri-note' }, rec.note) : null,
         paceNote(rec),
-        rec.usedUp ? h('div', { class: 'ri-note ri-note-warn' }, `Used up in this chat with this reply: ${rec.usedUp.join(', ')}. "Bring the used items back" in Direction, Random sets starts it again for this chat.`) : null,
+        rec.usedUp ? h('div', { class: 'ri-note ri-note-warn' }, `Used up in this chat with this reply: ${rec.usedUp.join(', ')}. "Bring the used items back" in Story controls, Random story events starts it again for this chat.`) : null,
         rec.items.map((it, i) => itemRow(id, rec, it, i, withButtons)),
         askedRows(rec),
         worldChanges(id, rec, withButtons),
@@ -232,7 +235,7 @@ function summaryLine(rec) {
     if (rec.items.some(i => i.noCheck && !i.notes && !i.pace && !('goalTask' in i))) also.push('writing style');
     if (rec.items.some(i => i.noCheck && 'goalTask' in i)) also.push('goal');
     const changed = shownChanges(rec.update?.changes).length;
-    const world = changed && !rec.update.undone ? [`${changed} ${changed === 1 ? 'change' : 'changes'} to the story world`] : [];
+    const world = changed && !rec.update.undone ? [`${changed} ${changed === 1 ? 'change' : 'changes'} to the Memory book`] : [];
     if (rec.pace?.quiet) world.push('nothing new started (quiet after a big event)');
     if (!n) return [also.length ? `${also.join(', ')} sent` : '', ...world].filter(Boolean).join(' · ') || (rec.v10 ? 'No saved delivery details' : 'nothing sent');
     const done = rec.items.filter(i => i.status === 'done').length;
@@ -252,7 +255,7 @@ export function renderSent(body, app) {
     const waiting = overdueList();
     if (waiting.length) body.appendChild(h('div', { class: 'ri-note ri-note-warn' }, `Waiting to be sent again with the next reply: ${waiting.map(o => o.name).join(', ')}.`,
         h('div', { class: 'ri-row ri-row-tight' }, button('Do not send these again', () => clearQueue(), { kind: 'ghost' }))));
-    if (st.check.mode === 'off') body.appendChild(h('div', { class: 'ri-note' }, 'Instruction follow-through checks are off. Turn on the follow-through check in Direction, Random sets to see Done and Overdue for required instructions here.'));
+    if (st.check.mode === 'off') body.appendChild(h('div', { class: 'ri-note' }, 'Instruction follow-through checks are off. Turn on the follow-through check in Story controls, Story pacing to see Done and Overdue for required instructions here.'));
     // The way to carry the story into a new chat, kept where it is easy to find.
     body.appendChild(homeLink(app,'new-chapter','Carry the story into a new chat with a chapter summary and opening.'));
     const host=ctx(), requested=app.replyTarget;
@@ -280,7 +283,7 @@ export function renderSent(body, app) {
         ],recordBody(r.id,r.rec,r.isLast,true),{open:exact ? selected.index===r.id : i===0,cls:'ri-sentcard'});
         card.id=`ri-review-reply-${r.id}`;
         // What the model saw with this reply: the memory blocks saved at send time, in Review, Context (memory DESIGN 11)
-        card.querySelector('.ri-fold-body')?.prepend(h('div',{class:'ri-row ri-row-tight'},button('What the model saw',()=>{
+        card.querySelector('.ri-fold-body')?.prepend(h('div',{class:'ri-row ri-row-tight'},button('View request memory',()=>{
             app.sentReply=r.id;
             app.openPage(WHAT_WAS_SENT_PAGE,{anchor:'#ri-what-was-sent'});
         },{kind:'ghost',title:'The chapter view, recall block, held-out list, sizes and cache line saved when this reply was requested.'})));
@@ -298,7 +301,7 @@ function underBlock(id, rec) {
 function loreEntryButton(entry, fromReview) {
     if (!entry.book) return null;
     const managed = entry.managedSet || ['Random Instructions','Random Story Events','Random Writing Style'].includes(entry.role);
-    const label = managed ? 'Open in Direction' : 'View entry settings';
+    const label = managed ? 'Open in Story controls' : 'View entry settings';
     const control = button(label,async event=>{
         if (managed) return editDirectionEntry(entry.managedSet,entry.uid,entry.book,event.currentTarget);
         const { app } = await import('./panel.js');
@@ -310,8 +313,8 @@ function loreEntryButton(entry, fromReview) {
 
 function replyLoreRows(lore) {
     return h('ul',{class:'ri-lore-receipt'},lore.map(entry=>h('li',{},
-        h('div',{class:'ri-lore-receipt-title'},h('strong',{},entry.title),h('span',{},entry.book || 'Story World')),
-        h('div',{class:'ri-reply-chip-rail'},entry.role && replyChip(entry.role,'indigo'),
+        h('div',{class:'ri-lore-receipt-title'},h('strong',{},entry.title),h('span',{},entry.book || 'Memory book')),
+        h('div',{class:'ri-reply-chip-rail'},entry.role && replyChip((BOOK_ROLE_LABELS.get(entry.role) || entry.role),'indigo'),
             replyChip(entry.confirmed ? 'Confirmed in prompt' : 'Delivery unconfirmed',entry.confirmed ? 'mint' : 'slate'),
             entry.delivery && replyChip(entry.delivery,'slate'),
             entry.timing && replyChip(entry.timing,'slate')),
@@ -335,23 +338,21 @@ function trayCardsFor(id, msg, rec, view) {
     const {modules,snapshot,showState,people,profiles,records,planning,roast,lore,notes,saved,latest,redraw} = view;
     const strip = showState ? stripScene(msg,snapshot) : null;
     const names = strip?.present?.length ? strip.present : people.map(person=>person.name);
-    const warnings = [rec.v10Invalid && 'Some structured changes could not be applied.',
-        rec.stateOutdated && 'This reply was edited. Its previous state is out of date.',...(rec.cardIssues || [])].filter(Boolean);
     const sentShown = rec.quickActions || rec.guided?.execution || rec.replacedVersion || diagnosticsStamp(msg) > 0
         || settings().showUnder==='display' && (rec.items?.length || rec.v10Lore?.length || rec.v10Request || rec.v10Check || rec.v10Offer);
     const extras = {
         lore: lore.length ? {first:`${lore.length} ${lore.length===1 ? 'entry' : 'entries'}: ${lore.map(entry=>entry.title).join(', ')}`,titles:lore.map(entry=>entry.title),body:()=>replyLoreRows(lore)} : null,
-        notes: notes.length ? {first:firstLine(notes[0].textContent),warnings,body:()=>notes}
-            : warnings.length ? {first:warnings[0],warnings,body:()=>warnings.map(text=>h('p',{},text))} : null,
+        notes: notes.length ? {first:firstLine(notes[0].textContent),body:()=>notes} : null,
         sent: sentShown ? {first:summaryLine(rec),calls:[rec.checkExecution && 'Follow-through check',rec.automaticSwipeExecution && 'Automatic swipe'].filter(Boolean),
             body:()=>recordBody(id,rec,latest,false)} : null,
     };
-    // MB3: while capture of this reply is pending, its story cards say which reply their state describes.
+    // While capture of this reply is pending, its story cards say which reply their state describes.
     const capture=captureStatus(ctx().chat || [],id);
     return buildTrayCards({id,rec,modules,snapshot,showState,people,profiles,records,planning,roast,strip,presentNames:names,saved,latest,redraw,extras,capture});
 }
 
-function refreshV10Replies(chat) {
+/** What every tray of one pass shares, read once. The function it returns draws or keeps the tray of one message. */
+function trayPass(chat) {
     const enabled=settings().enabled;
     const native=enabledV10();
     const modules=effectiveModules();
@@ -365,14 +366,14 @@ function refreshV10Replies(chat) {
             update?.pending?.revision?.fingerprint,update?.pending?.changes?.length,update?.changes?.length];
     }))});
     const latestReply=chat.findLastIndex(isReply);
-    // B80: the story style and a pending suggestion are part of the look, so choosing a style anywhere redraws every tray.
-    const look=[traySettings(),chatTray(),headerMode(),headerState()?.fallback || null,settings().showUnder,trayCardConfig(),effectiveStoryStyle(),pendingSuggestion()];
-    for (const mes of document.querySelectorAll('#chat .mes')) {
+    // The picker also changes when a chat starts or stops following the Setup default.
+    const look=[traySettings(),chatTray(),headerMode(),headerState()?.fallback || null,settings().showUnder,trayCardConfig(),effectiveStoryStyle(),chatStoryStyle()];
+    return (mes,stateOf) => {
         const id=Number(mes.getAttribute('mesid'));
         const msg=chat[id];
         const rec=msg?.extra?.[KEY] || (native && id===0 && root?.chapterOf && world ? {time:'chapter-opening'} : null);
         const block=mes.querySelector('.mes_block');
-        if (!block) continue;
+        if (!block) return;
         const old=block.querySelector(':scope > .ri-tray:not(.ri-tray-loading)');
         const latest=id===latestReply;
         const showHeader = native && isReply(msg);
@@ -380,7 +381,7 @@ function refreshV10Replies(chat) {
             ? proseDiagnosticsNotes(chat,id,{avoid:local.avoidPhrases,metrics:local.proseMetrics===true}) : null;
         const hasDiagnostics = !!(diagnostics?.notes.length || diagnostics?.details.length || diagnostics?.metrics || diagnostics?.auditRequested);
         const show = (showHeader || hasDiagnostics) && !!rec && trayShows(latest);
-        if (!show) {old?.remove();continue;}
+        if (!show) {old?.remove();return;}
         const showConsole=showHeader;
         // With the preset's tracker on Theirs, modules.state is off and the tray shows none of the state cards (DESIGN 6.6).
         const showState=showConsole && modules.state;
@@ -389,7 +390,7 @@ function refreshV10Replies(chat) {
         const aliases=name=>profiles.find(profile=>profile.subject===name)?.aliases || [];
         const header=showState && headerMode()==='reply' ? parseSceneHeader(msg.mes) : null;
         const present=header?.present.length ? header.present : snapshot?.present;
-        const people=showState ? Object.values(snapshotState(id)).filter(p=>inScene(present,p.name,aliases(p.name))) : [];
+        const people=showState ? Object.values(stateOf(id)).filter(p=>inScene(present,p.name,aliases(p.name))) : [];
         const records=(rec.v10Changes || []).filter(record=>modules[KIND_MODULE[record.kind]]);
         const planning=showHeader && local.showPlanning !== false ? rec.v10Plan : '';
         const roast=showHeader && local.showRoast!==false ? rec.roast : '';
@@ -397,7 +398,7 @@ function refreshV10Replies(chat) {
         const responseKey=`${rec.time}:${msg.swipe_id ?? 0}`;
         const stamp=JSON.stringify([responseKey,showConsole,showState,modules,world,manualVersion,memoryVersion,latest,snapshot,people,profiles,records,planning,roast,lore,diagnostics,
             diagnosticsStamp(msg),rec.v10Check,rec.v10Offer,rec.v10Plot,rec.v10Invalid,rec.v10Issues,rec.v10Diagnostics,rec.cardIssues,rec.stateOutdated,rec.items?.map(item=>item.status),msg.mes,look]);
-        if (old?.dataset.responseKey===responseKey && (old.dataset.stamp===stamp || old.querySelector('.ri-state-editor'))) continue;
+        if (old?.dataset.responseKey===responseKey && (old.dataset.stamp===stamp || old.querySelector('.ri-state-editor'))) return;
         const redraw=()=>{const tray=block.querySelector(':scope > .ri-tray:not(.ri-tray-loading)');if(tray) tray.dataset.stamp='';refreshUnderReplies();};
         const notes = [
             rec.v10Check && h('p',{},checkText(rec.v10Check)),
@@ -417,22 +418,65 @@ function refreshV10Replies(chat) {
         ].flat().filter(Boolean);
         const saved = showConsole && native ? replyWorld(id) : null;
         const cards = trayCardsFor(id,msg,rec,{modules,snapshot,showState,people,profiles,records,planning,roast,lore,notes,saved,latest,redraw});
-        const tray = replyTray({id,latest,cards,modules,previous:old?.dataset.responseKey===responseKey ? old : null});
-        if (!tray) {old?.remove();continue;}
+        const warnings = [rec.v10Invalid && 'Some structured changes could not be applied.',
+            rec.stateOutdated && 'This reply was edited. Its previous state is out of date.',...(rec.cardIssues || [])].filter(Boolean);
+        const previous = old?.dataset.responseKey===responseKey ? old : null;
+        const tray = replyTray({id,latest,cards,modules,warnings,previous});
+        if (!tray) {old?.remove();return;}
         tray.dataset.stamp=stamp;
         tray.dataset.responseKey=responseKey;
-        if (old) old.replaceWith(tray);
-        else block.append(tray);
+        if (old) {
+            const focused = document.activeElement;
+            const viewHadFocus = previous?.contains(focused) && focused.matches('.ri-tray-view[aria-pressed="true"]');
+            old.replaceWith(tray);
+            if (viewHadFocus) tray.querySelector('.ri-tray-view[aria-pressed="true"]')?.focus({preventScroll:true});
+        } else block.append(tray);
         // A loading Strip that already ended under this reply gives way to its tray.
         for (const ended of block.querySelectorAll(':scope > .ri-tray-loading:is([data-end="resolved"],[data-end="stopped"],[data-end="failed"])')) ended.remove();
-    }
+    };
+}
+
+function refreshV10Replies(chat) {
+    const draw=trayPass(chat), stateOf=snapshotStates();
+    for (const mes of document.querySelectorAll('#chat .mes')) draw(mes,stateOf);
     refreshDialogue();
 }
 
+const TRAY_CHUNK = 6;       // replies drawn before the pass looks at the clock again
+/**
+ * The same work as refreshUnderReplies in pieces, newest replies first, so the cards she can see arrive at once and
+ * a long chat's older cards follow without holding a frame. Each piece reads the chat afresh.
+ */
+function* underRepliesInPieces() {
+    try { refreshReplyProgress(); } catch (e) { console.warn('[Roleplay Instructions] reply progress',e); }
+    try { refreshMessageMenu(); } catch (e) { console.warn('[Roleplay Instructions] message menu', e); }
+    const all=[...document.querySelectorAll('#chat .mes')];
+    for (let end=all.length; end>0; end-=TRAY_CHUNK) {
+        try {
+            const draw=trayPass(ctx().chat || []), stateOf=snapshotStates();
+            for (const mes of all.slice(Math.max(0,end-TRAY_CHUNK),end)) if (mes.isConnected) draw(mes,stateOf);
+            if (end===all.length) refreshDialogue();
+        } catch (e) { console.warn('[Roleplay Instructions] story state', e); }
+        if (end>TRAY_CHUNK) yield;
+    }
+    if (all.length>TRAY_CHUNK) try { refreshDialogue(); } catch (e) { console.warn('[Roleplay Instructions] story state', e); }
+    refreshUnderBlocks();
+}
+const pass = slicedPass({begin:underRepliesInPieces,fail:e=>console.warn('[Roleplay Instructions] under-replies', e)});
+/** Ask for the cards under the replies to be brought up to date soon. Many requests make one pass. */
+export function refreshUnderRepliesSoon(delay = 0) { pass.request(delay); }
+/** A pass in pieces is waiting or under way, so another update can join it. */
+export function underRepliesPending() { return pass.busy; }
+
 export function refreshUnderReplies() {
+    pass.settle();
     try { refreshReplyProgress(); } catch (e) { console.warn('[Roleplay Instructions] reply progress',e); }
     try { refreshMessageMenu(); } catch (e) { console.warn('[Roleplay Instructions] message menu', e); }
     try { refreshV10Replies(ctx().chat || []); } catch (e) { console.warn('[Roleplay Instructions] story state', e); }
+    refreshUnderBlocks();
+}
+
+function refreshUnderBlocks() {
     try {
         const st = settings();
         const show = st.enabled && st.showUnder === 'display';

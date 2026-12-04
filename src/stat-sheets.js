@@ -6,7 +6,7 @@
 // A value she sets is marked as hers, and no later inference changes it. With MB14's store installed
 // (src/memory/stat-sheet-store.js) the sheets are Stat sheet records in the memory log: every read comes from there and
 // every write goes there too; the per-chat copy in chat state answers only while no store is installed.
-import { ctx, names, characterKey, loadBook, saveBook, worldNames, isChatOpen, KEY } from './st.js';
+import { ctx, names, characterKey, loadBook, worldNames, isChatOpen, KEY } from './st.js';
 import { settings, chatState, saveChatState } from './store.js';
 import { runJob } from './routing.js';
 
@@ -18,7 +18,7 @@ export const INFER_MIN = -3;
 export const INFER_MAX = 5;
 export const SHEET_ENTRY_PREFIX = 'Stats: ';
 
-// MB14: the memory store of Stat sheet records, once installed.
+// The memory store of Stat sheet records, once installed.
 let records = null;
 export const setSheetRecords = store => { records = store || null; };
 
@@ -261,25 +261,6 @@ export function entryFor(data, name) {
     return null;
 }
 
-/** The text of the added entry: one line per stat. */
-export function sheetEntryText(name, stats, reasons = {}) {
-    return [`Stat modifiers for ${name}, added by Roleplay Instructions for its dice. This entry stays disabled; it is never sent.`,
-        ...Object.entries(stats).map(([stat, value]) => `${stat}: ${value > 0 ? '+' : ''}${value}${reasons[stat] ? ` (${reasons[stat]})` : ''}`)].join('\n');
-}
-
-/** Add, or refresh, the one disabled "Stats: <name>" entry of a book. Every other entry stays as it was. Returns its uid. */
-export function writeSheetEntry(data, name, stats, reasons = {}) {
-    data.entries = data.entries && typeof data.entries === 'object' ? data.entries : {};
-    const title = `${SHEET_ENTRY_PREFIX}${name}`;
-    const existing = Object.values(data.entries).find(entry => entry?.comment === title);
-    const content = sheetEntryText(name, stats, reasons);
-    if (existing) { existing.content = content; return existing.uid; }
-    const uid = Math.max(-1, ...Object.keys(data.entries).map(Number).filter(Number.isFinite)) + 1;
-    data.entries[uid] = { uid, key: [name], keysecondary: [], comment: title, content, constant: false, selective: true, disable: true,
-        order: 100, position: 0, addMemo: true, excludeRecursion: true, preventRecursion: true, probability: 100, useProbability: false, depth: 4, group: '' };
-    return uid;
-}
-
 /** Find where an NPC is described: { book, entry } or null. */
 export async function findNpcEntry(name, { books = candidateBooks(), load = loadBook } = {}) {
     for (const book of books) {
@@ -308,10 +289,9 @@ export function readSheetEntry(data, name) {
 const npcRuns = new Map();
 
 /**
- * Give an NPC a sheet. With a World Info entry, the sheet is inferred from it and stored in that book as one added
- * entry; without one, from the recent story, stored with the chat. A plain sheet stands in until the call answers.
+ * Infer an NPC sheet from a book description or recent story and keep it with the chat.
  */
-export async function inferNpcSheet(name, { run = runJob, storyText = '', load = loadBook, save = saveBook, books, signal } = {}) {
+export async function inferNpcSheet(name, { run = runJob, storyText = '', load = loadBook, books, signal } = {}) {
     if (!chatState()) return null;
     const subject = subjectOf(name);
     if (subject === 'user' || subject === 'char') return null;
@@ -331,14 +311,7 @@ export async function inferNpcSheet(name, { run = runJob, storyText = '', load =
         if (!res?.ok) { saveChatState(); return sheetOf(name); }
         const read = readSheetAnswer(res.value)[fold(name)] || Object.values(readSheetAnswer(res.value))[0];
         if (!read) return sheetOf(name);
-        const sheet = applyInferred(name, { name, ...read, source: found ? 'book' : 'play', route: res.route, model: res.model, book: found?.book || '' });
-        // The base sheet goes into the NPC's book at any "Story may add to this book" level except Off (memory DESIGN 7.7).
-        if (found && (records?.mayAddToBook(found.book) ?? true)) {
-            const uid = writeSheetEntry(found.data, name, sheet.stats, sheet.reasons);
-            await save(found.book, found.data);
-            records?.addedToBook(found.book, uid, found.data.entries[uid]);
-        }
-        return sheet;
+        return applyInferred(name, { name, ...read, source: found ? 'book' : 'play', route: res.route, model: res.model, book: found?.book || '' });
     })().finally(() => npcRuns.delete(subject));
     npcRuns.set(subject, work);
     return work;

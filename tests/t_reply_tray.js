@@ -15,7 +15,7 @@ const { effectiveModules, moduleOwnership } = await import('../src/v10.js');
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 let host;
 beforeEach(() => {
-    host = { name1: 'Heather', name2: 'Hale of Verath', extensionSettings: {}, chat: [], chatMetadata: {}, getCurrentChatId: () => 'chat-a',
+    host = { name1: 'Selka', name2: 'Vesk of Belmere', extensionSettings: {}, chat: [], chatMetadata: {}, getCurrentChatId: () => 'chat-a',
         saveSettingsDebounced() {}, saveMetadataDebounced() {} };
     globalThis.SillyTavern = { getContext: () => host };
 });
@@ -60,14 +60,14 @@ test('Card text works as in 6.5: Compact or Comfortable, 100% to 130%', () => {
     assert.match(css, /\[data-card-text="comfortable"\][^}]*13px[^}]*14px/s);
 });
 
-test('short names match full names: "Hale" finds "Hale of Verath"', () => {
-    assert.equal(tray.inScene('Hale, Marten', 'Hale of Verath'), true);
-    assert.equal(tray.inScene(['Hale', 'Marten'], 'Marten'), true);
-    assert.equal(tray.inScene('Hale of Verath and Marten', 'Hale'), true, 'a saved short name finds the full name in the scene');
-    assert.equal(tray.inScene('Hal, Marten', 'Hale of Verath'), false, 'a partial word is no match');
+test('short names match full names: "Vesk" finds "Vesk of Belmere"', () => {
+    assert.equal(tray.inScene('Vesk, Corven', 'Vesk of Belmere'), true);
+    assert.equal(tray.inScene(['Vesk', 'Corven'], 'Corven'), true);
+    assert.equal(tray.inScene('Vesk of Belmere and Corven', 'Vesk'), true, 'a saved short name finds the full name in the scene');
+    assert.equal(tray.inScene('Hal, Corven', 'Vesk of Belmere'), false, 'a partial word is no match');
     assert.equal(tray.inScene('Annabel', 'Ann'), false);
     assert.equal(tray.inScene('the captain', 'Ilse Voss', ['the captain']), true, 'any saved short name');
-    assert.equal(tray.inScene('', 'Hale of Verath'), true, 'no present list counts everyone');
+    assert.equal(tray.inScene('', 'Vesk of Belmere'), true, 'no present list counts everyone');
 });
 
 // The Sola fixture: Neon Sola V5 selected, the tracker (scene and characters) set to Theirs, Roast set to Ours.
@@ -89,7 +89,7 @@ test('a feature on Theirs shows none of its cards or Strip marks; features on Ou
     assert.equal(modules.roast, true, 'Roast on Ours');
     const cards = [
         card('scene', 'state', { strip: { place: 'Elerian Keep stables', time: '06:40' } }),
-        card('characters', 'state', { names: ['Hale of Verath', 'Marten'] }),
+        card('characters', 'state', { names: ['Vesk of Belmere', 'Corven'] }),
         card('roast', 'roast'),
         card('emotions', 'emotions'),
         card('sent', undefined, { calls: ['Follow-through check'] }),
@@ -120,7 +120,7 @@ test('loading shows only the Strip: phases Writing the reply and Capturing, a ch
     assert.equal(receiving.text, 'Capturing');
     assert.deepEqual(receiving.chips.map(chip => [chip.id, chip.state]), [['scene', 'arrived']]);
     const more = tray.loadingModel({ progress: { phase: 'receiving', hasPlan: true, display: { expectsPlan: true, entries: 2 },
-        sections: [section('scene', { where: 'Stables' }), section('cast', [{ name: 'Hale' }]), section('changes', []), section('roast', 'Twice.')] }, streaming: true, modules: ON });
+        sections: [section('scene', { where: 'Stables' }), section('cast', [{ name: 'Vesk' }]), section('changes', []), section('roast', 'Twice.')] }, streaming: true, modules: ON });
     assert.deepEqual(more.chips.map(chip => chip.id), ['scene', 'characters', 'plan', 'roast', 'lore'], 'an empty section lights nothing');
     assert.equal(tray.loadingModel({ progress: { phase: 'filing' }, modules: ON }).text, 'Capturing');
     const theirs = tray.loadingModel({ progress: { phase: 'receiving', sections: [section('scene', { where: 'x' }), section('roast', 'y')] }, modules: { state: false, roast: true } });

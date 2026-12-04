@@ -1,10 +1,10 @@
 import { setInfo } from './books.js';
 import { chatState, settings, saveSettings, saveChatState } from './store.js';
-import { ctx, KEY, worldNames, deleteBook, isGenerating, loadBook } from './st.js';
+import { ctx, KEY, worldNames, deleteBook, isGenerating, loadBook, requireOwnedBook, setChatBook } from './st.js';
 import { recallOffered, isRecallManaged } from './book-triggers.js';
 import { chatWorld, setChatWorld } from './world.js';
 import { memoryComponents } from './components.js';
-import { enabledV10, reusableAssignments, reusableBookRoles, pinBase, unassignReusableBook } from './v10.js';
+import { enabledV10, reusableAssignments, reusableBookRoles, baseWorld, removeBaseBook, unassignReusableBook } from './v10.js';
 import { restoreChapterHistory } from './hide.js';
 import { enqueue } from './worldflow.js';
 
@@ -36,11 +36,10 @@ async function detachBook(name, root, host) {
         restoreChapterHistory();
         setChatWorld('');
     }
-    if (root.v10?.base?.name===name) await pinBase(null);
+    if (baseWorld(root.v10).some(book => book.name === name)) removeBaseBook(name);
     if (chatState()!==root) throw new Error('The open chat changed.');
     if (reusableAssignments().some(book=>book.name===name)) unassignReusableBook(name);
     root.activeSets = root.activeSets.filter(id=>setInfo(id).book!==name);
-    if (host.chatMetadata?.world_info===name) delete host.chatMetadata.world_info;
     root.excludedHostBooks = [...new Set([...(root.excludedHostBooks || []),name])];
     saveChatState();
     await host.saveChat?.();
@@ -60,6 +59,10 @@ export function removeChatBook(name, { everywhere = false } = {}) {
         }
         if (!root || chatState()!==root) throw new Error('The open chat changed.');
         if (everywhere) await deleteBook(name);
+        else {
+            await requireOwnedBook(name);
+            await setChatBook('', { metadata: host.chatMetadata, removing: name });
+        }
         await detachBook(name,root,host);
         if (everywhere) {
             for (const id of Object.keys(settings().sets)) if (setInfo(id).book===name) delete settings().sets[id];
@@ -105,7 +108,8 @@ export function chatBooks() {
     for (const id of new Set([local.worldFrom,local.branchPendingWorld,...(local.previousStoryWorlds || [])])) {
         if (id && id!==world) add(setInfo(id).book,'Earlier or source Story World');
     }
-    if (local.v10?.base) add(local.v10.base.name,components.world && enabledV10() ? 'Pinned Base World' : 'Pinned Base World · paused');
+    const bases = baseWorld(local.v10);
+    for (const book of bases) add(book.name, components.world && enabledV10() ? 'Base book' : 'Base book paused');
     const assignments = reusableAssignments(local.v10);
     for (const book of assignments) {
         const active = book.on !== false && (book.role === 'guidelines'
@@ -113,7 +117,7 @@ export function chatBooks() {
         add(book.name, reusableBookRoles[book.role] + (active ? '' : ' · paused'));
     }
     for (const name of local.reusableBookHistory || []) {
-        if (name !== local.v10?.base?.name && !assignments.some(book => book.name === name)) add(name, 'Previously assigned reusable book');
+        if (!bases.some(book => book.name === name) && !assignments.some(book => book.name === name)) add(name, 'Previously assigned reusable book');
     }
     const labels = {instructions:'Random Instructions',events:'Random Story Events',style:'Random Writing Style',world:'Story World'};
     for (const id of local.activeSets) {
@@ -148,7 +152,7 @@ export function chatBooks() {
     for (const name of local.excludedHostBooks || []) add(name,'Removed from this chat');
     const configured = new Set([
         world ? setInfo(world).book : '',
-        local.v10?.base?.name,
+        ...bases.map(book => book.name),
         ...assignments.map(book=>book.name),
         ...local.activeSets.filter(id=>Object.hasOwn(settings().sets,id)).map(id=>setInfo(id).book),
     ]);

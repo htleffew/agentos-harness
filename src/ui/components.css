@@ -7,7 +7,7 @@
 .ri-root [hidden], .ri-overlay [hidden] { display: none !important; }
 
 /* ---------------------------------------------------------------- Family scope
-   A container wears the family of its page. data-family wins over the older data-accent names. */
+   Menu groups override the older family and accent selectors. */
 .ri-root {
     --ri-fam: var(--ri-setup);
     --ri-fam-line: var(--ri-setup-line);
@@ -20,12 +20,73 @@
 .ri-root[data-family="setup"] { --ri-fam: var(--ri-setup); --ri-fam-line: var(--ri-setup-line); --ri-fam-tint: var(--ri-setup-tint); }
 .ri-quick-sheet[data-accent] { --ri-fam: var(--ri-reply); --ri-fam-line: var(--ri-reply-line); --ri-fam-tint: var(--ri-reply-tint); }
 
+:is(.ri-root[data-ri-group="story"], .ri-feature-pill[data-ri-feature="story"]) {
+    --ri-fam: var(--ri-menu-story-ink);
+    --ri-fam-line: var(--ri-menu-story-line);
+    --ri-fam-tint: var(--ri-menu-story-tint);
+}
+:is(.ri-root[data-ri-group="pictures"], .ri-feature-pill[data-ri-feature="pictures"]) {
+    --ri-fam: var(--ri-menu-pictures-ink);
+    --ri-fam-line: var(--ri-menu-pictures-line);
+    --ri-fam-tint: var(--ri-menu-pictures-tint);
+}
+:is(.ri-root[data-ri-group="direction"], .ri-feature-pill[data-ri-feature="direction"]) {
+    --ri-fam: var(--ri-menu-direction-ink);
+    --ri-fam-line: var(--ri-menu-direction-line);
+    --ri-fam-tint: var(--ri-menu-direction-tint);
+}
+:is(.ri-root[data-ri-group="quick"], .ri-feature-pill[data-ri-feature="quick"]) {
+    --ri-fam: var(--ri-menu-quick-ink);
+    --ri-fam-line: var(--ri-menu-quick-line);
+    --ri-fam-tint: var(--ri-menu-quick-tint);
+}
+:is(.ri-root[data-ri-group="memory"], .ri-feature-pill[data-ri-feature="memory"]) {
+    --ri-fam: var(--ri-menu-memory-ink);
+    --ri-fam-line: var(--ri-menu-memory-line);
+    --ri-fam-tint: var(--ri-menu-memory-tint);
+}
+:is(.ri-root[data-ri-group="voice"], .ri-feature-pill[data-ri-feature="voice"]) {
+    --ri-fam: var(--ri-menu-voice-ink);
+    --ri-fam-line: var(--ri-menu-voice-line);
+    --ri-fam-tint: var(--ri-menu-voice-tint);
+}
+:is(.ri-root[data-ri-group="review"], .ri-feature-pill[data-ri-feature="review"]) {
+    --ri-fam: var(--ri-menu-review-ink);
+    --ri-fam-line: var(--ri-menu-review-line);
+    --ri-fam-tint: var(--ri-menu-review-tint);
+}
+:is(.ri-root[data-ri-group="connections"], .ri-feature-pill[data-ri-feature="connections"]) {
+    --ri-fam: var(--ri-menu-connections-ink);
+    --ri-fam-line: var(--ri-menu-connections-line);
+    --ri-fam-tint: var(--ri-menu-connections-tint);
+}
+:is(.ri-root[data-ri-group="presets"], .ri-feature-pill[data-ri-feature="presets"]) {
+    --ri-fam: var(--ri-menu-presets-ink);
+    --ri-fam-line: var(--ri-menu-presets-line);
+    --ri-fam-tint: var(--ri-menu-presets-tint);
+}
+:is(.ri-root[data-ri-group="appearance"], .ri-feature-pill[data-ri-feature="appearance"]) {
+    --ri-fam: var(--ri-menu-appearance-ink);
+    --ri-fam-line: var(--ri-menu-appearance-line);
+    --ri-fam-tint: var(--ri-menu-appearance-tint);
+}
+:is(.ri-root[data-ri-group="settings"], .ri-feature-pill[data-ri-feature="settings"]) {
+    --ri-fam: var(--ri-menu-settings-ink);
+    --ri-fam-line: var(--ri-menu-settings-line);
+    --ri-fam-tint: var(--ri-menu-settings-tint);
+}
+:is(.ri-root[data-ri-group="help"], .ri-feature-pill[data-ri-feature="help"]) {
+    --ri-fam: var(--ri-menu-help-ink);
+    --ri-fam-line: var(--ri-menu-help-line);
+    --ri-fam-tint: var(--ri-menu-help-tint);
+}
+
 /* ---------------------------------------------------------------- Surface and type roles */
 .ri-root {
     --ri-card-surface: var(--ri-surface);
     background: var(--ri-bg);
     color: var(--ri-text);
-    font-family: var(--ri-font);
+    font-family: var(--ri-font-read);
     font-size: var(--ri-type-body);
     font-weight: 500;
     line-height: 1.45;
@@ -37,10 +98,11 @@
     position: relative;
 }
 .ri-root *, .ri-root *::before, .ri-root *::after { box-sizing: border-box; }
-.ri-root :is(h1, h2, h3, h4) { font-family: var(--ri-font); }
+.ri-root :is(h1, h2, h3, h4) { font-family: var(--ri-font-heading); }
 
 /* Title role */
 .ri-title, .ri-page-title, .ri-quick-header h2 {
+    font-family: var(--ri-font-heading);
     font-size: var(--ri-type-title);
     font-weight: 700;
     letter-spacing: var(--ri-track-title);
@@ -60,17 +122,100 @@
     line-height: 1.3;
 }
 .ri-label, .ri-k, .ri-vnum, .ri-insert-label, .ri-log-label, .ri-sent-sub, .ri-onoff, .ri-page-section { color: var(--ri-text-muted); }
-.ri-section-title { color: var(--ri-fam); margin: 0 0 var(--ri-pad); padding-bottom: var(--ri-pad); border-bottom: 1px solid var(--ri-line-faint); }
+.ri-label:where(:not(label, .ri-field > *, .ri-under *)), .ri-k:where(:not(.ri-under *)),
+.ri-vnum, .ri-insert-label, .ri-log-label, .ri-scene-k, .ri-section-title, .ri-onoff, .ri-page-section {
+    font-family: var(--ri-font-heading);
+}
+.ri-sent-sub, .ri-switch-row { letter-spacing: var(--ri-track-read); }
+.ri-section-title {
+    color: var(--ri-fam);
+    margin: 0 0 var(--ri-pad);
+    font-size: max(16px, var(--ri-type-body));
+    letter-spacing: normal;
+    text-transform: none;
+}
 .ri-label { margin-bottom: var(--ri-gap); }
 .ri-k { padding-top: 2px; }
 /* Body, Help and Data roles */
 .ri-intro, .ri-help, .ri-muted, .ri-unit, .ri-kept, .ri-world-line { color: var(--ri-text-muted); font-size: var(--ri-type-help); font-weight: 500; }
+.ri-root :is(.ri-intro, .ri-help, .ri-hint) { color: var(--ri-text-help); }
+.ri-root :is(.ri-field > .ri-label, label.ri-field, label[for]) {
+    font-size: var(--ri-type-body);
+    font-weight: 700;
+    color: var(--ri-text-bright);
+    letter-spacing: normal;
+    text-transform: none;
+    font-family: var(--ri-font-read);
+}
+.ri-root .ri-field .ri-help { font-weight: 500; }
 .ri-intro { margin-bottom: var(--ri-pad); }
 .ri-help { margin-top: var(--ri-gap); }
 /* How it works fold under a help line (DESIGN.md 2.3 item 3): the shared summary row, one gap above it. */
 .ri-how { margin-top: var(--ri-gap); }
 .ri-h2, .ri-sent-title, .ri-sent-name, .ri-log-what, .ri-card-name { color: var(--ri-text); font-weight: 700; font-size: var(--ri-type-body); }
-.ri-pre, .ri-token-raw, .ri-num input { font-family: var(--ri-font); font-size: var(--ri-type-data); font-variant-numeric: tabular-nums; }
+.ri-pre, .ri-token-raw, .ri-num input { font-size: var(--ri-type-data); font-variant-numeric: tabular-nums; }
+
+.ri-h2, :is(.ri-sent-title, .ri-sent-name):where(:not(.ri-under *, .ri-tray-panel *)) { font-family: var(--ri-font-heading); }
+.ri-pre, .ri-token-raw, .ri-prompt-count { font-family: var(--ri-font); }
+
+/* The diagram stacks when its own column is narrow. */
+.ri-explainer {
+    container-type: inline-size;
+    display: flex;
+    flex-direction: column;
+    gap: var(--ri-pad);
+    margin: 0;
+    border: 1px solid var(--ri-fam-line);
+    background: var(--ri-fam-tint);
+    padding: max(12px, var(--ri-pad));
+}
+.ri-explainer-steps {
+    list-style: none;
+    display: grid;
+    gap: 18px;
+    padding: 0;
+    margin: 0;
+}
+.ri-explainer-step {
+    position: relative;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 12px;
+    border: 1px solid var(--ri-fam-line);
+    background: var(--ri-surface);
+    font: var(--ri-type-body)/1.35 var(--ri-font-read);
+}
+.ri-explainer-words { display: grid; gap: 2px; min-width: 0; }
+.ri-explainer-words > strong { font-family: var(--ri-font-heading); color: var(--ri-text-bright); font-weight: 700; }
+.ri-explainer-words > span { color: var(--ri-text-help); }
+.ri-explainer-step > i { flex: none; width: 1.4em; text-align: center; color: var(--ri-fam); font-size: max(24px, var(--ri-icon-size)); }
+.ri-explainer-step > .ri-explainer-arrow {
+    position: absolute;
+    inset-block-end: -18px;
+    inset-inline-start: 10px;
+    font-size: 14px;
+    transform: rotate(90deg);
+}
+/* What it is comes first; the steps under it show how it works. */
+.ri-explainer > figcaption { order: -1; color: var(--ri-text-bright); font-size: var(--ri-type-body); }
+@container (min-width: 44em) {
+    .ri-explainer-steps { grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
+    .ri-explainer-step {
+        flex-direction: column;
+        justify-content: center;
+        text-align: center;
+        padding: 12px 8px;
+    }
+    .ri-explainer-step > .ri-explainer-arrow {
+        inset-block-start: calc(50% - 7px);
+        inset-block-end: auto;
+        inset-inline-start: auto;
+        inset-inline-end: -17px;
+        transform: none;
+    }
+}
 
 /* ---------------------------------------------------------------- Button
    Secondary is the default and the ghost kind; Primary, Text and Danger are the rest. */
@@ -126,7 +271,7 @@
 .ri-tab {
     appearance: none; background: transparent; border: 0; border-bottom: 2px solid transparent; border-radius: var(--ri-radius);
     color: var(--ri-text-muted); font: inherit; font-size: var(--ri-type-label); font-weight: 500;
-    letter-spacing: var(--ri-track-label); text-transform: uppercase; padding: 0 var(--ri-pad);
+    font-family: var(--ri-font-read); letter-spacing: var(--ri-track-read); text-transform: uppercase; padding: 0 var(--ri-pad);
     min-height: var(--ri-hit-size); cursor: pointer; transition: color var(--ri-step) linear, border-color var(--ri-step) linear;
 }
 .ri-tab:hover { color: var(--ri-text); }
@@ -153,13 +298,16 @@
 .ri-field { margin: var(--ri-pad) 0; }
 .ri-control { display: flex; flex-wrap: wrap; gap: var(--ri-gap); align-items: center; }
 .ri-root .ri-input, .ri-root input[type="number"], .ri-root input[type="text"]:not(.ri-check), .ri-root textarea, .ri-root select {
-    font: inherit; font-size: var(--ri-type-body); font-weight: 500; color: var(--ri-text);
+    font: inherit; font-family: var(--ri-font-read); font-size: var(--ri-type-body); font-weight: 500; color: var(--ri-text);
     -webkit-text-fill-color: var(--ri-text);
     background-color: var(--ri-raised); color-scheme: dark;
     border: 1px solid var(--ri-line); border-radius: var(--ri-radius);
     padding: 0 var(--ri-pad); min-height: var(--ri-hit-size); max-width: 100%; margin: 0;
 }
 .ri-root .ri-input { width: 100%; }
+.ri-root input[type="number"], .ri-root .ri-num input, .ri-root .ri-prompt-editor textarea {
+    font-family: var(--ri-font);
+}
 .ri-root select.ri-input { width: auto; flex: 1 1 220px; }
 .ri-root .ri-textarea, .ri-root textarea { padding: var(--ri-pad); min-height: 76px; line-height: 1.45; resize: vertical; }
 .ri-root .ri-input:focus, .ri-root input[type="number"]:focus, .ri-root textarea:focus, .ri-root select:focus { border-color: var(--ri-focus); }
@@ -170,7 +318,7 @@
 .ri-check, .ri-root input[type="checkbox"], .ri-root input[type="radio"] { accent-color: var(--ri-fam); width: var(--ri-icon-size); height: var(--ri-icon-size); min-width: var(--ri-icon-size); margin: 2px 0 0; }
 .ri-root input[type="range"] { accent-color: var(--ri-fam); }
 .ri-root label:has(> input[type="checkbox"]) { min-height: var(--ri-hit-size); align-content: center; }
-.ri-preview { width: 100%; background: var(--ri-raised); border: 1px dashed var(--ri-line); border-radius: var(--ri-radius); padding: var(--ri-pad); color: var(--ri-text); font-size: var(--ri-type-body); white-space: pre-wrap; word-break: break-word; }
+.ri-preview { font-family: var(--ri-font); width: 100%; background: var(--ri-raised); border: 1px dashed var(--ri-line); border-radius: var(--ri-radius); padding: var(--ri-pad); color: var(--ri-text); font-size: var(--ri-type-body); white-space: pre-wrap; word-break: break-word; }
 
 /* ---------------------------------------------------------------- Card
    Section, Record (2 px family edge), Tray card (2 px family edge) and Note share one surface. */
@@ -181,12 +329,24 @@
     border-radius: var(--ri-radius);
 }
 .ri-card, .ri-section { padding: var(--ri-pad); margin: var(--ri-pad) 0; }
-.ri-section { border-color: var(--ri-line-faint); }
+.ri-section {
+    border-top: 3px solid var(--ri-fam);
+    background: color-mix(in srgb, var(--ri-fam) 5%, var(--ri-surface));
+    margin-block: calc(2 * var(--ri-pad));
+    padding: max(12px, var(--ri-pad));
+}
+.ri-set-use {
+    margin-top: var(--ri-pad);
+    padding-top: var(--ri-pad);
+    border-top: 1px solid var(--ri-fam-line);
+}
+.ri-set-use > h4 { margin: 0; color: var(--ri-fam); font-size: var(--ri-type-body); }
 .ri-setcard, .ri-inscard, .ri-profile, .ri-scene, .ri-world-record, .ri-version-editing, .ri-sheet-box { border-left: 2px solid var(--ri-fam-line); }
 .ri-sheet-box { border: 1px solid var(--ri-fam-line); border-left-width: 2px; padding: var(--ri-pad); }
 .ri-off { border-left-color: var(--ri-line); color: var(--ri-text-muted); }
 .ri-card-top { display: flex; align-items: center; justify-content: space-between; gap: var(--ri-pad); flex-wrap: wrap; }
-.ri-card-name { appearance: none; background: none; border: 0; padding: 0; font: inherit; font-weight: 700; text-align: left; cursor: pointer; min-height: var(--ri-hit-size); }
+.ri-card-top > strong { font-family: var(--ri-font-heading); }
+.ri-card-name { appearance: none; background: none; border: 0; padding: 0; font: inherit; font-family: var(--ri-font-heading); font-weight: 700; text-align: left; cursor: pointer; min-height: var(--ri-hit-size); max-width: 100%; overflow-wrap: anywhere; }
 .ri-card-name:hover { color: var(--ri-fam); }
 .ri-empty { border: 1px dashed var(--ri-line); border-radius: var(--ri-radius); padding: calc(var(--ri-pad) * 2); color: var(--ri-text-muted); text-align: center; margin: var(--ri-pad) 0; }
 .ri-version-blocked { border-color: var(--ri-problem-line); }
@@ -200,6 +360,9 @@
     min-height: calc(var(--ri-hit-min) - 4px);
     font-size: var(--ri-type-label); font-weight: 700; letter-spacing: var(--ri-track-label); line-height: 1.3; text-transform: uppercase;
     color: var(--ri-text-muted); background: transparent; overflow-wrap: anywhere;
+}
+.ri-chip:where(:not(.ri-prompt-count, .ri-under *)), .ri-prompt-badge, .ri-module-status, .ri-reply-chip {
+    font-family: var(--ri-font-heading);
 }
 .ri-chip::before, .ri-flag::before, .ri-note::before { font-family: 'Font Awesome 6 Free'; font-weight: 900; font-style: normal; text-transform: none; letter-spacing: 0; }
 .ri-chip-group { border-color: var(--ri-fam-line); color: var(--ri-fam); }
@@ -254,21 +417,37 @@
 /* Older hand-drawn chevrons inside a summary give way to the shared one. */
 .ri-chevron, .ri-reply-chevron { display: none; }
 
-/* ---------------------------------------------------------------- Note
-   Info (neutral), Caution (neutral with a triangle) and Problem (red). The lead-in word is the first bold child. */
-.ri-note {
-    display: block; border: 1px solid var(--ri-line-faint); border-left: 2px solid var(--ri-line); border-radius: var(--ri-radius);
-    background: var(--ri-surface); padding: var(--ri-pad); margin: 0 0 var(--ri-pad); color: var(--ri-text); font-size: var(--ri-type-help);
+.ri-root :is(details.ri-prompt-group, details.ri-prompt-editor) {
+    border: 1px dashed var(--ri-setup-line);
+    background: var(--ri-raised);
 }
-.ri-note::before { content: '\f05a'; margin-right: var(--ri-gap); color: var(--ri-text-muted); }
-.ri-note-warn::before { content: '\f071'; }
+.ri-root :is(.ri-prompt-group, .ri-prompt-editor) > summary { font-family: var(--ri-font-heading); color: var(--ri-text-help); }
+.ri-root .ri-prompt-title { color: var(--ri-text-bright); font-weight: 700; }
+.ri-prompt-group .ri-prompt-editor .ri-prompt-advanced { display: none; }
+.ri-prompt-advanced {
+    color: var(--ri-setup);
+    font-size: var(--ri-type-label);
+    font-weight: 700;
+    margin-inline-start: var(--ri-gap);
+}
+
+/* ---------------------------------------------------------------- Note
+   Blue for information, a triangle for caution, and red for a problem. */
+.ri-note {
+    display: block; border: 1px solid var(--ri-line-faint); border-left: 5px solid var(--ri-review); border-radius: var(--ri-radius);
+    background: var(--ri-review-tint); padding: var(--ri-pad); margin: 0 0 var(--ri-pad); color: var(--ri-text); font-size: var(--ri-type-help);
+}
+.ri-note::before { content: '\f05a'; margin-right: var(--ri-gap); color: var(--ri-review); }
+.ri-note-warn { border-left-color: var(--ri-line); background: var(--ri-surface); }
+.ri-note-warn::before { content: '\f071'; color: var(--ri-text-muted); }
 .ri-note-bad, .ri-note-problem { border-left-color: var(--ri-problem-line); background: var(--ri-problem-tint); }
 .ri-note-bad::before, .ri-note-problem::before { content: '\f071'; color: var(--ri-problem); }
-.ri-note-cost { border-left-color: var(--ri-call-line); }
+.ri-note-cost { border-left-color: var(--ri-call-line); background: var(--ri-call-tint); }
 .ri-note-cost::before { content: '\f071'; color: var(--ri-call); }
 
 /* ---------------------------------------------------------------- Sheet, popover and toast */
 .ri-sheet, .ri-quick-sheet {
+    font-family: var(--ri-font-read);
     background: var(--ri-raised); border: 1px solid var(--ri-line); border-bottom: 0; border-radius: var(--ri-radius);
     box-shadow: 0 -4px 24px color-mix(in srgb, var(--ri-void) 50%, transparent);
 }
@@ -299,6 +478,8 @@
 @media (forced-colors: active) {
     .ri-root { border: 1px solid CanvasText; }
     .ri-btn, .ri-icon-btn, .ri-chip, .ri-flag, .ri-note, .ri-card, .ri-section, .ri-input, .ri-root :is(input, select, textarea) { border: 1px solid ButtonText; }
+    .ri-section { border-top-width: 3px; }
+    .ri-note { border-inline-start-width: 5px; }
     .ri-btn:disabled, .ri-btn[aria-disabled="true"], .ri-icon-btn:disabled { border-style: dashed; color: GrayText; }
     .ri-btn-primary { background: Highlight; color: HighlightText; border-color: Highlight; }
     .ri-tab-on, .ri-tab[aria-selected="true"] { border-bottom: 3px solid Highlight; color: Highlight; box-shadow: none; }

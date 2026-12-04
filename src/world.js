@@ -205,7 +205,7 @@ export function renderEntry(w, { full = true } = {}) {
         return `${name}${val('when') ? ` (${val('when')})` : ''}: ${brief.length > 240 ? `${brief.slice(0, 240).replace(/\s+\S*$/, '')}...` : sentence(brief)}`;
     }
     const keys = full ? def.fields.map(f => f.key) : def.short;
-    // "Hale (captain of the Gull)": the first line of a person, place or group goes in brackets after the name.
+    // "Vesk (harbor captain)": the first line of a person, place or group goes in brackets after the name.
     const leadKey = { character: 'role', place: 'what', faction: 'what' }[w.kind];
     const lead = leadKey && keys.includes(leadKey) && val(leadKey) ? ` (${val(leadKey).replace(/[.]+$/, '')})` : '';
     if (Object.hasOwn(recordLabels,w.kind)) return name;
@@ -402,7 +402,7 @@ export function buildNotes(list, type = 'normal', opts = settings().world,
     const prefix = memory ? '[Story memory\n' : `[Story notes. ${promptText('storyNotes')} ${promptText('memoryFacts')}\n`;
     // The room for story notes holds the entries (Setup, Memory: "the scene, explicit activations and relevant story
     // entries"). The guidance line above them is fixed text and does not count, so a custom or longer guidance line can
-    // never leave the smallest room (100 tokens) with no entry at all (B39).
+    // never leave the smallest room (100 tokens) with no entry at all.
     let used = 0;
     const section = title => {
         const s = { title, lines: [] };
@@ -560,7 +560,7 @@ export function buildNotes(list, type = 'normal', opts = settings().world,
 }
 
 /**
- * A chat whose memory lives in chat data (MB2) sends it through the recall block at depth 1 and the chapter view above the
+ * A chat whose memory lives in chat data sends it through the recall block at depth 1 and the chapter view above the
  * history, so the story notes retire there and the request carries one memory block (memory DESIGN 5.2).
  */
 export function notesRetired() {
@@ -587,7 +587,7 @@ export async function notesForChat(type = 'normal') {
 export function notesEntry(text) {
     const o = settings().world;
     // In the chat the notes sit at depth 1, directly above your last message: a block at depth d costs the d messages after
-    // it on every turn, so the old depth of 4 cost six messages a turn (memory DESIGN 5.2, M1a W14).
+    // it on every turn, so the old depth of 4 cost six messages a turn (memory DESIGN 5.2, W14).
     const place = o.place === 'before' ? { position: 0 } : o.place === 'after' ? { position: 1 } : { position: 4, depth: Math.min(1, Math.max(0, Math.round(Number(o.depth ?? 1)))) };
     return {
         uid: 0, world: NOTES_WORLD, comment: 'Story notes', content: text, key: [], keysecondary: [],

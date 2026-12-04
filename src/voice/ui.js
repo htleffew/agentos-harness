@@ -1,15 +1,12 @@
-// V1, the parts she touches: a Read aloud entry in SillyTavern's message menu on every AI reply (beside What was sent),
-// and the Voices page under Story, Characters, where each character and her persona get a cloned voice. The page records
-// a clip with the phone's microphone or takes an uploaded one, checks it in code (length, level, clipping, noise and
-// silence), trims it, sends it to the desktop as that character's reference and plays a short test line so her ear
-// decides; Record again redoes it. V2: Delivery folds open for Expressiveness, Steadiness and Pace (delivery.js), each
-// with a test line, an A/B against her King County settings and saved presets; Read aloud also opens the Play sheet.
+// Read aloud opens the playback controls on a reply. The Voices page connects the server and stores references.
+// It checks the length, level, clipping, noise and silence of each recorded or uploaded clip before sending it.
+// The Delivery controls let you hear the current slider settings and compare them with the default in line mode.
 import { h, button, field, section, toggle } from '../ui/dom.js';
 import { registerPage } from '../ui/page-registry.js';
 import { ctx, isReply, on, toast } from '../st.js';
 import { voiceUrlProblem } from '../routing.js';
 import { RATE, checkClip, mixDown, resample, wavBytes } from './audio.js';
-import { addVoice, forgetReach, probe, removeVoice, saveVoiceSettings, voiceSettings } from './client.js';
+import { addVoice, forgetReach, probe, readingMode, removeVoice, saveVoiceSettings, voiceSettings } from './client.js';
 import { audioContext, castFor, dropReply, onVoiceState, playSample, readReply } from './player.js';
 import { seedFor } from './text.js';
 import { DELIVERY_DEFAULT, SLIDERS, TEST_LINES, deliveryOf, deliveryWords, isDefault, knobsFor, listPresets, removePreset, savePreset } from './delivery.js';
@@ -139,7 +136,8 @@ function memberCard(member, main, redraw) {
     };
     if (notes.has(member.key)) { const note = notes.get(member.key); say(note.text, note.problems, note.alert); }
     const fallback = member.key === main?.key || !voices[main?.key]?.id ? 'the built-in voice' : `${main.name}'s voice`;
-    const status = saved?.id ? `Voice from a ${saved.seconds} s clip, saved ${day(saved.at)}.` : `No voice yet. Their lines are read in ${fallback}.`;
+    const status = saved?.id ? `Voice from a ${saved.seconds} s clip, saved ${day(saved.at)}.` :
+        ['No voice yet.', h('span', { 'data-ri-voice-lines-only': '' }, ` Their lines are read in ${fallback}.`)];
     const handle = async (samples, label) => {
         say(`Checking the ${label}...`);
         try {
@@ -215,7 +213,7 @@ function memberCard(member, main, redraw) {
 const sendsWords = knobs => `Sends exaggeration ${knobs.exaggeration}, cfg_weight ${knobs.cfg_weight}, temperature ${knobs.temperature}; never a speed value.`;
 
 /**
- * Delivery (V2): Expressiveness, Steadiness and Pace over her King County settings, each with its own test line, an A/B
+ * Delivery (V2): Expressiveness, Steadiness and Pace over the default delivery, each with its own test line, an A/B
  * of the card's test line, and presets she saves and reuses. Every change saves at once; no speed control exists.
  */
 function deliveryFold(member, saved, say) {
@@ -251,7 +249,7 @@ function deliveryFold(member, saved, say) {
         const presets = listPresets(config);
         const choice = h('select', { class: 'ri-input ri-voice-preset', 'aria-label': 'Saved presets' },
             presets.length ? presets.map(preset => h('option', { value: preset.name }, `${preset.name}: ${deliveryWords(preset)}`)) : h('option', { value: '' }, 'No presets saved yet'));
-        const name = h('input', { type: 'text', class: 'ri-input ri-voice-preset-name', placeholder: 'Hale, angry', maxLength: 60, 'aria-label': 'Preset name', autocomplete: 'off' });
+        const name = h('input', { type: 'text', class: 'ri-input ri-voice-preset-name', placeholder: 'Vesk, angry', maxLength: 60, 'aria-label': 'Preset name', autocomplete: 'off' });
         const use = button('Use preset', () => {
             const preset = presets.find(item => item.name === choice.value);
             if (!preset) return;
@@ -278,20 +276,20 @@ function deliveryFold(member, saved, say) {
         body.replaceChildren(
             h('p', { class: 'ri-help' }, 'Each slider has a test line; Hear it plays it in this voice with the sliders as they stand. Speed is not offered: it distorted the voice, so Pace moves the voice model\'s pacing and the pauses between lines instead.'),
             ...rows, sends,
-            h('p', { class: 'ri-help' }, 'A plays the card\'s test line with your King County settings, B with these. Both use 24 vocoder steps, the tone-match EQ and the same seed, so only the sliders differ.'),
+            h('p', { class: 'ri-help' }, 'A plays the card\'s test line with the default delivery, B with these. Both use 24 vocoder steps, the tone-match EQ and the same seed, so only the sliders differ.'),
             h('div', { class: 'ri-voice-actions' },
-                button('A: King County', () => play('A, King County settings', TEST_LINE, null)),
+                button('A: Default delivery', () => play('A, default delivery', TEST_LINE, null)),
                 button('B: these settings', () => play('B, these settings', TEST_LINE, { ...delivery })),
-                button('Reset to King County', () => { Object.assign(delivery, DELIVERY_DEFAULT); save(); say('Reset to the King County settings.'); draw(); })),
+                button('Reset to default delivery', () => { Object.assign(delivery, DELIVERY_DEFAULT); save(); say('Reset to the default delivery.'); draw(); })),
             field('Presets', 'Save these settings under a name and use them on any card.', choice),
             h('div', { class: 'ri-voice-actions' }, use, remove),
             field('Preset name', '', name),
             h('div', { class: 'ri-voice-actions' }, store));
     };
     draw();
-    const summary = isDefault(delivery) ? 'Delivery: King County' : `Delivery: ${deliveryWords(delivery)}`;
+    const summary = isDefault(delivery) ? 'Delivery: Default' : `Delivery: ${deliveryWords(delivery)}`;
     // Presets saved on another card appear when this fold opens.
-    return h('details', { class: 'ri-fold ri-voice-delivery', ontoggle: event => { if (event.target.open) draw(); } },
+    return h('details', { class: 'ri-fold ri-voice-delivery', 'data-ri-voice-lines-only': '', ontoggle: event => { if (event.target.open) draw(); } },
         h('summary', { class: 'ri-fold-head' }, summary), body);
 }
 
@@ -299,6 +297,23 @@ export function renderVoicesPage(body) {
     const draw = () => {
         const config = voiceSettings();
         const host = ctx();
+        const choices = [
+            ['whole', 'Read the whole reply in the voice of the character who replied'],
+            ['lines', "Read line by line in each speaker's voice"],
+        ].map(([value, label]) => {
+            const choice = h('input', { type: 'radio', name: 'ri-voice-reading', value, onclick: () => {
+                if (config.readingMode !== value) saveVoiceSettings({ readingMode: value });
+                syncMode();
+            } });
+            return { choice, label: h('label', { class: 'ri-vpick ri-voice-reading-choice' }, choice, h('span', {}, label)) };
+        });
+        const wholeNote = h('p', { class: 'ri-help' }, 'Whole replies use one voice, so delivery sliders, line checks and other speakers\' voices apply only when reading line by line.');
+        const syncMode = () => {
+            const mode = readingMode();
+            for (const { choice } of choices) choice.checked = choice.value === mode;
+            for (const control of page.querySelectorAll('[data-ri-voice-lines-only]')) control.hidden = mode === 'whole';
+            wholeNote.hidden = mode !== 'whole';
+        };
         const urlProblem = h('p', { class: 'ri-help ri-voice-url-problem', role: 'alert' }, config.url ? voiceUrlProblem(config.url) : '');
         const url = h('input', { type: 'url', class: 'ri-input', value: config.url || '', placeholder: 'http://100.x.y.z:8125', autocomplete: 'off', inputMode: 'url',
             onchange: () => {
@@ -308,36 +323,48 @@ export function renderVoicesPage(body) {
                 if (problem) return;
                 saveVoiceSettings({ url: value });
                 forgetReach();
+                syncMode();
                 refreshVoiceButtons();
             } });
         const key = h('input', { type: 'password', class: 'ri-input', value: config.key || '', autocomplete: 'off',
-            onchange: () => { saveVoiceSettings({ key: key.value.trim() }); forgetReach(); } });
+            onchange: () => { saveVoiceSettings({ key: key.value.trim() }); forgetReach(); syncMode(); } });
         const status = h('p', { class: 'ri-help ri-voice-probe', role: 'status', 'aria-live': 'polite' });
         const test = button('Test the connection', async () => {
             status.textContent = 'Checking the desktop voice...';
             const out = await probe().catch(error => ({ ok: false, reason: String(error?.message || error) }));
+            syncMode();
             if (!out.ok) { status.textContent = out.reason; return; }
+            if (out.status?.engine === 'voxcpm2' || out.status?.engine === 'higgs') {
+                status.textContent = `Connected to ${out.status.engine === 'voxcpm2' ? 'VoxCPM2' : 'Higgs'}${out.mode === 'proxy' ? ' through SillyTavern\'s proxy' : ''}.`;
+                return;
+            }
             const d = out.status?.defaults || {};
             status.textContent = `Connected ${out.mode === 'proxy' ? 'through SillyTavern\'s proxy' : 'directly'}. Defaults: expressiveness ${d.exaggeration}, closeness ${d.cfg_weight}, variety ${d.temperature}, ${d.steps} vocoder steps${out.status?.eq ? ', tone-match EQ' : ''}. Line check ${out.status?.check ? 'available' : 'not installed on the desktop'}.`;
         });
         const desktop = section('Desktop voice',
-            h('p', { class: 'ri-help' }, 'Replies are read by Chatterbox on your desktop, over Tailscale only. Enter the desktop\'s 100.x address and the voice server\'s port, and the key from the .key file beside the server.'),
+            h('p', { class: 'ri-help' }, 'Your desktop makes the audio and sends it to this device over Tailscale. Enter your desktop\'s Tailscale address (100.x.x.x), the voice server\'s port and the key from the .key file beside the server.'),
             field('Address', '', url), urlProblem, field('Key', '', key),
-            field('Check each line by transcription', 'The desktop transcribes each line and renders it again with a new seed when the words differ. Names are listed in the receipt for your ear.',
-                toggle(config.verify !== false, value => saveVoiceSettings({ verify: !!value }), 'Check each line by transcription')),
-            field('More feeling on exclaimed and shouted lines', 'Off by default. A line with an exclamation or a word in capitals, or a quote the narration says was shouted, yelled or snapped, gets a little more expressiveness for that line only. Decided here in code; the receipt names each lift.',
-                toggle(config.lift === true, value => saveVoiceSettings({ lift: !!value }), 'More feeling on exclaimed and shouted lines')),
+            h('div', { role: 'radiogroup', 'aria-label': 'How to read replies' },
+                h('div', { class: 'ri-label' }, 'How to read replies'), choices.map(({ label }) => label)), wholeNote,
+            h('div', { 'data-ri-voice-lines-only': '' },
+                field('Check each line by transcription', 'The desktop transcribes each line and renders it again with a new seed when the words differ. Names are listed in the receipt for your ear.',
+                    toggle(config.verify !== false, value => saveVoiceSettings({ verify: !!value }), 'Check each line by transcription')),
+                field('More feeling on exclaimed and shouted lines', 'Off by default. A line with an exclamation or a word in capitals, or a quote the narration says was shouted, yelled or snapped, gets a little more expressiveness for that line only. Decided here in code; the receipt names each lift.',
+                    toggle(config.lift === true, value => saveVoiceSettings({ lift: !!value }), 'More feeling on exclaimed and shouted lines'))),
             h('div', { class: 'ri-voice-actions' }, test), status);
         const chatOpen = host.characterId !== undefined && host.characterId !== null || host.groupId;
         const { cast, main } = castFor({ name: host.name2 }, host);
         const members = chatOpen ? cast : cast.filter(member => member.kind === 'persona');
         const cards = section('Voices in this chat',
-            h('p', { class: 'ri-help' }, 'One clip per character and per persona: 10 to 15 seconds of clean speech in the voice the character holds. Read aloud is in each reply\'s message menu; it reads the words in double quotes in each speaker\'s voice. Narration and thoughts are not read.'),
+            h('p', { class: 'ri-help' }, 'Record or upload 10 to 15 seconds of clean speech for each voice. You can find Read aloud in each reply\'s message menu.',
+                h('span', { 'data-ri-voice-lines-only': '' }, ' Reading line by line plays the words in double quotes in each speaker\'s voice.')),
             config.url ? null : h('p', { class: 'ri-help' }, 'Save the desktop voice address first; recordings are checked here and kept on the desktop.'),
-            members.length ? members.map(member => memberCard(member, main, () => { body.replaceChildren(); draw(); })) : h('p', { class: 'ri-help' }, 'Open a chat to give its characters a voice.'));
-        body.append(h('div', { class: 'ri-voice-page', id: 'ri-voice-page' }, desktop, cards));
+            members.length ? members.map(member => memberCard(member, main, () => page.replaceWith(draw()))) : h('p', { class: 'ri-help' }, 'Open a chat to give its characters a voice.'));
+        const page = h('div', { class: 'ri-voice-page', id: 'ri-voice-page' }, desktop, cards);
+        syncMode();
+        return page;
     };
-    draw();
+    body.append(draw());
 }
 
 let mounted = false;
@@ -347,7 +374,7 @@ export function mountVoice() {
     mounted = true;
     if (!document.getElementById('ri-voice-css')) document.head.append(h('link', { rel: 'stylesheet', id: 'ri-voice-css', href: new URL('./voice.css', import.meta.url).href }));
     registerPage({ id: PAGE_ID, group: 'story', tab: 'characters', label: 'Voices', withoutChat: true,
-        help: 'A cloned voice for each character and your persona, read on your desktop over Tailscale.',
+        help: 'Connect a desktop speech service, choose how it reads replies, and record a voice for each character or persona.',
         aliases: 'voice voices read aloud speech speak tts clone cloned record microphone clip chatterbox audio listen desktop tailscale', render: renderVoicesPage });
     document.addEventListener('click', tapped, true);
     document.addEventListener('keydown', tapped, true);

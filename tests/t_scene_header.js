@@ -12,8 +12,8 @@ import {
 
 const EMOJI = /\p{Emoji_Presentation}|\u{FE0F}/u;
 const { place: P, time: T, weather: W, present: C } = SCENE_SYMBOLS;
-const VALID = `**${P} The Gilded Hound, taproom** · ${T} Day 3, Thursday, 21:40 · ${W} rain, cold · ${C} Hale, Marten`;
-const PROSE = 'Hale set the lantern on the bar and waited for the room to quiet.';
+const VALID = `**${P} The Copper Lantern, taproom** · ${T} Day 3, Thursday, 21:40 · ${W} rain, cold · ${C} Vesk, Corven`;
+const PROSE = 'Vesk set the lantern on the bar and waited for the room to quiet.';
 
 let host, handlers, prompts;
 function emit(name, ...args) { for (const fn of handlers[name] || []) fn(...args); }
@@ -51,7 +51,7 @@ test('the instruction asks for the exact 6.8 format with no emoji', () => {
 
 test('the parser reads place, date and time, weather and who is present from a valid first line', () => {
     assert.deepEqual(parseSceneHeader(`${VALID}\n\n${PROSE}`), {
-        place: 'The Gilded Hound, taproom', time: 'Day 3, Thursday, 21:40', weather: 'rain, cold', present: ['Hale', 'Marten'],
+        place: 'The Copper Lantern, taproom', time: 'Day 3, Thursday, 21:40', weather: 'rain, cold', present: ['Vesk', 'Corven'],
     });
     assert.deepEqual(parseSceneHeader(`\n  \n**${P} Stables** · ${T} 06:40\n\n${PROSE}`),
         { place: 'Stables', time: '06:40', weather: '', present: [] }, 'leading blank lines skipped; optional fields may be absent');
@@ -62,13 +62,13 @@ test('each miss rule', () => {
     const miss = text => readSceneHeader(text).reason;
     assert.equal(miss(`${VALID}\n\n${PROSE}`), null);
     assert.equal(miss(`${PROSE}\n${VALID}`), 'no-bold-place', 'the header is not the first non-empty line');
-    assert.equal(miss(`${P} The Gilded Hound · ${T} 21:40\n\n${PROSE}`), 'no-bold-place', 'place not in bold');
+    assert.equal(miss(`${P} The Copper Lantern · ${T} 21:40\n\n${PROSE}`), 'no-bold-place', 'place not in bold');
     assert.equal(miss(`**${P} ** · ${T} 21:40\n\n${PROSE}`), 'no-place');
-    assert.equal(miss(`**${P} The Gilded Hound** · ${W} rain\n\n${PROSE}`), 'no-time');
-    assert.equal(miss(`**${P} The Gilded Hound**\n${T} 21:40 · ${W} rain\n\n${PROSE}`), 'multi-line', 'fields continue on the next line');
+    assert.equal(miss(`**${P} The Copper Lantern** · ${W} rain\n\n${PROSE}`), 'no-time');
+    assert.equal(miss(`**${P} The Copper Lantern**\n${T} 21:40 · ${W} rain\n\n${PROSE}`), 'multi-line', 'fields continue on the next line');
     assert.equal(miss(`**${P} The Gilded\nHound** · ${T} 21:40\n\n${PROSE}`), 'multi-line', 'bold place broken over two lines');
-    assert.equal(miss(`**${P} The Gilded Hound** · ${T} 21:40 · ${W} rain \u{1F319}\n\n${PROSE}`), 'emoji', 'emoji presentation character');
-    assert.equal(miss(`**${P} The Gilded Hound** · ${T} 21:40 · ${C} Hale \u{2764}\u{FE0F}\n\n${PROSE}`), 'emoji', 'emoji variation selector');
+    assert.equal(miss(`**${P} The Copper Lantern** · ${T} 21:40 · ${W} rain \u{1F319}\n\n${PROSE}`), 'emoji', 'emoji presentation character');
+    assert.equal(miss(`**${P} The Copper Lantern** · ${T} 21:40 · ${C} Vesk \u{2764}\u{FE0F}\n\n${PROSE}`), 'emoji', 'emoji variation selector');
 });
 
 test('2 misses in the last 10 keep the header in the reply; 3 move it to the tray', () => {

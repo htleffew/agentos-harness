@@ -1,8 +1,8 @@
 // Setup, Connections, Background jobs: each job in src/routing.js JOBS with its chain of routes, Up and Down to reorder,
-// Reset to the recommended chain, and Test per route (B55, memory DESIGN 12.2). Routing stays automatic with no approval
-// step (DECISIONS 2026-11-23); this section shows and adjusts. Test makes one request that lists a route's models, so it
-// costs nothing; on a plan or free route it sends one request of one output token, since only an answer shows a quota (B66). It lives apart from connections-spend.js, which keeps no probes of its own (t_spend_ceiling.js).
-// B64 (her 28 November rulings): she adds and removes any route for any job, a follower can take its own copy of the
+// Reset to the recommended chain, and Test per route. Routing stays automatic with no approval
+// step; this section shows and adjusts. Test makes one request that lists a route's models, so it
+// costs nothing; on a plan or free route it sends one request of one output token, since only an answer shows a quota. It lives apart from connections-spend.js, which keeps no probes of its own (t_spend_ceiling.js).
+// Users can change routes for each job. A follower can take a separate copy of the
 // chain it follows, and the desktop's Test checks the job's model is on the desktop and offers to download it when it is
 // missing. A failed local route says why as far as RI can tell (routing.js diagnoseLocal).
 import { h, howItWorks } from './dom.js';
@@ -72,20 +72,18 @@ async function testLocal(entry, target, { probeMs, clock }) {
     return { ok: true, ms, text: `Answered in ${took(ms)}. Healthy: ${model} is on the desktop${state}.` };
 }
 
-/** What Test says for the on-phone model on a device that has none (her desktop TauriTavern, for one). */
+/** What Test says on a device without the on-phone model. */
 export const PHONE_SETUP_LINE = 'The on-phone model runs only inside the app on your phone, after Gemma 4 E2B downloads there (On-phone model, below). This device has no copy, so judgment calls here skip it.';
 
 /**
- * B66: one request of one output token on a plan or free route, the way a job sends (askFull through its profile or
- * saved key), so an exhausted account, a quota or a rate limit shows with the provider's own words. Paths considered:
- * the status endpoint SillyTavern offers lists models and says nothing of quota (NanoGPT answered Healthy for an empty
- * account on her phone, 28 November), so this one small call is the only way to see it. It counts in the request stats
+ * one request of one output token on a plan or free route, the way a job sends (askFull through its profile or
+ * saved key). This reports quota or rate limits because the status endpoint only lists models. It counts in the request stats
  * under Route test and costs nothing on a plan or a free tier.
  */
 async function testCompletion(entry, target, { clock, timeoutMs, model: chosen = '' }) {
     const started = clock();
     const controller = new AbortController();
-    // B72: a hard limit, so a host call that never ends cannot hold Test.
+    // A hard limit, so a host call that never ends cannot hold Test.
     let expire;
     const expired = new Promise((_, reject) => { expire = reject; });
     expired.catch(() => {});
@@ -100,14 +98,14 @@ async function testCompletion(entry, target, { clock, timeoutMs, model: chosen =
     } catch (error) {
         const ms = clock() - started;
         recordRequest({ job: 'routeTest', route: entry.route, model, inChars: 15, ok: false });
-        // B71: the provider's sentence stays whole; a fixed 200 characters cut NanoGPT's quota message mid-sentence.
+        // The provider's sentence stays whole; a fixed 200 characters cut NanoGPT's quota message mid-sentence.
         const reason = controller.signal.aborted ? `no answer within ${took(timeoutMs)}` : wholeSentences(String(error?.message || error), 600).replace(/[.\s]+$/, '');
         return { ok: false, ms, text: `A one-token request failed after ${took(ms)}: ${reason}. Unhealthy.` };
     } finally { clearTimeout(timer); }
 }
 
 /**
- * B72: how Test reaches the Main API when its chat connection is on a plan or free source: { source, model } for NanoGPT
+ * how Test reaches the Main API when its chat connection is on a plan or free source: { source, model } for NanoGPT
  * (the plan), an OpenRouter free model or its free router, or Google AI Studio (RI's free-tier route; a key on a paid
  * tier pays a fraction of a cent for one token), else null and Test keeps the free status check. The model must be known
  * and SillyTavern must offer a direct request, or the one token would go through her chat preset.
@@ -127,7 +125,7 @@ const NOT_SET_UP = 'Not set up on this device. Save a connection for it in Silly
 const bareUrl = url => String(url || '').replace(/\/v1$/, '');
 
 /**
- * B71: what a desktop row says on a desktop host with no saved desktop connection, read from the last look for Ollama
+ * what a desktop row says on a desktop host with no saved desktop connection, read from the last look for Ollama
  * on this computer: the address found, why the look failed, or that it is looking. '' elsewhere (a phone, a browser host).
  * target: the row's resolved route, when it has one.
  */
@@ -149,21 +147,21 @@ export function localDesktopLine(target, { testing = false } = {}) {
     return `Looked for Ollama on this computer at ${bareUrl(probe.url)}: ${why}. Start Ollama there, or save a connection for the desktop in SillyTavern.`;
 }
 
-/** B72: the one step that lets the desktop app use its own Ollama: trust the address once, through Test. */
+/** The one step that lets the desktop app use its own Ollama: trust the address once, through Test. */
 export const TRUST_STEP = `Jobs can use Ollama on this computer at ${bareUrl(LOCAL_OLLAMA_URL)} once TauriTavern trusts that address. Tap Test, then choose Trust & Connect in TauriTavern's Allow custom endpoint window.`;
 
 /**
  * Test one route. A route on a local address is probed the way jobs probe it and checked for its model (testLocal). A
  * plan or free route sends one request of one output token (testCompletion), since only an answer shows its quota. A
  * paid route and the Main API on a paid source ask SillyTavern's status endpoint, which lists models and costs nothing;
- * the Main API on a plan or free source sends the one-token request too (B72, mainTestPlan). The on-phone
+ * the Main API on a plan or free source sends the one-token request too. The on-phone
  * model and a route no connection carries make no request. Returns { ok, ms, text }.
  */
 export async function testRoute(entry, { probeMs = 4000, clock = Date.now, completionMs = 20000, trustMs = LOCAL_TRUST_MS } = {}) {
     let target = resolveRoute(entry);
     if (!target && entry?.route === 'phone') return { ok: false, ms: 0, text: PHONE_SETUP_LINE };
-    // B70: on a desktop host with no saved desktop connection, Test looks for Ollama on this computer first. B72: before
-    // TauriTavern trusts the address, the look waits up to trustMs for her answer in its window.
+    // On a desktop host with no saved desktop connection, Test looks for Ollama on this computer first. before
+    // TauriTavern trusts the address, the look waits up to trustMs for the user to confirm in its window.
     if (!target && entry?.route === 'desktop' && !entry.profileId && desktopHost()) {
         await detectLocalOllama({ force: true, timeoutMs: probeMs, trustMs, clock });
         target = resolveRoute(entry);
@@ -177,7 +175,7 @@ export async function testRoute(entry, { probeMs = 4000, clock = Date.now, compl
     }
     if (target.kind === 'profile' && target.api === 'custom') return testLocal(entry, target, { probeMs, clock });
     const started = clock();
-    // B66: a plan or free route can list its models while its account is out of quota, so its Test sends one request of
+    // A plan or free route can list its models while its account is out of quota, so its Test sends one request of
     // one output token and shows the provider's own error. A paid route keeps the status check, so Test stays free.
     const cost = target.kind === 'main' ? 'main' : entryCost(entry);
     if (target.kind !== 'main' && (cost === 'plan' || cost === 'free')) return testCompletion(entry, target, { clock, timeoutMs: completionMs });
@@ -185,7 +183,7 @@ export async function testRoute(entry, { probeMs = 4000, clock = Date.now, compl
     if (target.kind === 'main') {
         source = String(ctx().chatCompletionSettings?.chat_completion_source || '');
         if (!source) return { ok: true, ms: 0, text: 'The Main API is your chat connection. Nothing to ask here.' };
-        // B72: the Main API on a plan or free source sends the plan routes' one-token request to the same source and model,
+        // The Main API on a plan or free source sends the plan routes' one-token request to the same source and model,
         // so a used-up quota shows; its model list answered Healthy while NanoGPT refused every completion for the week.
         const main = mainTestPlan();
         if (main) return testCompletion({ ...entry, route: 'main' }, { kind: 'direct', source: main.source }, { clock, timeoutMs: completionMs, model: main.model });
@@ -274,9 +272,9 @@ function routeRow(jobId, chain, index, ui, redraw, followed) {
     } }, 'Remove');
     const target = (() => { try { return resolveRoute(entry); } catch { return null; } })();
     const health = routeHealth()[target?.profileId ? `${entry.route}:${target.profileId}` : entry.route];
-    // B70: the same time the Spend page shows, read from one place.
+    // The same time the Spend page shows, read from one place.
     const downUntil = routeDownUntil(entry.profileId ? `override:${entry.profileId}` : entry.route);
-    // B71: a desktop row names the Ollama found on this computer (or why the look failed) before any Test. B72: while
+    // A desktop row names the Ollama found on this computer (or why the look failed) before any Test. while
     // Test waits for TauriTavern's trust window, the row says so.
     const testing = ui.busy.has(key);
     const localLine = (!result || testing) && entry.route === 'desktop' && !entry.profileId ? localDesktopLine(target, { testing }) : '';
@@ -291,7 +289,7 @@ function routeRow(jobId, chain, index, ui, redraw, followed) {
         resultView(jobId, index, entry, result, ui, redraw));
 }
 
-// The Add a route control: a native select (a sheet on her phone), then the model with the recommended one filled in and
+// The Add a route control: a native picker followed by the recommended model and
 // the route's own list as suggestions, then Add.
 function addBox(jobId, ui, redraw) {
     const options = addableRoutes(jobId);
@@ -358,7 +356,7 @@ function addBox(jobId, ui, redraw) {
     return h('div', { class: 'ri-job-add' }, ...parts);
 }
 
-/** B66: the job's last successful run on this device, with its time, route and chat (src/route-log.js). */
+/** The job's last successful run on this device, with its time, route and chat (src/route-log.js). */
 export function lastRunText(jobId, now = Date.now()) {
     const last = lastAnswer(jobId);
     if (!last) return 'No successful run on this device yet.';
@@ -370,7 +368,7 @@ const lastRunView = jobId => h('p', { class: 'ri-help ri-job-last', 'data-last-j
 /**
  * The warnings a job's card shows, read from its chain as it is now, so a Remove, Add, move or Reset that changes the
  * chain changes them. paidAhead: a paid route before a free, local or plan one; the Main API, always the last resort,
- * does not count as the later route (on a NanoGPT chat it reads as a plan, which made the recommended order warn, B66).
+ * does not count as the later route (on a NanoGPT chat it reads as a plan, which made the recommended order warn).
  * The recommended order never warns. allPaid: every route is paid.
  */
 export function chainWarnings(jobId) {
@@ -383,13 +381,13 @@ export function chainWarnings(jobId) {
     return { paidAhead, allPaid: !followed && costs.every(cost => cost === 'paid') };
 }
 
-/** B67: the line under a job's busy choice, for the choice it has now. */
+/** The line under a job's busy choice, for the choice it has now. */
 export function busyHint(jobId, choice = jobBusyChoice(jobId)) {
     if (choice === 'next') return jobId === 'judgment' ? 'Recommended: a judgment call has a 1 s limit, so it uses the next route at once.' : 'It uses the next route at once. A job with only one route still waits.';
     return jobId === 'judgment' ? 'It waits for the desktop until its 1 s limit runs out.' : 'Recommended: it waits its turn on that connection. Time in line never counts toward its time limit.';
 }
 
-// B67: per job, what happens when its connection is busy with another request: wait in its queue, or use the next route.
+// Per job, what happens when its connection is busy with another request: wait in its queue, or use the next route.
 function busyField(jobId) {
     const choice = jobBusyChoice(jobId);
     const note = h('p', { class: 'ri-help ri-job-busy-note' }, busyHint(jobId, choice));
@@ -404,7 +402,7 @@ function busyField(jobId) {
 }
 
 /**
- * B67: the connections the jobs use on this device, each with how many requests it takes at once. One is recommended: a
+ * the connections the jobs use on this device, each with how many requests it takes at once. One is recommended: a
  * desktop model server answers one request at a time, and a free tier refuses a burst.
  */
 export function connectionsInUse() {
@@ -475,7 +473,7 @@ function jobCard(jobId, ui, redraw) {
         allPaid ? h('p', { class: 'ri-help ri-job-warn ri-job-allpaid' }, 'Every route here is paid; jobs wait at the ceiling.') : null,
         message ? h('p', { class: 'ri-help ri-job-msg', role: 'status' }, message) : null,
         followed ? takeOwn : addBox(jobId, ui, redraw),
-        // B71: Reset shows only when it would change something: an order other than the recommended one, or a job's own
+        // Reset shows only when it would change something: an order other than the recommended one, or a job's own
         // copy of the chain it would follow again.
         own && (job.chain || !sameChain(chain, recommendedFor(jobId))) ? reset : null);
 }
@@ -484,7 +482,7 @@ function jobCard(jobId, ui, redraw) {
 export function jobsSection() {
     const ui = { results: new Map(), busy: new Set(), focus: '', adding: new Map(), models: new Map(), listing: new Set(), messages: new Map() };
     const list = h('ul', { class: 'ri-job-list', id: 'ri-job-list' });
-    // B67: the connections the chains use, drawn again with the jobs, so an added or removed route shows its connection.
+    // The connections the chains use, drawn again with the jobs, so an added or removed route shows its connection.
     const conns = h('div', { class: 'ri-conns-wrap' });
     const redraw = () => {
         list.replaceChildren(...Object.keys(JOBS).map(id => jobCard(id, ui, redraw)));
@@ -511,7 +509,7 @@ export function jobsSection() {
         if (!list.isConnected) { stop(); return; }
         for (const node of list.querySelectorAll('.ri-job-last')) node.textContent = lastRunText(node.dataset.lastJob);
     });
-    // B71: on a desktop host the page looks for Ollama on this computer as it opens (at most every 10 minutes, as jobs
+    // On a desktop host the page looks for Ollama on this computer as it opens (at most every 10 minutes, as jobs
     // do), and each finished look updates the desktop rows in place.
     const stopLocal = onLocalOllama(() => {
         if (!list.isConnected) { stopLocal(); return; }

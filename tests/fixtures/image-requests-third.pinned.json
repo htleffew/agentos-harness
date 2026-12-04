@@ -17,19 +17,19 @@
  },
  "F02_close_night_kitchen|one_known|flux3": {
   "request": "d2923341",
-  "deskJob": "6a1e71e9"
+  "deskJob": "1e38becb"
  },
  "F02_close_night_kitchen|one_known|flux3_distilled": {
   "request": "ca45631d",
-  "deskJob": "de392811"
+  "deskJob": "267bed13"
  },
  "F02_close_night_kitchen|one_known|qwenedit": {
   "request": "c490c4df",
-  "deskJob": "ab58981e"
+  "deskJob": "d1fa0ea0"
  },
  "F02_close_night_kitchen|one_known|hidream": {
   "request": "29a2c2b9",
-  "deskJob": "e004cc2f"
+  "deskJob": "f28f3a71"
  },
  "F03_new_npc_bookshop|new_person|flux3": {
   "request": "c033ae75",
@@ -65,83 +65,83 @@
  },
  "F05_two_known_walking|group|flux3": {
   "request": "c313592a",
-  "deskJob": "87e4f6ab"
+  "deskJob": "aecf3215"
  },
  "F05_two_known_walking|group|flux3_distilled": {
   "request": "08577614",
-  "deskJob": "30c86e37"
+  "deskJob": "cf896b41"
  },
  "F05_two_known_walking|group|qwenedit": {
   "request": "d8843896",
-  "deskJob": "6b074394"
+  "deskJob": "853f2f26"
  },
  "F05_two_known_walking|group|hidream": {
   "request": "61126d4f",
-  "deskJob": "0c03840c"
+  "deskJob": "09f3f5fe"
  },
  "F05_two_known_walking|group|zimage_turbo": {
   "request": "32431a85",
-  "deskJob": "31a8ff85"
+  "deskJob": "c536c8af"
  },
  "F06_hug|interaction|flux3": {
   "request": "445d3a10",
-  "deskJob": "944bf47d"
+  "deskJob": "e55eb56b"
  },
  "F06_hug|interaction|flux3_distilled": {
   "request": "c5a32530",
-  "deskJob": "764056e5"
+  "deskJob": "59803a33"
  },
  "F06_hug|interaction|qwenedit": {
   "request": "568fae80",
-  "deskJob": "c6a80614"
+  "deskJob": "dfebd412"
  },
  "F06_hug|interaction|hidream": {
   "request": "73dbf58f",
-  "deskJob": "758648c0"
+  "deskJob": "227d50be"
  },
  "F06_hug|interaction|zimage_turbo": {
   "request": "4fbe6eb0",
-  "deskJob": "9c83f63f"
+  "deskJob": "dbfde4a5"
  },
  "F07_kiss|interaction|flux3": {
   "request": "ab578938",
-  "deskJob": "1fa31fff"
+  "deskJob": "9f4fa391"
  },
  "F07_kiss|interaction|flux3_distilled": {
   "request": "225293f8",
-  "deskJob": "4d651cdf"
+  "deskJob": "d0877e71"
  },
  "F07_kiss|interaction|qwenedit": {
   "request": "89559792",
-  "deskJob": "c02b815a"
+  "deskJob": "537baf68"
  },
  "F07_kiss|interaction|hidream": {
   "request": "3f93b87b",
-  "deskJob": "33a4d34e"
+  "deskJob": "df038d5c"
  },
  "F07_kiss|interaction|zimage_turbo": {
   "request": "01c7b4d8",
-  "deskJob": "fb6c4077"
+  "deskJob": "36e78075"
  },
  "F08_character_with_new_npc|group|flux3": {
   "request": "688e77b1",
-  "deskJob": "6cfb8885"
+  "deskJob": "a1b76e9b"
  },
  "F08_character_with_new_npc|group|flux3_distilled": {
   "request": "d002f03d",
-  "deskJob": "7f13ce19"
+  "deskJob": "000d0c9f"
  },
  "F08_character_with_new_npc|group|qwenedit": {
   "request": "a151a9d7",
-  "deskJob": "c4c57570"
+  "deskJob": "86a25a46"
  },
  "F08_character_with_new_npc|group|hidream": {
   "request": "84d3a0ed",
-  "deskJob": "3201c951"
+  "deskJob": "9d74b80f"
  },
  "F08_character_with_new_npc|group|zimage_turbo": {
   "request": "fad9e9d5",
-  "deskJob": "8130a3e6"
+  "deskJob": "27ad47e4"
  },
  "F09_handshake_new_npc|interaction|flux3": {
   "request": "5f1f9ed6",
@@ -165,23 +165,23 @@
  },
  "F10_three_at_table|group|flux3": {
   "request": "db944464",
-  "deskJob": "1628c2ef"
+  "deskJob": "0b22d1a1"
  },
  "F10_three_at_table|group|flux3_distilled": {
   "request": "df53615e",
-  "deskJob": "ce587721"
+  "deskJob": "6baf7d9b"
  },
  "F10_three_at_table|group|qwenedit": {
   "request": "6b5aa1a6",
-  "deskJob": "a0857626"
+  "deskJob": "f4af37a8"
  },
  "F10_three_at_table|group|hidream": {
   "request": "1818710e",
-  "deskJob": "fe111f83"
+  "deskJob": "39b161ad"
  },
  "F10_three_at_table|group|zimage_turbo": {
   "request": "50e5c697",
-  "deskJob": "a98cf923"
+  "deskJob": "91be0bcd"
  },
  "F11_outfit_changes|one_known|flux3": {
   "request": "e0f3f4b9",
@@ -217,19 +217,19 @@
  },
  "F13_full_body_cinema|one_known|flux3": {
   "request": "7bd87769",
-  "deskJob": "b0fc8943"
+  "deskJob": "6fc4c201"
  },
  "F13_full_body_cinema|one_known|flux3_distilled": {
   "request": "003fa347",
-  "deskJob": "8a729a49"
+  "deskJob": "1fa38637"
  },
  "F13_full_body_cinema|one_known|qwenedit": {
   "request": "849990da",
-  "deskJob": "3a489357"
+  "deskJob": "421df475"
  },
  "F13_full_body_cinema|one_known|hidream": {
   "request": "0769196b",
-  "deskJob": "41c2455f"
+  "deskJob": "c15e191d"
  },
  "F14_pov|one_known|flux3": {
   "request": "7027f9c3",
@@ -305,15 +305,15 @@
  },
  "F18_edit_face|edit|flux3": {
   "request": "5cef0d13",
-  "deskJob": "49494642"
+  "deskJob": "284a8948"
  },
  "F18_edit_face|edit|flux3_distilled": {
   "request": "da50b753",
-  "deskJob": "d8ab5ed0"
+  "deskJob": "cb3d4a5e"
  },
  "F18_edit_face|edit|qwenedit": {
   "request": "01ccd596",
-  "deskJob": "62a2f462"
+  "deskJob": "c51eb3dc"
  },
  "F19_edit_outfit|edit|flux3": {
   "request": "4fb7ddfa",
@@ -329,23 +329,23 @@
  },
  "F20_messy_capture_text|group|flux3": {
   "request": "19de3ef2",
-  "deskJob": "c7b4a311"
+  "deskJob": "54a7fbe3"
  },
  "F20_messy_capture_text|group|flux3_distilled": {
   "request": "8cd978f8",
-  "deskJob": "9caa6f3b"
+  "deskJob": "a933ce55"
  },
  "F20_messy_capture_text|group|qwenedit": {
   "request": "c3e21bda",
-  "deskJob": "a7a36630"
+  "deskJob": "b706084a"
  },
  "F20_messy_capture_text|group|hidream": {
   "request": "f927d2e7",
-  "deskJob": "9cc02cbc"
+  "deskJob": "d895dff6"
  },
  "F20_messy_capture_text|group|zimage_turbo": {
   "request": "ebb27019",
-  "deskJob": "446d4063"
+  "deskJob": "c4f8f505"
  },
  "F21_lora_trigger|one_known|flux3": {
   "request": "9703ae11",
@@ -369,22 +369,22 @@
  },
  "F21_lora_trigger|interaction|flux3": {
   "request": "f9ab2cf0",
-  "deskJob": "0cf36fbe"
+  "deskJob": "18ac377c"
  },
  "F21_lora_trigger|interaction|flux3_distilled": {
   "request": "c6484dc4",
-  "deskJob": "b7357134"
+  "deskJob": "bb0dc0fa"
  },
  "F21_lora_trigger|interaction|qwenedit": {
   "request": "067b3eae",
-  "deskJob": "d86d1f7a"
+  "deskJob": "14818c38"
  },
  "F21_lora_trigger|interaction|hidream": {
   "request": "7dbbc792",
-  "deskJob": "3dda3a2e"
+  "deskJob": "448e2edc"
  },
  "F21_lora_trigger|interaction|zimage_turbo": {
   "request": "db11a162",
-  "deskJob": "54172ed1"
+  "deskJob": "6a16c51f"
  }
 }

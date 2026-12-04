@@ -2,27 +2,26 @@
 // changes for one reply on the Play sheet (More feeling, Calmer, Faster, Slower), an optional lift for exclaimed and
 // shouted lines, and saved presets. Everything here turns those choices into Chatterbox's own knobs in code; no model call.
 //
-// The mapping. Expressiveness is Chatterbox's exaggeration, 0.3 to 1.0 on the sheet (her King County 0.65 in the middle).
+// Expressiveness adjusts Chatterbox's exaggeration from 0.3 to 1.0. The default is 0.65.
 // Steadiness moves temperature and cfg_weight together: steadier is a lower temperature (less variety from take to take)
-// and a slightly higher cfg_weight (closer to the clip). Pace never uses the server's speed control, which time-stretched
-// the audio and gave the distortion she heard; it moves cfg_weight, which Chatterbox documents as changing pacing (lower
+// and a slightly higher cfg_weight (closer to the clip). Pace adjusts cfg_weight, which Chatterbox documents as changing pacing (lower
 // is slower and more deliberate, chatterbox-tts 0.1.7 README), and the pauses RI sets between lines.
 import { KING_COUNTY } from './client.js';
 
-/** A character's settings before she moves anything: her King County delivery. */
+/** A character's starting delivery settings. */
 export const DELIVERY_DEFAULT = Object.freeze({ expressiveness: KING_COUNTY.exaggeration, steadiness: 0, pace: 0 });
 
-/** The three sliders on a character's card. Steadiness and Pace are steps either side of King County. */
+/** The three sliders on a character's card. Steadiness and Pace start in the middle. */
 export const SLIDERS = Object.freeze({
     expressiveness: { label: 'Expressiveness', min: 0.3, max: 1, step: 0.05,
-        help: 'How much feeling the voice puts into a line. King County is 0.65.',
-        words: value => `${value.toFixed(2)}${value === DELIVERY_DEFAULT.expressiveness ? ', King County' : value > DELIVERY_DEFAULT.expressiveness ? ', livelier' : ', flatter'}` },
+        help: 'How much feeling the voice puts into a line. The default is 0.65.',
+        words: value => `${value.toFixed(2)}${value === DELIVERY_DEFAULT.expressiveness ? ', default' : value > DELIVERY_DEFAULT.expressiveness ? ', livelier' : ', flatter'}` },
     steadiness: { label: 'Steadiness', min: -2, max: 2, step: 1,
         help: 'Steadier takes vary less and keep closer to the clip; looser ones wander more.',
-        words: value => ['Much looser', 'Looser', 'King County', 'Steadier', 'Much steadier'][value + 2] },
+        words: value => ['Much looser', 'Looser', 'Default', 'Steadier', 'Much steadier'][value + 2] },
     pace: { label: 'Pace', min: -2, max: 2, step: 1,
         help: 'Moves the voice model\'s pacing and the pauses between lines. The speed control is never used: it distorted the voice.',
-        words: value => ['Much slower', 'Slower', 'King County', 'Faster', 'Much faster'][value + 2] },
+        words: value => ['Much slower', 'Slower', 'Default', 'Faster', 'Much faster'][value + 2] },
 });
 
 /** One step of each setting in Chatterbox's terms. */
@@ -38,7 +37,7 @@ export const MOMENTS = Object.freeze({
     slower: { label: 'Slower', pair: 'pace', change: { pace: -1 } },
 });
 
-/** Test lines, one per slider, so her ear judges each one. Pace has two sentences, so its pause is heard too. */
+/** Each slider has a test line. The Pace example has two sentences so you can hear the pause. */
 export const TEST_LINES = Object.freeze({
     expressiveness: 'You came back! After all this time, you actually came back.',
     steadiness: 'Listen to me. We leave at first light, we take the north road, and we stop for no one.',
@@ -74,7 +73,7 @@ export function deliveryOf(saved) {
     return out;
 }
 
-/** True when a delivery is her King County one. */
+/** True when the delivery uses the defaults. */
 export const isDefault = delivery => Object.keys(DELIVERY_DEFAULT).every(name => delivery[name] === DELIVERY_DEFAULT[name]);
 
 /** The moment's change as one sum: { expressiveness, steadiness, pace }. moment is { feeling?: 'feeling'|'calmer', pace?: 'faster'|'slower' }. */
@@ -102,7 +101,7 @@ export function knobsFor(delivery = DELIVERY_DEFAULT, moment = {}, lift = 0) {
     };
 }
 
-/** How the pauses after a line stretch or shrink with pace: 1 at King County, shorter when faster. */
+/** How the pauses after a line stretch or shrink with pace: The default is 1. Faster delivery shortens the pause. */
 export function pauseFactor(delivery = DELIVERY_DEFAULT, moment = {}) {
     return round(clamp(1 - ((delivery.pace || 0) + momentChange(moment).pace) * STEP.pause, LIMITS.pause));
 }
@@ -167,7 +166,7 @@ export function dropMoments(prefix) {
     for (const key of [...moments.keys()]) if (prefix === undefined || key.startsWith(prefix)) moments.delete(key);
 }
 
-// Presets: named deliveries she saves and reuses ("Hale, angry"). Kept beside the voices in the extension's settings.
+// Named delivery presets live beside voices in extension settings.
 
 /** The saved presets, sorted by name: [{ name, expressiveness, steadiness, pace }]. */
 export function listPresets(config) {
@@ -179,7 +178,7 @@ export function listPresets(config) {
 /** Save a delivery under a name, replacing a preset with the same name. Returns the problem, or ''. */
 export function savePreset(config, name, delivery) {
     const clean = String(name || '').replace(/\s+/g, ' ').trim();
-    if (!clean) return 'Name the preset first, for example "Hale, angry".';
+    if (!clean) return 'Name the preset first, for example "Vesk, angry".';
     if (clean.length > 60) return 'Keep the preset name under 60 characters.';
     const kept = (Array.isArray(config.presets) ? config.presets : []).filter(item => String(item?.name || '').trim().toLowerCase() !== clean.toLowerCase());
     config.presets = [...kept, { name: clean, ...deliveryOf({ delivery }) }];
@@ -190,9 +189,9 @@ export function removePreset(config, name) {
     config.presets = (Array.isArray(config.presets) ? config.presets : []).filter(item => String(item?.name || '').trim() !== name);
 }
 
-/** A delivery in words for a card or a preset: "expressiveness 0.80, steadier, King County pace". */
+/** A delivery in words for a card or a preset: "expressiveness 0.80, steadier, default pace". */
 export function deliveryWords(delivery) {
-    const steady = delivery.steadiness ? SLIDERS.steadiness.words(delivery.steadiness).toLowerCase() : 'King County steadiness';
-    const pace = delivery.pace ? SLIDERS.pace.words(delivery.pace).toLowerCase() : 'King County pace';
+    const steady = delivery.steadiness ? SLIDERS.steadiness.words(delivery.steadiness).toLowerCase() : 'default steadiness';
+    const pace = delivery.pace ? SLIDERS.pace.words(delivery.pace).toLowerCase() : 'default pace';
     return `expressiveness ${delivery.expressiveness.toFixed(2)}, ${steady}, ${pace}`;
 }

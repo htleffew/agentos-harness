@@ -1,4 +1,4 @@
-// IG8 item 8, wildcards (her ruling of 29 November): a template or a prompt may name a wildcard as __name__. The builder
+// Templates and prompts can reference a wildcard as __name__. The builder
 // fills it from wildcard lists, one option per line, picking by seed so the same seed gives the same pick, and returns
 // each pick for the receipt. The filled prompt then gets the same warnings as any prompt (promptWarnings in prompt-builder.js).
 // Lists come in as an argument: { name: [option, ...] }, from parseWildcards() over a file's text, or from

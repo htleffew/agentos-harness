@@ -1,6 +1,6 @@
 // B3 touch pass: Quick actions, Bar and Quick actions, Library on a real SillyTavern 1.19.0 host with touch input at
 // 523 x 1021 (cover screen) and 1006 x 909 (inner screen). Both sizes get SillyTavern's phone layout, since B45 gives
-// it to any touch screen (Heather's ruling: mobile first).
+// it to any touch screen (Selka's ruling: mobile first).
 //
 // Environment:
 //   RI_HOST_URL      SillyTavern with this checkout installed (default http://127.0.0.1:8143)
@@ -159,7 +159,7 @@ async function run(browser, width, height, label) {
     await page.waitForSelector('.ri-qa-editor');
     const fields = await page.evaluate(() => {
         const text = document.querySelector('.ri-qa-editor').textContent;
-        const names = ['Name', 'Icon', 'Show on the bar', 'Connection', 'Count', 'Length', 'Prompt', 'Random Instruction Set', 'Open results automatically', 'Insert mode'];
+        const names = ['Name', 'Icon', 'Show on the bar', 'Connection', 'Count', 'Length', 'Prompt', 'Random instruction list', 'Open results automatically', 'Insert mode'];
         return { present: names.filter(name => text.includes(name)), askFirst: /ask first/i.test(text), cardTap: /card tap/i.test(text),
             cost: document.querySelector('.ri-qa-cost-text')?.textContent, dot: !!document.querySelector('.ri-qa-cost .ri-qa-dot'),
             count: document.querySelector('.ri-qa-editor input[type="number"]')?.value, promptLink: !!document.querySelector('.ri-qa-editor button[title="Prompts and presets › Prompts"]') };
@@ -225,7 +225,7 @@ async function run(browser, width, height, label) {
     await tap(page, '#ri-qa-library [data-action-id="builtin:swipe:emotional"] [data-ri-edit]');
     r.swipeEditor = await page.evaluate(() => {
         const text = document.querySelector('.ri-qa-editor').textContent;
-        return ['Direction text', 'Private or Visible', 'Required or Optional', 'Roll a d20 with it', 'Fresh start'].filter(name => text.includes(name));
+        return ['Next-reply guidance', 'Private or Visible', 'Required or Optional', 'Roll a d20 with it', 'Fresh start'].filter(name => text.includes(name));
     });
     assert.equal(r.swipeEditor.length, 5);
     await s('editor-swipe');

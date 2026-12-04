@@ -9,7 +9,7 @@ import { chatWorld, DONE, isWorldEntry, listWorld, readScene, readWorldEntry, WO
 import { loadEffectiveWorld } from './worldflow.js';
 
 export const QUICK_ACTION_FAMILIES = {
-    steer: { name: 'Direction for the next reply', add: 'Create saved direction' },
+    steer: { name: 'Next-reply guidance', add: 'Create saved direction' },
     swipe: { name: 'Swipe', add: 'Create saved swipe direction' },
     continue: { name: 'Continue', add: 'Create saved continuation direction' },
     draft: { name: 'Impersonate', add: 'Create saved draft direction' },
@@ -21,19 +21,19 @@ export const QUICK_ACTION_FAMILIES = {
  * `code` makes no model call. `family` is the storage family the older editors understand.
  */
 export const QUICK_ACTION_KINDS = Object.freeze({
-    options: { name: 'Options', family: 'options', ink: 'direction', icon: 'fa-wand-magic-sparkles', call: 'extra', sheet: true,
+    options: { name: 'Reply suggestions', family: 'options', ink: 'direction', icon: 'fa-wand-magic-sparkles', call: 'extra', sheet: true,
         boxLabel: 'Add to these options' },
     swipe: { name: 'Swipe', family: 'swipe', ink: 'reply', icon: 'fa-rotate', call: 'reply', sheet: true, boxLabel: 'Add to this swipe', generate: 'Swipe' },
     continue: { name: 'Continue', family: 'continue', ink: 'reply', icon: 'fa-forward-step', call: 'reply', sheet: true,
         boxLabel: 'Add to this continue', generate: 'Continue' },
     impersonate: { name: 'Impersonate', family: 'draft', ink: 'reply', icon: 'fa-pen', call: 'reply', sheet: true,
         boxLabel: 'Add to my message', generate: 'Impersonate' },
-    direction: { name: 'Direction', family: 'steer', ink: 'direction', icon: 'fa-signs-post', call: 'code', sheet: false },
+    direction: { name: 'Next-reply guidance', family: 'steer', ink: 'direction', icon: 'fa-signs-post', call: 'code', sheet: false },
     check: { name: 'Action check', family: 'check', ink: 'direction', icon: 'fa-dice-d20', call: 'code', sheet: false },
     review: { name: 'Review', family: 'review', ink: 'review', icon: 'fa-magnifying-glass', call: 'code', sheet: false },
     // IG6: a scene picture of the newest reply, drawn on her desktop (the shot call is the added request).
     picture: { name: 'Picture', family: 'picture', ink: 'review', icon: 'fa-image', call: 'extra', sheet: false },
-    // B75: tick messages to hide or show them together (src/ui/message-select.js), in code.
+    // Tick messages to hide or show them together (src/ui/message-select.js), in code.
     select: { name: 'Select messages', family: 'select', ink: 'review', icon: 'fa-list-check', call: 'code', sheet: false },
 });
 const kindByFamily = Object.fromEntries(Object.entries(QUICK_ACTION_KINDS).map(([kind, def]) => [def.family, kind]));
@@ -47,7 +47,7 @@ export const BAR_DEFAULT_PINS = Object.freeze(['builtin:options:npc', 'builtin:s
 
 /** The kind of a stored action; older records carry only their family. */
 export const kindOf = action => (action?.kind && QUICK_ACTION_KINDS[action.kind] ? action.kind : kindByFamily[action?.family]) || '';
-// B22: with Dice off, the die button (Action check) leaves the bar and More.
+// With Dice off, the die button (Action check) leaves the bar and More.
 const diceHidden = action => kindOf(action) === 'check' && !diceOn();
 
 /** Cost words of DESIGN.md 1.8 for a kind, with the connection name when known. */
@@ -129,7 +129,7 @@ const builtinActions = [
     builtIn('steer', 'conflict', 'Bring in conflict', sharedDirections.find(([key]) => key === 'conflict')[2], { kind: 'direction', barOnly: true }),
 ];
 const builtinById = new Map(builtinActions.map(action => [action.id, action]));
-/** The quick actions that ship with the extension, as the guide lists them (B58). */
+/** The quick actions that ship with the extension, as the guide lists them. */
 export const builtinQuickActions = () => builtinActions.map(action => ({ id: action.id, family: action.family, kind: kindOf(action), title: action.title }));
 
 export function actionLibrary() {
@@ -188,7 +188,7 @@ function publicAction(id, saved) {
     const base = saved?.baseline || actionFields(shipped || saved);
     const current = { ...actionFields(shipped || saved), ...clone(saved || {}) };
     const fields = actionFields(current);
-    // A field the editor writes as empty, and a kind the family already implies, count as unchanged (B79: an
+    // A field the editor writes as empty, and a kind the family already implies, count as unchanged (an
     // older built-in saved from the Library or the bar's sheet with its shipped wording reads as Default).
     const family = shipped?.family || current.family;
     const blank = value => value === undefined || value === '' || value === false;
@@ -227,7 +227,7 @@ export function listQuickActions(family = '', { includeHidden = false, allKinds 
 }
 
 /**
- * B79: the standing prompt a bar action sends, as its Generate sheet shows it. `field` is the stored field
+ * the standing prompt a bar action sends, as its Generate sheet shows it. `field` is the stored field
  * the Library editor edits for that kind (Options: Prompt; Swipe and Continue: Direction text; Impersonate:
  * Prompt, or Direction text when only that one holds wording). `original` is the shipped text of a
  * built-in, null for her own actions. Kinds with no Generate sheet have no standing prompt here.
@@ -246,7 +246,7 @@ export function standingPrompt(action) {
     };
 }
 
-/** B79: a copy of the action whose standing prompt is `text`, for one run; nothing is saved. */
+/** A copy of the action whose standing prompt is `text`, for one run; nothing is saved. */
 export function withStandingPrompt(action, text) {
     const prompt = standingPrompt(action);
     return prompt ? { ...action, [prompt.field]: content(text) } : action;
@@ -418,7 +418,7 @@ export function quickActionFingerprint(value) {
     return (fingerprint >>> 0).toString(36);
 }
 
-const groups = { instructions: 'Instructions', events: 'Story Events', style: 'Writing Style', world: 'Story World' };
+const groups = { instructions: 'Instructions', events: 'Story Events', style: 'Writing Style', world: 'Memory book' };
 
 function sourcePointer(source) {
     return {
@@ -451,7 +451,7 @@ function worldRows(entry, family) {
     const tags = entry.extensions?.ri || {};
     const kind = row.kind;
     if (!['seed', 'thread', 'secret', 'plot_twist', 'twist'].includes(kind) || DONE[kind] === row.status) return null;
-    // These story records can include material that a player has yet to see.
+    // These Memory book entries can include material that a player has yet to see.
     if (family === 'draft') return null;
     const text = kind === 'secret' ? (row.status === 'out' ? row.fields.secret : row.fields.shadow ||
         (row.fields.holder ? row.fields.holder + ' is keeping something private.' : 'Someone here is keeping something private.'))
@@ -794,7 +794,7 @@ export async function editQuickActionSource(source, text) {
     return data;
 }
 
-// The composer bar (DESIGN.md 4.1, 4.7, 4.9 and 4.11). Pins are global; This chat pins are B3's.
+// The composer bar (DESIGN.md 4.1, 4.7, 4.9 and 4.11). Pins are global. This chat pins belong to the current chat.
 const legacySuggestion = { label: 'Introduce an NPC', icon: 'fa-user-plus', count: 4, prompt: NPC_OPTIONS_PROMPT, set: '' };
 const legacyFamilyPins = { swipe: 'builtin:swipe:plain', continue: 'builtin:continue:plain', draft: 'builtin:draft:plain' };
 

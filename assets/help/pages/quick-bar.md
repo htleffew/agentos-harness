@@ -1,6 +1,6 @@
 # Bar
 
-Chooses which Quick actions sit on the Quick action bar above the message box, and in what order. A Quick action is a saved Swipe, Continue, Direction or other action you run with one tap ([Words this guide uses](help:glossary)). Pressing and holding an icon on the bar offers the same choices.
+Chooses which Quick actions sit on the Quick action bar above the message box, and in what order. A Quick action is a saved Swipe, Continue, Next-reply guidance or other action you run with one tap ([Words this guide uses](help:glossary)). Pressing and holding an icon on the bar offers the same choices.
 
 ## What it does
 
@@ -14,7 +14,7 @@ The pinned icons as the bar draws them at its width right now, with a line such 
 
 ### Pinned quick actions
 
-Each pin shows its icon, name, kind and cost, with **Move up**, **Move down** and **Unpin**. A new install pins five; an Options action for a new NPC, a plain Swipe, a plain Continue, a Review that opens What was sent, and a Direction.
+Each pin shows its icon, name, kind and cost, with **Move up**, **Move down** and **Unpin**. A new install pins five; a Reply suggestions action for a new NPC, a plain Swipe, a plain Continue, a Review that opens Reply guidance history, and a Next-reply guidance action.
 
 ### Pin a quick action
 
@@ -22,7 +22,7 @@ A fold, headed with the count of actions not yet pinned, listing every other Qui
 
 ## Model calls and cost
 
-Editing the bar [runs in code](help:model-calls). Each pin shows what it costs when tapped. Options is 1 model call and carries the amber dot; Swipe, Continue and Impersonate ride SillyTavern's reply request; Action check, Review and Direction run in code.
+Editing the bar [runs in code](help:model-calls). Each pin shows what it costs when tapped. Reply suggestions is 1 model call and carries the amber dot; Swipe, Continue and Impersonate ride SillyTavern's reply request; Action check, Review and Next-reply guidance run in code.
 
 ## Why it works this way
 

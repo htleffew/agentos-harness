@@ -1,6 +1,6 @@
-# Presets
+# Preset prompts
 
-Presets builds what the next request sends for the selected Chat Completion preset. The bank lists every block you could send; the stack is the blocks that go out, in order. The page also shows the preset card, saves Loadouts (a stack saved as its own SillyTavern preset) and runs a conflict check when you ask. These terms are in [Words this guide uses](help:glossary).
+On this page, choose which prompts the selected Chat Completion preset sends with the next request. The bank lists every block you could send; the stack is the blocks that go out, in order. The page also shows the preset card, saves Loadouts (a stack saved as its own SillyTavern preset) and runs a conflict check when you ask. These terms are in [Words this guide uses](help:glossary).
 
 Open it to put a block in or take one out, to try a block from another preset, to save the stack as its own preset, or to read what the preset sends as one document.
 
@@ -59,7 +59,7 @@ Under the stack, a check list shows notes found in code, each linking to the car
 
 ## Model calls and cost
 
-Only **Check conflicts** calls a model: 1 model call ([how model calls work](help:model-calls)). Its connection is set under Compare preset blocks and extension features in [Connections and models › Connections](page:settings), and by default it uses the routes of the Tidy job in [Connections and models › Background jobs](page:background-jobs). A paid route's call counts toward the monthly ceiling in [Connections and models › Spend](page:spend). Everything else on the page runs in code.
+Only **Check conflicts** calls a model: 1 model call ([how model calls work](help:model-calls)). Its connection is set under Compare preset blocks and extension features in [Setup, Connections](page:settings), and by default it uses the routes of the Tidy job in [Setup, Background jobs](page:background-jobs). A paid route's call counts toward the monthly ceiling in [Connections and models › Spend](page:spend). Everything else on the page runs in code.
 
 ## Why it works this way
 

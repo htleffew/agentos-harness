@@ -8,7 +8,7 @@
    "nested": "Scene",
    "sub": false,
    "lead": true,
-   "help": "Choose a greeting or prepare a first message. It comes first while the chat holds only its first message."
+   "help": "Choose a character card greeting or write a first message, then save it with the starting scene details."
   },
   {
    "id": "state",
@@ -17,7 +17,7 @@
    "nested": "Scene",
    "sub": false,
    "lead": false,
-   "help": "Review the active scene and character state."
+   "help": "See and edit where the scene happens, when it happens, and who is present."
   },
   {
    "id": "corrections",
@@ -26,7 +26,7 @@
    "nested": "Scene",
    "sub": false,
    "lead": false,
-   "help": "Find, correct or undo a story fact."
+   "help": "Fix a fact, review the sources that may need an edit, and undo a previous repair."
   },
   {
    "id": "portrayal",
@@ -35,7 +35,7 @@
    "nested": "Characters",
    "sub": false,
    "lead": true,
-   "help": "Pronouns, character portrayal and who knows a fact."
+   "help": "Edit Character profiles, choose pronouns, and record what each person knows."
   },
   {
    "id": "emotion",
@@ -44,7 +44,7 @@
    "nested": "Characters",
    "sub": false,
    "lead": false,
-   "help": "Review a character or relationship pair."
+   "help": "Change how feelings are tracked and edit what each character feels or how two characters relate."
   },
   {
    "id": "speakers",
@@ -62,7 +62,7 @@
    "nested": "Characters",
    "sub": false,
    "lead": false,
-   "help": "Each person's look line, height, photos by view and LoRA, with Create look and Use a picture on the image desk."
+   "help": "Save appearance details and choose reference images the extension uses when it draws a character."
   },
   {
    "id": "story-rules-link",
@@ -80,7 +80,7 @@
    "nested": "Characters",
    "sub": false,
    "lead": false,
-   "help": "This chat's stat sheets for your persona, the character and NPCs. A value you set stays yours."
+   "help": "Set the numbers added to dice rolls for your persona and other characters."
   },
   {
    "id": "voices",
@@ -89,34 +89,34 @@
    "nested": "Characters",
    "sub": false,
    "lead": false,
-   "help": "A cloned voice for each character and your persona, read on your desktop over Tailscale."
+   "help": "Connect a desktop speech service, choose how it reads replies, and record a voice for each character or persona."
   },
   {
    "id": "world",
-   "label": "Story World",
+   "label": "Memory book",
    "top": "Story",
-   "nested": "Story World",
+   "nested": "Memory book",
    "sub": false,
    "lead": true,
-   "help": "The lasting records of this chat, its entries by kind and the story so far."
+   "help": "Search or edit the facts, people, and plot saved for this chat."
   },
   {
    "id": "facts",
    "label": "Facts",
    "top": "Story",
-   "nested": "Story World",
+   "nested": "Memory book",
    "sub": true,
    "lead": false,
-   "help": "The Facts filter of Story World."
+   "help": "Find and edit what the chat remembers about facts, places, items, and scenes."
   },
   {
    "id": "plots",
    "label": "Plot",
    "top": "Story",
-   "nested": "Story World",
+   "nested": "Memory book",
    "sub": true,
    "lead": false,
-   "help": "The Plot filter of Story World."
+   "help": "Find and edit open and completed threads from this chat."
   },
   {
    "id": "books",
@@ -125,118 +125,106 @@
    "nested": "World Info",
    "sub": false,
    "lead": true,
-   "help": "Assign books to the chat or edit their entries."
+   "help": "Assign Lore books to this chat and review their entries."
   },
   {
    "id": "books-memory",
-   "label": "Books and memory",
+   "label": "World Info permissions",
    "top": "Story",
    "nested": "World Info",
    "sub": false,
    "lead": false,
-   "help": "Every World Info book with its kind, \"Recall manages this book\", \"Story may add to this book\", behavior books and generated books."
+   "help": "Choose Base books for this chat and see the books the extension made."
   },
   {
    "id": "tracker-book",
-   "label": "Tracker book",
+   "label": "Tracker World Info book",
    "top": "Story",
-   "nested": "World Info",
-   "sub": false,
-   "lead": false,
-   "help": [
-    "The current tracker values as a World Info book the model reads, with its size and a link to the World Info editor. The same values are also set as chat variables a preset block can read.",
-    "ref: <Node>"
-   ]
-  },
-  {
-   "id": "sets",
-   "label": "All sets",
-   "top": "Direction",
-   "nested": "Random sets",
+   "nested": "Tracker World Info book",
    "sub": false,
    "lead": true,
-   "help": "Every instruction, story event and writing style set in one list."
+   "help": "Open the book that gives the model current tracker values, or refresh it from saved replies."
   },
   {
    "id": "instructions",
    "label": "Random instructions",
-   "top": "Direction",
-   "nested": "Random sets",
-   "sub": true,
-   "lead": false,
-   "help": "Manage instruction sets, triggers and versions."
+   "top": "Story controls",
+   "nested": "Random instructions",
+   "sub": false,
+   "lead": true,
+   "help": "Give the model occasional instructions for its next reply."
   },
   {
    "id": "events",
    "label": "Random story events",
-   "top": "Direction",
-   "nested": "Random sets",
-   "sub": true,
-   "lead": false,
-   "help": "Manage event sets, eligibility and rolls."
+   "top": "Story controls",
+   "nested": "Random story events",
+   "sub": false,
+   "lead": true,
+   "help": "Combine options such as a complication and stakes into a possible event for the model to write."
   },
   {
    "id": "style",
    "label": "Random writing style",
-   "top": "Direction",
-   "nested": "Random sets",
-   "sub": true,
-   "lead": false,
-   "help": "Manage writing categories and wording."
+   "top": "Story controls",
+   "nested": "Random writing style",
+   "sub": false,
+   "lead": true,
+   "help": "List choices for mood, pacing, or prose that the extension can give to the model when it writes replies."
   },
   {
    "id": "story-rules",
    "label": "Story rules",
-   "top": "Direction",
-   "nested": "Random sets",
+   "top": "Story controls",
+   "nested": "Random instructions",
    "sub": false,
    "lead": false,
-   "help": "Rules that send a private direction or let an event item roll when a card value, a Pending thread or the reply count meets a condition."
+   "help": "Send Next-reply guidance or make an event eligible when a tracker value, due time, or reply count meets your rule."
   },
   {
    "id": "set-rules",
-   "label": "Sets and pacing",
-   "top": "Direction",
-   "nested": "Random sets",
+   "label": "Story pacing",
+   "top": "Story controls",
+   "nested": "Random instructions",
    "sub": false,
    "lead": false,
-   "help": "How often new things start, where sets are kept, follow-through checks, world orders and tags to skip."
+   "help": "Set how often new events or instructions can start and how long the story pauses after a major event."
   },
   {
    "id": "goals",
    "label": "Character goals",
-   "top": "Direction",
+   "top": "Story controls",
    "nested": "Goal",
    "sub": false,
    "lead": true,
-   "help": "Set a goal and order its steps."
+   "help": "Give a character an objective, add one-time steps or repeatable actions, and choose how often the model gets one."
   },
   {
    "id": "story-outline",
    "label": "Story outline",
-   "top": "Direction",
+   "top": "Story controls",
    "nested": "Goal",
    "sub": false,
    "lead": false,
-   "help": "A private outline of possible next chapters, written every 40 replies on a free route, that the writer reads in the Director's desk."
+   "help": "Read or edit possible future chapters that the model can use to plan later replies."
   },
   {
    "id": "writing",
    "label": "Writing guidance",
-   "top": "Direction",
+   "top": "Story controls",
    "nested": "Writing",
    "sub": false,
    "lead": true,
-   "help": "Edit ongoing guidance and reply screening, including new NPC names to avoid."
+   "help": "Choose a Writing style or edit the prose instructions this chat sends with replies."
   },
   {
    "id": "inline-notes",
    "label": "Notes inside your message",
-   "top": "Direction",
+   "top": "Story controls",
    "nested": "Writing",
    "sub": false,
    "lead": false,
-   "help": "The [[OOC: ]] marker and the wrap buttons on the bar."
+   "help": "Mark words as Out-of-character notes so the extension sends them as guidance alongside your message."
   },
   {
    "id": "quick-bar",
@@ -258,12 +246,12 @@
   },
   {
    "id": "sent",
-   "label": "What was sent",
+   "label": "Reply guidance history",
    "top": "Review",
-   "nested": "Replies",
+   "nested": "Reply guidance history",
    "sub": false,
    "lead": true,
-   "help": "Inspect a reply’s directions, sources and execution."
+   "help": "See what guided earlier replies, what the follow-through check found, and which instructions you can send again."
   },
   {
    "id": "context",
@@ -272,25 +260,25 @@
    "nested": "Context",
    "sub": false,
    "lead": true,
-   "help": "What this chat sends now, memory filing status and the next reply preview."
+   "help": "See which messages are available to the model, what memory has saved, and how much context the last request used."
   },
   {
    "id": "what-was-sent",
-   "label": "What was sent",
+   "label": "Request memory",
    "top": "Review",
-   "nested": "Context",
+   "nested": "Request memory",
    "sub": false,
-   "lead": false,
-   "help": "What the model saw with the next request or a past reply: the chapter view, recalled records with their scores, what was held out and why, sizes and the cache."
+   "lead": true,
+   "help": "Preview the memory for the next request or inspect the memory recorded for an earlier reply."
   },
   {
    "id": "tracker-book-size",
-   "label": "Tracker book",
+   "label": "Tracker token use",
    "top": "Review",
-   "nested": "Context",
+   "nested": "Tracker token use",
    "sub": false,
-   "lead": false,
-   "help": "How many tokens the Tracker book adds to each request."
+   "lead": true,
+   "help": "See how much room the current tracker values take in each request and which entries use it."
   },
   {
    "id": "diagnostics-log",
@@ -299,7 +287,7 @@
    "nested": "Context",
    "sub": false,
    "lead": false,
-   "help": "Off by default. When on, each reply keeps a short list of the stack blocks and World Info entries that were not sent, with the reason."
+   "help": "Save a list of skipped prompts and World Info entries with each new reply, with reasons."
   },
   {
    "id": "log",
@@ -308,7 +296,7 @@
    "nested": "Request log",
    "sub": false,
    "lead": true,
-   "help": "Inspect request outcomes or export the log."
+   "help": "Search recent extension activity, including saved prompts, responses, story updates, and failures."
   },
   {
    "id": "v10",
@@ -317,22 +305,22 @@
    "nested": "Features",
    "sub": false,
    "lead": true,
-   "help": "Turn each feature on or off and edit the Roast voice."
+   "help": "Turn extension features on or off for this chat, or set their defaults for chats using the same preset."
   },
   {
    "id": "presets",
-   "label": "Presets",
+   "label": "Preset prompts",
    "top": "Setup",
-   "nested": "Presets",
+   "nested": "Preset prompts",
    "sub": false,
    "lead": true,
-   "help": "Build the stack the next request sends from the bank of every preset block, the extension’s cards and your versions; save loadouts."
+   "help": "Choose and reorder prompts for a Chat Completion preset, then save a copy as a new preset."
   },
   {
    "id": "preset-cleanup",
    "label": "Cleanup",
    "top": "Setup",
-   "nested": "Presets",
+   "nested": "Preset prompts",
    "sub": false,
    "lead": false,
    "help": "Back up every preset, then retire exact copies and merge Evening Truth presets that differ only in context size."
@@ -344,7 +332,7 @@
    "nested": "Memory",
    "sub": false,
    "lead": true,
-   "help": "How story memory is kept, recalled and budgeted."
+   "help": "Choose what this chat saves, what it sends to the model, and how much space it uses."
   },
   {
    "id": "settings",
@@ -353,7 +341,7 @@
    "nested": "Connections",
    "sub": false,
    "lead": true,
-   "help": "Which connection each job uses and what the AI writes for you."
+   "help": "Choose a Connection Profile for each request and decide what happens when the connection fails or is busy."
   },
   {
    "id": "spend",
@@ -362,7 +350,7 @@
    "nested": "Connections",
    "sub": false,
    "lead": false,
-   "help": "This month's paid spend per route against your monthly ceiling, every paid call counted, tapped or in the background, the health of each route, how fallbacks reach you (Fallback notices), the route log of every attempt, and the count, tokens and frequency of every request per day and per job."
+   "help": "Set a monthly limit for paid model requests and see what they cost."
   },
   {
    "id": "background-jobs",
@@ -371,7 +359,7 @@
    "nested": "Connections",
    "sub": false,
    "lead": false,
-   "help": "Each background job, the routes it tries in order and its last successful run, with Test per route, the OpenRouter key for jev-1.13, the on-phone model and the desktop guide."
+   "help": "Choose which connections background requests try first, test them, and set up the models they use."
   },
   {
    "id": "image-desk",
@@ -389,7 +377,7 @@
    "nested": "Connections",
    "sub": false,
    "lead": false,
-   "help": "Whether Picture draws at once or shows the prompt first, for every chat or this one."
+   "help": "Choose whether to review the image prompt first, and set how this chat frames its images."
   },
   {
    "id": "look",
@@ -398,7 +386,7 @@
    "nested": "Look",
    "sub": false,
    "lead": true,
-   "help": "Set text, icon and touch-target sizes."
+   "help": "Adjust menu text, icons, buttons, and results panel height, or use Phone layout on wide touchscreens."
   },
   {
    "id": "display",
@@ -407,7 +395,7 @@
    "nested": "Look",
    "sub": false,
    "lead": false,
-   "help": "Choose which reply cards and commentator voice appear."
+   "help": "Choose which reply details appear and whether the original guidance is saved for review."
   },
   {
    "id": "look-theme",
@@ -420,7 +408,7 @@
   },
   {
    "id": "look-story-style",
-   "label": "Story style",
+   "label": "Reply panel theme",
    "top": "Setup",
    "nested": "Look",
    "sub": false,
@@ -434,7 +422,7 @@
    "nested": "Look",
    "sub": false,
    "lead": false,
-   "help": "Choose the tray view, where it shows, card text and where the scene header lives."
+   "help": "Choose where the Reply panel appears, how it opens, and which reply details it shows."
   },
   {
    "id": "prompts",
@@ -570,7 +558,7 @@
    },
    {
     "kind": "section",
-    "label": "Portrayal · Example character"
+    "label": "Portrayal · Seraphina"
    },
    {
     "kind": "section",
@@ -578,14 +566,14 @@
    },
    {
     "kind": "setting",
-    "label": "Pronouns for Example character (the character)",
-    "help": "Versions use these wherever they have a pronoun label, so one instruction set works with any character.",
+    "label": "Pronouns for Seraphina (the character)",
+    "help": "Versions use these wherever they have a pronoun label, so one instruction list works with any character.",
     "value": "they / them"
    },
    {
     "kind": "setting",
     "label": "Pronouns for User (you)",
-    "help": "Versions use these wherever they have a pronoun label, so one instruction set works with any character.",
+    "help": "Versions use these wherever they have a pronoun label, so one instruction list works with any character.",
     "value": "they / them"
    },
    {
@@ -730,7 +718,7 @@
    },
    {
     "kind": "section",
-    "label": "Example character Character"
+    "label": "Seraphina Character"
    },
    {
     "kind": "section",
@@ -776,7 +764,7 @@
    },
    {
     "kind": "section",
-    "label": "Story World book"
+    "label": "Memory book in World Info"
    },
    {
     "kind": "section",
@@ -790,58 +778,27 @@
   "books": [
    {
     "kind": "section",
-    "label": "Story World"
+    "label": "World Info books"
    },
    {
     "kind": "section",
-    "label": "Reusable World Info books"
-   },
-   {
-    "kind": "section",
-    "label": "Guideline and reference books"
-   },
-   {
-    "kind": "section",
-    "label": "Create an empty book"
-   },
-   {
-    "kind": "section",
-    "label": "World Info books for this chat"
-   },
-   {
-    "kind": "section",
-    "label": "Edit or delete entries"
-   },
-   {
-    "kind": "setting",
-    "label": "Base World",
-    "help": "Choose an existing World Info book or upload a native JSON export. The pinned copy keeps its triggers.",
-    "value": "None"
+    "label": "Lore books for guidance and reference"
    },
    {
     "kind": "setting",
     "label": "Role for books you add",
-    "help": "Guidelines supply writing directions. Reference books hold facts about people, places, or anything else.",
+    "help": "Guidelines supply writing directions. Use a Lore book as a reference for facts about people, places, or anything else.",
     "value": "Behavior & Guidelines"
-   },
-   {
-    "kind": "setting",
-    "label": "Name",
-    "help": "The new book uses the selected role. Add entries from the new book’s card."
    }
   ],
   "books-memory": [
    {
     "kind": "section",
-    "label": "How it works"
+    "label": "Base books"
    },
    {
     "kind": "section",
-    "label": "Books"
-   },
-   {
-    "kind": "section",
-    "label": "Behavior books"
+    "label": "Books the extension made"
    },
    {
     "kind": "section",
@@ -849,7 +806,15 @@
    },
    {
     "kind": "section",
-    "label": "Generated books"
+    "label": "Facts for the opening"
+   },
+   {
+    "kind": "section",
+    "label": "Review older books"
+   },
+   {
+    "kind": "section",
+    "label": "Memory books from deleted chats"
    },
    {
     "kind": "setting",
@@ -858,152 +823,29 @@
    },
    {
     "kind": "setting",
-    "label": "Story may add to this book",
-    "value": "Off"
-   },
-   {
-    "kind": "setting",
     "label": "Receive story events",
-    "help": "One behavior book per chat takes the story events chapters suggest. Each one waits on the review list in Setup, Memory first.",
+    "help": "Choose one Instruction book for story events. Events wait in review until you choose one.",
     "value": "No book receives story events"
-   },
-   {
-    "kind": "setting",
-    "label": "Book",
-    "value": "Docks events"
    },
    {
     "kind": "setting",
     "label": "What the entries should do",
     "help": "For example: \"rival smugglers turn up at the docks now and then\"."
+   },
+   {
+    "kind": "setting",
+    "label": "Instruction book",
+    "help": ""
    }
   ],
   "tracker-book": [
    {
     "kind": "section",
-    "label": "Tracker book"
+    "label": "Book in World Info"
    },
    {
     "kind": "section",
     "label": "How it works"
-   }
-  ],
-  "sets": [
-   {
-    "kind": "section",
-    "label": "Instruction sets"
-   },
-   {
-    "kind": "section",
-    "label": "Customize in-chat instruction wording"
-   },
-   {
-    "kind": "section",
-    "label": "Customize Write with AI prompts"
-   },
-   {
-    "kind": "section",
-    "label": "Story event sets"
-   },
-   {
-    "kind": "section",
-    "label": "Customize in-chat story event wording"
-   },
-   {
-    "kind": "section",
-    "label": "Writing style sets"
-   },
-   {
-    "kind": "section",
-    "label": "How it works"
-   },
-   {
-    "kind": "section",
-    "label": "Customize in-chat writing style wording"
-   },
-   {
-    "kind": "prompt",
-    "label": "Instruction framing"
-   },
-   {
-    "kind": "prompt",
-    "label": "First reminder framing"
-   },
-   {
-    "kind": "prompt",
-    "label": "Final reminder framing"
-   },
-   {
-    "kind": "prompt",
-    "label": "Player agency in instruction notes"
-   },
-   {
-    "kind": "prompt",
-    "label": "Writing instruction versions"
-   },
-   {
-    "kind": "prompt",
-    "label": "Writing model-directed versions"
-   },
-   {
-    "kind": "prompt",
-    "label": "Instruction writer: system message"
-   },
-   {
-    "kind": "prompt",
-    "label": "Story event wording"
-   },
-   {
-    "kind": "prompt",
-    "label": "Writing story event items"
-   },
-   {
-    "kind": "prompt",
-    "label": "Working in different settings"
-   },
-   {
-    "kind": "prompt",
-    "label": "Situation item guidance"
-   },
-   {
-    "kind": "prompt",
-    "label": "Complication item guidance"
-   },
-   {
-    "kind": "prompt",
-    "label": "Event driver guidance"
-   },
-   {
-    "kind": "prompt",
-    "label": "Event tone guidance"
-   },
-   {
-    "kind": "prompt",
-    "label": "Event stakes guidance"
-   },
-   {
-    "kind": "prompt",
-    "label": "Rewriting events to work anywhere"
-   },
-   {
-    "kind": "prompt",
-    "label": "Story event item writer: system message"
-   },
-   {
-    "kind": "prompt",
-    "label": "Event rewrite: system message"
-   },
-   {
-    "kind": "prompt",
-    "label": "Writing style wording"
-   },
-   {
-    "kind": "prompt",
-    "label": "Writing style items"
-   },
-   {
-    "kind": "prompt",
-    "label": "Style item writer: system message"
    }
   ],
   "story-rules": [
@@ -1018,7 +860,7 @@
    {
     "kind": "setting",
     "label": "Kept with",
-    "help": "Rules kept with a story event set work in every chat where that set is on.",
+    "help": "Rules saved with an event list work in every chat where that list is on.",
     "value": "This chat"
    }
   ],
@@ -1033,7 +875,7 @@
    },
    {
     "kind": "section",
-    "label": "Where your sets are kept"
+    "label": "Where your lists are kept"
    },
    {
     "kind": "section",
@@ -1066,19 +908,19 @@
    {
     "kind": "setting",
     "label": "How many new things can start in one reply",
-    "help": "Counted across every instruction set, story event set, the goal and the world orders. When more are ready, one is picked at random; 0 turns this off.How it worksThe others wait for a later reply. Something already under way (kept for more replies, or sent again because it did not happen) uses up the room first. Writing style and the goal line are always sent.",
+    "help": "Counted across every instruction list, event list, the goal and the world orders. When more are ready, one is picked at random; 0 turns this off.How it worksThe others wait for a later reply. Something already under way (kept for more replies, or sent again because it did not happen) uses up the room first. Writing style and the goal line are always sent.",
     "value": "0"
    },
    {
     "kind": "setting",
-    "label": "New sets are kept in",
-    "help": "Every set you add from now on gets a World Info book of its own, named after the set.",
+    "label": "New lists are kept in",
+    "help": "The extension makes a separate Instruction book for each new list.",
     "value": "A World Info book of its own for each set"
    },
    {
     "kind": "setting",
     "label": "Calm after a big event (replies)",
-    "help": "After a big event, nothing new starts for this many replies across every set, the goal and the story world. 0 turns this off.How it worksBig events are story event sets marked \"Events from this set are big\" and an open thread of the story world coming to a head. What is already under way carries on.",
+    "help": "After a big event, nothing new starts for this many replies across every set, the goal and the story world. 0 turns this off.How it worksBig events are story event sets marked \"Count these as big events\" and an open thread of the story world coming to a head. What is already under way carries on.",
     "value": "0"
    },
    {
@@ -1187,7 +1029,7 @@
    },
    {
     "kind": "prompt",
-    "label": "Story World event wording"
+    "label": "Memory book event wording"
    },
    {
     "kind": "prompt",
@@ -1498,7 +1340,7 @@
   "quick-library": [
    {
     "kind": "section",
-    "label": "Options · 1"
+    "label": "Reply suggestions · 1"
    },
    {
     "kind": "section",
@@ -1514,7 +1356,7 @@
    },
    {
     "kind": "section",
-    "label": "Direction · 2"
+    "label": "Next-reply guidance · 2"
    },
    {
     "kind": "section",
@@ -1575,11 +1417,11 @@
    },
    {
     "kind": "section",
-    "label": "Tracker book"
+    "label": "Tracker World Info entries"
    },
    {
     "kind": "section",
-    "label": "Behavior entries and roll"
+    "label": "World Info entries and roll"
    },
    {
     "kind": "section",
@@ -1594,7 +1436,7 @@
   "tracker-book-size": [
    {
     "kind": "section",
-    "label": "Tracker book"
+    "label": "Tokens by entry"
    }
   ],
   "diagnostics-log": [],
@@ -1812,7 +1654,7 @@
    {
     "kind": "setting",
     "label": "World Info recall",
-    "help": "Include the pinned Base World and relevant Story World entries. World Info remains under SillyTavern control.",
+    "help": "Include the Base books and relevant Memory book. World Info remains under SillyTavern control.",
     "value": "On"
    },
    {
@@ -1902,7 +1744,7 @@
    {
     "kind": "setting",
     "label": "Earlier replies kept editable",
-    "help": "Automatic Story World changes file as soon as a reply is accepted.",
+    "help": "Automatic changes to the Memory book file as soon as a reply is accepted.",
     "value": "File immediately"
    },
    {
@@ -1926,7 +1768,7 @@
    {
     "kind": "setting",
     "label": "Write a chapter when the scene ends",
-    "help": "Requires Story World updates and at least the minimum number of replies.",
+    "help": "Requires automatic updates to the Memory book and at least the minimum number of replies.",
     "value": "On"
    },
    {
@@ -2037,7 +1879,7 @@
    },
    {
     "kind": "section",
-    "label": "Fill a starter Story World"
+    "label": "Fill a World Info book from the character card"
    },
    {
     "kind": "section",
@@ -2077,7 +1919,7 @@
    },
    {
     "kind": "section",
-    "label": "Draft a Story World entry"
+    "label": "Draft a Memory book entry"
    },
    {
     "kind": "section",
@@ -2223,7 +2065,7 @@
    {
     "kind": "setting",
     "label": "Keep exact story guidance",
-    "help": "Save confirmed extension guidance for inspection in What was sent.",
+    "help": "Save confirmed extension guidance for inspection in Reply guidance history.",
     "value": "Off"
    },
    {
@@ -2583,6 +2425,136 @@
     "help": "A route joins the end of the list. Each saved Connection Profile is listed by its name.",
     "value": "Desktop over Tailscale"
    }
+  ],
+  "instructions": [
+   {
+    "kind": "section",
+    "label": "Your instruction lists"
+   },
+   {
+    "kind": "section",
+    "label": "Wording sent to the model"
+   },
+   {
+    "kind": "section",
+    "label": "Customize in-chat instruction wording"
+   },
+   {
+    "kind": "section",
+    "label": "Customize Write with AI prompts"
+   },
+   {
+    "kind": "prompt",
+    "label": "Instruction framing"
+   },
+   {
+    "kind": "prompt",
+    "label": "First reminder framing"
+   },
+   {
+    "kind": "prompt",
+    "label": "Final reminder framing"
+   },
+   {
+    "kind": "prompt",
+    "label": "Player agency in instruction notes"
+   },
+   {
+    "kind": "prompt",
+    "label": "Writing instruction versions"
+   },
+   {
+    "kind": "prompt",
+    "label": "Writing model-directed versions"
+   },
+   {
+    "kind": "prompt",
+    "label": "Instruction writer: system message"
+   }
+  ],
+  "events": [
+   {
+    "kind": "section",
+    "label": "Event lists"
+   },
+   {
+    "kind": "section",
+    "label": "Customize in-chat story event wording"
+   },
+   {
+    "kind": "section",
+    "label": "Customize Write with AI prompts"
+   },
+   {
+    "kind": "prompt",
+    "label": "Story event wording"
+   },
+   {
+    "kind": "prompt",
+    "label": "Writing story event items"
+   },
+   {
+    "kind": "prompt",
+    "label": "Working in different settings"
+   },
+   {
+    "kind": "prompt",
+    "label": "Situation item guidance"
+   },
+   {
+    "kind": "prompt",
+    "label": "Complication item guidance"
+   },
+   {
+    "kind": "prompt",
+    "label": "Event driver guidance"
+   },
+   {
+    "kind": "prompt",
+    "label": "Event tone guidance"
+   },
+   {
+    "kind": "prompt",
+    "label": "Event stakes guidance"
+   },
+   {
+    "kind": "prompt",
+    "label": "Rewriting events to work anywhere"
+   },
+   {
+    "kind": "prompt",
+    "label": "Story event item writer: system message"
+   },
+   {
+    "kind": "prompt",
+    "label": "Event rewrite: system message"
+   }
+  ],
+  "style": [
+   {
+    "kind": "section",
+    "label": "Style lists"
+   },
+   {
+    "kind": "section",
+    "label": "Customize in-chat writing style wording"
+   },
+   {
+    "kind": "section",
+    "label": "Customize Write with AI prompts"
+   },
+   {
+    "kind": "prompt",
+    "label": "Writing style wording"
+   },
+   {
+    "kind": "prompt",
+    "label": "Writing style items"
+   },
+   {
+    "kind": "prompt",
+    "label": "Style item writer: system message"
+   }
   ]
  },
  "cards": [
@@ -2599,7 +2571,7 @@
   {
    "id": "characters",
    "label": "Characters",
-   "effect": "What each present character is doing, thinking and feeling, and who they are."
+   "effect": "See what each character did, thought, and felt in this reply alongside their Character profile."
   },
   {
    "id": "emotions",
@@ -2609,7 +2581,7 @@
   {
    "id": "relationships",
    "label": "Relationships",
-   "effect": "Each pair, how far along they are and what moved it."
+   "effect": "See how relationships between characters changed in this reply and what prompted each change."
   },
   {
    "id": "holding_back",
@@ -2649,7 +2621,7 @@
   {
    "id": "changes",
    "label": "Story changes",
-   "effect": "What this reply filed into the story and which threads it closed."
+   "effect": "See which Memory book this reply changed and undo those changes if needed."
   },
   {
    "id": "lore",
@@ -2659,7 +2631,7 @@
   {
    "id": "plan",
    "label": "Director's desk",
-   "effect": "The reply plan and where the next beat heads."
+   "effect": "See the Reply plan, the current conflict, and possible next developments."
   },
   {
    "id": "choices",
@@ -2669,12 +2641,12 @@
   {
    "id": "stats",
    "label": "Stats",
-   "effect": "This chat's stat sheets with level and growth notes."
+   "effect": "See the numbers each character adds to a roll."
   },
   {
    "id": "roll",
    "label": "Roll",
-   "effect": "One line per roll in this reply."
+   "effect": "See the dice results used in this reply."
   },
   {
    "id": "notebook",
@@ -2684,7 +2656,7 @@
   {
    "id": "roast",
    "label": "Roast",
-   "effect": "A reader commenting on the reply, in one voice or as a panel."
+   "effect": "Read comments about the reply from one commentator or several."
   },
   {
    "id": "sent",
@@ -2694,13 +2666,13 @@
   {
    "id": "notes",
    "label": "Notes",
-   "effect": "Reply screening notes and problems found in this reply."
+   "effect": "See flagged wording and writing patterns flagged for review in this reply."
   }
  ],
  "quickActionKinds": [
   {
    "kind": "options",
-   "name": "Options",
+   "name": "Reply suggestions",
    "call": "extra"
   },
   {
@@ -2720,7 +2692,7 @@
   },
   {
    "kind": "direction",
-   "name": "Direction",
+   "name": "Next-reply guidance",
    "call": "code"
   },
   {
@@ -2947,7 +2919,7 @@
   },
   {
    "id": "behaviorDrafts",
-   "label": "Behavior book drafts",
+   "label": "Instruction book drafts",
    "tier": "writer",
    "follows": "carryOver"
   },
@@ -3078,7 +3050,7 @@
   },
   {
    "id": "worldOrder",
-   "label": "Story World event wording"
+   "label": "Memory book event wording"
   },
   {
    "id": "silentCharacter",
@@ -3122,7 +3094,7 @@
   },
   {
    "id": "entryWriterRules",
-   "label": "Writing a Story World entry"
+   "label": "Writing a Memory book entry"
   },
   {
    "id": "bookKeywords",
@@ -3350,7 +3322,7 @@
   },
   {
    "id": "starterWorld",
-   "label": "Creating a Story World from a card"
+   "label": "Creating a Memory book from a card"
   },
   {
    "id": "systemVersions",

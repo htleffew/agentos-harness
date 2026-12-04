@@ -117,8 +117,8 @@ test('every part of one catch-up is one entry, and it ends with the plan', async
     const v = A.activityView();
     assert.equal(v.recent.length, 1, 'one finished entry for three parts');
     assert.equal(v.recent[0].job, 'rebuild');
-    assert.equal(v.notice.text, 'Story World rebuilt: 30 exchanges read, 12 records and 2 chapters filed.');
-    assert.match(A.lastRunLine('rebuild', { chatId: 'chat-1', now }), /^Story World last rebuilt \d\d:\d\d today, 30 exchanges read/);
+    assert.equal(v.notice.text, 'Memory book rebuilt: 30 exchanges read, 12 records and 2 chapters filed.');
+    assert.match(A.lastRunLine('rebuild', { chatId: 'chat-1', now }), /^Memory book last rebuilt \d\d:\d\d today, 30 exchanges read/);
 });
 
 test('a tapped job shows while it runs, a chain names its route, and a failure keeps its Retry', async () => {
@@ -126,7 +126,7 @@ test('a tapped job shows while it runs, a chain names its route, and a failure k
     const value = await A.trackJob('behaviorDrafts', async () => {
         A.chainFinished({ job: 'behaviorDrafts', ok: true, route: 'openrouterFree' });
         now += 1500;
-        assert.equal(A.activityView().running[0].name, 'Behavior book drafts');
+        assert.equal(A.activityView().running[0].name, 'Instruction book drafts');
         return { items: [1, 2, 3] };
     }, { chatId: 'chat-1', text: out => `Drafts ready: ${out.items.length} entries to review` });
     assert.deepEqual(value.items, [1, 2, 3]);

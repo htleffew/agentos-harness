@@ -1,6 +1,4 @@
-// IG11: the point of view of a picture. `third` draws everyone present; `first` draws what the persona sees, so she is
-// left out of the picture apart from the parts of herself she could see (her words and the design: docs/ux-overhaul/
-// tickets/IG11.md and DECISIONS 1 December, "you wouldn't necessarily see any or all of Persona A").
+// Third person draws everyone present. First person draws the view from the persona, including any visible parts of the viewer.
 //
 // Pure code, no model call (AGENTS.md: prefer code paths). Three pieces live here:
 // - readPov(): the default read from the story's wording;

@@ -1,3 +1,4 @@
+import { onPhone } from '../src/st.js';
 // IG3: the extension's route to the image desk. Run with: node --test tests/t_desk_client.js
 // A fake desk on 127.0.0.1 stands in for the desktop app, so no picture is drawn and nothing leaves this machine.
 // The profile below is invented for the test, in the shape of src/image/model-profiles.json (IG8).
@@ -5,7 +6,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import http from 'node:http';
 import net from 'node:net';
-import { copyVariationsToDesk, deskAddress, deskJob, drawOnDesk, followOnDesk, phoneVariations, profileHash, profileMismatches, testDesk, unreachableWords, waitingNote } from '../src/image/desk-client.js';
+import { copyVariationsToDesk, deskAddress, deskJob, drawOnDesk, followOnDesk, phoneVariations, profileHash, profileMismatches, renderDeskSetup, testDesk, unreachableWords, waitingNote } from '../src/image/desk-client.js';
 import { readFileSync } from 'node:fs';
 import { buildImagePrompt, reviseImagePrompt } from '../src/image/prompt-builder.js';
 import { routeLoras } from '../src/image/lora-routing.js';
@@ -147,13 +148,13 @@ test('an unreachable desk fails at once with a plain message', async () => {
     assert.match(t.words, /did not answer/);
     assert.equal((await testDesk('')).words, 'Type the desk\'s address first.');
     assert.match(unreachableWords('http://100.64.0.1:8295', { name: 'TimeoutError' }), /did not answer in time/);
-    await assert.rejects(drawOnDesk('', {}), /Pictures › Image desk/);
+    await assert.rejects(drawOnDesk('', {}), /Setup, Connections, Image desk/);
 });
 
 test('a refused prompt comes back with the desk\'s own words', async () => {
-    const server = await listen((req, res) => { res.writeHead(422, { 'content-type': 'application/json' }); res.end(JSON.stringify({ error: 'The prompt uses "freckles", which her image wording rules leave out.' })); });
+    const server = await listen((req, res) => { res.writeHead(422, { 'content-type': 'application/json' }); res.end(JSON.stringify({ error: 'The prompt uses "tattoos", outside the desk wording rules.' })); });
     try {
-        await assert.rejects(drawOnDesk(`http://127.0.0.1:${server.address().port}`, deskJob(built(), { fn: 'backdrop' })), /uses "freckles"/);
+        await assert.rejects(drawOnDesk(`http://127.0.0.1:${server.address().port}`, deskJob(built(), { fn: 'backdrop' })), /uses "tattoos"/);
     } finally { server.close(); }
 });
 
@@ -186,7 +187,7 @@ test("the phone's variations go to the desk once, folded with their ancestors, a
         assert.deepEqual([seen[0].method, seen[0].url, seen[0].body.variations.length], ['POST', '/api/desk/variations/import', 2]);
         assert.equal(r.imported[0].words, 'Copied.');
     } finally { server.close(); }
-    await assert.rejects(copyVariationsToDesk('', list), /Pictures › Image desk/);
+    await assert.rejects(copyVariationsToDesk('', list), /Setup, Connections, Image desk/);
 });
 
 test('no string the desk client shows carries a dash or an emoji', async () => {
@@ -197,10 +198,32 @@ test('no string the desk client shows carries a dash or an emoji', async () => {
 
 // ---------- story names and the structured scene travel with each job (IG3d) ----------
 
+test('Image desk labels and connection help fit the device', () => {
+    const createElement = tag => ({ tag, attrs: {}, children: [], setAttribute(name, value) { this.attrs[name] = value; },
+        append(...nodes) { this.children.push(...nodes); }, addEventListener() {} });
+    for (const nav of [{ userAgent: 'Windows NT' }, { userAgent: 'Android' }, { userAgentData: { mobile: true } }]) {
+        const body = createElement('div');
+        body.ownerDocument = { createElement };
+        const mobile = onPhone(nav);
+        assert.equal(mobile, nav.userAgent !== 'Windows NT');
+        const { input } = renderDeskSetup(body, { get: () => '' }, { mobile, phone: { list: () => [{ name: 'Saved look' }] } });
+        const [label, help] = body.children;
+        assert.equal(label.attrs.for, input.attrs.id);
+        assert.equal(label.attrs.class, 'ri-label');
+        assert.equal(input.attrs['aria-describedby'], help.attrs.id);
+        assert.equal(help.attrs.class, 'ri-hint');
+        assert.match(help.textContent, mobile ? /Tailscale address/ : /http:\/\/127\.0\.0\.1:8295/);
+        assert.doesNotMatch(help.textContent, mobile ? /127\.0\.0\.1/ : /Tailscale|TauriTavern/);
+        assert.equal(body.children[4].textContent, mobile ? 'Variations saved on this phone' : 'Variations saved on this computer');
+    }
+});
+
+// ---------- story names and the structured scene travel with each job (IG3d) ----------
+
 const REAL = fixtureProfiles(JSON.parse(readFileSync(new URL('../src/image/model-profiles.json', import.meta.url), 'utf8')));
 const MIRA = { name: 'Mira Vance', aliases: ['Mira'], noun: 'the woman', sex: 'female', heightCm: 165, lora: 'character-c', makeup: 'none',
     look: 'a woman in her late twenties, dark brown eyes, straight black hair to the shoulders', outfit: 'a dark green wool coat', position: 'left' };
-const OREN = { name: 'Oren Hale', aliases: ['Oren'], noun: 'the man', sex: 'male', heightCm: 188,
+const OREN = { name: 'Oren Vesk', aliases: ['Oren'], noun: 'the man', sex: 'male', heightCm: 188,
     look: 'a man in his early forties, grey-blue eyes, short dark brown hair', outfit: 'a navy leather jacket' };
 const hug = () => buildImagePrompt({ profiles: REAL, model: 'zimage_turbo', job: 'interaction', functionId: 'interaction', people: [MIRA, OREN],
     scene: { place: 'a train platform', time: 'evening', properNouns: ['Valmora'], style: ['cinematic'] }, shot: { action: 'in a close warm hug' } });
@@ -208,7 +231,7 @@ const hug = () => buildImagePrompt({ profiles: REAL, model: 'zimage_turbo', job:
 test('a phone job sends the story names, also after she edits the prompt, so the desk can warn on one', () => {
     const b = hug();
     assert.ok(!JSON.stringify(b).includes('Mira'), 'the names stay off the JSON form of the request');
-    const names = ['Mira Vance', 'Mira', 'Oren Hale', 'Oren', 'Valmora'];
+    const names = ['Mira Vance', 'Mira', 'Oren Vesk', 'Oren', 'Valmora'];
     assert.deepEqual([...deskJob(b, { profiles: REAL }).request.names].sort(), [...names].sort());
     const edited = reviseImagePrompt(b, `${b.prompt} Mira smiles.`);
     assert.deepEqual([...deskJob(edited).request.names].sort(), [...names].sort(), 'an edited prompt keeps its story names');

@@ -1,14 +1,36 @@
-// Random Instructions tab: the list of instruction sets, and the list of instructions inside one set.
+// Open a list in Random instructions to review or edit its entries.
 import { h, button, toggle, select, numberInput, chip, field, download } from './dom.js';
-import { setOptions, setInfo, setName, patchSet, loadSet, editSet, forgetSet, exportSet, deleteSet, listInstructions, estimateTokens, newInstruction, writeInstruction, frequencyText, LIMITS } from '../books.js';
+import { setOptions, setInfo, setName, patchSet, loadSet, editSet, forgetSet, exportSet, deleteSet, createSet, listInstructions, estimateTokens, newInstruction, writeInstruction, frequencyText, LIMITS } from '../books.js';
 import { settings, chatState, saveChatState } from '../store.js';
-import { worldNames, toast, confirmBox, isChatOpen } from '../st.js';
+import { worldNames, toast, confirmBox, isChatOpen, ownedBook, bookIdentity } from '../st.js';
+import { bookEntryEditor } from './book-entry-editor.js';
 import { renderEditor, deleteInstructionButton } from './editor.js';
 
-// The list of sets lives on the page 'sets' (set-list.js). This page draws one set or one instruction of it.
+// The tab draws its list at the root and this editor when a list is open.
 export function renderInstructions(body, app) {
-    if (app.route.view === 'edit') return renderEditor(body, app);
+    if (app.route.view === 'edit') {
+        const id = app.route.name;
+        showSetAccess(body, app, id, () => renderEditor(body, app), name => app.go({ view: 'set', name }));
+        return;
+    }
     return renderSet(body, app);
+}
+
+export function showSetAccess(body, app, id, edit, open) {
+    const info = setInfo(id);
+    ownedBook(info.book, 'instruction').then(identity => {
+        if (identity) { edit(); return; }
+        const viewer = bookEntryEditor(info.book);
+        viewer.open = true;
+        body.append(h('h3', {}, setName(id)), viewer,
+            button('Convert to an Instruction book', async () => {
+                try {
+                    const copy = await exportSet(id);
+                    const made = await createSet(setName(id), info.kind, { entries: copy.entries }, '');
+                    await open(made);
+                } catch (error) { toast('error', error.message); }
+            }));
+    }).catch(error => body.append(h('p', { role: 'alert' }, error.message)));
 }
 
 async function cached(app, name) {
@@ -20,7 +42,7 @@ function limitControl(name, onDone) {
     const o = setOptions(name);
     return field('How many instructions can be sent per reply', LIMITS[o.limit].help,
         select(Object.entries(LIMITS).map(([value, v]) => ({ value, label: v.label })), o.limit, (v) => { patchSet(name, { limit: v }); onDone(); }),
-        o.limit === 'max' ? numberInput(o.max, { min: 1, max: 20, unit: 'per reply' }, (n) => { patchSet(name, { max: n }); }) : null);
+        o.limit === 'max' ? numberInput(o.max, { min: 1, max: 20, unit: 'per reply', label: 'Maximum instructions per reply' }, (n) => { patchSet(name, { max: n }); }) : null);
 }
 
 /** One line that says which lorebook a set is kept in. */
@@ -65,17 +87,14 @@ export function instructionSetCard(app, name) {
 
     return h('div', { class: 'ri-card ri-setcard' },
         h('div', { class: 'ri-card-top' },
-            h('button', { type: 'button', class: 'ri-card-name', onclick: () => openSet(app, name) }, setName(name)),
-            onForChat(name)),
+            h('button', { type: 'button', class: 'ri-card-name', onclick: () => openSet(app, name) }, setName(name))),
         keptIn(name),
-        counts,
-        limitControl(name, app.render),
         h('div', { class: 'ri-row' },
-            button('Open', () => openSet(app, name), { kind: 'primary', title: 'See and edit the instructions in this set' }),
+            button('Open', () => openSet(app, name), { kind: 'ghost', title: 'See and edit the instructions in this list' }),
             button('Export', async () => {
                 const data = await exportSet(name);
                 if (!data || !download(`${setName(name)}.json`, JSON.stringify(data, null, 4))) toast('info', 'Export did not start here. You can also export this World Info book from the World Info screen.');
-            }, { kind: 'ghost', title: 'Download this set as a World Info book file' }),
+            }, { kind: 'ghost', title: 'Download this list as a World Info book file' }),
             button('Remove from this list', async () => {
                 if (!await confirmBox(removeText(name))) return;
                 forgetSet(name);
@@ -83,7 +102,13 @@ export function instructionSetCard(app, name) {
                 if (cs) { cs.activeSets = cs.activeSets.filter(n => n !== name); saveChatState(); }
                 app.render();
             }, { kind: 'ghost' }),
-            deleteButton(app, name)));
+            deleteButton(app, name)),
+        h('div', { class: 'ri-set-use' },
+            h('h4', {}, 'When this list is used'),
+            onForChat(name),
+            counts,
+            limitControl(name, app.render),
+            h('p', { class: 'ri-help' }, 'Open the list and edit an instruction to set its chance and timing.')));
 }
 
 /** Lorebooks that "Open a lorebook" can add: every lorebook that is not already a set of its own. */
@@ -93,15 +118,15 @@ export function openable() {
 }
 
 /** The extension deletes the set's entries and leaves the physical book available in World Info. */
-export function deleteButton(app, id, label = 'Delete this set', onDone = app.render) {
+export function deleteButton(app, id, label = 'Delete this list', onDone = app.render) {
     const i = setInfo(id);
     if (i.kind === 'world' && !i.shared) return null;
     let busy = false;
-    return button(label, async () => {
+    const control = button(label, async () => {
         if (busy) return;
         busy = true;
         try {
-            if (!await confirmBox(`Delete "${i.name}" and its entries from "${i.book}"? This applies to every chat using the set; the World Info book is kept.`)) return;
+            if (!await confirmBox(`Delete "${i.name}" and its entries from "${i.book}"? This applies to every chat using the list; the World Info book is kept.`)) return;
             await deleteSet(id);
             const cs = chatState();
             if (cs) { cs.activeSets = cs.activeSets.filter(n => n !== id); saveChatState(); }
@@ -110,7 +135,9 @@ export function deleteButton(app, id, label = 'Delete this set', onDone = app.re
             onDone();
         } catch (e) { toast('error', `Could not delete: ${e.message}`); }
         finally { busy = false; }
-    }, { kind: 'danger' });
+    }, { kind: 'danger', disabled: true });
+    ownedBook(i.book, i.kind === 'world' ? 'memory' : 'instruction').then(identity => { control.hidden = !identity; control.disabled = !identity; }).catch(() => {});
+    return control;
 }
 
 export function removeText(id) {
@@ -136,7 +163,7 @@ function summaryChips(ins) {
 
 function renderSet(body, app) {
     const name = app.route.name;
-    body.appendChild(h('div', { class: 'ri-row' }, button('‹ Back to instruction sets', () => app.go({ view: 'sets' }), { kind: 'ghost' })));
+    body.appendChild(h('div', { class: 'ri-row' }, button('‹ Back to instruction lists', () => app.go({ view: 'sets' }), { kind: 'ghost' })));
     if (app.route.notice) body.appendChild(h('p',{class:'ri-note',role:'status'},app.route.notice));
     body.appendChild(h('div', { class: 'ri-card ri-setcard' },
         h('div', { class: 'ri-card-top' }, h('div', { class: 'ri-h2' }, setName(name)), onForChat(name)),
@@ -144,20 +171,27 @@ function renderSet(body, app) {
         limitControl(name, app.render)));
 
     const listBox = h('div', { class: 'ri-list' }, h('div', { class: 'ri-muted' }, 'Loading...'));
-    body.appendChild(h('div', { class: 'ri-row' }, button('Add instruction', async () => {
+    const add = button('Add instruction', async () => {
         const data = await cached(app, name);
         if (!data) return;
         app.go({ view: 'edit', name, draft: newInstruction(data, name) });
-    }, { kind: 'primary' })));
+    }, { kind: 'primary', disabled: true });
+    body.appendChild(h('div', { class: 'ri-row' }, add));
     const howOften = h('div', { class: 'ri-note' }, '');
     body.appendChild(howOften);
     body.appendChild(listBox);
 
     cached(app, name).then((data) => {
         if (!data) { listBox.replaceChildren(h('div', { class: 'ri-empty' }, 'This World Info book could not be read. It may have been renamed or deleted.')); return; }
+        if (bookIdentity(setInfo(name).book, data)?.purpose !== 'instruction') {
+            add.remove();
+            showSetAccess(listBox, app, name, () => app.render(), next => app.go({ view: 'set', name: next }));
+            return;
+        }
+        add.disabled = false;
         const list = listInstructions(data, name);
         howOften.textContent = `How often: ${frequencyText(list)}`;
-        if (!list.length) { listBox.replaceChildren(h('div', { class: 'ri-empty' }, 'No instructions in this set yet. Press "Add instruction" to make the first one.')); return; }
+        if (!list.length) { listBox.replaceChildren(h('div', { class: 'ri-empty' }, 'No instructions in this list yet. Press "Add instruction" to make the first one.')); return; }
         const change = async edit => {
             try {
                 app.cache[name] = await editSet(name, edit);

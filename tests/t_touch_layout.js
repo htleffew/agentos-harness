@@ -1,4 +1,4 @@
-// B45: SillyTavern's phone layout on every touch screen, however wide (DECISIONS.md, 2026-11-25).
+// B45: SillyTavern's phone layout on every touch screen, however wide.
 // At 820 x 880, 1040 x 1080 and 1280 x 1200 with touch, every top-bar drawer and the character panel opens full width
 // and takes taps; RI's menu, composer bar, fold handle and reply tray work at the wide sizes; resizing across 1000 px
 // switches with no reload; with the switch off, or with a mouse, SillyTavern's desktop layout is unchanged.

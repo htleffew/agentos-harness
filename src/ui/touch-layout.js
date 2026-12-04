@@ -1,4 +1,4 @@
-// SillyTavern's phone layout on every touch screen, however wide (B45; DECISIONS.md, 2026-11-25).
+// SillyTavern's phone layout on every touch screen, however wide.
 //
 // SillyTavern switches to its phone layout below a width breakpoint (`max-width: 1000px` in css/mobile-styles.css and
 // a few blocks of style.css), so the unfolded Fold at 1040 CSS px gets the desktop layout: a half-width chat column,

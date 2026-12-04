@@ -103,7 +103,7 @@ export function setBarStatus(next) {
 export const barStatus = () => state.status;
 
 /**
- * A note in the status slot while the bar is idle (B19: a route fallback, a route back, the spend warning).
+ * A note in the status slot while the bar is idle (a route fallback, a route back, the spend warning).
  * notice: null, or { id, label, text, tone, count, actions: [{ label, run }], onDismiss }. The slot shows the short label;
  * a tap opens a popover with the full text, the actions and Dismiss. Running, ready and failed states take the slot first.
  */
@@ -229,7 +229,7 @@ function pinButton(action) {
 
 /**
  * Tap on release, cancel on move-off, scroll or hold; keyboard activation uses click.
- * `keepFocus` never lets the control take focus from the message box (the wrap buttons, B42).
+ * `keepFocus` never lets the control take focus from the message box (the wrap buttons).
  */
 function wirePress(control, onTap, onHold, { keepFocus = false } = {}) {
     const tracker = createPressTracker({ onTap: () => { if (!control.disabled) onTap(); }, onHold });
@@ -266,7 +266,7 @@ function wirePress(control, onTap, onHold, { keepFocus = false } = {}) {
     });
 }
 
-// ---------- The wrap buttons (B42) ----------
+// ---------- The wrap buttons ----------
 
 function wrapPopover(wrap, anchor) {
     openPopover(anchor, [
@@ -277,7 +277,7 @@ function wrapPopover(wrap, anchor) {
                 saveInlineSettings({ [wrap.id]: false });
                 closePopover();
                 renderBar();
-                announce(`${wrap.label} button hidden. Turn it back on in Direction, Notes inside your message.`);
+                announce(`${wrap.label} button hidden. Turn it back on in Story controls, Notes inside your message.`);
             })),
     ], `${wrap.label} button`);
 }
@@ -291,7 +291,7 @@ function wrapButton(wrap) {
 
 function noticeButton(notice) {
     const full = notice.count > 1 ? `${notice.text} (${notice.count} notes)` : notice.text;
-    // B66: the label sits in its own span so a long one ends in an ellipsis inside the chip's padding, never cut at its edge.
+    // The label sits in its own span so a long one ends in an ellipsis inside the chip's padding, never cut at its edge.
     const control = h('button', { type: 'button', class: 'ri-bar-status-button ri-bar-notice', 'data-tone': notice.tone || 'problem',
         'aria-label': full, 'aria-haspopup': 'dialog', title: full }, icon(notice.icon || 'fa-circle-info'), h('span', { class: 'ri-bar-chip-label' }, notice.label));
     control.addEventListener('click', () => {
@@ -305,7 +305,7 @@ function noticeButton(notice) {
     return control;
 }
 
-// ---------- Background job activity (B66) ----------
+// ---------- Background job activity ----------
 
 /**
  * The longer background jobs, as src/job-activity.js reports them. activity: null, or { running: [...], recent: [...],
@@ -379,7 +379,7 @@ function activityButton(activity) {
     return control;
 }
 
-/** The status slot. While it has nothing to say, the wrap buttons (B42) take its reserved width, clear of the middle of the bar. */
+/** The status slot. While it has nothing to say, the wrap buttons take its reserved width, clear of the middle of the bar. */
 function statusSlot(wraps) {
     const { status } = state;
     const slot = h('div', { class: 'ri-bar-status' });
@@ -429,7 +429,7 @@ function layoutPins(row, pins, more) {
     const styles = getComputedStyle(row);
     const gap = parseFloat(styles.columnGap) || 0;
     const padding = parseFloat(styles.paddingLeft) + parseFloat(styles.paddingRight);
-    // The queue chip and the job activity chip (B66) each take their width and one gap before the pins get theirs.
+    // The queue chip and the job activity chip each take their width and one gap before the pins get theirs.
     const activity = row.querySelector(':scope > .ri-bar-activity');
     const wraps = row.querySelector(':scope > .ri-bar-wraps');
     const fitted = () => {
@@ -458,7 +458,7 @@ export async function saveSettingsNow() {
     try { await (await import('/script.js')).saveSettings(); } catch { /* the delayed save still runs */ }
 }
 
-// ---------- The fold handle and other fixed controls (B25) ----------
+// ---------- The fold handle and other fixed controls ----------
 
 const HANDLE_EDGE_PX = 4;
 const HANDLE_STEP_PX = 8;

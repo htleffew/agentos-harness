@@ -1,13 +1,13 @@
 // The reply tray (DESIGN.md 6.1, 6.4 to 6.6): one container per reply with Strip, Compact and Expanded views,
 // the loading Strip while a reply is written and captured, and the tray's settings in Setup, Look.
-// Card content comes from the caller (sent.js today, B11's catalog later); this file draws the container.
+// Card content comes from the caller (sent.js or the card catalog); this file draws the container.
 import { chatState, saveChatState, saveSettings, settings } from '../store.js';
 import { isChatOpen } from '../st.js';
 import { h } from './dom.js';
 import { registerPage } from './page-registry.js';
 import { renderCardSettings } from './tray-settings.js';
-import { defaultStoryStyle, dismissSuggestion, effectiveStoryStyle, ensureSuggestion, keepSuggestion, onStoryStyleChange, pendingSuggestion, setChatStoryStyle, styleLabel } from '../story-style.js';
-import { loadThemeSheets, modelSuggestControl, mountThemes, styleChoices } from './themes.js';
+import { chatStoryStyle, effectiveStoryStyle, onStoryStyleChange, setChatStoryStyle, styleLabel } from '../story-style.js';
+import { loadThemeSheets, modelSuggestControl, mountThemes, STORY_STYLE_HELP, styleChoices } from './themes.js';
 import { fallbackNote, headerMode, headerSetting, headerState, HEADER_MODES, setHeaderSetting, tryHeaderInReplyAgain } from '../scene-header.js';
 
 export const TRAY_VIEWS = Object.freeze({ strip: 'Strip', compact: 'Compact', expanded: 'Expanded' });
@@ -89,7 +89,7 @@ export function presentNames(present) {
     return list.map(name => String(name).trim()).filter(Boolean);
 }
 
-/** Two names match when equal or when one is the other's leading words ("Hale" and "Hale of Verath"). */
+/** Two names match when equal or when one is the other's leading words ("Vesk" and "Vesk of Belmere"). */
 export function namesMatch(a, b) {
     const x = fold(a), y = fold(b);
     return !!x && !!y && (x === y || x.startsWith(`${y} `) || y.startsWith(`${x} `));
@@ -126,6 +126,12 @@ export function stripMarks(cards) {
         warnings: cards.flatMap(card => card.warnings || []),
         calls: cards.flatMap(card => card.calls || []),
     };
+}
+
+export function replyProblemText(message) {
+    return message === 'The extension could not find its story guidance in the assembled request.'
+        ? 'Story guidance was missing from the request for this reply. Check the active preset in SillyTavern before trying another reply.'
+        : message;
 }
 
 // ---------- loading (6.4) ----------
@@ -246,61 +252,47 @@ function viewSwitch(current, choose) {
     return h('span', { class: 'ri-tray-views', role: 'group', 'aria-label': 'Tray view' },
         Object.entries(TRAY_VIEWS).map(([value, label]) => h('button', { type: 'button', class: 'ri-tray-view',
             'aria-pressed': String(value === current), 'aria-label': label, title: label,
-            onclick: event => { event.stopPropagation(); choose(value); } }, icon(VIEW_ICONS[value]))));
+            onclick: event => { event.stopPropagation(); choose(value, event.currentTarget === document.activeElement); } }, icon(VIEW_ICONS[value]))));
 }
 
-/**
- * The one-time suggestion (1.12), its own row under the Strip. The tray is already drawn in the suggested style (B80),
- * so the row offers Keep it and Change; the chip itself opens the choice too.
- */
-function suggestionRow(toggle, picking) {
-    const style = pendingSuggestion();
-    if (!style) return null;
-    const text = `Story style: ${styleLabel(style)}, suggested`;
-    const stop = fn => event => { event.stopPropagation(); fn(); };
-    return h('div', { class: 'ri-tray-suggest', role: 'group', 'aria-label': 'Suggested story style' },
-        h('button', { type: 'button', class: 'ri-tray-style-chip', 'aria-label': `${text}. Open the choice.`, title: text, onclick: stop(toggle) },
-            icon('fa-feather-pointed'), h('span', {}, text)),
-        h('span', { class: 'ri-tray-suggest-actions' },
-            h('button', { type: 'button', class: 'ri-tray-act ri-tray-style-keep', onclick: stop(() => keepSuggestion()) }, 'Keep it'),
-            h('button', { type: 'button', class: 'ri-tray-act ri-tray-style-change', 'aria-expanded': String(picking), onclick: stop(toggle) }, 'Change')));
-}
-
-/** The picker row: the four styles for this chat, with the suggestion marked. */
 function stylePicker(close) {
-    const suggested = pendingSuggestion();
+    const own = chatStoryStyle();
+    const choose = id => { setChatStoryStyle(id); close(); };
     return h('div', { class: 'ri-tray-style-picker' },
-        styleChoices(effectiveStoryStyle(), id => { setChatStoryStyle(id); close(); }, { suggested }),
-        modelSuggestControl(id => { setChatStoryStyle(id); close(); }),
-        suggested ? h('button', { type: 'button', class: 'ri-tray-link', onclick: () => { dismissSuggestion(); close(); } },
-            `Use my default, ${styleLabel(defaultStoryStyle())}`) : null);
+        h('p', { class: 'ri-help' }, STORY_STYLE_HELP),
+        styleChoices(own, choose),
+        modelSuggestControl(choose),
+        own ? h('button', { type: 'button', class: 'ri-bar-btn ri-tray-style-reset', onclick: () => choose('') },
+            'Use Setup default') : null);
 }
 
-/** The Expanded view's header: the chat's story style and a button that opens the picker. */
 function styleBar(picking, toggle) {
+    const label = styleLabel(chatStoryStyle());
     return h('div', { class: 'ri-tray-style-bar' },
         h('button', { type: 'button', class: 'ri-tray-style-open', 'aria-expanded': String(picking), onclick: toggle },
-            icon('fa-feather-pointed'), ` Story style: ${styleLabel(effectiveStoryStyle())}`));
+            icon('fa-feather-pointed'), label ? ` Reply panel theme: ${label}` : ' Reply panel theme'));
 }
 
-function stripRow(marks, { view, choose, open, banner }) {
+function stripRow(marks, { view, choose, open, banner, problemsId, problemsOpen, toggleProblems }) {
     // B80: in Compact the scene banner below carries place, time and people, so the Strip keeps only its marks.
     const summary = [
         banner ? null : sceneLine(marks.scene),
         banner ? null : peopleMarks(marks.people),
         marks.changes ? h('span', { class: 'ri-tray-count' }, `${marks.changes} ${marks.changes === 1 ? 'change' : 'changes'}`) : null,
         marks.calls.length ? h('span', { class: 'ri-tray-call', title: marks.calls.join('; '), 'aria-label': marks.calls.join('; ') }) : null,
-        marks.warnings.length ? h('span', { class: 'ri-tray-warn', title: marks.warnings.join(' '), 'aria-label': marks.warnings.join(' ') },
-            icon('fa-triangle-exclamation')) : null,
     ].filter(Boolean);
     return h('div', { class: 'ri-tray-strip' },
         h('button', { type: 'button', class: 'ri-tray-summary', 'aria-label': view === 'strip' ? 'Open the reply tray' : 'Reply tray',
             onclick: open }, summary.length ? summary : h('span', { class: 'ri-tray-empty' }, 'Reply tray')),
+        marks.warnings.length ? h('button', { type: 'button', class: 'ri-tray-warn', 'aria-expanded': String(problemsOpen),
+            'aria-controls': problemsId, onclick: toggleProblems }, icon('fa-triangle-exclamation'),
+            // On a narrow tray the words give way and the warning sign stays; a screen reader still hears them.
+            h('span', { class: 'ri-tray-warn-text' }, marks.warnings.length === 1 ? 'Reply problem' : 'Reply problems')) : null,
         viewSwitch(view, choose));
 }
 
 /**
- * The scene banner (B80) at the top of Compact, in the chat's story style: the place large, then the story time and
+ * The scene banner at the top of Compact, in the chat's story style: the place large, then the story time and
  * weather, the environment in a line of its own, and, while capture of this reply is pending, which reply the cards
  * describe. Tapping it opens the Scene card. The layout follows the presets' scene trackers (Deus Ex Machina's clock,
  * date and place grid; Pura's Director's place and time summary), drawn with the story style's face and colors.
@@ -329,7 +321,7 @@ function headerNote() {
         h('button', { type: 'button', class: 'ri-tray-link', onclick: () => tryHeaderInReplyAgain() }, 'Try in the reply again'));
 }
 
-/** A closed row's value: the card's own headline nodes (B80), else its first line as text. */
+/** A closed row's value: the card's own headline nodes, else its first line as text. */
 function lineValue(card) {
     let nodes = null;
     if (typeof card.headline === 'function') {
@@ -365,6 +357,7 @@ function castOverview(card, people, select, folds) {
     const personTile = person => {
         const glance = ['energy', 'scared'].map(id => person.meters.find(meter => meter.id === id)).filter(Boolean)
             .map(meter => `${meter.label} ${meter.value}`).join(' · ');
+        const empty = !person.outfit && !person.meters.length;
         return h('details', { class: 'ri-blend-person', 'data-cast-name': person.name, open: initial.has(person.name) },
             h('summary', {}, h('span', { class: 'ri-blend-name' }, person.name),
                 person.absent && h('span', { class: 'ri-blend-mood' }, 'Not in this reply'),
@@ -372,7 +365,8 @@ function castOverview(card, people, select, folds) {
                 glance && h('span', { class: 'ri-blend-glance' }, glance)),
             person.outfit && h('p', { class: 'ri-blend-outfit' }, person.outfit),
             person.meters.length ? h('dl', { class: 'ri-blend-meters' }, person.meters.map(castMeter)) : null,
-            !person.outfit && !person.meters.length ? h('button', { type: 'button', class: 'ri-tray-link', onclick: openCharacters }, 'Open character details') : null);
+            empty ? h('p', { class: 'ri-blend-outfit' }, 'This space is empty until the extension records an outfit or scores for this character in this reply.') : null,
+            empty ? h('button', { type: 'button', class: 'ri-tray-link', onclick: openCharacters }, 'Open character details') : null);
     };
     const additional = people.filter(person => person.extra);
     return h('section', { class: 'ri-blend-cast', 'data-card': 'characters', 'data-family': card.family },
@@ -408,9 +402,10 @@ function expandedPanel(cards, selectedId, select) {
     const selected = cards.find(card => card.id === selectedId) || cards.find(card => card.first) || cards[0];
     if (!selected) return null;
     const panel = h('div', { class: 'ri-root ri-tray-panel', role: 'tabpanel', 'data-family': selected.family || 'story', 'aria-label': selected.label });
-    const chips = h('div', { class: 'ri-tray-chips', role: 'tablist', 'aria-label': 'Cards' }, cards.map(card => h('button', {
+    const chips = h('div', { class: 'ri-tray-chips', role: 'tablist', 'aria-label': 'Cards', onkeydown: moveCardFocus }, cards.map(card => h('button', {
         type: 'button', role: 'tab', class: 'ri-tray-chip', 'data-family': card.family || 'story', 'aria-selected': String(card === selected),
-        'data-empty': card.first ? undefined : 'true', onclick: () => select(card.id) }, icon(card.icon || 'fa-circle'), h('span', {}, card.label))));
+        'data-empty': card.first ? undefined : 'true', onclick: event => select(card.id, event.currentTarget === document.activeElement) },
+        icon(card.icon || 'fa-circle'), h('span', {}, card.label))));
     const fill = async () => {
         try {
             if (typeof selected.load === 'function') await selected.load(panel);
@@ -422,21 +417,32 @@ function expandedPanel(cards, selectedId, select) {
         }
     };
     fill();
-    // B80: the open card's title in the story style, above its body.
+    // The open card's title in the story style, above its body.
     const title = h('div', { class: 'ri-tray-card-title', 'data-family': selected.family || 'story' }, icon(selected.icon || 'fa-circle'), h('span', {}, selected.label));
     return [chips, title, panel];
+}
+
+function moveCardFocus(event) {
+    if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
+    const tabs = [...event.currentTarget.children];
+    const at = tabs.indexOf(event.target);
+    if (at < 0) return;
+    event.preventDefault();
+    const next = event.key === 'Home' ? 0 : event.key === 'End' ? tabs.length - 1
+        : (at + (event.key === 'ArrowRight' ? 1 : -1) + tabs.length) % tabs.length;
+    tabs[next].focus();
 }
 
 /**
  * Draw one reply's tray. `cards` are descriptors { id, label, icon, family, module, first, body?, load?,
  * strip?, names?, count?, warnings?, calls? }; `modules` decides Theirs and off features.
  */
-export function replyTray({ id, latest, cards, modules, previous }) {
+export function replyTray({ id, latest, cards, modules, previous, warnings = [] }) {
     loadTrayStyles();
     loadThemeSheets();
-    if (latest) ensureSuggestion();
     const shown = visibleCards(cards, modules);
     const marks = stripMarks(shown);
+    marks.warnings.push(...warnings);
     const drawn = shown.filter(card => !card.stripOnly);
     const asOf = shown.find(card => card.asOf)?.asOf || '';
     const root = h('div', { class: 'ri-tray', 'data-reply': String(id), 'data-latest': latest ? 'true' : undefined,
@@ -447,6 +453,7 @@ export function replyTray({ id, latest, cards, modules, previous }) {
         view: previous?.dataset.view && previous.dataset.position === position ? previous.dataset.view : trayView(latest),
         selected: previous?.dataset.selected || '',
         picking: false,
+        problemsOpen: previous?.dataset.problemsOpen === undefined ? undefined : previous.dataset.problemsOpen === 'true',
     };
     const draw = () => {
         const folds = castFolds(root);
@@ -455,15 +462,36 @@ export function replyTray({ id, latest, cards, modules, previous }) {
         root.dataset.view = state.view;
         root.dataset.position = position;
         root.dataset.selected = state.selected;
-        const choose = view => { state.view = view; saveChatTray({ [position]: view }); draw(); };
-        const select = card => { state.selected = card; state.view = 'expanded'; draw(); };
+        const choose = (view, focus) => {
+            state.view = view;
+            if (view !== 'expanded') state.picking = false;
+            saveChatTray({ [position]: view });
+            draw();
+            if (focus) root.querySelector('.ri-tray-view[aria-pressed="true"]')?.focus();
+        };
+        const select = (card, focus) => {
+            state.selected = card;
+            state.view = 'expanded';
+            draw();
+            if (focus) root.querySelector('.ri-tray-chip[aria-selected="true"]')?.focus();
+        };
         const open = () => { if (state.view === 'strip') { state.view = 'compact'; draw(); } };
         const togglePicker = () => { state.picking = !state.picking; draw(); };
         const closePicker = () => { state.picking = false; draw(); };
         const compact = state.view === 'compact' ? compactLines(drawn, select, { scene: marks.scene, asOf, folds }) : null;
+        const problemsId = `ri-tray-problems-${id}`;
+        const problemsOpen = state.problemsOpen ?? (state.view !== 'strip');
+        const problems = marks.warnings.length ? h('ul', { class: 'ri-tray-problems', id: problemsId, hidden: !problemsOpen, 'aria-label': 'Reply problems' },
+            marks.warnings.map(message => h('li', {}, replyProblemText(message)))) : null;
+        const toggleProblems = event => {
+            state.problemsOpen = problems.hidden;
+            root.dataset.problemsOpen = String(state.problemsOpen);
+            problems.hidden = !state.problemsOpen;
+            event.currentTarget.setAttribute('aria-expanded', String(state.problemsOpen));
+        };
         root.replaceChildren(...[
-            stripRow(marks, { view: state.view, choose, open, banner: !!compact?.querySelector?.('.ri-tray-banner') }),
-            latest ? suggestionRow(togglePicker, state.picking) : null,
+            stripRow(marks, { view: state.view, choose, open, banner: !!compact?.querySelector?.('.ri-tray-banner'), problemsId, problemsOpen, toggleProblems }),
+            problems,
             state.view === 'expanded' ? styleBar(state.picking, togglePicker) : null,
             state.picking ? stylePicker(closePicker) : null,
             latest && headerMode() === 'tray' ? headerNote() : null,
@@ -471,9 +499,12 @@ export function replyTray({ id, latest, cards, modules, previous }) {
             state.view === 'expanded' ? expandedPanel(drawn, state.selected, select) : null,
         ].flat().filter(Boolean));
     };
-    if (previous) rememberedCast.set(root, castFolds(previous));
+    if (previous) {
+        rememberedCast.set(root, castFolds(previous));
+        if (state.problemsOpen !== undefined) root.dataset.problemsOpen = String(state.problemsOpen);
+    }
     draw();
-    return shown.length || marks.scene ? root : null;
+    return shown.length || marks.scene || marks.warnings.length ? root : null;
 }
 
 /** The loading Strip, drawn once per turn and updated in place so nothing jumps. */
@@ -570,6 +601,6 @@ export function mountReplyTray() {
     mountThemes();
     onStoryStyleChange(redraw);
     registerPage({ id: 'reply-tray', group: 'setup', subgroup: 'Look', label: 'Reply tray',
-        help: 'Choose the tray view, where it shows, card text and where the scene header lives.',
+        help: 'Choose where the Reply panel appears, how it opens, and which reply details it shows.',
         aliases: 'strip compact expanded scene header card text tray cards under reply', withoutChat: true, render: body => renderTraySettings(body) });
 }

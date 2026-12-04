@@ -48,7 +48,7 @@ export function installInlineUi() {
     if (installed) return;
     installed = true;
     registerPage({ id: 'inline-notes', group: 'direction', tab: 'writing', label: 'Notes inside your message', withoutChat: true,
-        help: 'The [[OOC: ]] marker and the wrap buttons on the bar.', aliases: 'inline ooc note private direction brackets wrap italic quote asterisk',
+        help: 'Mark words as Out-of-character notes so the extension sends them as guidance alongside your message.', aliases: 'inline ooc note private direction brackets wrap italic quote asterisk',
         render: renderInlineNotesPage });
     document.addEventListener('click', event => { if (event.target?.closest?.('#send_but')) refuseNoteAlone(event); }, true);
     document.addEventListener('keydown', event => {

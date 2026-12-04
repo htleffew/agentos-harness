@@ -380,12 +380,12 @@ async function fileOnce({ origin }) {
     else { try { (c.saveMetadataDebounced || c.saveMetadata)?.(); } catch { /* saved with the next change */ } }
 }
 
-/** Chapters whose covered replies changed since they were written (DESIGN 3.4): marked stale, rebuilt by MB6's Writer. */
+/** Chapters whose covered replies changed since they were written (DESIGN 3.4): mark them stale for the chapter writer. */
 export function staleChapters(result = fold(host().chat || [], metaOf())) {
     return result.records.filter(record => RANGE_KINDS.includes(record.kind) && record.stale && !OUT_OF_FORCE.includes(record.status));
 }
 
-/** The rebuild job of each stale chapter, keyed by the revisions it would read, for MB6's Writer to take. */
+/** The rebuild job of each stale chapter, keyed by the revisions it would read, for the chapter writer. */
 export function chapterJobs(chat = host().chat || [], chatId = String(host().getCurrentChatId?.() || '')) {
     const meta = metaOf();
     if (!meta[MEMORY]?.imported) return [];

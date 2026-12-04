@@ -12,7 +12,7 @@ The menu shows a count beside the page name, such as "3 customized" or "All defa
 
 ### Families
 
-The list is grouped in four folds, one per family, in this order: Story, then Direction, then Reply, then Setup. Each fold shows how many prompts it holds and how many are customized. Inside, each page that uses a prompt has a heading with **Open page**. A prompt used on two pages shows once, under the first, and your own Roast voices appear with the built-in voices under Reply. The folds open by themselves while you search or arrive from a page's own link.
+The list is grouped in four folds, one per family, in this order: Story, then Story controls, then Reply, then Setup. Each fold shows how many prompts it holds and how many are customized. Inside, each page that uses a prompt has a heading with **Open page**. A prompt used on two pages shows once, under the first, and your own Roast voices appear with the built-in voices under Reply. The folds open by themselves while you search or arrive from a page's own link.
 
 ### The editor
 
@@ -39,5 +39,5 @@ Nothing on this page calls a model ([how model calls work](help:model-calls)). T
 
 - Every prompt is stored once, so the editor beside a feature and the one here always show the same text.
 - Every prompt is reachable from one page, so you can find a wording without knowing which page uses it.
-- Saving your own wording for a feature also puts it in the stack on [Setup, Presets](page:presets) as its own card, with the shipped card turned off one tap from back on.
+- Saving your own wording for a feature also puts it in the stack on [Prompts and presets, Preset prompts](page:presets) as its own card, with the shipped card turned off one tap from back on.
 - Live chat details and required response formats are added separately, so an edit changes only the wording.

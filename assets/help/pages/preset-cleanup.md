@@ -1,6 +1,6 @@
 # Cleanup
 
-Cleanup shrinks the preset list in three steps. It retires presets that are exact copies of a base, merges Evening Truth presets that differ only in their context size, and keeps each retired preset's context size as a model profile on the preset that stays. A model profile sets values such as the context size when you switch to the model it names; see [Setup, Presets](page:presets).
+Cleanup shrinks the preset list in three steps. It retires presets that are exact copies of a base, merges Evening Truth presets that differ only in their context size, and keeps each retired preset's context size as a model profile on the preset that stays. A model profile sets values such as the context size when you switch to the model it names; see [Prompts and presets, Preset prompts](page:presets).
 
 Open it once after importing many presets, or to put the list back from a backup.
 

@@ -1,7 +1,7 @@
-// B48: temperament on every person record. A speed per meter axis and per relationship level, 0.5 (guarded) to 1.5
+// Temperament on every person record. A speed per meter axis and per relationship level, 0.5 (guarded) to 1.5
 // (volatile), 1 when none is filed. Capture infers it once, in the call it already makes, the first time it files the
 // person; applySteps multiplies each step by it. Her edit goes through setTemperament and later captures leave it alone.
-// B76: one speed per meter of src/memory/meters.js; a speed filed for fury or dread before B76 reads as Angry or Scared.
+// Each meter has its own speed. Older fury and dread settings apply to Angry and Scared.
 import { AXES, CARRIED_FROM } from './meters.js';
 
 export const SPEED_MIN = 0.5;

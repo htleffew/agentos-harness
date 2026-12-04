@@ -10,7 +10,7 @@ assert.deepEqual(speakers('“Keep going,” he said.'),['']);
 assert.deepEqual(speakers('“Wait.” Anders said, “We should go.”'),['','Anders']);
 assert.deepEqual(speakers('“I saw Thom.”'),['']);
 assert.deepEqual(speakers('Mira asked, “Wait,” Anders replied.'),['']);
-assert.deepEqual(speakers('“No,” Hale of Verath muttered.'),['Hale of Verath']);
+assert.deepEqual(speakers('“No,” Vesk of Belmere muttered.'),['Vesk of Belmere']);
 assert.deepEqual(speakers('[Thom] “Hi.” A laugh. [Thom] “Again.”'),['Thom','Thom']);
 assert.equal(proseDialogue('[Thom] “Hi,” Thom said.'),'“Hi,” Thom said.');
 assert.equal(proseDialogue('[Thom] “Hi.” A laugh. [Mira] “Again.”'),'Thom said, “Hi.” A laugh. Mira said, “Again.”');

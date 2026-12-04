@@ -1,10 +1,10 @@
-// Option bank controls on Random story events and Random writing styles (B37): the pool sheet (one multi-select over
+// Option bank controls on Random story events and Random writing styles: the pool sheet (one multi-select over
 // a category's bank, opened as a partial sheet so the page behind stays in view) and the import box ("Import options
 // from a preset or plugin file"). The import reads the file on the device and writes only to "RI Option banks" and
 // the block bank.
 import { h, button, select, chip } from './dom.js';
 import { readImportFile, importGroup, listItems, sendBlocksToBlockBank } from '../bank-import.js';
-import { editBankBook, banksNow, addBank, setBankItems, itemBias, BANK_BOOK } from '../banks.js';
+import { editBankBook, banksNow, addBank, setBankItems, itemBias } from '../banks.js';
 import { toast, confirmBox } from '../st.js';
 import { fitBottom } from './generate-sheet.js';
 import { reportImport, reportFor } from '../import-report.js';
@@ -91,7 +91,7 @@ export const closePoolSheet = () => openSheet?.close();
 /** The import box. state lives on the editor route so a redraw keeps it. type: 'event' or 'style'. */
 export function importBox(state, type, redraw) {
     const box = h('div', { class: 'ri-sheet-box', 'data-ri-import': '' }, h('div', { class: 'ri-h2' }, 'Import options from a preset or plugin file'));
-    box.append(h('div', { class: 'ri-help' }, 'Pick a SillyTavern Chat Completion preset, a LoreBary plugin, a World Info book or a Writer’s Workbench page from this device. The file is only read here; value lists go to the option banks and instruction blocks to the block bank.'));
+    box.append(h('div', { class: 'ri-help' }, 'Pick a SillyTavern Chat Completion preset, a LoreBary plugin, a World Info book or a Writer’s Workbench page from this device. The file is only read here; choices go to shared lists and instruction blocks to the block bank.'));
     const file = h('input', { type: 'file', accept: '.json,.html,.htm,application/json,text/html', 'aria-label': 'File to import', 'data-ri-import-file': '',
         onchange: async () => {
             const f = file.files?.[0];
@@ -132,12 +132,12 @@ export function importBox(state, type, redraw) {
                     }
                 });
                 const blocks = await sendBlocksToBlockBank(found.blocks);
-                // B46: compare what was read with what was stored; the sheet opens only when something was lost.
+                // Compare what was read with what was stored; the sheet opens only when something was lost.
                 const now = new Map([...banksNow().values()].flatMap(b => b.items.map(it => [it.id, it])));
                 const report = reportImport({ found, picked, group, sent: blocks, items: now });
                 if (report) openImportReport(report);
                 state.found = null;
-                state.done = `${report ? 'Some fields were approximated or left out; see the import report. ' : ''}${items} ${items === 1 ? 'item' : 'items'} from ${picked.length} ${picked.length === 1 ? 'list' : 'lists'} went into "${BANK_BOOK}".${found.blocks.length ? blocks.sent ? ` ${blocks.sent} instruction blocks went to the block bank.` : ` ${blocks.waiting} instruction blocks were found; the block bank is not installed yet, so they were not written.` : ''}`;
+                state.done = `${report ? 'Some fields were approximated or left out; see the import report. ' : ''}${items} ${items === 1 ? 'item' : 'items'} from ${picked.length} ${picked.length === 1 ? 'list' : 'lists'} went into shared lists.${found.blocks.length ? blocks.sent ? ` ${blocks.sent} instruction blocks went to the block bank.` : ` ${blocks.waiting} instruction blocks were found; the block bank is not installed yet, so they were not written.` : ''}`;
                 redraw();
             }, { kind: 'primary' }),
             button('Cancel', () => { state.found = null; redraw(); }, { kind: 'ghost' })));
@@ -150,7 +150,7 @@ export function importBox(state, type, redraw) {
         box.append(h('div', { class: 'ri-label' }, 'Imported groups'), ...[...groups].map(([g, info]) => h('div', { class: 'ri-version' },
             h('div', { class: 'ri-vbody' }, `${g.split(':')[1] || g}: ${info.n} ${info.n === 1 ? 'item' : 'items'} in ${info.banks.size} ${info.banks.size === 1 ? 'bank' : 'banks'}`),
             h('div', { class: 'ri-row ri-row-tight' }, reportFor(g.split(':')[1] || g) ? button('Import report', () => openImportReport(reportFor(g.split(':')[1] || g)), { kind: 'ghost' }) : null, button('Remove this group', async () => {
-                if (!await confirmBox(`Remove the ${info.n} items of this import from "${BANK_BOOK}"?`)) return;
+                if (!await confirmBox(`Remove the ${info.n} items from the shared lists?`)) return;
                 await editBankBook(book => {
                     for (const id of info.banks) {
                         const entry = Object.values(book.entries).find(e => e?.extensions?.ri?.dim === id);

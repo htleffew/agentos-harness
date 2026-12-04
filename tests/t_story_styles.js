@@ -1,4 +1,4 @@
-// B17: the four story styles (contrast, files, fonts), the suggestion from card and World Info words, and the per-chat choice.
+// B17: style colors and fonts, the Setup default, and saved chat choices.
 // Run with: node --test tests/t_story_styles.js
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync, statSync } from 'node:fs';
@@ -6,7 +6,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { beforeEach, test } from 'node:test';
 
-globalThis.document ??= { createElement: () => ({ getContext: () => ({}) }), documentElement: {}, body: {} };
+globalThis.document ??= { createElement: () => ({ getContext: () => ({}) }), documentElement: { dataset: {} }, body: {}, styleSheets: [] };
 globalThis.MutationObserver ??= class { observe() {} };
 const style = await import('../src/story-style.js');
 const { ratio } = await import('./unit/tokens_contrast.mjs');
@@ -16,16 +16,12 @@ const dir = join(root, 'src/ui/theme/story-styles');
 const read = file => readFileSync(join(dir, file), 'utf8');
 const token = (css, name) => css.match(new RegExp(`${name}:\\s*([^;]+);`))[1].trim();
 
-let host, saved, requests;
+let host, saved;
 beforeEach(() => {
-    saved = 0; requests = 0;
-    host = { name1: 'Heather', name2: 'Hale', extensionSettings: {}, chat: [], chatMetadata: {}, characters: [{ name: 'Hale' }], characterId: 0,
-        getCurrentChatId: () => 'chat-a', saveSettingsDebounced() { saved++; }, saveMetadataDebounced() { saved++; },
-        getWorldInfoNames: () => [], loadWorldInfo: async () => ({ entries: {} }),
-        generateQuietPrompt() { requests++; throw new Error('a model call'); }, generateRaw() { requests++; throw new Error('a model call'); } };
-    globalThis.document.querySelectorAll = () => [];
+    saved = 0;
+    host = { name1: 'Selka', name2: 'Vesk', extensionSettings: {}, chat: [], chatMetadata: {}, characters: [{ name: 'Vesk' }], characterId: 0,
+        getCurrentChatId: () => 'chat-a', saveSettingsDebounced() { saved++; }, saveMetadataDebounced() { saved++; } };
     globalThis.SillyTavern = { getContext: () => host };
-    globalThis.fetch = () => { requests++; throw new Error('a network call'); };
 });
 
 const TABLE = {
@@ -47,6 +43,23 @@ test('each style carries the colors and the ratios of the 1.12 table, and none u
         assert.notEqual(row.accent, '#F2A93B', 'not amber');
         assert.notEqual(row.accent, '#FF6464', 'not red');
         assert.match(css, new RegExp(`data-ri-story-style="${id}"`));
+    }
+});
+
+test('Blend and Expanded share Parchment and the story controls have readable ink without glow', () => {
+    const trayCss = readFileSync(join(root, 'src/ui/reply-tray.css'), 'utf8');
+    assert.doesNotMatch(read('parchment.css'), /\.ri-blend/);
+    assert.match(trayCss, /\.ri-tray-chips\s*\{[^}]*overflow-x:\s*auto;[^}]*local,[^}]*scrollbar-color:\s*var\(--ri-style-rule\) var\(--ri-style-surface\)/);
+    assert.match(trayCss, /\.ri-tray-chip\s*\{[^}]*color:\s*var\(--ri-style-ink\)[^}]*font-family:\s*var\(--ri-style-face\)[^}]*text-shadow:\s*none/);
+    assert.match(trayCss, /\.ri-tray-panel :is\(\.ri-btn,\.ri-bar-btn\):not\([^}]*background:\s*var\(--ri-style-surface\)[^}]*color:\s*var\(--ri-style-ink\)/);
+    assert.match(trayCss, /:is\(\.ri-tray-panel,\.ri-tray-sheet,\.ri-tray-style-bar\) :is\(button,a\)\s*\{[^}]*font-family:\s*var\(--ri-style-face\)[^}]*text-shadow:\s*none/);
+    assert.match(trayCss, /:is\(a,\.ri-tray-link\)\s*\{\s*color:\s*var\(--ri-style-accent\)/);
+    assert.match(trayCss, /\.ri-tray-view\[aria-pressed="true"\]\s*\{[^}]*color:\s*var\(--ri-select\)/);
+    for (const [id, row] of Object.entries(TABLE)) {
+        const backgrounds = [row.surface, ...token(read(row.file), '--ri-style-sheet').match(/#[0-9a-f]{6}/gi)];
+        for (const ink of [row.ink, row.muted, row.accent]) for (const background of backgrounds) {
+            assert.ok(ratio(ink, background) >= 4.5, `${id} ${ink} on ${background}`);
+        }
     }
 });
 
@@ -75,100 +88,39 @@ test('the faces are the bundled ones and nothing loads from a network address', 
     }
 });
 
-const CARDS = {
-    noir: 'Detective Hale works the night shift at the precinct in 1940s Port Alder. Rain-slick streets, a speakeasy under the laundry, a femme fatale with a trench coat and a whiskey habit.',
-    scifi: 'Commander Hale of the starship Meridian. The colony on the third planet went dark; an android crew and a rogue AI core hold the orbit.',
-    parchment: 'Sir Hale is a knight of the kingdom of Verath. A prophecy, a cursed sword and a wizard who casts spells from the throne room of a ruined castle.',
-    modern: 'Hale is a barista who likes bad puns. She lives with two cats and takes the bus to a small shop on Elm Street.',
-};
-
-test('a noir, a sci-fi, a fantasy and a plain card each get their style; a tie falls to Modern minimal', () => {
-    for (const [expected, text] of Object.entries(CARDS)) assert.equal(style.suggestStyle(text), expected, expected);
-    assert.equal(style.suggestStyle('spell and starship'), 'modern', 'a shared lead is not a lead');
-    assert.equal(style.suggestStyle(''), 'modern');
-    assert.equal(style.suggestStyle('sword sword sword sword sword sword sword sword'), 'parchment', 'one word repeated still counts, capped');
-    assert.equal(style.scoreStyles('sword sword sword sword sword').parchment, 3, 'one word counts three at most');
-    assert.equal(style.suggestStyle('A planetary survey'), 'modern', 'whole words only');
-});
-
-test('the suggestion reads the card and the active books with no model call, then shows once as pending', async () => {
-    host.characters = [{ name: 'Hale', description: CARDS.noir }];
-    style.ensureSuggestion();
-    await new Promise(resolve => setTimeout(resolve, 30));
-    const cs = host.chatMetadata.roleplay_instructions;
-    assert.deepEqual(cs.storyStyleSuggestion, { style: 'noir', state: 'pending' });
-    assert.equal(style.pendingSuggestion(), 'noir');
-    assert.equal(requests, 0, 'no model call and no network call');
-    const before = saved;
-    style.ensureSuggestion();
-    await new Promise(resolve => setTimeout(resolve, 20));
-    assert.equal(saved, before, 'a second draw does nothing');
-});
-
-test('a plain card leaves no chip and a chat that already chose has none either', async () => {
-    host.characters = [{ name: 'Hale', description: CARDS.modern }];
-    style.ensureSuggestion();
-    await new Promise(resolve => setTimeout(resolve, 30));
-    assert.deepEqual(host.chatMetadata.roleplay_instructions.storyStyleSuggestion, { style: 'modern', state: 'done' });
-    assert.equal(style.pendingSuggestion(), '');
-});
-
-test('the chat choice is saved with the chat, the Setup default covers chats with none, and choosing settles the chip', async () => {
+test('the Setup default covers chats without a choice and an empty choice restores it', () => {
     assert.equal(style.effectiveStoryStyle(), 'modern');
     style.setDefaultStoryStyle('parchment');
     assert.equal(host.extensionSettings.roleplay_instructions.storyStyle.default, 'parchment');
-    assert.equal(style.effectiveStoryStyle(), 'parchment', 'a chat with no choice follows the default');
-    host.characters = [{ name: 'Hale', description: CARDS.noir }];
-    style.ensureSuggestion();
-    await new Promise(resolve => setTimeout(resolve, 30));
-    assert.equal(style.pendingSuggestion(), 'noir');
-    style.setChatStoryStyle('noir');
-    assert.equal(host.chatMetadata.roleplay_instructions.storyStyle, 'noir', 'saved in the chat file');
+    assert.equal(style.effectiveStoryStyle(), 'parchment');
+
+    const cs = host.chatMetadata.roleplay_instructions;
+    assert.equal(style.setChatStoryStyle('noir'), true);
+    assert.equal(cs.storyStyle, 'noir');
     assert.equal(style.effectiveStoryStyle(), 'noir');
-    assert.equal(style.pendingSuggestion(), '');
-    style.setChatStoryStyle('not a style');
-    assert.equal(style.effectiveStoryStyle(), 'parchment', 'clearing returns to the default');
+    assert.equal(style.setChatStoryStyle(''), true);
+    assert.equal(Object.hasOwn(cs, 'storyStyle'), false);
+    assert.equal(Object.hasOwn(cs, 'storyStyleSuggestion'), false);
+    assert.equal(style.effectiveStoryStyle(), 'parchment');
+    assert.equal(saved, 3, 'changing the default, choosing and clearing each save once');
+
     style.setDefaultStoryStyle('bogus');
-    assert.equal(style.defaultStoryStyle(), 'modern', 'an unknown default falls back');
+    assert.equal(style.defaultStoryStyle(), 'modern');
 });
 
-test('words in an active World Info book count with a plain card', async () => {
-    host.characters = [{ name: 'Hale', description: CARDS.modern, data: { extensions: { world: 'Verath' } } }];
-    host.getWorldInfoNames = () => ['Verath'];
-    host.loadWorldInfo = async () => ({ entries: { 0: { comment: 'The Throne', key: ['throne', 'kingdom'], content: 'A knight guards the castle and a wizard casts a spell.' } } });
-    style.ensureSuggestion();
-    await new Promise(resolve => setTimeout(resolve, 60));
-    assert.deepEqual(host.chatMetadata.roleplay_instructions.storyStyleSuggestion, { style: 'parchment', state: 'pending' });
-    assert.equal(requests, 0);
-});
+test('an older pending suggestion is ignored when reading, choosing or clearing a style', () => {
+    const legacy = Object.freeze({ style: 'parchment', state: 'pending' });
+    const cs = { storyStyleSuggestion: legacy };
+    host.chatMetadata.roleplay_instructions = cs;
 
-test('B80: a pending suggestion is drawn at once, Keep it saves it, and the default still covers a chat after dismissing', async () => {
-    host.characters = [{ name: 'Hale', description: CARDS.parchment }];
-    style.ensureSuggestion();
-    await new Promise(resolve => setTimeout(resolve, 30));
-    assert.equal(style.pendingSuggestion(), 'parchment');
-    assert.equal(style.chatStoryStyle(), '', 'nothing chosen yet');
-    assert.equal(style.effectiveStoryStyle(), 'parchment', 'the first look is the suggested style');
-    assert.equal(style.keepSuggestion(), true);
-    assert.equal(host.chatMetadata.roleplay_instructions.storyStyle, 'parchment', 'Keep it saves the choice with the chat');
-    assert.equal(style.pendingSuggestion(), '', 'the chip is settled');
-    assert.equal(style.keepSuggestion(), false, 'nothing to keep twice');
-});
-
-test('B80: a plain card never overrides the Setup default with Modern minimal', async () => {
-    style.setDefaultStoryStyle('noir');
-    host.characters = [{ name: 'Hale', description: CARDS.modern }];
-    style.ensureSuggestion();
-    await new Promise(resolve => setTimeout(resolve, 30));
-    assert.equal(style.pendingSuggestion(), '', 'no words scored, so nothing waits');
-    assert.equal(style.effectiveStoryStyle(), 'noir', 'the Setup default draws');
-});
-
-test('dismissing the chip keeps the default', async () => {
-    host.characters = [{ name: 'Hale', description: CARDS.scifi }];
-    style.ensureSuggestion();
-    await new Promise(resolve => setTimeout(resolve, 30));
-    style.dismissSuggestion();
-    assert.equal(style.pendingSuggestion(), '');
+    assert.equal(style.chatStoryStyle(), '');
     assert.equal(style.effectiveStoryStyle(), 'modern');
+    assert.equal(saved, 0);
+    style.setDefaultStoryStyle('scifi');
+    assert.equal(style.effectiveStoryStyle(), 'scifi');
+    style.setChatStoryStyle('noir');
+    assert.equal(style.effectiveStoryStyle(), 'noir');
+    style.setChatStoryStyle('');
+    assert.equal(style.effectiveStoryStyle(), 'scifi');
+    assert.equal(cs.storyStyleSuggestion, legacy);
 });

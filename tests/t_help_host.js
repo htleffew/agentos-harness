@@ -176,6 +176,8 @@ async function phone(width, height, run) {
         // The Help page at 1006 px.
         await L.openPanel(page, 'help');
         await page.waitForSelector('#ri-help-page [data-help-open]', { timeout: 15000 });
+        await page.locator('.ri-shell-band [data-ri-help-link]').tap();
+        assert.equal(await page.evaluate(() => document.activeElement?.id), 'ri-help-search');
         assert.ok(await overflow(page) <= 1, 'no sideways scroll on Setup, Help at 1006 px');
         await page.screenshot({ path: path.join(dir, 'help-index-1006.png') });
 
@@ -198,7 +200,7 @@ async function phone(width, height, run) {
         const links = [];
         for (const p of saved.pages.filter(x => !x.sub && x.id !== 'help')) {
             await L.openPanel(page, p.id);
-            const link = page.locator('#ri_panel_page [data-ri-help-link]');
+            const link = page.locator('#ri_panel_page .ri-shell-band [data-ri-help-link]');
             assert.equal(await link.count(), 1, `${p.id} has a Help link in its header`);
             if (p.id === 'spend') await page.screenshot({ path: path.join(dir, 'header-link-1006.png') });
             await link.tap();

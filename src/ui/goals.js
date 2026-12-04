@@ -111,7 +111,7 @@ export function renderGoals(body, app) {
 
     // ----- One-time steps -----
     body.appendChild(section('One-time steps (each happens once, in any order)',
-        h('div', { class: 'ri-help' }, settings().check.mode === 'off' ? 'The follow-through check is off in Direction, Random sets, so steps are not ticked off on their own. Press "Mark done" yourself.' : 'When a step is sent, it is sent again with every reply until the reply shows it happened. Then it is ticked off, with the words that show it.'),
+        h('div', { class: 'ri-help' }, settings().check.mode === 'off' ? 'The follow-through check is off in Story controls, Story pacing, so steps are not ticked off on their own. Press "Mark done" yourself.' : 'When a step is sent, it is sent again with every reply until the reply shows it happened. Then it is ticked off, with the words that show it.'),
         taskList(g, 'steps', ui, redraw, (t) => {
             const d = p.done.get(t.id);
             const done = stepDone(t, p);

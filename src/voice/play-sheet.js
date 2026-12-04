@@ -7,6 +7,7 @@
 import { h } from '../ui/dom.js';
 import { ctx, toast } from '../st.js';
 import { fitBottom } from '../ui/generate-sheet.js';
+import { readingMode } from './client.js';
 import { MOMENTS, momentFor, momentWords, setMoment, toggleMoment } from './delivery.js';
 import { cacheKey, onVoiceState, readReply, stopReading, voiceState } from './player.js';
 
@@ -19,7 +20,6 @@ const STATUS = {
     playing: 'Reading aloud.',
     done: 'Finished.',
     stopped: 'Stopped. Play again replays what was rendered.',
-    empty: 'No spoken dialogue in double quotes, so nothing to read.',
 };
 
 /**
@@ -58,20 +58,22 @@ export function openPlaySheet(mesId, { returnFocus, host = ctx() } = {}) {
     let state = { status: 'rendering', reason: '' };
     const busy = () => state.status === 'rendering' || state.status === 'playing';
     const draw = () => {
+        const whole = readingMode() === 'whole';
         const moment = momentFor(key);
         primary.replaceChildren(icon(busy() ? 'fa-stop' : 'fa-play'), busy() ? 'Stop' : 'Play again');
         primary.setAttribute('aria-label', busy() ? 'Stop reading' : 'Play this reply again');
         status.setAttribute('role', state.status === 'failed' ? 'alert' : 'status');
-        status.textContent = state.status === 'failed' ? `Failed. ${state.reason}` : STATUS[state.status] || '';
-        for (const chip of chips) chip.setAttribute('aria-pressed', String(Object.values(moment).includes(chip.dataset.riMoment)));
+        status.textContent = state.status === 'failed' ? `Failed. ${state.reason}` : STATUS[state.status] || state.reason;
+        for (const chip of chips) {
+            chip.disabled = whole;
+            chip.setAttribute('aria-pressed', String(!whole && Object.values(moment).includes(chip.dataset.riMoment)));
+        }
         const words = momentWords(moment);
-        applied.textContent = words
+        applied.textContent = whole ? 'These buttons change how individual lines sound, so they only work when you read line by line.' : words
             ? `${words} on top of each speaker's settings, for this reply only. The Voices page keeps their settings.`
             : 'Each speaker reads with their own settings from Story, Characters, Voices.';
     };
-    const read = moment => readReply(id, { host, ...(moment ? { moment } : {}) }).then(out => {
-        if (out?.status === 'empty') { state = { status: 'empty', reason: '' }; draw(); }
-    }).catch(error => toast('error', String(error?.message || error)));
+    const read = moment => readReply(id, { host, ...(moment ? { moment } : {}) }).catch(error => toast('error', String(error?.message || error)));
 
     const unsubscribe = onVoiceState(next => {
         if (next.mesId !== id) return;
@@ -113,6 +115,7 @@ export function openPlaySheet(mesId, { returnFocus, host = ctx() } = {}) {
         },
         /** Turn a change on or off for this reply and read it again with it. */
         toggle(momentId) {
+            if (readingMode() === 'whole') return;
             const next = toggleMoment(momentFor(key), momentId);
             setMoment(key, next);
             state = { status: 'rendering', reason: '' };

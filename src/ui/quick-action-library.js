@@ -269,7 +269,7 @@ export function renderQuickActionLibrary(host, {
                     if (!entryCards.length) continue;
                     const active = quickActionScope(sources, { set }).filter(entry => entry.enabled && entry.version === undefined && !entry.itemId).length;
                     const group = details(setEntries[0].setName + ' · ' + setEntries[0].book,
-                        !ui.relink && button('Roll this set · ' + active + ' eligible', run(() => roll({ set })), { disabled: !active }), entryCards);
+                        !ui.relink && button('Roll this list · ' + active + ' eligible', run(() => roll({ set })), { disabled: !active }), entryCards);
                     group.open = !!query;
                     setCards.push(group);
                 }
@@ -381,11 +381,11 @@ export function renderQuickActionLibrary(host, {
             item ? `Edit ${item.title}` : QUICK_ACTION_FAMILIES[draft.family].add)),
             h('p',{class:'ri-help'},'Extension-wide · Saves to your library across chats. Pins and queued directions belong to this chat.'),
             field('Button name', '', textInput(draft.title, value => { draft.title = value; })),
-            field('Direction', item?.source ? 'Leave empty to follow live source wording.' : '', prompt),
+            field('Next-reply guidance', item?.source ? 'Leave empty to follow live source wording.' : '', prompt),
             details('Options',
                 field('Category', '', textInput(draft.category, value => { draft.category = value; })),
                 draft.family === 'steer' ? [
-                    field('Delivery', '', select([{ label: 'Direction', value: 'private' }, { label: 'Visible OOC', value: 'visible' }],
+                    field('Delivery', '', select([{ label: 'Private guidance', value: 'private' }, { label: 'Visible OOC', value: 'visible' }],
                         draft.delivery.visibility, value => { draft.delivery.visibility = value; })),
                     check('Required direction', draft.delivery.required, value => { draft.delivery.required = value; }),
                 ] : null,
@@ -425,7 +425,7 @@ export function renderQuickActionLibrary(host, {
             const values = actionOptions(item);
             const differences = [
                 ['Button name', item.baseline.title, values.title],
-                ['Direction', item.baseline.text, values.text],
+                ['Next-reply guidance', item.baseline.text, values.text],
                 ['Category', item.baseline.category, values.category],
                 ['Delivery', item.baseline.delivery?.visibility, values.delivery.visibility],
                 ['Required direction', !!item.baseline.delivery?.required, !!values.delivery.required],
@@ -436,7 +436,7 @@ export function renderQuickActionLibrary(host, {
                 ['Keep unresolved variables literally', !!item.baseline.literalMacros, !!values.literalMacros],
             ].filter(([, original, value]) => JSON.stringify(original) !== JSON.stringify(value));
             const show = (label, value) => {
-                if (label === 'Delivery') return value === 'visible' ? 'Visible OOC' : 'Direction';
+                if (label === 'Delivery') return value === 'visible' ? 'Visible OOC' : 'Private guidance';
                 if (typeof value === 'boolean') return value ? 'Yes' : 'No';
                 if (value === undefined || value === '') return 'Empty';
                 return typeof value === 'string' ? value : JSON.stringify(value);
@@ -540,7 +540,7 @@ export function renderQuickActionLibrary(host, {
             field('Baseline name', '', readOnly(item.baseline.title)),
             field('Baseline wording', '', readOnly(item.baseline.text || 'Follow live source')),
             item.family === 'steer' && field('Baseline delivery', '', readOnly(
-                (item.baseline.delivery?.visibility === 'visible' ? 'Visible OOC' : 'Direction') +
+                (item.baseline.delivery?.visibility === 'visible' ? 'Visible OOC' : 'Private guidance') +
                 (item.baseline.delivery?.required ? ' · Required direction' : ' · Optional'))),
             button('Confirm button restore', run(async () => {
                 restoreQuickAction(item.id);
@@ -586,7 +586,7 @@ export function renderQuickActionLibrary(host, {
                 entry.translation?.text && readOnly(entry.translation.text),
                 entry.tool && onOpenTool && button('Open ' + entry.tool, () => onOpenTool(entry.tool)),
                 entry.original && details('Original JSON', readOnly(JSON.stringify(entry.original, null, 2))))),
-            button(preview.type === 'quick-reply' ? 'Import reviewed file and selected translations' : 'Import reviewed JSON', run(async () => {
+            button(preview.type === 'quick-reply' ? 'Import reviewed file and selected translations' : preview.type === 'lorebook' ? 'Convert to an Instruction book' : 'Import reviewed JSON', run(async () => {
                 const result = await importQuickActionData(preview, { selected: [...ui.selected] });
                 next('manage', { inspection: null, selected: new Set(), sources: null });
                 const count = result.actions + (result.actions === 1 ? ' button.' : ' buttons.');
@@ -709,8 +709,7 @@ export function renderLibraryPage(body, app) {
                 h('ul', { class: 'ri-qa-list' }, rows.map(listItem)));
         }).filter(Boolean);
         return [
-            h('div', { class: 'ri-qa-head' }, icon('fa-bolt'), h('span', { class: 'ri-qa-head-title' }, 'Library'), h('span', { class: 'ri-qa-pill' }, `${active.length} QUICK ACTIONS`)),
-            h('p', { class: 'ri-help' }, 'Every quick action, by kind. Pin the ones you use to the bar; edit a name, icon, prompt or direction once and play needs no setup.'),
+            h('div', {}, h('span', { class: 'ri-qa-pill' }, `${active.length} QUICK ACTIONS`)),
             h('div', { class: 'ri-qa-row' }, kindPick,
                 h('button', { type: 'button', class: 'ri-bar-btn ri-bar-btn-primary', 'data-ri-new': '', onclick: () => { requestNewQuickAction(kindPick.value); draw(); } }, 'Add')),
             h('div', { class: 'ri-qa-row' },
@@ -865,7 +864,7 @@ export function renderLibraryPage(body, app) {
                         refreshBar();
                     } catch (error) { fail(error); }
                     draw();
-                } }, 'Import reviewed file'),
+                } }, preview.type === 'lorebook' ? 'Convert to an Instruction book' : 'Import reviewed file'),
             ],
         ];
     }
@@ -874,11 +873,11 @@ export function renderLibraryPage(body, app) {
     if (view.mode === 'edit') host.querySelector('[data-ri-editor-title]')?.focus({ preventScroll: true });
 }
 
-// Both pages register through B1's page registry, so they join today's panel without an edit to panel.js and B5's
+// Both pages register through the page registry, so they join the panel without an edit to panel.js, and the
 // Quick actions tab places them by `tab` and `nested`.
 registerPage({ id: 'quick-bar', group: 'quick', label: 'Bar', tab: 'bar', withoutChat: true,
-    help: 'Choose which quick actions sit above the message box and in what order, globally or for this chat.',
-    aliases: 'composer bar pins move up move down unpin this chat global overflow more toolbar', render: (body, app) => renderBarPage(body, app) });
+    help: 'Choose and arrange the quick actions above the message box for all chats or just this one. Hold an icon on the bar to move or unpin it.',
+    aliases: 'composer bar pins move up move down unpin this chat global overflow more toolbar Options Reply suggestions', render: (body, app) => renderBarPage(body, app) });
 registerPage({ id: 'quick-library', group: 'quick', label: 'Library', tab: 'library', withoutChat: true,
-    help: 'Every quick action by kind: pin, edit, duplicate, delete, import and export.',
-    aliases: 'quick actions edit options swipe continue impersonate direction action check review prompt icon import export library', render: (body, app) => renderLibraryPage(body, app) });
+    help: 'Find quick actions by kind. Pin the ones you use, edit them or copy them to make new actions.',
+    aliases: 'quick actions edit Options Reply suggestions swipe continue impersonate direction action check review prompt icon import export library', render: (body, app) => renderLibraryPage(body, app) });

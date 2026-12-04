@@ -27,12 +27,12 @@ function pronounControl(role, app) {
     const n = names();
     const who = role === 'char' ? `${n.char} (the character)` : `${n.user} (you)`;
     const examples = ['they', 'them', 'their', 'theirs', 'themself'];
-    return field(`Pronouns for ${who}`, 'Versions use these wherever they have a pronoun label, so one instruction set works with any character.',
+    return field(`Pronouns for ${who}`, 'Versions use these wherever they have a pronoun label, so one instruction list works with any character.',
         select(Object.entries(PRONOUN_LABELS).map(([value, label]) => ({ value, label })), p.preset, (v) => { setPronouns(role, v, p.custom); app.render(); }),
         p.preset === 'custom' ? h('div', { class: 'ri-grid2' }, FORMS.map((f, i) => field(`Word used for "${examples[i]}"`, '', textInput(p.custom[i], (v) => { const next = [...p.custom]; next[i] = v; setPronouns(role, 'custom', next); }, { placeholder: examples[i] })))) : null);
 }
 
-const KIND_LABEL = { instructions: 'Random Instructions', events: 'Random Story Events', style: 'Random Writing Style', world: 'Story World' };
+const KIND_LABEL = { instructions: 'Random Instructions', events: 'Random Story Events', style: 'Random Writing Style', world: 'Memory book' };
 let moving = false;
 
 /** Move one set, then let the open chat and the panel follow. Returns the result, or null when it failed. */
@@ -51,12 +51,12 @@ async function move(app, id, home) {
                 : `"${now.name}" now has a World Info book of its own.`);
         }
         return res;
-    } catch (e) { toast('error', `Could not move the set: ${e.message}`); return null; }
+    } catch (e) { toast('error', `Could not move the list: ${e.message}`); return null; }
     finally { moving = false; }
 }
 
 function whereFold(app, count, rows) {
-    const fold = foldCard([h('span', { class: 'ri-sent-title' }, `Where each set is kept (${count} sets)`)], [h('div', { class: 'ri-where-list' }, rows)], { open: !!app.whereOpen });
+    const fold = foldCard([h('span', { class: 'ri-sent-title' }, `Where each list is kept (${count} lists)`)], [h('div', { class: 'ri-where-list' }, rows)], { open: !!app.whereOpen });
     fold.addEventListener('toggle', () => { app.whereOpen = fold.open; });
     return fold;
 }
@@ -66,12 +66,12 @@ export function whereSection(app) {
     const books = [...new Set([...sharedBooks(), ...(st.home ? [st.home] : [])])].sort((a, b) => a.localeCompare(b));
     const ids = KINDS.flatMap(k => knownSets(k));
     const NEW = '::new';
-    const askName = async () => cleanSetName(await inputBox('Name for the shared World Info book:', HOME_BOOK));
+    const askName = async () => cleanSetName(await inputBox('Name for the shared Instruction book:', HOME_BOOK));
 
-    const homeOptions = [...books.map(b => ({ value: b, label: `One shared World Info book: "${b}"` })), ...(books.includes(HOME_BOOK) ? [] : [{ value: HOME_BOOK, label: `One shared World Info book: "${HOME_BOOK}"` }]), { value: NEW, label: 'One shared World Info book with another name' }, { value: '', label: 'A World Info book of its own for each set' }];
-    const homeField = field('New sets are kept in', st.home
-        ? `Every set you add from now on is kept inside the World Info book "${st.home}". The World Info book is made when the first set is added.`
-        : 'Every set you add from now on gets a World Info book of its own, named after the set.',
+    const homeOptions = [...books.map(b => ({ value: b, label: `One shared Instruction book: "${b}"` })), ...(books.includes(HOME_BOOK) ? [] : [{ value: HOME_BOOK, label: `One shared Instruction book: "${HOME_BOOK}"` }]), { value: NEW, label: 'One shared Instruction book with another name' }, { value: '', label: 'One Instruction book per list' }];
+    const homeField = field('New lists are kept in', st.home
+        ? `The extension saves new lists in "${st.home}" and creates that Instruction book when you add the first list.`
+        : 'The extension makes a separate Instruction book for each new list.',
         select(homeOptions, st.home, async (v) => {
             if (v === NEW) { const n = await askName(); if (n) st.home = n; }
             else st.home = v;
@@ -80,28 +80,28 @@ export function whereSection(app) {
 
     const rows = ids.map((id) => {
         const i = setInfo(id);
-        const options = [{ value: '', label: 'A World Info book of its own' }, ...books.map(b => ({ value: b, label: `Shared World Info book: "${b}"` }))];
+        const options = [{ value: '', label: 'A separate Instruction book' }, ...books.map(b => ({ value: b, label: `Shared Instruction book: "${b}"` }))];
         return h('div', { class: 'ri-where' },
             h('div', { class: 'ri-where-name' }, i.name, h('span', { class: 'ri-where-kind' }, KIND_LABEL[i.kind])),
             select(options, i.shared ? i.book : '', async (v) => { await move(app, id, v); app.render(); }, { 'aria-label': `Where ${i.name} is kept` }));
     });
 
     const outside = st.home ? ids.filter(id => { const i = setInfo(id); return !(i.shared && i.book === st.home); }) : [];
-    return section('Where your sets are kept',
-        h('div', { class: 'ri-help' }, 'Every set is saved in a World Info book: one shared book keeps everything in one place, one book for each set keeps them apart. Either way, each set is turned on or off per chat and keeps its own limit.'),
+    return section('Where your lists are kept',
+        h('div', { class: 'ri-help' }, 'Lists can share one Instruction book or each have their own. Each list keeps its own limits and can be turned on per chat.'),
         homeField,
-        outside.length ? h('div', { class: 'ri-row' }, button(`Move all ${ids.length === outside.length ? '' : 'other '}sets into "${st.home}" (${outside.length})`, async () => {
+        outside.length ? h('div', { class: 'ri-row' }, button(`Move all ${ids.length === outside.length ? '' : 'other '}lists into "${st.home}" (${outside.length})`, async () => {
             let done = 0;
             for (const id of outside) { if (await move(app, id, st.home)) done++; }
-            if (done > 1) toast('success', `${done} sets are now kept in "${st.home}". The World Info books they came from were left as they were.`);
+            if (done > 1) toast('success', `${done} lists now share the Instruction book "${st.home}". You can still open their original books in World Info.`);
             app.render();
-        }, { kind: 'primary', title: 'Each set keeps its versions, timing and what the chats recorded about it' })) : null,
+        }, { kind: 'primary', title: 'Each list keeps its versions, timing and what the chats recorded about it' })) : null,
         ids.length ? [
             // A long list starts closed so the rest of Settings stays in reach.
             ids.length > 8 ? whereFold(app, ids.length, rows)
-                : [h('div', { class: 'ri-label' }, 'Where each set is kept'), h('div', { class: 'ri-where-list' }, rows)],
-            h('div', { class: 'ri-help' }, 'Moving a set copies every entry whole, with versions, timing and notes, and what your chats recorded about it still counts. A World Info book it leaves is kept as a spare copy.')]
-            : h('div', { class: 'ri-muted' }, 'You have no sets yet.'));
+                : [h('div', { class: 'ri-label' }, 'Where each list is kept'), h('div', { class: 'ri-where-list' }, rows)],
+            h('div', { class: 'ri-help' }, 'Your chats keep their history when you move a list. A separate Instruction book it leaves behind stays as a spare copy.')]
+            : h('div', { class: 'ri-muted' }, 'You have no lists yet.'));
 }
 
 const onOff = (v, set) => select([{ value: 'on', label: 'On' }, { value: 'off', label: 'Off' }], v ? 'on' : 'off', (x) => set(x === 'on'));
@@ -120,9 +120,9 @@ export function paceSection(app) {
             textInput(p.line || '', (v) => { p.line = v; save(); }, { placeholder: 'Nothing is sent' })),
         h('div', { class: 'ri-row ri-row-tight' }, button('Delete this phase', () => { o.phases.splice(i, 1); save(); app.render(); }, { kind: 'danger' }))));
     return section('Pacing',
-        field('Calm after a big event (replies)', ['After a big event, nothing new starts for this many replies across every set, the goal and the story world. 0 turns this off.', howItWorks('Big events are story event sets marked "Events from this set are big" and an open thread of the story world coming to a head. What is already under way carries on.')],
+        field('Calm after a big event (replies)', ['After a big event, nothing new starts for this many replies across all lists, the goal and Memory book. 0 turns this off.', howItWorks('Big events come from event lists marked "Count these as big events" and an open thread in the Memory book coming to a head. What is already under way carries on.')],
             numberInput(o.quiet, { min: 0, max: 20, unit: 'replies' }, (n) => { o.quiet = n; save(); })),
-        field('Order a character who has gone silent (replies)', ['Needs a story world. A character who has been in the scene for this many replies without being named in the story text is ordered to speak or act; 0 turns this off.', howItWorks('The order counts as the one new thing of that reply and is checked.')],
+        field('Order a character who has gone silent (replies)', ['Needs a World Info book for this chat. A character who has been in the scene for this many replies without being named in the story text is ordered to speak or act; 0 turns this off.', howItWorks('The order counts as the one new thing of that reply and is checked.')],
             numberInput(o.silent, { min: 0, max: 30, unit: 'replies' }, (n) => { o.silent = n; save(); })),
         field('Story phases', o.phasesOn ? 'A phase starts at a reply number and lasts until the next one starts. It changes how often something new starts, and it can send a line of its own.' : 'Off: every chance stays as you set it for the whole chat.',
             onOff(o.phasesOn, (v) => { o.phasesOn = v; save(); app.render(); })),
@@ -140,7 +140,7 @@ function writerSection(app) {
     const save = () => { saveSettings(); };
     const count = wordList().length;
     return section('What the AI writes for you',
-        h('div', { class: 'ri-help' }, 'These apply whenever the AI writes something for this panel: versions, list items, goals, story world entries and the first message of a new chapter.'),
+        h('div', { class: 'ri-help' }, 'These apply whenever the AI writes something for this panel: versions, list items, goals, Memory book entries and the first message of a new chapter.'),
         field('Rules given to the AI writer', 'One rule per line, in plain words. They are added to every writing request.',
             textArea(st.writer.rules ?? DEFAULT_WRITER_RULES, (v) => { st.writer.rules = v; save(); }, { rows: 5 })),
         h('div', { class: 'ri-row ri-row-tight' }, button('Restore default prompt', () => { st.writer.rules = DEFAULT_WRITER_RULES; save(); app.render(); }, { kind: 'ghost' })),
@@ -156,7 +156,7 @@ function writerSection(app) {
 export function renderReplyDisplayOptions(body, app) {
     const st=settings(), save=()=>saveSettings();
     const underHelp = {
-        off: 'Nothing is added to the chat screen. What was sent is always in Review, Context, What was sent.',
+        off: 'Open Review, Reply guidance history to see saved directions.',
         display: ['A closed section under each reply shows the instructions that were sent. The message text is unchanged and the AI never sees it.', howItWorks('The section is written into the message text inside <sent_instructions> tags. The extension removes it from every prompt, and it is gone if the extension is turned off.')],
         saved: ['The section is saved in the message text and kept out of every prompt.', howItWorks('It is written inside <sent_instructions> tags. The extension removes it from every prompt, and a script is added so it stays out of prompts even with the extension off.')],
     };
@@ -187,7 +187,7 @@ export function followThroughSection(app) {
                 select([{ value: 'no', label: 'Off' }, { value: 'yes', label: 'On' }], st.check.regenOnMiss ? 'yes' : 'no', (v) => { st.check.regenOnMiss = v === 'yes'; save(); })),
             button('Automatic swipe connection & permission',()=>app.openSetting('settings','ri-operation-automaticSwipe'),{kind:'ghost'}),
             field('Check that the reply did not write for you', 'Checked in the same request, only on replies that were sent an instruction.',
-                select([{ value: 'off', label: 'Off' }, { value: 'flag', label: 'Show a warning in What was sent' }, { value: 'regen', label: 'Show a warning and write a new reply' }], st.check.agency, (v) => { st.check.agency = v; save(); })),
+                select([{ value: 'off', label: 'Off' }, { value: 'flag', label: 'Show a warning in Reply guidance history' }, { value: 'regen', label: 'Show a warning and write a new reply' }], st.check.agency, (v) => { st.check.agency = v; save(); })),
         ],
         slot(['checker', 'systemCheck'], 'Customize checking instructions'));
 }
@@ -195,7 +195,7 @@ export function followThroughSection(app) {
 /** How many new things can start in one reply. Its one home is Direction, Random sets. */
 export function perReplyControl(app) {
     const st = settings();
-    return home('per-reply', field('How many new things can start in one reply', ['Counted across every instruction set, story event set, the goal and the world orders. When more are ready, one is picked at random; 0 turns this off.', howItWorks('The others wait for a later reply. Something already under way (kept for more replies, or sent again because it did not happen) uses up the room first. Writing style and the goal line are always sent.')],
+    return home('per-reply', field('How many new things can start in one reply', ['Counted across every instruction list, event list, the goal and the world orders. When more are ready, one is picked at random; 0 turns this off.', howItWorks('The others wait for a later reply. Something already under way (kept for more replies, or sent again because it did not happen) uses up the room first. Writing style and the goal line are always sent.')],
         numberInput(st.perReply, { min: 0, max: 5, unit: 'per reply', label: 'New things in one reply' }, (n) => { st.perReply = n; saveSettings(); })));
 }
 
@@ -245,7 +245,7 @@ export function renderSettings(body, app) {
     body.appendChild(section('Settings that moved',
         h('p', { class: 'ri-help' }, 'Each of these has one home. The links open it.'),
         homeLink(app, 'pronouns', 'Pronouns are set in {page}.'),
-        homeLink(app, 'set-storage', 'Choose where to store your sets in {page}.'),
+        homeLink(app, 'set-storage', 'Choose where to store your lists in {page}.'),
         homeLink(app, ['pacing','per-reply'], 'Pacing and the number of new things in one reply are set in {page}.'),
         homeLink(app, 'follow-through', 'Follow-through checks are set in {page}.'),
         homeLink(app, 'dice-stats', 'Choose which stats to use in {page}.'),
@@ -260,7 +260,7 @@ export function versionLine() {
     finish('');
     fetch(new URL('../../manifest.json', import.meta.url)).then(response => response.json()).then(manifest => finish(manifest.version)).catch(() => {});
     return h('div', { class: 'ri-section', id: 'ri-about' }, line,
-        h('div', { class: 'ri-help' }, 'Sets are kept in ordinary World Info books, so with the extension off a set still works when its book is on in World Info. Limits, checking and the What was sent record need the extension.'));
+        h('div', { class: 'ri-help' }, 'Instruction books can still work in SillyTavern when the extension is off. Limits, checks, and Reply guidance history need the extension.'));
 }
 
 // ---------- pages this file places in the menu tree ----------
@@ -272,12 +272,12 @@ setTreeHints({ openingFirst: () => isChatOpen() && (ctx().chat || []).length <= 
 const fold = (title, node, { id, open = false } = {}) => h('details', { class: 'ri-card ri-tight', id, open },
     h('summary', {}, title), ...[...node.children].slice(1));
 
-registerPage({ id: 'set-rules', group: 'direction', tab: 'random-sets', label: 'Sets and pacing', withoutChat: true,
-    help: 'How often new things start, where sets are kept, follow-through checks, world orders and tags to skip.',
-    aliases: 'pacing storage where sets are kept follow-through check world orders tags to skip one new thing per reply phases',
+registerPage({ id: 'set-rules', group: 'direction', tab: 'random-sets', label: 'Story pacing', withoutChat: true,
+    help: 'Set how often new events or instructions can start and how long the story pauses after a major event.',
+    aliases: 'Sets and pacing storage where sets are kept follow-through check world orders tags to skip one new thing per reply phases',
     render: (body, app) => {
         body.append(section('New things in one reply', perReplyControl(app)),
-            home('set-storage', fold('Where your sets are kept', whereSection(app), { id: 'ri-set-storage' })),
+            home('set-storage', fold('Where your lists are kept', whereSection(app), { id: 'ri-set-storage' })),
             home('pacing', fold('Pacing', paceSection(app), { id: 'ri-pacing' })),
             sceneMarkersSection(),
             home('follow-through', fold('Follow-through checks', followThroughSection(app), { id: 'ri-follow-through' })),

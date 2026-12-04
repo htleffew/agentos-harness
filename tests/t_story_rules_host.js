@@ -14,7 +14,7 @@ const B = L.BASE;
 const out = { width: WIDTH, checks: [], dumps: {} };
 const check = (name, pass, detail = '') => { out.checks.push({ name, pass: !!pass, detail: String(detail) }); console.log(pass ? 'PASS' : 'FAIL', name, detail ? `| ${detail}` : ''); if (!pass) process.exitCode = 1; };
 
-const DIRECTION = 'RULE_DIRECTION_ALPHA: Hale offers the key.';
+const DIRECTION = 'RULE_DIRECTION_ALPHA: Vesk offers the key.';
 const textOf = m => (typeof m.content === 'string' ? m.content : JSON.stringify(m.content));
 const replyRequests = () => L.requests('all').filter(r => /^Reply \d+\./.test(r.answer || ''));
 const lastReplyText = () => (replyRequests().at(-1)?.messages || []).map(textOf).join('\n');
@@ -108,7 +108,7 @@ const firedOnLast = page => page.evaluate(async B => {
         }, B);
         out.dumps.page = page1;
         check('the rules page sits on Direction, Random sets', page1.group === 'direction' && page1.tab === 'random-sets', JSON.stringify(page1).slice(0, 200));
-        check('Story, Characters links to it', page1.linkGroup === 'story' && page1.linkTab === 'characters' && /Direction, Random sets/.test(page1.link), page1.link);
+        check('Story, Characters links to it', page1.linkGroup === 'story' && page1.linkTab === 'characters' && /Story controls, Story rules/.test(page1.link), page1.link);
         check('a rule reads as one sentence and its only text box is the direction wording', page1.cards === 1 && /once in this chat\.$/.test(page1.sentence) && page1.code === 1, page1.sentence);
         // the live panel: the page opens, a picker change rewrites the sentence, and nothing scrolls sideways
         await L.openPanel(page, 'story-rules');

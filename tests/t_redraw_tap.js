@@ -21,7 +21,7 @@ const HOLD = 200;
 const CARDS = Number(process.env.RI_CARDS || 10);
 const OUT = process.env.RI_EVIDENCE || path.join(__dirname, '../docs/ux-overhaul/audit/evidence/build/B63');
 fs.mkdirSync(OUT, { recursive: true });
-const PROSE = 'Hale stood by the stall. "You look wonderful tonight," he said.';
+const PROSE = 'Vesk stood by the stall. "You look wonderful tonight," he said.';
 let failed = 0;
 const check = (ok, msg) => { console.log((ok ? 'PASS ' : 'FAIL ') + msg); if (!ok) { failed++; process.exitCode = 1; } };
 

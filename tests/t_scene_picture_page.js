@@ -312,7 +312,7 @@ const waitState = async (page, i, states, ms = 30000) => {
                 m = await metrics(page, '.ri-picture-card');
                 check(`${width}: no sideways scroll with the card shown`, m.sideways <= 0, JSON.stringify(m));
 
-                // 8. An older reply with no scene record (her report of 1 December): who is present comes from the reply.
+                // 8. An older reply with no scene record: who is present comes from the reply.
                 const older = await page.evaluate(async B => {
                     const c = SillyTavern.getContext();
                     const i = c.chat.findIndex((x, k) => k > 0 && !x.is_user && !x.is_system);
@@ -380,7 +380,7 @@ const waitState = async (page, i, states, ms = 30000) => {
                     restored8.versions?.[0]?.jobId === candidate8.versions[0].jobId && desk.posts.length === count8 + 1);
                 await page.locator('.ri-picture-viewer button', { hasText: 'Close' }).first().click();
 
-                // 9. No connection here carries the shot route (the desktop app, 1 December): the card says so at once.
+                // 9. No connection here carries the shot route: the card says so at once.
                 const at9 = await page.evaluate(async B => {
                     const c = SillyTavern.getContext();
                     (await import(`${B}/src/routing.js`)).setJobChain('shot', [{ route: 'googleFree' }]);

@@ -1,4 +1,4 @@
-// B24, reworked in B36b: the Ours, Theirs and Both switch retired (DECISIONS 2026-11-24, Presets compose freely).
+// B24, reworked in B36b: the Ours, Theirs and Both switch retired.
 // Switches she stored before have no effect, nothing is switched off, and old markers (B24 Both, B35 loadouts) still read.
 // The same fake host as t_preset_switch.js stands in for SillyTavern; the request is modelled as the enabled blocks of the
 // global prompt order while the working copy is applied, plus effectiveModules() for the extension's own text.

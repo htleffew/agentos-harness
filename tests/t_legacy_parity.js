@@ -19,8 +19,8 @@ const check = (row, ok, msg) => {
 const shot = (page, name) => page.screenshot({ path: path.join(dir, `${name}-${width}.png`), fullPage: false });
 const B = L.BASE;
 // The scene header line of DESIGN.md 6.8 (place, story time, weather, present).
-const HEADER = '**◆ Harbor wharf, east pier** · ◷ Day 2, 21:40 · ≈ rain · ◎ Hale';
-const PROSE = `${HEADER}\n\nHale waits by the rail. "The tide turns soon," he said.`;
+const HEADER = '**◆ Harbor wharf, east pier** · ◷ Day 2, 21:40 · ≈ rain · ◎ Vesk';
+const PROSE = `${HEADER}\n\nVesk waits by the rail. "The tide turns soon," he said.`;
 const STYLE = 'Write direct, concrete fiction';
 const CHECKS = 'Scene and character checks';
 const HEADER_ASK = 'Begin the reply with one scene header line';
@@ -66,7 +66,7 @@ async function trayLines(page, index) {
     try {
         await L.setupApi(page);
         await L.setSettings(page, { check: { mode: 'off' }, perReply: 0, dice: { on: false } });
-        // The cards the rows read start On in the tray (every card starts Off for a new chat, decision 26 November).
+        // The cards the rows read start On in the tray (every card starts Off for a new chat).
         await page.evaluate(async B => {
             const C = await import(`${B}/src/cards/catalog.js`);
             const T = await import(`${B}/src/ui/tray-settings.js`);
@@ -112,10 +112,10 @@ async function trayLines(page, index) {
             const c = SillyTavern.getContext();
             const t = Date.now();
             c.chat.push({ name: c.name1, is_user: true, is_system: false, send_date: new Date().toISOString(), mes: 'I look around the mill.', extra: {} });
-            const rec = { v: 1, items: [], type: 'normal', time: t, scene: { where: 'Old mill', when: 'Dusk', present: 'Hale', environment: 'Fog on the water' },
-                profiles: [{ name: 'Hale', now: { mind: 'Find the ledger', feels: 'Wary of the miller' }, stable: { who: 'A harbor clerk who keeps the tide tables', voice: 'Clipped and dry' } }],
+            const rec = { v: 1, items: [], type: 'normal', time: t, scene: { where: 'Old mill', when: 'Dusk', present: 'Vesk', environment: 'Fog on the water' },
+                profiles: [{ name: 'Vesk', now: { mind: 'Find the ledger', feels: 'Wary of the miller' }, stable: { who: 'A harbor clerk who keeps the tide tables', voice: 'Clipped and dry' } }],
                 roast: 'Fog again, a bold choice for a mystery.' };
-            c.chat.push({ name: c.name2, is_user: false, is_system: false, send_date: new Date().toISOString(), mes: 'Hale ran a finger along the dusty shelf.', swipes: ['Hale ran a finger along the dusty shelf.'], swipe_id: 0,
+            c.chat.push({ name: c.name2, is_user: false, is_system: false, send_date: new Date().toISOString(), mes: 'Vesk ran a finger along the dusty shelf.', swipes: ['Vesk ran a finger along the dusty shelf.'], swipe_id: 0,
                 swipe_info: [{ send_date: new Date().toISOString(), extra: { roleplay_instructions: rec } }], extra: { roleplay_instructions: rec } });
             await c.saveChat();
             await c.reloadCurrentChat();
@@ -125,14 +125,14 @@ async function trayLines(page, index) {
             const S = await import(`${B}/src/state.js`);
             const KEY = 'roleplay_instructions';
             const meta = h.chatMetadata[KEY] ||= {};
-            const before = { mind: S.stateAt().hale?.fields?.mind || '' };
+            const before = { mind: S.stateAt().vesk?.fields?.mind || '' };
             delete meta.legacyConverted;   // the first open of a chat saved before the update
             const first = await R.convertOpenChat();
             const second = await R.convertOpenChat();
-            const index = h.chat.findIndex(m => m.mes === 'Hale ran a finger along the dusty shelf.');
+            const index = h.chat.findIndex(m => m.mes === 'Vesk ran a finger along the dusty shelf.');
             if (index < 0) return { error: 'the fixture reply is missing after the reload', length: h.chat.length, last: String(h.chat.at(-1)?.mes || '').slice(0, 60) };
             const saved = h.chat[index].extra?.[KEY] || {};
-            return { index, before, first, second, mind: S.stateAt().hale?.fields?.mind, heart: S.stateAt().hale?.fields?.heart, where: S.snapshotScene(index).where,
+            return { index, before, first, second, mind: S.stateAt().vesk?.fields?.mind, heart: S.stateAt().vesk?.fields?.heart, where: S.snapshotScene(index).where,
                 profile: saved.v10Profiles?.[0], converted: saved.legacyConverted, swipeConverted: h.chat[index].swipe_info?.[0]?.extra?.[KEY]?.legacyConverted };
         }, B);
         if (fixture.error) throw new Error(JSON.stringify(fixture));
@@ -142,7 +142,7 @@ async function trayLines(page, index) {
         check('legacy state', /harbor clerk/.test(fixture.profile?.text || '') && fixture.profile?.voice === 'Clipped and dry' && fixture.converted === 1 && fixture.swipeConverted === 1, 'the profile block\'s lasting lines become the portrayal the Characters card reads');
         const oldTray = await trayLines(page, fixture.index);
         const oldText = oldTray.lines.join(' | ');
-        check('legacy stack', oldTray.tray && /Old mill/.test(oldText) && oldTray.cast.includes('Hale') && /Fog again/.test(oldText), `the old reply's tray shows its scene, its character and its roast (${oldText}, cast ${oldTray.cast.join(', ')})`);
+        check('legacy stack', oldTray.tray && /Old mill/.test(oldText) && oldTray.cast.includes('Vesk') && /Fog again/.test(oldText), `the old reply's tray shows its scene, its character and its roast (${oldText}, cast ${oldTray.cast.join(', ')})`);
         await page.evaluate(index => document.querySelector(`#chat .mes[mesid="${index}"] .ri-tray`)?.scrollIntoView({ block: 'center' }), fixture.index);
         await shot(page, 'old-chat-tray');
         // Characters card, expanded: the converted Mind value and the portrayal.
@@ -202,8 +202,8 @@ async function trayLines(page, index) {
             const cs = S.chatState();
             const c = SillyTavern.getContext();
             const rec = c.chat.at(-1).extra.roleplay_instructions;
-            rec.stateChanges = [...(rec.stateChanges || []), ...['Hale', 'Mira', 'Brannic', 'Oskar', 'Tamsin', 'Wren'].map(name => ({ name, fields: { mind: `${name} weighs every word said on the pier tonight and plans the next move with care, counting each boat that comes in and each that leaves, and what the harbor master would pay to know`, heart: `${name} feels torn between loyalty to the crew and fear of the harbor master, and the fear grows with every lamp that goes out along the quay`, body: `${name} is tired from the long walk along the sea wall, with salt in a cut on one hand and wet boots that have not dried since the morning`, psyche: `${name} keeps the old debt secret and believes the miller knows about it, which colors every answer given on the pier tonight` } }))];
-            rec.scene = { ...(rec.scene || {}), present: 'Hale, Mira, Brannic, Oskar, Tamsin, Wren' };
+            rec.stateChanges = [...(rec.stateChanges || []), ...['Vesk', 'Mira', 'Selwyn', 'Oskar', 'Tamsin', 'Wren'].map(name => ({ name, fields: { mind: `${name} weighs every word said on the pier tonight and plans the next move with care, counting each boat that comes in and each that leaves, and what the harbor master would pay to know`, heart: `${name} feels torn between loyalty to the crew and fear of the harbor master, and the fear grows with every lamp that goes out along the quay`, body: `${name} is tired from the long walk along the sea wall, with salt in a cut on one hand and wet boots that have not dried since the morning`, psyche: `${name} keeps the old debt secret and believes the miller knows about it, which colors every answer given on the pier tonight` } }))];
+            rec.scene = { ...(rec.scene || {}), present: 'Vesk, Mira, Selwyn, Oskar, Tamsin, Wren' };
             S.saveChatState(); await c.saveChat();
         }, B);
         const stateSize = async budget => {
@@ -290,21 +290,21 @@ async function trayLines(page, index) {
         await L.setSettings(page, { world: { head: 20 } });
 
         // ----- Colored dialogue without regex: each speaker's dialogue shows in their saved color, drawn by the extension.
-        await chatState(page, 'cs.v10.modules = { colors: true }; cs.v10.speakers = { "speaker:hale": { name: "Hale", aliases: ["hale"], color: "#D9822B" } };');
-        L.mode({ reply: `${HEADER}\n\n"The tide turns soon," Hale said. "Keep the lamp low."` });
+        await chatState(page, 'cs.v10.modules = { colors: true }; cs.v10.speakers = { "speaker:vesk": { name: "Vesk", aliases: ["vesk"], color: "#D9822B" } };');
+        L.mode({ reply: `${HEADER}\n\n"The tide turns soon," Vesk said. "Keep the lamp low."` });
         await send(page, 'I lower the lamp.');
         const color = await page.evaluate(async B => {
             const V = await import(`${B}/src/v10.js`);
-            const span = [...document.querySelectorAll('#chat .last_mes .mes_text .ri-speaker-text')].find(node => node.dataset.speaker === 'hale');
+            const span = [...document.querySelectorAll('#chat .last_mes .mes_text .ri-speaker-text')].find(node => node.dataset.speaker === 'vesk');
             if (!span) return null;
             const probe = document.createElement('span');
             probe.style.color = V.displayColor('#D9822B', span) || V.displayColor('#D9822B', null);
             document.body.append(probe);
             const want = getComputedStyle(probe).color;
             probe.remove();
-            return { color: getComputedStyle(span).color, want, text: span.textContent, saved: V.prefs().speakers['speaker:hale']?.color };
+            return { color: getComputedStyle(span).color, want, text: span.textContent, saved: V.prefs().speakers['speaker:vesk']?.color };
         }, B);
-        check('dialogue colors', !!color && /tide turns soon/.test(color.text) && color.color === color.want && color.saved === '#D9822B', `Hale's dialogue is drawn in his saved color (${JSON.stringify(color)})`);
+        check('dialogue colors', !!color && /tide turns soon/.test(color.text) && color.color === color.want && color.saved === '#D9822B', `Vesk's dialogue is drawn in his saved color (${JSON.stringify(color)})`);
         await page.evaluate(() => document.querySelector('#chat .last_mes')?.scrollIntoView({ block: 'center' }));
         await shot(page, 'dialogue-colors');
         L.mode({ reply: PROSE });

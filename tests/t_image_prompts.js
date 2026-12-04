@@ -99,14 +99,14 @@ test('every fixture is assembled for every model that has its job, and matches t
     for (const k of Object.keys(now)) assert.deepEqual(now[k], pinned[k], k);
 });
 
-test('no story name or proper noun reaches any prompt (her rule), and a built prompt carries no warning', () => {
+test('no story name or proper noun reaches any prompt, and a built prompt carries no warning', () => {
     for (const [k, r] of Object.entries(ALL)) {
         for (const n of NAMES) assert.ok(!new RegExp(`\\b${n}\\b`, 'i').test(r.prompt), `${k}: ${n}`);
         assert.deepEqual(r.warnings, [], k);
     }
     const messy = ALL['F20_messy_capture_text|group|flux3'].prompt;
     assert.match(messy, /the tavern/);
-    // 29 November, her ruling: speech, sounds and thoughts are no longer dropped in code, and quotes stay.
+    // Keep speech, sounds, thoughts and quotes.
     assert.match(messy, /leaning on the bar, thinking, holding the letter/);
     assert.match(messy, /laughing at the joke, “come here,” he says/);
     assert.match(messy, /while rain sounds on the roof/);
@@ -127,13 +127,13 @@ test('her exaggeration list is a practice of Qwen-Image-Edit and HiDream only (I
 });
 
 test('on Qwen and HiDream a look line loses its exaggerated clauses with a note, or is refused in strict mode; FLUX keeps it as written', () => {
-    const dirty = 'a woman in her thirties with pale skin, light freckles across the nose, a thin scar on her chin, rosy cheeks, sun-weathered hands, tired eyes, wrinkles at the eyes, no makeup, green eyes, dark burgundy hair';
+    const dirty = 'a woman in her thirties with pale skin, light freckles across the nose, a thin scar on her chin, rosy cheeks, sun-weathered hands, tired eyes, wrinkles at the eyes, no makeup, green eyes, close-cropped black hair';
     const practice = lookPractice(profiles, 'qwenedit');
     const { text, dropped } = cleanLook(dirty, { practice });
-    assert.equal(text, 'a woman in her thirties, no makeup, green eyes, dark burgundy hair');
+    assert.equal(text, 'a woman in her thirties, no makeup, green eyes, close-cropped black hair');
     assert.equal(dropped.length, 7);
     assert.throws(() => cleanLook(dirty, { strict: true, who: 'the woman', practice }), err => err instanceof ImagePromptError
-        && /look line of the woman uses "skin"/.test(err.message) && /draws exaggerated \(her ratings, IG8 item 5\)/.test(err.message));
+        && /look line of the woman uses "skin"/.test(err.message) && /this model may exaggerate/.test(err.message));
     assert.equal(cleanLook('a man with pale blue eyes, short black hair', { practice }).text, 'a man with light blue eyes, short black hair');
     assert.equal(cleanLook(dirty).text, dirty, 'with no practice the look line stays as written');
     const woman = { noun: 'the woman', sex: 'female', look: 'a woman in her forties, a weathered face, ruddy cheeks, brown eyes, grey hair', outfit: 'a tan coat' };
@@ -142,8 +142,8 @@ test('on Qwen and HiDream a look line loses its exaggerated clauses with a note,
     assert.match(h.notes[0], /Dropped "a weathered face" from the look line of the woman: HiDream-O1-Image \(full\) draws weathered exaggerated/);
     assert.doesNotMatch(h.prompt, /weathered|ruddy/);
     const f = buildImagePrompt({ profiles, model: 'flux3', job: 'new_person', scene: { place: 'a garden' }, shot: {}, people: [woman] });
-    // Her word ban of 1 December takes the colour off a body part on every model, and says so; clothes keep their colours.
-    assert.deepEqual(f.notes, ['Left out of the woman\'s words under her ban on skin and body words: "ruddy".']);
+    // Body wording filters apply across models. Clothing keeps its color.
+    assert.deepEqual(f.notes, ['Left out of the woman\'s words under the skin and body wording rules: "ruddy".']);
     assert.match(f.prompt, /a weathered face, cheeks, brown eyes/);
     assert.match(f.prompt, /wearing a tan coat/);
     assert.throws(() => buildImagePrompt({ profiles, model: 'hidream', job: 'new_person', scene: {}, shot: {}, options: { strict: true },
@@ -157,7 +157,7 @@ test('a finished prompt is never refused for its words: names and exaggerated wo
     assert.deepEqual(promptWarnings('Zoë by the window.', ['Zoë']), ['The prompt names "Zoë", a story name; image prompts leave story names out.']);
     assert.equal(promptWarnings('Zoe by the window.', ['Zoë']).length, 1, 'a name matches with its accents folded');
     const practice = lookPractice(profiles, 'qwenedit');
-    assert.match(promptWarnings('A woman with smooth skin.', [], practice)[0], /"skin", "smooth", which her ratings found this model draws exaggerated/);
+    assert.match(promptWarnings('A woman with smooth skin.', [], practice)[0], /"skin", "smooth", which this model may exaggerate/);
     assert.deepEqual(promptWarnings('A woman with smooth skin.', [], null), []);
     // Plain ASCII is no longer forced: the models' text encoders take Unicode, and the FLUX rows stay valid JSON either way.
     const r = buildImagePrompt({ profiles, model: 'flux3', job: 'new_person', scene: { place: 'a café — by the window' }, shot: {}, people: [{ noun: 'the woman', look: 'a woman' }] });
@@ -194,12 +194,11 @@ test('every model and job has a profile with sources, and each chosen model has 
     }
     for (const [job, c] of Object.entries(profiles.choice)) assert.ok(profileFor(profiles, c.model).jobs.includes(job) && c.source, job);
     assert.deepEqual(Object.keys(profiles.models).sort(), ['flux3', 'flux3_distilled', 'hidream', 'juggernaut_z', 'krea2_turbo', 'qwenedit', 'zimage_base', 'zimage_turbo']);
-    // Z-Image Base draws one known person from their own LoRA (her O5 ruling of 28 November, O1 of 29 November); Juggernaut Z
-    // carries the adult workflow for two, and Krea 2 Turbo the two-face contact workflow and character sheet views.
+    // Compare the default model choices for the supported jobs.
     assert.deepEqual([profiles.models.zimage_base.jobs, profiles.models.juggernaut_z.jobs, profiles.models.krea2_turbo.jobs], [['one_known'], ['interaction'], ['interaction']]);
 });
 
-// The all-functions audit of 1 December, fix 1: each extension job's model is the one the desk's workflow for it draws with.
+// Compare extension jobs with the corresponding desk workflow models.
 test('each job draws on the model of the desk workflow it routes to: one person from a LoRA, two from Regional QKV on bf16 Turbo, touching from FLUX 3 full', () => {
     assert.deepEqual(Object.fromEntries(['one_known', 'group', 'interaction'].map(j => [j, CONFIGURED.choice[j].model])),
         { one_known: 'zimage_base', group: 'zimage_turbo_bf16', interaction: 'flux3' });
@@ -217,10 +216,10 @@ test('each job draws on the model of the desk workflow it routes to: one person 
     assert.deepEqual(profileMismatches(one, CONFIGURED), []);
     const two = buildImagePrompt({ profiles: CONFIGURED, job: 'group', scene: { place: 'a city street', time: 'evening' }, people: [at(C, { position: 'left' }), at(A, { position: 'right' })], shot: { framing: 'medium' } });
     assert.deepEqual([two.model, two.settings.unet, two.loras.map(l => l.id)], ['zimage_turbo_bf16', 'z_image_turbo_bf16.safetensors', ['character-c', 'character-a']]);
-    // DECISIONS 1 December: C carries her body in every picture, here in Z-Image's clause form, and no prompt names freckles.
+    // The configured body phrase uses a clause for that model.
     assert.match(two.prompt, /On the left, the woman: fixture_c woman, grey eyes and shoulder-length straight hair, with a rounded figure with a prominent bust and narrow shoulders, of about average height/);
     assert.ok(!/freckle/i.test(two.prompt));
-    assert.doesNotMatch(two.prompt, /fixture_a man[^.]*delicate build/, 'A carries no body words of hers');
+    assert.doesNotMatch(two.prompt, /fixture_a man[^.]*delicate build/, 'the fixture has no saved body phrase in this slot');
     assert.equal(P_bodyWords(CONFIGURED, { lora: 'character-c' }, 'krea2'), '', 'Krea words it as a sentence of its own, recorded for its template');
     assert.match(CONFIGURED.practice.herBody['character-c'].byFamily.krea2.text, /^The woman has a rounded figure/);
     assert.deepEqual(CONFIGURED.practice.herBody['character-c'].nudeOnly, ['small nipples', 'a shoulder scar']);
@@ -229,8 +228,7 @@ test('each job draws on the model of the desk workflow it routes to: one person 
     assert.throws(() => buildImagePrompt({ profiles: CONFIGURED, job: 'one_known', people: [{ ...A, lora: null }], shot: {} }), /draws that person from their own LoRA/);
 });
 
-// Fix 8: the caption rules follow her rulings: the hairstyle and part in every caption (30 November), the camera angle
-// (30 November), and C's freckles and copper hair named where they show (29 November).
+// Captions include visible identifying details and camera angle.
 test('the training caption rules ask for the hairstyle and part and the camera angle, and name freckles and copper hair', () => {
     const rules = SHIPPED.workflows.list.training_caption.rules;
     assert.match(rules, /the camera angle \(eye level, from a high angle looking down, or from a low angle looking up\)/);
@@ -243,7 +241,7 @@ test('the training caption rules ask for the hairstyle and part and the camera a
     assert.ok(/^[\x20-\x7e]+$/.test(rules), 'plain ASCII for the caption model');
 });
 
-// Fix 10: the profile names the files the workflows draw with (her rulings of 28 and 29 November), and the Krea full-body
+// The profile names the files used by each workflow.
 // sizes stay at 2 MP or less (fix 11).
 test('the profile names the int8 FLUX files and the nvfp4 Turbo file, bf16 Turbo only for Regional QKV, and Krea full bodies at 2 MP or less', () => {
     const m = SHIPPED.models;
@@ -260,7 +258,7 @@ test('the profile names the int8 FLUX files and the nvfp4 Turbo file, bf16 Turbo
     }
 });
 
-test('every model and LoRA has its creator practice, each line with a source, its quotes and where to look them up (IG8 item 10, IG10b)', () => {
+test('every model and LoRA has creator guidance with sources and quotes', () => {
     const P = profiles.practice;
     for (const id of [...Object.keys(profiles.models), 'moss_image', 'krea2_raw', 'krea2_turbo']) {
         const m = P.models[id];
@@ -276,8 +274,7 @@ test('every model and LoRA has its creator practice, each line with a source, it
             // Our own words are plain ASCII. A quote stays in its source's script (the Chinese on HiDream's and Qwen's pages,
             // a dash a card prints between two numbers), so the quotes are left out of this check.
             assert.ok(/^[\x20-\x7e]*$/.test(JSON.stringify({ ...line, quotes: [] })), `${entry.label}: ASCII`);
-            // IG10b (the check of 1 December): quotes are the exact strings tools/workflows/check_practice.py on the image PC
-            // looks for, and sourceRef is the one place it looks, a local file or a raw text URL.
+            // Exact source excerpts support a documented practice line.
             assert.ok(Array.isArray(line.quotes) && line.quotes.every(q => typeof q === 'string' && q.trim()), `${at}: quotes`);
             // absent: strings the source must not contain, for a line that says its source is silent on something.
             if ('absent' in line) assert.ok(Array.isArray(line.absent) && line.absent.length && line.absent.every(a => typeof a === 'string' && a.trim()) && line.quotes.length, `${at}: absent`);
@@ -293,7 +290,7 @@ test('every model and LoRA has its creator practice, each line with a source, it
         }
     }
     assert.ok(verified > 100, 'the lines the checkers examined carry quotes');
-    // The lines nobody had examined were read at their sources in the second pass of 1 December, so they carry quotes too.
+    // The documented examples carry exact source excerpts.
     for (const id of ['hidream', 'moss_image']) assert.ok(P.models[id].lines.every(l => l.verified && l.quotes.length), id);
     // A quote from a Chinese source is kept in Chinese (the file holds it as escapes), with our reading in says.
     const cjk = /[一-鿿]/;
@@ -306,8 +303,8 @@ test('every model and LoRA has its creator practice, each line with a source, it
     for (const m of Object.values(profiles.models)) assert.ok(!('practice' in m));
 });
 
-// IG10b: the places where our settings or prompt form differ from a creator's, for her decision table, and beside them
-// the settings we chose where no creator says anything. The settings themselves stay as she rated them.
+// The comparison lists differences from creator guidance and
+// the defaults chosen for settings without creator guidance.
 test('practice.differences sets ours beside the creator, and practice.ourChoices lists what no creator states', () => {
     const D = profiles.practice.differences, C = profiles.practice.ourChoices;
     assert.ok(Array.isArray(D) && D.length > 0 && Array.isArray(C) && C.length > 0);
@@ -328,7 +325,7 @@ test('practice.differences sets ours beside the creator, and practice.ourChoices
     for (const [i, d] of D.entries()) {
         const at = `differences[${i}] ${d.topic}`;
         shared(d, at);
-        // The other side is a creator, or for her own LoRAs their training captions, and the row says which.
+        // Compare each choice with creator guidance or training captions.
         const other = d.comparedWith === 'her LoRAs\' training captions' ? d.captions : d.creator;
         assert.ok(typeof other === 'string' && other.trim() && ('creator' in d) !== ('captions' in d), `${at}: one other side`);
         assert.ok(!/not stated in any source we opened/.test(other), `${at}: a row with no creator statement belongs in ourChoices`);
@@ -356,32 +353,29 @@ test('the practice block says who found what, in plain words', () => {
     for (const [at, text, source] of texts) {
         // Outside quotation marks the words are ours.
         const ours = text.replace(/"[^"]*"/g, 'Q').replace(/[A-Z]:\\\S+/g, 'PATH');
-        assert.ok(!/the checker|the lead\b|the script can|this line used|Until 1 December|does address|does document/i.test(ours), `${at}: names people plainly and answers no older text`);
+        assert.ok(!/the checker|the lead\b|the script can|this line used|does address|does document/i.test(ours), `${at}: names people plainly and answers no older text`);
         assert.ok(!/, not |rather than|instead of|\bnever\b(?!`)/.test(ours), `${at}: her constructions`);
         assert.ok(!/(^|[.!?] )(And|But) /.test(ours) && !/[A-Za-z)`]: /.test(ours), `${at}: no And or But opener, no colon in running prose`);
         assert.ok(!/stored card|desk card|this card\b/i.test(ours), `${at}: card means the creator's page`);
         // A field of the desk's stored copy is no creator quote.
         assert.ok(!/"[a-z_]+": ?[\[\d"n]/.test(text), `${at}: no JSON field in quotation marks`);
         assert.ok(!/civitai\.com\/api|raw\.githubusercontent|\/raw\/main|\/resolve\/main/.test(source), `${at}: source is an address a person opens`);
-        assert.ok(!source || source === 'Local workflow qualification' || source === 'Character adapter configuration' || /read 1 December 2026$/.test(source), `${at}: public date or local source label`);
+        assert.doesNotMatch(source, /\b[A-Za-z]:[\\/]/, `${at}: source omits local paths`);
     }
     assert.deepEqual(P.herBody, {}, 'personal wording comes from local settings');
 });
 
-// Fixes 4 and 12 of the 1 December audit: the practice block carries the caption form of her LoRAs, the identity LoRA and every
-// anatomy LoRA on the desk, as data: which words go at the front, which are optional, and any companion LoRA a card requires.
+// Check caption and prompt guidance for models and adapters.
 test('the LoRA practice cards name the front triggers, the optional words and the companions each creator gives', () => {
     const L = profiles.practice.loras;
     assert.match(L.character_loras.lines.find(l => l.topic === 'caption form').says, /opens with the trigger and its noun/);
     assert.deepEqual(L.character_loras.front, [], 'personal adapter triggers come from the private profile');
-    // The creator's own V2 examples open "This person"; "Show the person from the photo" is the bench's wording and is
-    // recorded as ours, never under the prompt form topic (the lead's check of 1 December).
+    // Keep the creator V2 example separate from the installed prompt.
     const identity = L.krea2_identity_edit_v2.lines;
     assert.match(identity.find(l => l.topic === 'prompt form').says, /open "This person \.\.\."/);
     assert.ok(!/Show the person from the photo/.test(identity.find(l => l.topic === 'prompt form').says));
     assert.match(identity.find(l => l.topic === 'our wording').says, /Show the person from the photo/);
-    // The check of 1 December: four of SNOFS's ten example pictures ran Turbo at 8 steps and six ran the two-stage sampler on
-    // Raw, so no line says all ten ran 8 steps; the user comment nobody could open is gone from both SNOFS cards.
+    // The examples from the creator show both single-pass and two-stage sampling.
     const snofs = L.snofs_krea_v1_6.lines.map(l => l.says).join(' ');
     assert.match(snofs, /By our count all ten load SNOFS at 1\.0\. Six ran the two-stage sampler on Krea 2 Raw/);
     assert.ok(!/All 10 of the creator's example pictures ran it at 1\.0, 8 steps/.test(snofs));
@@ -405,13 +399,12 @@ test('the LoRA practice cards name the front triggers, the optional words and th
     assert.match(says(L.zbase_general_penis_v1, 'strength'), /Not recommended with Z-Image Turbo/);
     assert.match(says(L.moss_thec0ck, 'strength'), /0\.5 up to 1\.10/);
     assert.match(says(L.zit_pussy_check_up_v2, 'strength'), /"recommend strength:1"/);
-    // The word lists follow each card (the coordinator's follow-up of 1 December): Body01's trained word goes first, prvpns
-    // is a trigger for every prompt, and a card that gives words with no position has them as optional words.
+    // The lists keep the trigger order described by each adapter card.
     assert.deepEqual([L.flux3_body01.front, L.flux3_body01.optional], [['b0d!'], []]);
     assert.deepEqual([L.krea2_prvpns_v4real.front, L.krea2_prvpns_v4real.optional], [['prvpns'], []]);
     assert.deepEqual([L.qwen_innie_pussy.front, L.qwen_innie_pussy.optional], [[], ['Innie pussy', 'Clean shaven', 'Vertical slit', 'A realistic photo of a perfect flawless innie pussy']]);
     assert.deepEqual([L.krea2_nsfw_unlocked_v3.front, L.krea2_nsfw_unlocked_v3.optional], [[], ['nude', 'big round boobs', 'topless']]);
-    // Where a value came from is said truthfully; the settings themselves are as she rated them.
+    // Read each setting from the model profile.
     const jz = profiles.models.juggernaut_z, kt = profiles.models.krea2_turbo;
     assert.equal(jz.settings.cfg, 5);
     assert.match(jz.settingsSource, /CFG 5 is ours and differs from the creator/);

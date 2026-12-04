@@ -4,7 +4,7 @@
 //      until it is listed here with its check.
 //   2. runChain meters a tapped paid step as it meters a background one; at the ceiling a tap reads CEILING_LINE and
 //      sends nothing, and a free route later in the chain still answers.
-//   3. The four tapped buttons her ruling names (Write a chapter now, Close the chapter here, Write the synopsis and start,
+//   3. The four buttons that start a request (Write a chapter now, Close the chapter here, Write the synopsis and start,
 //      Draft entries) and a Fixed Main API or Connection Profile sent directly: refused at the ceiling with no paid request,
 //      and each adds its cost below it.
 // A fake host sends through a recording OpenAI-compatible mock, as t_routing.js does. No real model is called.

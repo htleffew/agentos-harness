@@ -12,9 +12,9 @@ The view switch reads **Third person** (everyone present is drawn) or **Your eye
 
 A tap on the finished picture opens the full-screen viewer and its receipt. **Redraw** starts from the saved prompt and lets you compare a new result before keeping it. **See the prompt** opens the saved scene prompt. **Fix a face** uses a saved face reference. **Edit an area** redraws the region you mark, and **Requested change** in the receipt shows the exact edit text. **Other versions** opens earlier results for comparison. **Keep face** begins a side character's sheet and **Keep for training** marks an eligible picture for your training set.
 
-When the Desk has a similar workflow for an unsupported pairing, the receipt marks the selected workflow **Untested**. If the extension cannot select a workflow, it reports the gap before sending a picture job. A persona or main character drawn from photos is marked **Before LoRA**.
+When the Desk has a similar workflow for an unsupported pairing, the receipt marks the selected workflow **Untested**. If the extension cannot select a workflow, it reports the gap before sending a picture job. A persona or main character drawn from photos is marked **Before LoRA**. A character on their own can draw on Krea 2 Turbo from their LoRA and face photo when the Image Desk uses that workflow.
 
-In **Pictures › Scene pictures**, turn on **Also draw every variation, for testing** to compare the Desk's saved variations on the same seed. The regular result appears in chat and the comparison goes to the rating page.
+Open **Pictures › Scene pictures**. Turn on **Also draw every variation, for testing** to compare the Desk's saved variations on the same seed. The regular result appears in chat and the comparison goes to the rating page.
 
 ## Model calls and cost
 

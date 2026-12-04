@@ -4,7 +4,7 @@ import { refreshUnderReplies } from './sent.js';
 // Story World tab: the people, places, groups, secrets, open threads, planted details and things going on
 // elsewhere of one story, and how they are sent as story notes.
 import { h, button, toggle, select, numberInput, textInput, textArea, field, section, chip, howItWorks } from './dom.js';
-import { settings, saveSettings, chatState } from '../store.js';
+import { settings, saveSettings, chatState, saveChatState } from '../store.js';
 import { setInfo, setName } from '../books.js';
 import { setChatWorld, knownWorlds } from '../world.js';
 import { WORLD_KINDS, KIND_ORDER, isStructuredWorldKind, MAX_ACTIVITIES, chatWorld, entries } from '../records.js';
@@ -17,25 +17,25 @@ import { memoryActive } from '../memory/import.js';
 import { renderStoryWorld } from './story-world.js';
 import { reviewListView } from './memory-settings.js';
 import { registerPage } from './page-registry.js';
-import { isRecallManaged, setRecallManages, bookTraits } from '../book-triggers.js';
-import { bookKind, behaviorSettings, setBookKind, receiveBookOf, setReceiveBook, createBehaviorBook, draftEntries, saveDrafts, exportBook as exportBehaviorBook, DRAFT_KINDS, DRAFT_LABELS } from '../memory/behavior-books.js';
-import { LEVELS, LEVEL_LABELS, levelOf } from '../memory/additions.js';
-import { savedLevels, setBookLevel } from '../memory/upkeep.js';
+import { isRecallManaged, setRecallManages, recallOffered } from '../book-triggers.js';
+import { receiveBookOf, setReceiveBook, createBehaviorBook, draftEntries, saveDrafts, DRAFT_KINDS, DRAFT_LABELS } from '../memory/behavior-books.js';
 import { bookMarkerOf } from '../memory/book-writer.js';
-import { isGeneratedName, hostGeneratedBooks, STORY_WORLD_PREFIX, TRACKER_PREFIX } from '../memory/story-world-book.js';
-import { chatBooks, removeChatBook } from '../chat-books.js';
-import { ctx, worldNames, loadBook, inputBox } from '../st.js';
+import { hostGeneratedBooks } from '../memory/story-world-book.js';
+import { chatBooks, openHostBook, removeChatBook } from '../chat-books.js';
+import { bookEntryEditor } from './book-entry-editor.js';
+import { addBaseBook, baseWorld, prefs, removeBaseBook } from '../v10.js';
+import { ctx, worldNames, loadBook, ownedBook, inputBox, bookIdentity, adoptBook, currentBookChat } from '../st.js';
 import { lastRunLine, trackJob } from '../job-activity.js';
 
 const go = (app, route) => { app.wroute = route; app.resetScroll = true; app.render(); app.root?.scrollIntoView?.({ block: 'start' }); };
 
 export function renderWorld(body, app) {
     if (!app.wroute) app.wroute = { view: 'list' };
-    if (!isChatOpen()) { body.appendChild(h('div', { class: 'ri-empty' }, 'Open a chat to choose or make its story world.')); return; }
+    if (!isChatOpen()) { body.appendChild(h('div', { class: 'ri-empty' }, 'Open a chat to choose or make its World Info book.')); return; }
     // A chat whose memory lives in chat data gets the record browser (memory DESIGN 12.2); the old book editor stays for
     // a chat that has not moved yet.
     if (memoryActive()) {
-        if (app.wroute.sheet) { body.appendChild(chapterSheet(app)); return; }
+        if (app.wroute.sheet) { body.appendChild(app.wroute.sheet.kind === 'starter' ? starterSheet(app) : chapterSheet(app)); return; }
         const components = memoryComponents();
         renderStoryWorld(body, app, { reviewView: reviewListView,
             chapterControl: h('div', {}, components.chapters ? writeChapterControl(() => app.render()) : null, newChapterBlock(app), homeLink(app, 'catch-up', 'Catch up and rebuild a chat in {page}.')) });
@@ -43,7 +43,7 @@ export function renderWorld(body, app) {
         const records = body.querySelector('#ri-world-records');
         if (records) home('world-entries', records);
         // where the settings this page used to hold live now (one home each, UI design 3.4)
-        body.append(section('Related settings',
+        body.append(starterButton(app), section('Related settings',
             homeLink(app, 'next-preview', 'What the next request will carry is shown in {page}.'),
             homeLink(app, ['world-budget', 'world-update'], 'The memory budgets and keeping the records up to date are set in {page}.'),
             homeLink(app, ['world-create', 'world-export', 'world-delete'], 'The book this chat keeps its records in is created, exported or deleted in {page}.'),
@@ -58,25 +58,35 @@ export function renderWorld(body, app) {
 function newChapterBlock(app) {
     return home('new-chapter', h('div', { id: 'ri-new-chapter' },
         h('div', { class: 'ri-label' }, 'Continue in a new chat'),
-        h('div', { class: 'ri-help' }, ['When a chat has grown long, carry the story into a brand new chat. One model call writes a detailed summary and a first message, and you can change both.', howItWorks('The new chat has its own Story World book with the approved summary and a copy of this world’s records. The active reusable books, sets, goal and pronouns carry forward.')]),
+        h('div', { class: 'ri-help' }, ['When a chat has grown long, carry the story into a brand new chat. One model call writes a detailed summary and a first message, and you can change both.', howItWorks('The new chat has its own World Info book with the approved summary and a copy of this world’s records. The active reusable books, sets, goal and pronouns carry forward.')]),
         h('div', { class: 'ri-row' }, executionAction(button('Start a new chapter in a new chat', () => { app.wroute.sheet = { kind: 'chapter', wish: '', busy: false, error: '', draft: null }; app.render(); }, { kind: 'primary' })))));
 }
 
 // ---------- the world of this chat ----------
 
+function starterButton(app) {
+    return button('Fill this world from the character card', () => { app.wroute.sheet = { kind: 'starter', busy: false, error: '', result: null }; app.render(); });
+}
+
 function worldPicker(app) {
     const id = chatWorld();
     const worlds = knownWorlds();
-    const options = [{ value: '', label: 'No story world for this chat' }, ...worlds.map(w => { const i = setInfo(w); return { value: w, label: i.shared ? `${i.name} (in "${i.book}")` : i.name }; })];
-    return section('The story world of this chat',
-        h('div', { class: 'ri-help' }, 'A story world holds what is true in one story: its people, places, groups, secrets, open threads, planted details and what is going on elsewhere. Before each reply the extension sends the entries that matter as one block of Recall, with no extra model call.'),
+    const options = [{ value: '', label: 'No World Info book for this chat' }, ...worlds.map(w => { const i = setInfo(w); return { value: w, label: i.shared ? `${i.name} (in "${i.book}")` : i.name }; })];
+    return section('World Info book for this chat',
+        h('div', { class: 'ri-help' }, 'This chat’s World Info book holds people, places, groups, secrets, open threads, planted details and off-screen events. Before each reply the extension sends the entries that matter as one block of Recall, with no extra model call.'),
         field('World used by this chat', id ? '' : 'Choose a world, or make a new one for this story.',
-            select(options, id, (v) => { setChatWorld(v); go(app, { view: 'list' }); })),
+            select(options, id, async v => {
+                if (v && !await ownedBook(setInfo(v).book, 'memory', currentBookChat())) {
+                    toast('info', 'Choose a Memory book made for this chat. Add Base books in World Info permissions.');
+                    app.render();
+                    return;
+                }
+                setChatWorld(v); go(app, { view: 'list' });
+            })),
         id ? keptIn(id) : null,
         id && chatState()?.worldFrom && knownWorlds().includes(chatState().worldFrom) && chatState().worldFrom !== id ? h('div', { class: 'ri-note' }, `This chat uses its own copy of "${setName(chatState().worldFrom)}", so what happens here changes only the copy. To share the original world with the chat this came from, choose "${setName(chatState().worldFrom)}" above.`) : null,
-        homeLink(app, ['world-create','world-export','world-delete'], 'Create, export or delete the Story World in {page}.'),
-        id ? h('div', { class: 'ri-row' }, button('Fill this world from the character card', () => { app.wroute.sheet = { kind: 'starter', busy: false, error: '', result: null }; app.render(); },
-            { title: 'One model call reads the character card, its own World Info book and the opening message, and proposes entries. Nothing is added until you say so.' })) : null);
+        homeLink(app, ['world-create','world-export','world-delete'], 'Create, export or delete the chat’s World Info book in {page}.'),
+        h('div', { class: 'ri-row' }, starterButton(app)));
 }
 
 /** Write a chapter now. Its one home is Story, Story World, The story so far. */
@@ -87,7 +97,7 @@ export function writeChapterControl(onSaved = () => {}) {
         status.textContent = 'Writing the chapter…';
         try {
             const name = await writeChapterNow();
-            status.textContent = `Saved “${name}” to Story World.`;
+            status.textContent = `Saved “${name}” to the Memory book.`;
             refreshUnderReplies();
             onSaved();
         } catch (error) { status.textContent = error.message; }
@@ -111,7 +121,7 @@ function summarySection(app, id) {
         lastRunLine('chapter') ? h('p', { class: 'ri-help', 'data-ri-last-run': 'chapter' }, lastRunLine('chapter')) : null,
         homeLink(app, 'catch-up', 'Catch up and rebuild a chat in {page}.'),
         id ? components.chapters && writeChapterControl(() => app.render())
-            : h('div', { class: 'ri-muted' }, 'Choose or create a Story World to store chapters.'),
+            : h('div', { class: 'ri-muted' }, 'Choose or create a World Info book to store chapters.'),
         newChapterBlock(app));
     section_.id = 'ri-story-so-far';
     return section_;
@@ -178,14 +188,14 @@ function chapterSheet(app) {
         recall.mode,value=>{recall.mode=value;});
 
     box.append(
-        field('Summary of the story so far', 'Saved in the new chat’s Story World as “The story before this chat” and recalled when Chapter summaries is on.',
+        field('Summary of the story so far', 'Saved in the new chat’s World Info book as “The story before this chat” and recalled when Chapter summaries is on.',
             textArea(sh.draft.summary, (v) => { sh.draft.summary = v; }, { rows: 12 })),
         field('First message of the new chat', 'It takes the place of the character\'s greeting in the new chat.', textArea(sh.draft.first, (v) => { sh.draft.first = v; }, { rows: 10 })),
         h('div',{class:'ri-grid2'},[['time','Opening time'],['date','Opening date'],['where','Opening location'],['weather','Opening weather']].map(([key,label])=>
             field(label,'',textInput(scene[key] || '',value=>{scene[key]=value;},{'aria-label':label})))),
         field('Carryover summary recall','Primary Keywords default to the opening location and cast. Edit these in Story, World Info.',recallMode,
             numberInput(recall.window,{min:0,max:200,unit:'initial replies'},value=>{recall.window=value;})),
-        h('div', { class: 'ri-help' }, 'The new chat brings along: the story world, the sets that are on, the goal with the steps already done, the pronouns, locked picks, and what has already happened for good ("only once" instructions and retired story event items). The chat you are in stays exactly as it is, and you can go back to it.'));
+        h('div', { class: 'ri-help' }, 'The new chat brings along the Memory book entries, the lists that are on, the goal with the steps already done, the pronouns, locked picks, and what has already happened for good ("only once" instructions and retired story event items). The chat you are in stays exactly as it is, and you can go back to it.'));
     if (sh.error) box.appendChild(h('div', { class: 'ri-note ri-note-warn' }, sh.error));
     box.appendChild(h('div', { class: 'ri-row' },
         button(sh.busy ? 'Starting the new chat...' : 'Start the new chat', async () => {
@@ -228,6 +238,12 @@ function renderList(body, app) {
 
     entries.load(id).then(async (data) => {
         if (!data) { listBox.replaceChildren(h('div', { class: 'ri-empty' }, 'The World Info book of this world could not be read. It may have been renamed or deleted.')); return; }
+        if (!bookIdentity(setInfo(id).book, data)) {
+            const viewer = bookEntryEditor(setInfo(id).book);
+            viewer.open = true;
+            listBox.replaceChildren(viewer);
+            return;
+        }
         const list = entries.list(data, id);
         const out = [];
         // In the tab the chapters come last.
@@ -303,9 +319,9 @@ export function worldUpkeepFields(app) {
     return [
         home('world-update', field('Keep the world up to date from each reply', UPDATE_HELP[o.update] || UPDATE_HELP.all,
             select([{ value: 'all', label: 'On' }, { value: 'auto', label: 'On, and leave my own entries alone' }, { value: 'off', label: 'Off' }], o.update, (v) => { o.update = v; save(); }))),
-        field('A branch gets its own copy of the world', o.copyOnBranch !== false ? ['On: the first time a branch is opened, it gets its own World Info book, so changes there never touch the chat it came from.', howItWorks('The book is named after the story world with "(branch)". Recorded later changes are rewound on the copy, and swipes and deletes in the branch undo changes in the copy only.')] : 'Off: a branch shares an existing parent world, so changes are shared. If the parent has no world, the branch gets a new empty World Info book.',
+        field('A branch gets its own copy of the world', o.copyOnBranch !== false ? ['On: the first time a branch is opened, it gets its own World Info book, so changes there never touch the chat it came from.', howItWorks('The book is named after the chat’s World Info book with "(branch)". Recorded later changes are rewound on the copy, and swipes and deletes in the branch undo changes in the copy only.')] : 'Off: a branch shares an existing parent world, so changes are shared. If the parent has no world, the branch gets a new empty World Info book.',
             select([{ value: 'on', label: 'On' }, { value: 'off', label: 'Off' }], o.copyOnBranch !== false ? 'on' : 'off', (v) => { o.copyOnBranch = v === 'on'; save(); })),
-        h('div', { class: 'ri-help' }, ['Everything filed this way is marked "Added automatically" and undone when its reply is swiped away or deleted. Saving an entry yourself makes it yours.', howItWorks('Each addition is listed in What was sent under the reply that caused it and written to Review, Request log. An out-of-character message files nothing.')]),
+        h('div', { class: 'ri-help' }, ['Everything filed this way is marked "Added automatically" and undone when its reply is swiped away or deleted. Saving an entry yourself makes it yours.', howItWorks('Each addition is listed in Reply guidance history under the reply that caused it and written to Review, Request log. An out-of-character message files nothing.')]),
     ];
 }
 
@@ -316,7 +332,7 @@ export function worldOrdersSection(app) {
     const onoff = (key, label, help) => field(label, help, select([{ value: 'on', label: 'On' }, { value: 'off', label: 'Off' }], o.bring[key] ? 'on' : 'off', (v) => { o.bring[key] = v === 'on'; save(); }));
     return home('world-orders', h('details', { class: 'ri-card ri-tight', id: 'ri-world-orders', open: !!app.worldOrdersOpen, ontoggle: event => { app.worldOrdersOpen = event.currentTarget.open; } },
         h('summary', {}, 'World orders'),
-        h('div', { class: 'ri-help' }, 'Orders share the one-new-thing-per-reply budget with sets and the goal.'),
+        h('div', { class: 'ri-help' }, 'Choose when an open thread, earlier detail, secret, or off-screen event can become part of the next reply.'),
         h('div', { class: 'ri-grid2' },
             field('An open thread builds by itself after (replies)', 'A thread that has not moved for this many replies goes up one step, as far as "About to come to a head". 0 leaves the steps to the story and to you.',
                 numberInput(o.build, { min: 0, max: 200, unit: 'replies' }, (n) => { o.build = n; saveSettings(); })),
@@ -339,7 +355,7 @@ export const worldUpdatePrompts = () => slot(['memoryFacts', 'storyNotes'], 'Cus
 /** What would be sent with the next reply. Its one home is Review, Context. */
 export async function nextReplyPreview(id) {
     const body = h('div', {});
-    if (!id) return home('next-preview', section('Next reply preview', h('div', { class: 'ri-muted' }, 'Choose or create a Story World to see its notes.')));
+    if (!id) return home('next-preview', section('Next reply preview', h('div', { class: 'ri-muted' }, 'Choose or create a World Info book to see its notes.')));
     try {
         const data = await entries.load(id);
         const list = data ? entries.list(data, id) : [];
@@ -353,7 +369,7 @@ export async function nextReplyPreview(id) {
                 kv('Size', `about ${notes.tokens} tokens including any chapters, ${notes.ids.length} ${notes.ids.length === 1 ? 'entry' : 'entries'}`)),
             h('div', { class: 'ri-label' }, 'Exactly what the AI would receive'),
             h('div', { class: 'ri-preview' }, notes.text),
-        ] : h('div', { class: 'ri-muted' }, list.length ? 'No eligible story entries would be sent right now.' : 'Nothing yet. Add an entry in Story, Story World.'));
+        ] : h('div', { class: 'ri-muted' }, list.length ? 'No eligible story entries would be sent right now.' : 'Nothing yet. Add an entry in the Memory book.'));
     } catch (e) { body.append(h('div', { class: 'ri-empty' }, `This world could not be read: ${e.message}`)); }
     return home('next-preview', section('Next reply preview', body));
 }
@@ -398,7 +414,7 @@ function renderEdit(body, app) {
         ? textArea(draft.fields[f.key], (v) => { draft.fields[f.key] = v; dirty(); }, { rows: 2 })
         : textInput(draft.fields[f.key], (v) => { draft.fields[f.key] = v; dirty(); })));
     body.appendChild(section(draft.kind === 'character' ? 'About this person' : 'Details',
-        h('div', { class: 'ri-help' }, 'Plain statements of fact work best, such as "Tom has a secret" or "Hale feels responsible for his crew". Leave a line empty when there is nothing to say.'),
+        h('div', { class: 'ri-help' }, 'Plain statements of fact work best, such as "Tom has a secret" or "Vesk feels responsible for his crew". Leave a line empty when there is nothing to say.'),
         lines));
 
     if (def.steps || draft.kind === 'secret') {
@@ -485,44 +501,29 @@ function aiBox(app, draft, ui, redraw, dirty) {
         button('Cancel', () => { ui.ai = null; redraw(); }, { kind: 'ghost', disabled: ai.busy })));
     return box;
 }
-// ---------- Story, World Info: every book with its kind and two switches (memory DESIGN 12.2, 2.2, 7.4, 7.6) ----------
-
-export const BOOK_KIND_LABELS = Object.freeze({ reference: 'Reference', behavior: 'Behavior', generated: 'Generated', 'carry-over': 'Carry-over' });
-
-/**
- * The kind a book shows: Generated for the Story World and Tracker books the extension writes, Carry-over for the book
- * Continue in a new chat makes, Behavior for a book whose entries roll chance, use inclusion groups or timing (or that
- * you set to Behavior), Reference otherwise. Recall may manage only a Reference or Carry-over book.
- */
-export function bookRow(name, data, { kinds = {}, managed = () => false, saved = {}, roles = [] } = {}) {
-    const marker = bookMarkerOf(data);
-    const kind = marker?.kind === 'carry-over' ? 'carry-over' : marker || isGeneratedName(name) ? 'generated' : bookKind(name, data, kinds);
-    const recallAllowed = kind === 'reference' || kind === 'carry-over';
-    return { name, kind, label: BOOK_KIND_LABELS[kind], traits: bookTraits(Object.values(data?.entries || {})), recall: recallAllowed && managed(name), recallAllowed,
-        level: kind === 'generated' ? 'off' : levelOf(name, { saved, roles }), levelAllowed: kind !== 'generated', set: !!kinds[name] };
-}
-
 function behaviorTools(app, books) {
     const ui = (app.behaviorUi ||= { book: '', kind: 'event', description: '', busy: false, result: null, keep: [], error: '' });
-    const behavior = books.filter(b => b.kind === 'behavior');
+    const behavior = books.filter(b => b.identity?.purpose === 'instruction');
     const meta = ctx().chatMetadata || {};
     const receive = receiveBookOf(meta);
     const options = [{ value: '', label: 'No book receives story events' }, ...behavior.map(b => ({ value: b.name, label: b.name }))];
-    const receiveField = field('Receive story events', 'One behavior book per chat takes the story events chapters suggest. Each one waits on the review list in Setup, Memory first.',
-        select(options, receive, async v => { await setReceiveBook(v); app.render(); }, { 'aria-label': 'Receive story events', disabled: !isChatOpen() }));
-    const create = button('New behavior book', async () => {
-        const name = await inputBox('Name for the new behavior book:', `${ctx().name2 || 'Story'} events`);
+    const receiveField = field('Receive story events', 'Choose one Instruction book for story events. Events wait in review until you choose one.',
+        select(options, behavior.some(book => book.name === receive) ? receive : '', async v => {
+            try { await setReceiveBook(v); app.render(); } catch (error) { toast('error', error.message); }
+        }, { 'aria-label': 'Receive story events', disabled: !isChatOpen() }));
+    const create = button('New Instruction book', async () => {
+        const name = await inputBox('Name for the new Instruction book', `${ctx().name2 || 'Story'} events`);
         if (!name) return;
-        try { const made = await createBehaviorBook(name); toast('success', `"${made}" was made${receiveBookOf(ctx().chatMetadata) === made ? ' and receives story events in this chat' : ''}.`); }
+        try { const made = await createBehaviorBook(name); ui.book = made; toast('success', `"${made}" was made${receiveBookOf(ctx().chatMetadata) === made ? ' and receives story events in this chat' : ''}.`); }
         catch (error) { toast('error', error.message); }
         app.render();
     });
-    const target = ui.book || receive || behavior[0]?.name || '';
+    const target = [ui.book, receive, behavior[0]?.name].find(name => behavior.some(book => book.name === name)) || '';
     const draft = executionAction(button(ui.busy ? 'Drafting...' : 'Draft entries', async () => {
         if (ui.busy) return;
         ui.busy = true; ui.error = ''; app.render();
         try {
-            // B66: the bar shows the drafts while they are written and says when they are ready to review.
+            // The bar shows the drafts while they are written and says when they are ready to review.
             const res = await trackJob('behaviorDrafts', async () => {
                 const out = await draftEntries(ui.description, { kind: ui.kind });
                 if (!out.ok) throw new Error(out.reason || 'No draft came back.');
@@ -554,7 +555,7 @@ function behaviorTools(app, books) {
         h('div', { class: 'ri-row' }, create),
         h('details', { class: 'ri-card ri-tight', open: !!ui.result || !!ui.error },
             h('summary', {}, 'Draft entries from a description'),
-            field('Book', '', select(behavior.map(b => ({ value: b.name, label: b.name })), target, v => { ui.book = v; }, { 'aria-label': 'Book for the drafts' })),
+            field('Instruction book', '', select(behavior.map(b => ({ value: b.name, label: b.name })), target, v => { ui.book = v; }, { 'aria-label': 'Book for the drafts' })),
             field('Kind', '', select(DRAFT_KINDS.map(k => ({ value: k, label: DRAFT_LABELS[k] })), ui.kind, v => { ui.kind = v; }, { 'aria-label': 'Kind of entries' })),
             field('What the entries should do', 'For example: "rival smugglers turn up at the docks now and then".', textArea(ui.description, v => { ui.description = v; }, { rows: 3, 'aria-label': 'What the entries should do' })),
             ui.error ? h('p', { class: 'ri-note ri-note-warn' }, ui.error) : null,
@@ -562,75 +563,118 @@ function behaviorTools(app, books) {
             review || null));
 }
 
-function bookCard(app, row, refresh) {
-    const recall = toggle(row.recall, v => { setRecallManages(row.name, v); refresh(); }, `Recall manages ${row.name}`);
-    if (!row.recallAllowed) recall.disabled = true;
-    const level = select(LEVELS.map(l => ({ value: l, label: LEVEL_LABELS[l] })), row.level, async v => { await setBookLevel(row.name, v); refresh(); }, { 'aria-label': `Story may add to ${row.name}`, disabled: !row.levelAllowed });
-    const kindSwitch = row.kind === 'reference' || row.kind === 'behavior'
-        ? select([{ value: 'reference', label: 'Reference' }, { value: 'behavior', label: 'Behavior' }], row.kind, async v => { await setBookKind(row.name, v); refresh(); }, { 'aria-label': `Kind of ${row.name}` }) : chip(row.label);
-    const t = row.traits;
-    return h('li', { class: 'ri-card ri-tight', 'data-ri-book': row.name, 'data-ri-book-kind': row.kind },
-        h('div', { class: 'ri-card-top' }, h('strong', {}, row.name), chip(row.label, row.kind === 'behavior' ? 'ri-chip-group' : '')),
-        h('div', { class: 'ri-help' }, `${t.entries} ${t.entries === 1 ? 'entry' : 'entries'}${t.chance ? `, ${t.chance} roll a chance` : ''}${t.groups ? `, ${t.groups} in groups` : ''}${t.timing ? `, ${t.timing} timed` : ''}${t.constant ? `, ${t.constant} constant` : ''}.`),
-        field('Kind', '', kindSwitch),
-        h('label', { class: 'ri-row ri-row-tight' }, recall, h('span', {}, 'Recall manages this book')),
-        !row.recallAllowed ? h('p', { class: 'ri-help' }, row.kind === 'behavior' ? 'Behavior entries keep their chance, groups and timing with SillyTavern.' : 'Recall already weighs every record this book holds.') : null,
-        field('Story may add to this book', row.levelAllowed ? '' : 'The extension writes this book from the records.', level),
-        h('div', { class: 'ri-row' }, button('Export', async () => {
-            try { await exportBehaviorBook(row.name); } catch (error) { toast('error', error.message); }
-        }, { kind: 'ghost', title: 'Download the book as a standard World Info file.' }),
-        row.inChat && row.kind !== 'generated' && button('Remove from this chat', () => changeBook(row, false, refresh), { kind: 'ghost' }),
-        row.kind !== 'generated' && button('Delete book everywhere', () => changeBook(row, true, refresh), { kind: 'danger' })),
-        row.kind === 'generated' ? h('p', { class: 'ri-help' }, 'The extension writes this book. Delete it under Generated books below once its chat is gone.') : null);
+function legacyPurpose(name, data) {
+    const generated = bookMarkerOf(data);
+    if (generated?.chat?.id) return { purpose: generated.kind === 'story-world' ? 'memory' : generated.kind, chat: generated.chat.id,
+        owner: generated.chat.group ? `group:${generated.chat.group}` : generated.chat.avatar ? `char:${generated.chat.avatar}` : '' };
+    const st = settings();
+    if (data.extensions?.ri?.type === 'banks') return { purpose: 'bank' };
+    const sets = Object.keys(st.sets).map(setInfo).filter(set => set.book === name);
+    const current = chatWorld();
+    if (current && setInfo(current).book === name && sets.some(set => set.kind === 'world')) return { purpose: 'memory', chat: currentBookChat() };
+    if (st.memory?.behavior?.made?.[name] || sets.some(set => set.kind !== 'world')) return { purpose: 'instruction' };
+    return null;
 }
 
-/** Remove a book from the open chat, or delete it everywhere after a confirm, as World Info books does. */
-async function changeBook(row, everywhere, refresh) {
-    try {
-        if (everywhere && !await confirmBox(`Delete “${row.name}” everywhere? Every chat that uses it loses the book; export it first for a copy.`)) return;
-        await removeChatBook(row.name, { everywhere });
-        toast('success', everywhere ? `“${row.name}” was deleted.` : `“${row.name}” was removed from this chat.`);
-    } catch (error) { toast('error', error.message); }
-    refresh();
+function bookPermissionsRow(row, actions) {
+    const offered = recallOffered(Object.values(row.data?.entries || {})).offered;
+    const recall = offered && h('label', { class: 'ri-row ri-row-tight' },
+        toggle(isRecallManaged(row.name), value => setRecallManages(row.name, value), `Recall manages ${row.name}`),
+        h('span', {}, 'Recall manages this book'));
+    return h('li', { class: 'ri-card ri-tight' }, h('strong', {}, row.name), recall,
+        h('div', { class: 'ri-row' }, ...actions),
+        row.data?.entries && bookEntryEditor(row.name));
 }
 
-/** Story, World Info, Books and memory: every World Info book, its kind and both switches, behavior books, generated books. */
 export function renderWorldInfoMemory(body, app) {
-    const holder = h('div', { 'data-ri-books-memory': '' }, h('p', { class: 'ri-muted' }, 'Reading the books...'));
-    const generated = h('div', { id: 'ri-generated-books' });
-    body.append(h('p', { class: 'ri-help' }, ['Each book with its kind. Story may add keywords, lines or entries to a book of yours, and each addition is logged with Undo.', howItWorks('Recall manages a Reference book by sending the entries that fire inside the Recall block.')]),
-        holder, section('Generated books', h('p', { class: 'ri-help' }, `The extension writes the Story World book ("${STORY_WORLD_PREFIX}" and the chat name) and the Tracker book ("${TRACKER_PREFIX}" and the chat name) of each chat from the records. A book whose chat is gone can be deleted here.`), generated));
+    const holder = h('div', { 'data-ri-books-memory': '' }, h('p', { class: 'ri-muted', role: 'status' }, 'Reading the books...'));
+    body.append(holder);
     const refresh = () => app.render();
+    const run = async action => {
+        try { await action(); refresh(); } catch (error) { toast('error', error.message); }
+    };
     (async () => {
-        const kinds = (await behaviorSettings()).kinds;
-        const saved = await savedLevels();
-        const roles = new Map((isChatOpen() ? chatBooks() : []).map(b => [b.name, b.roles]));
+        const local = isChatOpen() ? prefs() : null;
+        const id = currentBookChat();
+        const attached = new Set(local ? chatBooks().filter(book => book.active).map(book => book.name) : []);
         const rows = [];
         for (const name of worldNames()) {
             const data = await loadBook(name).catch(() => null);
-            if (!data?.entries) continue;
-            rows.push({ ...bookRow(name, data, { kinds, managed: isRecallManaged, saved, roles: roles.get(name) || [] }), inChat: roles.has(name) });
+            if (data?.entries) rows.push({ name, data, identity: bookIdentity(name, data) });
         }
-        const order = { reference: 0, 'carry-over': 1, behavior: 2, generated: 3 };
-        rows.sort((a, b) => order[a.kind] - order[b.kind] || a.name.localeCompare(b.name));
+        if (local && prefs() !== local) return;
+        const lookup = new Map(rows.map(row => [row.name, row]));
+        const bases = local ? baseWorld(local) : [];
+        const choices = rows.filter(row => !row.identity && !bases.some(book => book.name === row.name));
+        const picker = select([{ value: '', label: 'Choose a Base book' }, ...choices.map(row => ({ value: row.name, label: row.name }))],
+            '', () => {}, { 'aria-label': 'Base book to add' });
+        const owned = rows.filter(row => row.identity && (row.identity.chat ? row.identity.chat === id :
+            attached.has(row.name) || row.name === receiveBookOf(ctx().chatMetadata) || row.identity.purpose === 'bank'));
+        const review = rows.filter(row => !row.identity).map(row => ({ ...row, legacy: legacyPurpose(row.name, row.data) })).filter(row => row.legacy);
+        const generated = h('div', { id: 'ri-generated-books' });
         holder.replaceChildren(
-            section(`Books (${rows.length})`, rows.length ? h('ul', { class: 'ri-chat-books ri-book-kinds' }, rows.map(row => bookCard(app, row, refresh))) : h('p', { class: 'ri-muted' }, 'No World Info books yet.')),
-            section('Behavior books', behaviorTools(app, rows)));
+            section('Base books',
+                h('p', { class: 'ri-help' }, 'The extension reads these books and never changes them.'),
+                local ? h('div', { class: 'ri-row' }, picker, button('Add Base book', () => run(async () => { if (picker.value) await addBaseBook(picker.value); })))
+                    : h('p', { class: 'ri-help' }, 'Open a chat to choose its Base books.'),
+                h('ul', { class: 'ri-chat-books' }, bases.map(book => {
+                    const row = lookup.get(book.name) || { name: book.name };
+                    if (row.identity) return null;
+                    const pin = entry => h('label', { class: 'ri-row' },
+                        h('input', { type: 'checkbox', checked: book.pins?.includes(String(entry.uid)), onchange: event => {
+                            const pins = new Set(book.pins || []);
+                            if (event.currentTarget.checked) pins.add(String(entry.uid)); else pins.delete(String(entry.uid));
+                            book.pins = [...pins];
+                            saveChatState();
+                        } }),
+                        entry.comment || entry.key?.[0] || `Entry ${entry.uid}`);
+                    const item = bookPermissionsRow(row, [
+                        button('Remove from Base books', () => run(() => removeBaseBook(book.name)), { kind: 'ghost' }),
+                    ]);
+                    if (row.data?.entries) item.append(h('details', {}, h('summary', {}, 'Facts for the opening'),
+                        Object.values(row.data.entries).filter(entry => !entry.disable).map(pin)));
+                    return item;
+                })),
+                review.length ? h('details', { class: 'ri-card ri-tight' }, h('summary', {}, 'Review older books'),
+                    h('ul', { class: 'ri-chat-books' }, review.map(row => h('li', { class: 'ri-card ri-tight' },
+                        h('strong', {}, row.name),
+                        button('This book was made by the extension', () => run(async () => {
+                            if (!await confirmBox(`Let the extension update "${row.name}"?`)) return;
+                            const expected = data => JSON.stringify(data) === JSON.stringify(row.data);
+                            if (!await adoptBook(row.name, row.legacy.purpose, { chat: row.legacy.chat, owner: row.legacy.owner, expected })) throw new Error('This book changed. Read it again before adopting it.');
+                            if (local) removeBaseBook(row.name);
+                        }), { kind: 'ghost' }))))) : null),
+            section('Books the extension made',
+                h('ul', { class: 'ri-chat-books' }, owned.map(row => {
+                    const label = ['instruction', 'bank'].includes(row.identity.purpose) ? 'Instruction book' : 'Memory book';
+                    return bookPermissionsRow(row, [
+                        h('span', { class: 'ri-help' }, label),
+                        button('Open in World Info', async () => {
+                            if (app.root?.classList.contains('ri-expanded') && !await app.setExpanded(false)) return;
+                            if (!openHostBook(row.name)) toast('info', `Select "${row.name}" in the World Info editor.`);
+                        }, { kind: 'ghost' }),
+                        !bookMarkerOf(row.data) && button('Delete book everywhere', () => run(async () => {
+                            if (await confirmBox(`Delete "${row.name}" from World Info?`)) await removeChatBook(row.name, { everywhere: true });
+                        }), { kind: 'danger' }),
+                    ]);
+                })),
+                local && behaviorTools(app, rows),
+                generated));
         const list = await hostGeneratedBooks().list().catch(() => []);
-        generated.replaceChildren(list.length ? h('ul', { class: 'ri-chat-books' }, list.map(b => h('li', { class: 'ri-row ri-row-tight', 'data-ri-generated': b.name },
-            h('span', {}, b.name), chip(b.kind === 'tracker' ? 'Tracker book' : 'Story World'), b.chatGone ? chip('Its chat is gone', 'ri-chip-warn') : null,
-            b.chatGone ? button('Delete', async () => {
-                if (!await confirmBox(`Delete "${b.name}"? Its chat is gone, and this cannot be undone.`)) return;
-                const out = await hostGeneratedBooks().remove(b.name);
-                toast(out.deleted ? 'success' : 'error', out.deleted ? `"${b.name}" was deleted.` : out.reason);
-                refresh();
-            }, { kind: 'danger' }) : null))) : h('p', { class: 'ri-muted' }, 'No generated books yet.'));
-    })().catch(error => holder.replaceChildren(h('p', { class: 'ri-note ri-note-warn' }, `The books could not be read: ${error.message}`)));
+        const gone = list.filter(book => book.chatGone);
+        if (gone.length) generated.append(h('details', { class: 'ri-card ri-tight' }, h('summary', {}, 'Memory books from deleted chats'),
+            gone.map(book => h('div', { class: 'ri-row' }, h('span', {}, book.name),
+                button('Delete', () => run(async () => {
+                    if (!await confirmBox(`Delete "${book.name}" from World Info?`)) return;
+                    const result = await hostGeneratedBooks().remove(book.name);
+                    if (!result.deleted) throw new Error(result.reason);
+                }), { kind: 'danger' })))));
+    })().catch(error => holder.replaceChildren(h('p', { class: 'ri-note ri-note-warn', role: 'alert' }, error.message)));
 }
 
-registerPage({ id: 'books-memory', group: 'story', tab: 'world-info', subgroup: 'World Info', label: 'Books and memory', withoutChat: true, order: 0,
-    help: 'Every World Info book with its kind, "Recall manages this book", "Story may add to this book", behavior books and generated books.',
-    aliases: 'recall manages story may add behavior book reference generated carry-over receive story events draft entries export',
+registerPage({ id: 'books-memory', group: 'story', tab: 'world-info', subgroup: 'World Info', label: 'World Info permissions', withoutChat: true, order: 0,
+    help: 'Choose Base books for this chat and see the books the extension made.',
+    aliases: 'Base books Memory books Instruction books recall receive story events draft entries',
     render: (body, app) => renderWorldInfoMemory(body, app) });
 
 import { executionAction, functionExecution } from './execution.js';

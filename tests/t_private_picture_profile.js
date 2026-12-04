@@ -15,8 +15,10 @@ test('the public profile has generic defaults and the local import restores the 
     assert.deepEqual(resolve(sheet('C')).photos, {});
     assert.equal(resolve(sheet('C')).lora, null);
     assert.deepEqual(SHIPPED.practice.herBody, {});
-    for (const model of Object.values(SHIPPED.models)) {
-        assert.ok(!Object.keys(model.loras || {}).some(key => /^character-[abc]$/.test(key)));
+    assert.deepEqual(SHIPPED.practice.adultMale ?? [], []);
+    for (const [id, model] of Object.entries(SHIPPED.models)) {
+        const slots = Object.keys(model.loras || {}).filter(key => /^character-[abc]$/.test(key));
+        assert.deepEqual(slots, [], id);
     }
 
     const imported = privatePictureFixture();
@@ -39,6 +41,21 @@ test('the public profile has generic defaults and the local import restores the 
     const privateModel = withPrivatePictureProfile(SHIPPED).models.zimage_base;
     assert.equal(privateModel.loras['character-c'].file, imported.adapters.zimage_base['character-c'].file);
     assert.equal(SHIPPED.models.zimage_base.loras['character-c'], undefined);
+});
+
+test('an adapter file in a subfolder imports with either slash, and a path that climbs out is refused', () => {
+    for (const file of ['folder\\fictional_c.safetensors', 'folder/fictional_c.safetensors']) {
+        const imported = privatePictureFixture();
+        imported.adapters.krea2_turbo['character-c'].file = file;
+        const settings = {};
+        importPrivatePictureProfile(settings, JSON.stringify(imported));
+        assert.equal(withPrivatePictureProfile(SHIPPED, settings).models.krea2_turbo.loras['character-c'].file, file);
+    }
+    for (const file of ['..\\outside.safetensors', 'folder\\..\\outside.safetensors', '\\folder\\file.safetensors', 'C:\\folder\\file.safetensors']) {
+        const imported = privatePictureFixture();
+        imported.adapters.krea2_turbo['character-c'].file = file;
+        assert.throws(() => importPrivatePictureProfile({}, JSON.stringify(imported)), /adapter filename/, file);
+    }
 });
 
 test('an invalid local import leaves the previous profile in place', () => {

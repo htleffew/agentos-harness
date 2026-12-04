@@ -1,9 +1,9 @@
-// B61: the Suggest with a model button's request and answer. The automatic suggestion stays word matching with no call.
+// B61: the request and answer when someone taps Suggest with a model.
 // Run with: node --test tests/t_story_style_model.js
 import assert from 'node:assert/strict';
 import { beforeEach, test } from 'node:test';
 
-globalThis.document ??= { createElement: () => ({ getContext: () => ({}) }), documentElement: {}, body: {} };
+globalThis.document ??= { createElement: () => ({ getContext: () => ({}) }), documentElement: { dataset: {} }, body: {}, styleSheets: [] };
 globalThis.MutationObserver ??= class { observe() {} };
 const style = await import('../src/story-style.js');
 const { CEILING_LINE } = await import('../src/spend.js');
@@ -11,8 +11,8 @@ const { CEILING_LINE } = await import('../src/spend.js');
 let host, saved, calls;
 beforeEach(() => {
     saved = 0; calls = [];
-    host = { name1: 'Heather', name2: 'Hale', extensionSettings: {}, chat: [{ mes: 'hi' }], chatMetadata: {}, characterId: 0,
-        characters: [{ name: 'Hale', description: 'A detective at the precinct in 1940s Port Alder.' }],
+    host = { name1: 'Selka', name2: 'Vesk', extensionSettings: {}, chat: [{ mes: 'hi' }], chatMetadata: {}, characterId: 0,
+        characters: [{ name: 'Vesk', description: 'A detective at the precinct in 1940s Port Alder.' }],
         getCurrentChatId: () => 'chat-a', saveSettingsDebounced() { saved++; }, saveMetadataDebounced() { saved++; },
         getWorldInfoNames: () => [], loadWorldInfo: async () => ({ entries: {} }),
         generateQuietPrompt() { calls.push('quiet'); throw new Error('a model call'); }, generateRaw() { calls.push('raw'); throw new Error('a model call'); } };
@@ -42,6 +42,9 @@ test('a reply that is not one of the four ids is rejected', () => {
 });
 
 test('a tap sends one request through the chain as a tapped, non-background call and applies nothing', async () => {
+    host.characters[0].data = { extensions: { world: 'Port Alder' } };
+    host.getWorldInfoNames = () => ['Port Alder'];
+    host.loadWorldInfo = async () => ({ entries: { 0: { key: ['clock tower'], content: 'The clock tower overlooks the harbor.' } } });
     const before = style.effectiveStoryStyle();
     const got = await style.askModelStyle(fake({ ok: true, text: 'noir', route: 'main', attempts: [] }));
     assert.equal(calls.length, 1);
@@ -49,9 +52,11 @@ test('a tap sends one request through the chain as a tapped, non-background call
     assert.equal(options.background, false, 'a tapped call, so the ceiling reads its own line');
     assert.equal(options.job, 'styleSuggest');
     assert.match(options.user, /1940s Port Alder/, 'the card text is in the request');
+    assert.match(options.user, /The clock tower overlooks the harbor/, 'active World Info text is in the request');
     assert.deepEqual([got.state, got.style], ['done', 'noir']);
     assert.equal(style.effectiveStoryStyle(), before, 'the chat style did not change');
     assert.equal(style.chatStoryStyle(), '');
+    assert.equal(saved, 0, 'a suggestion saves no choice');
 });
 
 test('an unknown id leaves the choice unchanged and the note says so', async () => {
@@ -61,21 +66,20 @@ test('an unknown id leaves the choice unchanged and the note says so', async () 
     assert.equal(style.chatStoryStyle(), '');
 });
 
-test('at the ceiling the note is the ceiling line and the word-matching suggestion stays', async () => {
-    style.ensureSuggestion();
-    await new Promise(resolve => setTimeout(resolve, 20));
-    assert.equal(style.pendingSuggestion(), 'noir', 'word matching suggested noir');
+test('at the ceiling the note is the ceiling line and the chat keeps its style', async () => {
+    style.setChatStoryStyle('scifi');
     const got = await style.askModelStyle(fake({ ok: false, waiting: true, reason: CEILING_LINE, attempts: [] }));
     assert.equal(got.state, 'ceiling');
     assert.equal(got.note, CEILING_LINE);
-    assert.equal(style.pendingSuggestion(), 'noir', 'the suggestion is untouched');
+    assert.equal(style.chatStoryStyle(), 'scifi');
+    assert.equal(style.effectiveStoryStyle(), 'scifi');
 });
 
-test('no request is made by ensureSuggestion, by choosing, or by dismissing', async () => {
-    style.ensureSuggestion();
-    await new Promise(resolve => setTimeout(resolve, 20));
+test('reading, choosing and clearing a style or clearing a model result make no request', () => {
+    assert.equal(style.effectiveStoryStyle(), 'modern');
     style.setChatStoryStyle('scifi');
-    style.dismissSuggestion();
+    style.setChatStoryStyle('');
+    style.clearModelSuggestion();
     assert.deepEqual(calls, []);
     assert.equal(style.modelSuggestion().state, 'idle');
 });

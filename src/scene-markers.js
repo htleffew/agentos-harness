@@ -2,9 +2,9 @@
 // break line, code acts before the request, each effect behind its own switch, all on by default:
 //   clock    a stated amount moves the story clock forward; an amount that cannot be read marks the clock unknown
 //            until capture reads the reply that follows;
-//   chapter  the open memory chapter closes through the newest reply, with MB6's closeChapterHere;
+// chapter the open memory chapter closes through the newest reply, using closeChapterHere;
 //   due      Pending threads whose due time falls inside the gap are listed for capture to rule on.
-// No model call of its own. The chapter close is MB6's own chapter write (the same call "Close the chapter here" makes).
+// No model call of its own. The chapter close uses the same writer as "Close the chapter here".
 // The clock lives on replies (v10Minutes, the record capture's minutesBefore and the request builder read), so a skip is
 // added to the newest reply that has a clock, and the note of what happened is kept on the newest reply as v10SceneBreak.
 import { settings, saveSettings, chatState } from './store.js';

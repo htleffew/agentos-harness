@@ -55,8 +55,8 @@ const L = require('./lib.js');
         assert.deepEqual(shared, { kept: ['Keep this instruction'], next: 3, count: 2 });
 
         for (const [tab, route, name, label, open] of [
-            ['events', 'eroute', sets.events, 'Delete story event set', true],
-            ['style', 'sroute', sets.style, 'Delete writing style set', false],
+            ['events', 'eroute', sets.events, 'Delete event list', true],
+            ['style', 'sroute', sets.style, 'Delete style list', false],
         ]) {
             await page.evaluate(async ([base, tab, route]) => {
                 const { app } = await import(`${base}/src/ui/panel.js`);

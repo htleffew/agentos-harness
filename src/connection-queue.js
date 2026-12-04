@@ -1,8 +1,8 @@
-// B67: a queue per connection. Every request the extension sends to a model takes a slot on its connection first: a saved
+// A queue per connection. Every request the extension sends to a model takes a slot on its connection first: a saved
 // connection profile, a direct source with its model, the Main API, or a model server's address (the desktop). One request
 // is in flight per connection unless her setting on Setup, Connections, Background jobs allows more. While the connection
 // is full, a request waits in line or moves down its chain at once, as its job or function is set:
-//   - background jobs wait in the queue (her ruling of 28 November);
+//   - background jobs wait in the queue;
 //   - tapped functions wait up to 5 s, then use the next route;
 //   - judgment calls use the next route at once, since they have a deadline;
 //   - a job with only one route always waits.
@@ -118,7 +118,7 @@ export function connectionKey(entry, target) {
 
 const SOURCE_NAMES = { nanogpt: 'NanoGPT', openrouter: 'OpenRouter', makersuite: 'Google AI Studio', custom: 'Custom' };
 
-/** A connection in her words: "the Main API", "the model server at 100.64.0.1:11434", "NanoGPT (glm-5.3)". */
+/** A label for the Main API, a local server or a named provider and model. */
 export function connectionName(key) {
     const text = String(key || '');
     if (text === 'main') return 'the Main API';
@@ -288,12 +288,6 @@ export function pauseConnection(pause, until, why = 'rate limited') {
     emit();
 }
 
-// Who hears that a chat reply started or ended (the image desk holds the card for a reply on the desktop, her order of
-// 1 December: the reply, then pictures, then background jobs). Each watcher gets (key, on); a watcher that fails is ignored.
-const replyWatchers = new Set();
-export function watchReplyHolds(fn) { replyWatchers.add(fn); return () => replyWatchers.delete(fn); }
-const tellReply = (key, on) => { for (const fn of replyWatchers) { try { Promise.resolve(fn(key, on)).catch(() => {}); } catch { /* a watcher never stops the reply */ } } };
-
 /** The chat reply started on a connection: it holds the whole connection until it ends. */
 export function holdForReply(key) {
     if (!key) return;
@@ -303,7 +297,6 @@ export function holdForReply(key) {
     timer.unref?.();
     line.reply = { since: now(), timer };
     emit();
-    tellReply(key, true);
 }
 
 /** The chat reply ended (or stopped): the connection goes to the first in line. */
@@ -314,7 +307,6 @@ export function releaseReply(key) {
         if (!line?.reply) continue;
         clearTimeout(line.reply.timer);
         line.reply = null;
-        tellReply(name, false);
         grantNext(name);
     }
 }

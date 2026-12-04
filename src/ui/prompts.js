@@ -22,7 +22,7 @@ export function promptGroup(ids, label = 'Customize AI instructions', { contextu
     };
     const options = { onChange: () => { if (contextual) refresh(); onChange(); } };
     const group = h('details', { class: contextual ? 'ri-prompt-group ri-prompt-contextual' : 'ri-prompt-group', 'data-ri-prompt-ids': ids.join(' ') },
-        h('summary', {}, h('span', {}, label), contextual ? badge : null),
+        h('summary', {}, h('span', {}, label), ' ', h('span', { class:'ri-prompt-advanced' }, 'Advanced'), contextual ? badge : null),
         h('div', { class: 'ri-help' }, 'Edits apply to this feature across chats and appear in Setup, Prompts at once. Live chat data and required output formats are assembled separately.'),
         ids.map(id => mirroredPrompt(id, options)));
     if (contextual) {
@@ -33,7 +33,7 @@ export function promptGroup(ids, label = 'Customize AI instructions', { contextu
 }
 
 export function roastVoiceEditor(otherIds = [], title = 'Customize Roast voice') {
-    const group = h('details',{class:'ri-prompt-group'},h('summary',{},title));
+    const group = h('details',{class:'ri-prompt-group'},h('summary',{},h('span',{},title), ' ', h('span',{class:'ri-prompt-advanced'},'Advanced')));
     const content = h('div');
     const picker = h('select',{class:'ri-input','aria-label':'Commentator voice'});
     const editors = new Map();

@@ -1,4 +1,4 @@
-/* Reply tray (DESIGN.md 6.1, 6.4 and 6.5). The tray's controls keep the terminal look; card values take
+/* Reply tray (DESIGN.md 6.1, 6.4 and 6.5). Story cards and their controls take
    the chat's story style through the --ri-style-* tokens. No height targets: each view takes the height its
    content needs. Card text: labels 12 px and values 13 px in Compact, 13 and 14 px in Comfortable, times the scale. */
 
@@ -9,7 +9,7 @@
     display: block;
     margin: 6px 0 2px;
     padding: 0;
-    font-family: var(--ri-font);
+    font-family: var(--ri-font-read);
     font-weight: 500;
     color: var(--ri-text);
     box-sizing: border-box;
@@ -52,7 +52,7 @@
     cursor: pointer;
 }
 span.ri-tray-summary { cursor: default; }
-.ri-tray-summary:focus-visible, .ri-tray-view:focus-visible, .ri-tray-line:focus-visible, .ri-tray-chip:focus-visible, .ri-tray-link:focus-visible {
+.ri-tray :is(.ri-tray-summary, .ri-tray-view, .ri-tray-line, .ri-tray-chip, .ri-tray-link, .ri-tray-warn):focus-visible {
     outline: 2px solid var(--ri-focus);
     outline-offset: -2px;
 }
@@ -73,7 +73,40 @@ span.ri-tray-summary { cursor: default; }
 }
 .ri-tray-count { flex: none; color: var(--ri-text-muted); }
 .ri-tray-call { flex: none; width: var(--ri-dot); height: var(--ri-dot); border-radius: 50%; background: var(--ri-call); }
-.ri-tray-warn { flex: none; color: var(--ri-problem); }
+.ri-tray-warn {
+    display: inline-flex;
+    align-items: center;
+    flex: none; /* the scene line gives way, never these words */
+    gap: var(--ri-gap);
+    min-height: var(--ri-hit-size);
+    min-width: var(--ri-hit-min);
+    padding: 2px var(--ri-gap);
+    border: 0;
+    background: transparent;
+    color: var(--ri-problem);
+    font: inherit;
+    font-family: var(--ri-font-read);
+    font-size: var(--ri-card-label);
+    text-align: start;
+    white-space: nowrap;
+    cursor: pointer;
+}
+/* Under about 340 px the strip has no room for the words beside the marks and the view switch. */
+@container (max-width: 21em) {
+    .ri-tray-warn-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+    .ri-tray-warn { padding-inline: 0; min-width: 24px; }
+    .ri-tray-summary { gap: 4px; padding-inline: 4px; }
+}
+.ri-tray > .ri-tray-problems {
+    margin: 0;
+    padding: var(--ri-pad) var(--ri-pad) var(--ri-pad) calc(var(--ri-pad) + 1em);
+    border: 1px solid var(--ri-problem-line);
+    background: var(--ri-problem-tint);
+    color: var(--ri-text);
+    font-family: var(--ri-font-read);
+    font-size: var(--ri-card-data);
+}
+.ri-tray > .ri-tray-problems[hidden] { display: none; }
 .ri-tray-empty { color: var(--ri-text-muted); }
 
 .ri-tray-views { display: inline-flex; flex: none; }
@@ -90,7 +123,7 @@ span.ri-tray-summary { cursor: default; }
     font-size: calc(var(--ri-icon-size) * 0.75);
     cursor: pointer;
 }
-.ri-tray-view[aria-pressed="true"] { color: var(--ri-select); box-shadow: inset 0 -2px 0 var(--ri-select-line); }
+.ri-tray .ri-tray-view[aria-pressed="true"] { color: var(--ri-select); box-shadow: inset 0 -2px 0 var(--ri-select-line); }
 
 /* The header fallback note (6.8). */
 .ri-tray-note {
@@ -117,50 +150,7 @@ span.ri-tray-summary { cursor: default; }
     cursor: pointer;
 }
 
-/* The suggested story style (B80): its own row under the Strip, terminal look, Keep it and Change. */
-.ri-tray-suggest {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 4px 8px;
-    padding: 2px var(--ri-pad);
-    border: 1px solid var(--ri-line-faint);
-    border-top: 0;
-    background: var(--ri-surface);
-    font-size: var(--ri-card-label);
-}
-.ri-tray-style-chip {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    flex: 1 1 14em;
-    min-width: 0;
-    min-height: var(--ri-hit-size);
-    padding: 0 4px;
-    margin: 0;
-    border: 0;
-    background: transparent;
-    color: var(--ri-text);
-    font: inherit;
-    text-align: left;
-    cursor: pointer;
-}
-.ri-tray-style-chip i { color: var(--ri-story); }
-.ri-tray-suggest-actions { display: inline-flex; gap: var(--ri-gap); flex: none; }
-.ri-tray-act {
-    min-height: var(--ri-hit-size);
-    min-width: var(--ri-hit-size);
-    padding: 0 12px;
-    margin: 0;
-    border: 1px solid var(--ri-story-line);
-    background: transparent;
-    color: var(--ri-story);
-    font: inherit;
-    font-weight: 700;
-    cursor: pointer;
-}
-.ri-tray-style-keep { background: var(--ri-story); border-color: var(--ri-story); color: var(--ri-void); }
-.ri-tray-act:focus-visible, .ri-tray-style-chip:focus-visible, .ri-tray-banner:focus-visible { outline: 2px solid var(--ri-focus); outline-offset: -2px; }
+.ri-tray-banner:focus-visible { outline: 2px solid var(--ri-focus); outline-offset: -2px; }
 
 /* Compact (B80): an in-world status panel in the chat's story style. The scene banner, then one closed row per card,
    each with its own headline. Labels and values take the story style's face; nothing in here is uppercase monospace. */
@@ -282,8 +272,6 @@ div.ri-tray-banner { cursor: default; }
 .ri-tray-line-value .ri-h-icon { color: var(--ri-style-accent); font-size: var(--ri-card-label); }
 .ri-tray-line-value .ri-h-count { display: inline-grid; place-items: center; min-width: 1.8em; padding: 0 5px; border: 1px solid var(--ri-style-accent); border-radius: var(--ri-style-corner); color: var(--ri-style-accent); font-size: var(--ri-card-label); font-variant-numeric: tabular-nums; }
 [data-family="direction"] > .ri-tray-line .ri-tray-line-icon, [data-family="review"] > .ri-tray-line .ri-tray-line-icon { color: var(--ri-style-accent-2, var(--ri-style-accent)); }
-.ri-tray-chip[data-family="direction"] i { color: var(--ri-direction); }
-.ri-tray-chip[data-family="review"] i { color: var(--ri-review); }
 
 /* Meters (B80): a styled bar per value, drawn by the story style: a track, a gradient fill, segments where the style cuts
    them, a glow where it has one. Body meters use the second accent. Shared by closed rows and open cards. */
@@ -339,7 +327,7 @@ div.ri-tray-banner { cursor: default; }
 .ri-tray[data-ri-story-style="noir"] .ri-tray-banner-place { text-decoration: underline; text-decoration-color: var(--ri-style-rule); text-underline-offset: 4px; }
 .ri-tray[data-ri-story-style="noir"] .ri-tray-line-label { color: var(--ri-style-ink);  font-weight: 400; }
 .ri-tray[data-ri-story-style="scifi"] .ri-tray-banner { border-bottom-color: var(--ri-style-accent); box-shadow: inset 3px 0 0 var(--ri-style-accent); }
-.ri-tray[data-ri-story-style="scifi"] .ri-tray-banner-place { color: var(--ri-style-accent); text-shadow: 0 0 8px color-mix(in srgb, var(--ri-style-accent) 45%, transparent); }
+.ri-tray[data-ri-story-style="scifi"] .ri-tray-banner-place { color: var(--ri-style-accent); }
 .ri-tray[data-ri-story-style="scifi"] .ri-tray-line-label::before { content: "["; color: var(--ri-style-muted); }
 .ri-tray[data-ri-story-style="scifi"] .ri-tray-line-label::after { content: "]"; color: var(--ri-style-muted); }
 .ri-tray[data-ri-story-style="scifi"] .ri-tray-line-label { font-weight: 500; color: var(--ri-style-accent); }
@@ -357,7 +345,7 @@ div.ri-tray-banner { cursor: default; }
 
 /* Touch: every control at least 44 px (her target size setting can make it larger). */
 @media (pointer: coarse) {
-    .ri-tray :is(.ri-tray-line, .ri-tray-banner, .ri-tray-act, .ri-tray-style-chip, .ri-tray-chip, .ri-tray-view, .ri-tray-link, .ri-tray-summary, .ri-tray-style-open, .ri-btn, .ri-bar-btn, .ri-style-sample),
+    .ri-tray :is(.ri-tray-line, .ri-tray-banner, .ri-tray-chip, .ri-tray-view, .ri-tray-link, .ri-tray-summary, .ri-tray-style-open, .ri-btn, .ri-bar-btn, .ri-style-sample, .ri-tray-warn),
     .ri-tray .ri-tray-panel :is(.ri-c-fold > summary, .ri-c-link, button) { min-height: max(44px, var(--ri-hit-size)); }
     .ri-tray .ri-tray-view { width: max(44px, var(--ri-hit-size)); }
 }
@@ -368,10 +356,19 @@ div.ri-tray-banner { cursor: default; }
     gap: var(--ri-gap);
     overflow-x: auto;
     padding: 4px var(--ri-pad);
-    border: 1px solid var(--ri-line-faint);
+    border: 1px solid var(--ri-style-rule);
     border-top: 0;
-    background: var(--ri-surface);
+    background:
+        linear-gradient(to right, var(--ri-style-surface) 35%, transparent) left / 24px 100% local,
+        linear-gradient(to left, var(--ri-style-surface) 35%, transparent) right / 24px 100% local,
+        linear-gradient(to right, color-mix(in srgb, var(--ri-style-rule) 60%, transparent), transparent) left / 12px 100% scroll,
+        linear-gradient(to left, color-mix(in srgb, var(--ri-style-rule) 60%, transparent), transparent) right / 12px 100% scroll,
+        var(--ri-style-surface);
+    background-repeat: no-repeat;
+    color-scheme: dark;
     scrollbar-width: thin;
+    scrollbar-color: var(--ri-style-rule) var(--ri-style-surface);
+    scroll-padding-inline: var(--ri-pad);
 }
 .ri-tray-chip {
     display: inline-flex;
@@ -381,16 +378,20 @@ div.ri-tray-banner { cursor: default; }
     min-height: var(--ri-hit-min);
     padding: 0 8px;
     margin: 0;
-    border: 1px solid var(--ri-line-faint);
+    border: 1px solid var(--ri-style-rule);
+    border-radius: var(--ri-style-corner);
     background: transparent;
-    color: var(--ri-text);
+    color: var(--ri-style-ink);
     font: inherit;
+    font-family: var(--ri-style-face);
     font-size: var(--ri-card-label);
+    text-shadow: none;
+    white-space: nowrap;
     cursor: pointer;
 }
-.ri-tray-chip i { color: var(--ri-story); }
-.ri-tray-chip[data-empty="true"] { color: var(--ri-text-muted); border-style: dashed; }
-.ri-tray-chip[aria-selected="true"] { border-color: var(--ri-select-line); color: var(--ri-text); }
+.ri-tray-chip i { color: var(--ri-style-accent); }
+.ri-tray-chip[data-empty="true"] { color: var(--ri-style-muted); border-style: dashed; }
+.ri-tray .ri-tray-chip[aria-selected="true"] { border: 1px solid var(--ri-select-line); color: var(--ri-style-ink); box-shadow: inset 0 -1px 0 var(--ri-select-line); }
 /* B80: the open card's title, in the story style, joined to its body. */
 .ri-tray-card-title {
     display: flex;
@@ -425,6 +426,25 @@ div.ri-tray-banner { cursor: default; }
     line-height: 1.45;
 }
 .ri-tray-panel :is(p, ul, dl, pre, blockquote) { margin: 0 0 6px; }
+.ri-tray .ri-tray-panel :is(.ri-btn,.ri-bar-btn):not(:disabled,[aria-disabled="true"]) {
+    background: var(--ri-style-surface);
+    color: var(--ri-style-ink);
+    border-color: var(--ri-style-rule);
+    border-radius: var(--ri-style-corner);
+    text-transform: none;
+    letter-spacing: normal;
+}
+.ri-tray .ri-tray-panel :is(.ri-btn,.ri-bar-btn):hover:not(:disabled,[aria-disabled="true"]) { border-color: var(--ri-style-accent); }
+.ri-tray .ri-tray-panel :is(.ri-btn,.ri-bar-btn)[aria-pressed="true"] { border-color: var(--ri-select-line); }
+.ri-tray :is(.ri-tray-panel,.ri-tray-sheet,.ri-tray-style-bar) :is(button,a) {
+    font-family: var(--ri-style-face);
+    text-shadow: none;
+}
+.ri-tray .ri-tray-style-bar { background: var(--ri-style-surface); border-color: var(--ri-style-rule); }
+.ri-tray .ri-tray-style-open { color: var(--ri-style-ink); border-color: var(--ri-style-rule); border-radius: var(--ri-style-corner); }
+.ri-tray .ri-tray-style-open[aria-expanded="true"] { border-color: var(--ri-select-line); }
+.ri-tray :is(.ri-tray-panel,.ri-tray-sheet) :is(a,.ri-tray-link) { color: var(--ri-style-accent); }
+.ri-tray :is(.ri-tray-panel,.ri-tray-sheet) :is(a,.ri-tray-link):focus-visible { outline: 2px solid var(--ri-focus); }
 .ri-tray-panel :is(.ri-label, .ri-k, dt, .ri-state-label) { font-family: var(--ri-style-face); font-size: var(--ri-card-label); color: var(--ri-style-muted); text-transform: none; }
 /* B80: labels and section heads in open cards take the story style's face and case, never uppercase monospace. */
 .ri-tray .ri-tray-panel .ri-c-label {
@@ -482,7 +502,7 @@ div.ri-tray-banner { cursor: default; }
 
 /* Setup, Look, Reply tray. */
 .ri-tray-settings .ri-tray-setting { margin: 0 0 10px; }
-.ri-tray-subhead { margin: 12px 0 6px; font-family: var(--ri-font); font-size: var(--ri-type-title); letter-spacing: var(--ri-track-title); text-transform: uppercase; }
+.ri-tray-subhead { margin: 12px 0 6px; font-family: var(--ri-font-heading); font-size: var(--ri-type-title); letter-spacing: var(--ri-track-title); text-transform: uppercase; }
 
 @media (prefers-reduced-motion: reduce) {
     .ri-tray-signal i, .ri-tray-arrival { animation: none; }
@@ -524,5 +544,5 @@ div.ri-tray-banner { cursor: default; }
 .ri-blend-panels .ri-tray-line-label { grid-column:1; grid-row:1; }
 .ri-blend-panels .ri-tray-line-go { grid-column:2; grid-row:1; }
 .ri-blend-panels .ri-tray-line-value { grid-column:1 / -1; grid-row:2; min-width:0; }
-.ri-blend-person > summary:focus-visible { outline:2px solid var(--ri-style-accent); outline-offset:-2px; }
+.ri-blend-person > summary:focus-visible { outline:2px solid var(--ri-focus); outline-offset:-2px; }
 @container ri-blend (max-width:390px) { .ri-blend-panels { grid-template-columns:minmax(0,1fr); } }

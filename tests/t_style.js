@@ -80,7 +80,7 @@ async function makeStyle(page, name) {
         await page.evaluate(() => { const d = document.querySelectorAll('#ri_root details.ri-fold'); d[0].open = true; d[0].dispatchEvent(new Event('toggle')); d[7].open = true; d[7].dispatchEvent(new Event('toggle')); });
         await page.waitForTimeout(400);
         await page.screenshot({ path: '/tmp/st1.png' });
-        await page.evaluate(() => [...document.querySelectorAll('#ri_root button')].find(b => b.textContent === 'Save writing style set').click());
+        await page.evaluate(() => [...document.querySelectorAll('#ri_root button')].find(b => b.textContent === 'Save style list').click());
         await page.waitForTimeout(1200);
         const content = await page.evaluate(async (n) => Object.values((await globalThis.SillyTavern.getContext().loadWorldInfo(n)).entries)[0].content, nm);
         assert(new RegExp("write the story prose in this style: \\{\\{char\\}\\}'s mood: \\{\\{random::" +MOOD.slice(0, 2).map(it => esc(it.text)).join('::')).test(content), 'C: the saved lorebook entry works with the extension off');

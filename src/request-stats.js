@@ -1,4 +1,4 @@
-// Request stats (B62): one entry for every model request the extension sends, free, local and paid alike, so Setup,
+// Request stats: one entry for every model request the extension sends, free, local and paid alike, so Setup,
 // Connections, Spend can show the count, size and frequency of requests per day and per background job. The replies she
 // writes through SillyTavern itself are not extension requests and never reach this file.
 // Two stores live in extension settings: a daily total per job for the last 31 days, and the newest entries in full

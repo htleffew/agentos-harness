@@ -15,8 +15,8 @@ let answers = [];
 const host = {
     extensionSettings: { [KEY]: {}, connectionManager: { profiles: [] }, disabledExtensions: [] },
     saveSettingsDebounced() {}, saveMetadata() {}, saveMetadataDebounced() {},
-    getCurrentChatId: () => 'chat-1', chat: [], chatMetadata: {}, name1: 'Mira', name2: 'Captain Hale', characterId: 0,
-    characters: [{ avatar: 'hale.png', description: 'A scarred harbor captain, strong as an ox and slow to trust.', personality: 'Stern.', scenario: '' }],
+    getCurrentChatId: () => 'chat-1', chat: [], chatMetadata: {}, name1: 'Mira', name2: 'Captain Vesk', characterId: 0,
+    characters: [{ avatar: 'vesk.png', description: 'A scarred harbor captain, strong as an ox and slow to trust.', personality: 'Stern.', scenario: '' }],
     powerUserSettings: { persona_description: 'Mira is a quick-witted smuggler with nimble fingers.' },
     mainApi: 'openai', chatCompletionSettings: { chat_completion_source: 'openrouter', custom_include_body: '' },
     getRequestHeaders: () => ({ 'Content-Type': 'application/json' }),
@@ -69,7 +69,7 @@ function reset() {
 }
 
 const user = text => ({ is_user: true, name: 'Mira', mes: text, extra: {} });
-const reply = text => ({ is_user: false, name: 'Captain Hale', mes: text, swipe_id: 0, swipes: [text], swipe_info: [{ extra: {} }], extra: {} });
+const reply = text => ({ is_user: false, name: 'Captain Vesk', mes: text, swipe_id: 0, swipes: [text], swipe_info: [{ extra: {} }], extra: {} });
 
 // ---------------------------------------------------------------- degrees and the roll
 
@@ -96,12 +96,12 @@ test('a roll is d20 plus the actor\'s modifier against the difficulty, and stanc
 test('the verdict carries one line per roll, no number and the rule to keep dice out of the prose', () => {
     reset();
     const rolls = [dice.rollAttempt({ actor: 'user', attempt: 'to pick the lock', stat: 'Agility', step: 'Hard', stance: 'neutral' }, { random: () => 19 }),
-        dice.rollAttempt({ actor: 'Brannic', attempt: 'grab the satchel', stat: 'Strength', step: 'Fair', stance: 'resisting' }, { random: () => 0 })];
+        dice.rollAttempt({ actor: 'Selwyn', attempt: 'grab the satchel', stat: 'Strength', step: 'Fair', stance: 'resisting' }, { random: () => 0 })];
     const text = dice.verdictText(rolls);
     const lines = text.split('\n').filter(l => l.startsWith('- '));
     assert.equal(lines.length, 2, 'one verdict per roll');
     assert.match(lines[0], /^- Mira's attempt to pick the lock: overwhelming success, so /);
-    assert.match(lines[1], /^- Brannic's attempt to grab the satchel: overwhelming failure, so /);
+    assert.match(lines[1], /^- Selwyn's attempt to grab the satchel: overwhelming failure, so /);
     assert.doesNotMatch(text, /\d/, 'no die, total, modifier or difficulty number is sent');
     assert.doesNotMatch(text, /d20|natural/i);
     assert.match(text, /Keep dice, rolls, numbers, stats and degree names out of the prose/);
@@ -116,7 +116,7 @@ test('the verdict carries one line per roll, no number and the rule to keep dice
 // the floor the judgment falls back to when no model answers.
 const FIXTURES = [
     { message: 'I try to pick the lock on the strongbox before the guard turns.', attempt: true, stat: 'Agility' },
-    { message: 'I lunge at Brannic and try to wrestle the knife from him.', attempt: true, stat: 'Strength' },
+    { message: 'I lunge at Selwyn and try to wrestle the knife from him.', attempt: true, stat: 'Strength' },
     { message: 'I attempt to convince the harbormaster that we are wine merchants.', attempt: true, stat: 'Charm' },
     { message: 'I search the cabin for the hidden ledger.', attempt: true, stat: 'Senses' },
     { message: 'I climb the rigging to reach the crow\'s nest in the storm.', attempt: true, stat: 'Agility' },
@@ -160,13 +160,13 @@ test('detection: a judgment call runs for a turn with action and returns actor, 
 
 test('an NPC attempt is detected and rolled with the NPC\'s own stats', async () => {
     reset();
-    sheets.applyInferred('Brannic', { name: 'Brannic', stats: { Strength: 4 } });
-    judgeAnswer = () => ({ attempts: [{ actor: 'Brannic', attempt: 'grab the satchel from Mira', stat: 'Strength', difficulty: 'Fair', stance: 'resisting' }] });
-    const { rolls } = await judgeMod.judgeTurn({ message: 'I hold the satchel close.', lastReply: 'Brannic lunges for the satchel.', npcNames: ['Brannic'] }, { deps: desktopDeps, random: () => 9 });
+    sheets.applyInferred('Selwyn', { name: 'Selwyn', stats: { Strength: 4 } });
+    judgeAnswer = () => ({ attempts: [{ actor: 'Selwyn', attempt: 'grab the satchel from Mira', stat: 'Strength', difficulty: 'Fair', stance: 'resisting' }] });
+    const { rolls } = await judgeMod.judgeTurn({ message: 'I hold the satchel close.', lastReply: 'Selwyn lunges for the satchel.', npcNames: ['Selwyn'] }, { deps: desktopDeps, random: () => 9 });
     assert.equal(rolls.length, 1);
-    assert.deepEqual({ actor: rolls[0].actor, name: rolls[0].name, mod: rolls[0].mod, total: rolls[0].total, dc: rolls[0].dc }, { actor: 'Brannic', name: 'Brannic', mod: 4, total: 14, dc: 14 });
-    assert.match(judged[0].user, /NPCs in the scene: Brannic\./);
-    assert.match(judged[0].user, /Last reply: Brannic lunges/);
+    assert.deepEqual({ actor: rolls[0].actor, name: rolls[0].name, mod: rolls[0].mod, total: rolls[0].total, dc: rolls[0].dc }, { actor: 'Selwyn', name: 'Selwyn', mod: 4, total: 14, dc: 14 });
+    assert.match(judged[0].user, /NPCs in the scene: Selwyn\./);
+    assert.match(judged[0].user, /Last reply: Selwyn lunges/);
 });
 
 test('the die button queues a named roll whose stat and difficulty replace detection for that attempt', async () => {
@@ -174,13 +174,13 @@ test('the die button queues a named roll whose stat and difficulty replace detec
     host.chat = [user('I try to pick the lock.')];
     dice.queueRoll({ actor: 'user', stat: 'Wits', dc: 17 });
     judgeAnswer = () => ({ attempts: [{ actor: 'user', attempt: 'pick the lock', stat: 'Agility', difficulty: 'Easy', stance: 'neutral' },
-        { actor: 'Brannic', attempt: 'shout for the guard', stat: 'Charm', difficulty: 'Fair', stance: 'neutral' }] });
+        { actor: 'Selwyn', attempt: 'shout for the guard', stat: 'Charm', difficulty: 'Fair', stance: 'neutral' }] });
     await emit('GENERATION_AFTER_COMMANDS', 'normal', {}, false);
     const turn = judgeMod.pendingTurn();
     const mine = turn.rolls.filter(r => r.actor === 'user');
     assert.equal(mine.length, 1, 'one roll for her attempt');
     assert.deepEqual({ stat: mine[0].stat, dc: mine[0].dc, attempt: mine[0].attempt, source: mine[0].source }, { stat: 'Wits', dc: 17, attempt: 'pick the lock', source: 'die button' });
-    assert.ok(turn.rolls.some(r => r.actor === 'Brannic'), 'the NPC attempt is still rolled');
+    assert.ok(turn.rolls.some(r => r.actor === 'Selwyn'), 'the NPC attempt is still rolled');
     assert.equal(dice.queuedRoll(), null, 'the queued roll is used once');
     assert.match(prompts.get(dice.DICE_PROMPT_KEY).value, /Mira's attempt to pick the lock/);
     assert.deepEqual([prompts.get(dice.DICE_PROMPT_KEY).position, prompts.get(dice.DICE_PROMPT_KEY).depth], [1, 0], 'in chat at depth 0');
@@ -219,7 +219,7 @@ test('B73: the reply keeps its rolls in memory only; a swipe and a continue judg
     // going back to the first swipe: SillyTavern restores that swipe's extra, which holds no roll
     m.swipe_id = 0; m.mes = m.swipes[0]; m.extra = structuredClone(m.swipe_info[0].extra);
     assert.deepEqual(dice.rollsOf(m), [], 'swiping back shows no roll');
-    // a continue judges and rolls again (her answer of 30 November)
+    // a continue judges and rolls again
     judged.length = 0;
     judgeAnswer = () => ({ attempts: [{ actor: 'user', attempt: 'climb the wall', stat: 'Wits', difficulty: 'Fair', stance: 'neutral' }] });
     await emit('GENERATION_AFTER_COMMANDS', 'continue', {}, false);
@@ -278,7 +278,7 @@ test('at chat start one call infers the persona\'s and the character\'s sheets f
     reset();
     answers = [JSON.stringify({ sheets: [
         { who: 'Mira', stats: [{ stat: 'Agility', value: 3, reason: 'nimble fingers' }, { stat: 'Wits', value: 2, reason: 'quick-witted' }] },
-        { who: 'Captain Hale', stats: [{ stat: 'Strength', value: 4, reason: 'strong as an ox' }, { stat: 'Charm', value: -1, reason: 'slow to trust' }] },
+        { who: 'Captain Vesk', stats: [{ stat: 'Strength', value: 4, reason: 'strong as an ox' }, { stat: 'Charm', value: -1, reason: 'slow to trust' }] },
     ] })];
     const res = await sheets.inferChatSheets();
     assert.equal(res.ok, true);
@@ -304,33 +304,24 @@ test('an edited stat is marked as hers and inference run again leaves it unchang
     assert.equal(dice.sheet('user').Wits, 2, 'other values still infer');
 });
 
-test('an NPC described in a World Info book gets its sheet from that book, stored there as one added entry; her entries stay as written', async () => {
+test('an NPC described in a Base book gets a chat-local sheet', async () => {
     reset();
     const book = { entries: {
-        0: { uid: 0, key: ['Brannic'], comment: 'Brannic', content: 'Brannic is a hulking dockhand who can lift a cask alone but cannot read.', disable: false },
+        0: { uid: 0, key: ['Selwyn'], comment: 'Selwyn', content: 'Selwyn is a hulking dockhand who can lift a cask alone but cannot read.', disable: false },
         1: { uid: 1, key: ['harbor'], comment: 'The harbor', content: 'Fog most mornings.', disable: false },
     } };
     books.set('Harbor book', structuredClone(book));
     host.chatMetadata.world_info = 'Harbor book';
-    answers = [JSON.stringify({ sheets: [{ who: 'Brannic', stats: [{ stat: 'Strength', value: 5, reason: 'lift a cask alone' }, { stat: 'Wits', value: -2, reason: 'cannot read' }] }] })];
-    const sheet = await sheets.inferNpcSheet('Brannic');
+    answers = [JSON.stringify({ sheets: [{ who: 'Selwyn', stats: [{ stat: 'Strength', value: 5, reason: 'lift a cask alone' }, { stat: 'Wits', value: -2, reason: 'cannot read' }] }] })];
+    const sheet = await sheets.inferNpcSheet('Selwyn');
     assert.equal(sheet.stats.Strength, 5);
     assert.equal(sheet.source, 'book');
     assert.match(JSON.stringify(requests[0].args), /hulking dockhand/, 'inferred from that book');
-    const saved = books.get('Harbor book');
-    assert.equal(Object.keys(saved.entries).length, 3, 'one entry added');
-    assert.deepEqual(saved.entries[0], book.entries[0], 'her entry stays byte for byte');
-    assert.deepEqual(saved.entries[1], book.entries[1]);
-    const added = saved.entries[2];
-    assert.equal(added.comment, 'Stats: Brannic');
-    assert.equal(added.disable, true, 'the added entry is disabled, so it is never sent');
-    assert.match(added.content, /Strength: \+5/);
-    // a later chat reads the sheet back from the book with no call
-    host.chatMetadata = { world_info: 'Harbor book' };
-    requests.length = 0;
-    const again = await sheets.inferNpcSheet('Brannic');
+    assert.deepEqual(books.get('Harbor book'), book);
+    const again = await sheets.inferNpcSheet('Selwyn');
     assert.equal(again.stats.Strength, 5);
-    assert.equal(requests.length, 0);
+    assert.equal(requests.length, 1);
+
 });
 
 test('an NPC who first acts during play gets a plain sheet at once and an inferred one stored with the chat', async () => {
@@ -345,8 +336,8 @@ test('an NPC who first acts during play gets a plain sheet at once and an inferr
 });
 
 test('the judge\'s request and every dice string hold no emoji and no dash', () => {
-    const texts = [judgeMod.JUDGE_SYSTEM, judgeMod.judgeUser({ message: 'I try.', lastReply: 'He waits.', scene: 'Dock', npcNames: ['Brannic'] }), sheets.SHEET_SYSTEM,
-        dice.VERDICT_HEAD, dice.VERDICT_RULE, dice.USER_RULE, ...dice.DEGREES.flatMap(d => [d.label, d.means]), judgeMod.JUDGE_CALL_WORDS, sheets.sheetEntryText('Brannic', { Strength: 2 })];
+    const texts = [judgeMod.JUDGE_SYSTEM, judgeMod.judgeUser({ message: 'I try.', lastReply: 'He waits.', scene: 'Dock', npcNames: ['Selwyn'] }), sheets.SHEET_SYSTEM,
+        dice.VERDICT_HEAD, dice.VERDICT_RULE, dice.USER_RULE, ...dice.DEGREES.flatMap(d => [d.label, d.means]), judgeMod.JUDGE_CALL_WORDS];
     for (const text of texts) {
         assert.doesNotMatch(text, /\p{Extended_Pictographic}|\uFE0F/u, text);
         assert.doesNotMatch(text, /[\u2013\u2014]/, text);

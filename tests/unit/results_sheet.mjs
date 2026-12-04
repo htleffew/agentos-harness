@@ -115,7 +115,7 @@ test('queue items list directions and action checks, and edits respect sent bind
     };
     const items = queueItems(state);
     assert.deepEqual(items.map(item => [item.kind, item.title, item.bound]), [
-        ['direction', 'Bring in conflict', false], ['check', 'Action check', false], ['direction', 'Direction 3', true]]);
+        ['direction', 'Bring in conflict', false], ['check', 'Action check', false], ['direction', 'Guidance 3', true]]);
     assert.equal(items[1].roll, 'd20 14 against 12: success');
     assert.equal(updateQueuedRow(state, 'd1', 0, { visible: true, required: true, text: 'A rival walks in.' }), true);
     assert.deepEqual(state.pending[0].rows[0], { title: 'Bring in conflict', text: 'A rival walks in.', visibility: 'visible', required: true });

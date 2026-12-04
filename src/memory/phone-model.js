@@ -1,5 +1,5 @@
 // The on-phone model for judgment calls (memory DESIGN 7.7 and 12.2): Gemma 4 E2B through the LiteRT-LM web runtime.
-// Routing is automatic (DECISIONS, the routing row): the 2.0 GB file downloads by itself the first time the phone is on
+// Routing is automatic: the 2.0 GB file downloads by itself the first time the phone is on
 // Wi-Fi, or, where the app cannot tell the network type, at the first idle moment with a visible progress note.
 // Setup, Connections, Background jobs states the size with Download and Delete; after Delete it stays off until
 // Download is tapped again. The weights are kept in the WebView Cache API store, and the runtime library loads from
@@ -17,7 +17,7 @@ export const PHONE_MODEL = Object.freeze({
     url: 'https://huggingface.co/litert-community/gemma-4-E2B-it-litert-lm/resolve/main/gemma-4-E2B-it-web.litertlm',
 });
 export const CACHE_NAME = 'roleplay_instructions_phone_model_v1';
-// ponytail: the runtime comes from jsDelivr at a pinned version (DECISIONS, MB8 follow-ups) and the WebView's HTTP cache
+// ponytail: the runtime comes from jsDelivr at a pinned version and the WebView's HTTP cache
 // keeps it; an offline cold start fails until it has loaded once. Copy it into the Cache API if airplane-mode starts matter.
 export const RUNTIME_PATH = 'https://cdn.jsdelivr.net/npm/@litert-lm/core@0.19.0/+esm';
 const ITEM_TIMEOUT_MS = 4000;
@@ -124,7 +124,7 @@ function setDeclined(on) {
     try { on ? globalThis.localStorage?.setItem(DECLINED, '1') : globalThis.localStorage?.removeItem(DECLINED); } catch { /* storage may be blocked */ }
 }
 
-/** Download Heather tapped: clears a Delete, fetches the file and offers it to the route chains. */
+/** Clear the deletion flag, fetch the model and make it available to the route chains. */
 export async function tapDownloadPhoneModel(options = {}) {
     setDeclined(false);
     await downloadPhoneModel(options);

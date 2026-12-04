@@ -6,7 +6,7 @@ What the open chat sends now and how much room it takes. Use it to see whether m
 
 ### Memory status
 
-A line gives the reply memory has filed through, how many editable records have changes, and how many replies need review. When filing failed, the problem shows with **Retry filing**. Links lead to Setup, Memory (settings, catch-up and rebuild) and to [Story, Story World](page:world), The story so far (write a chapter now).
+A line gives the reply memory has filed through, how many editable records have changes, and how many replies need review. When filing failed, the problem shows with **Retry filing**. Links lead to Setup, Memory (settings, catch-up and rebuild) and to [Memory book](page:world), The story so far (write a chapter now).
 
 ### Counts for the open chat
 
@@ -22,7 +22,7 @@ A breakdown of the last request this chat sent since you opened or reloaded the 
 
 - the whole request;
 - the recent conversation it recognized;
-- Story World notes;
+- Memory book in context;
 - chapter summaries;
 - recalled World Info and records;
 - story events and world orders;
@@ -37,7 +37,7 @@ Appears when memory sent blocks with the last request. It shows where the memory
 
 ### Next reply preview
 
-What Recall would send with the next reply from this chat's Story World; who is read as present, the place, people named with no entry yet, the size, and the exact text. With no Story World, the section asks you to choose or create one.
+What Recall would send with the next reply from this chat’s Memory book; who is read as present, the place, people named with no entry yet, the size, and the exact text. With no World Info book for this chat, the section asks you to choose or create one.
 
 ## Model calls and cost
 

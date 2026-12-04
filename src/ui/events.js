@@ -3,7 +3,7 @@ import { slot, homeLink } from './homes.js';
 // categories of items, with dice settings. They differ in wording and in when the order is sent.
 import { h, button, toggle, select, choiceList, numberInput, textInput, textArea, field, section, versionText, chip, download, howItWorks } from './dom.js';
 import { loadSet, editSet, createSet, forgetSet, exportSet, setName, setInfo, wrapText, SENT_AS } from '../books.js';
-import { keptIn, removeText, deleteButton, onForChat } from './sets.js';
+import { keptIn, removeText, deleteButton, onForChat, showSetAccess } from './sets.js';
 import { MODES, newEvent, newStyle, newCategory, newId, findEventEntry, readEvent, writeEvent, rollEvent, snapshotSettings, loadSettings, pairList } from '../events.js';
 import { itemBias, bankItems, bankInfo, bankChoices, ensureBankBook, editBankBook, setBankItems, SEND_RULES, BANK_BOOK } from '../banks.js';
 import { openPoolSheet, poolSummary, importBox } from './bank-sheets.js';
@@ -45,8 +45,7 @@ import { NEEDS } from '../pacing.js';
 import { ORIGINS, originOf, STAKES_NAME, listRole } from '../events.js';
 
 const EVENTS = {
-    kind: 'events', type: 'event', route: 'eroute', make: newEvent, tick: 'events', set: 'story event set', sets: 'story event sets', Set: 'Story event set',
-    intro: 'A story event set holds lists of story ingredients, sorted into categories. When an event fires, dice pick one item from each category that is on, and the AI must make an event happen from them in that reply.',
+    kind: 'events', type: 'event', route: 'eroute', make: newEvent, tick: 'events', set: 'event list', sets: 'event lists', Set: 'Event list',
     catTitle: 'Categories (the dice pick from each one that is on)',
     catHelp: 'Tap a category to open it. Each category is a list of short items. {{user}} never drives an event: items can only make things happen to {{user}}.',
     newCat: 'Name for the new category (for example: Place, Secret, Stakes):', example: 'Roll an example event',
@@ -54,8 +53,7 @@ const EVENTS = {
     itemPlaceholder: 'Type a new item', themeLabel: 'Kind of story', themeHelp: 'A few words. The AI writes items that fit it.', themePlaceholder: 'Example: slow-burn romance in a small coastal town',
 };
 const STYLE = {
-    kind: 'style', type: 'style', route: 'sroute', make: newStyle, tick: 'replies', set: 'writing style set', sets: 'writing style sets', Set: 'Writing style set',
-    intro: ['A writing style set changes how replies are written: mood, prose style, author, pacing. It leaves the story’s events alone.', howItWorks('While a set is on for a chat, one style order built from the categories that are on is sent with every reply.')],
+    kind: 'style', type: 'style', route: 'sroute', make: newStyle, tick: 'replies', set: 'style list', sets: 'style lists', Set: 'Style list',
     catTitle: 'Categories (each one that is on adds one line to the style order)',
     catHelp: 'Tap a category to open it. Each category keeps its pick for as long as you set, so a mood can last many replies while a rule changes every time.',
     newCat: 'Name for the new category (for example: Humour, Vocabulary, Paragraph length):', example: "Roll the next reply's style",
@@ -67,11 +65,15 @@ const itemWriterPrompts = category => slot(cfg.kind === 'style'
     ? ['styleWriterRules', 'systemStyleItems'] : ['eventWriterRules', ...itemContextPromptIds(category), 'systemItems'],
     'Customize Write with AI prompts', { contextual: true });
 
-// The list of sets lives on the page 'sets' (set-list.js). These pages draw the editor of one set.
+// Each tab opens its existing editor from the list on that tab.
 const BIAS_CHOICES = Array.from({ length: 21 }, (_, i) => { const n = 10 - i; return { value: n, label: n > 0 ? `+${n}` : String(n) }; });
 export const EVENT_KINDS ={ events: EVENTS, style: STYLE };
-export function renderEvents(body, app) { cfg = EVENTS; return renderEdit(body, app); }
-export function renderStyle(body, app) { cfg = STYLE; return renderEdit(body, app); }
+export function renderEvents(body, app) { showEventEditor(body, app, EVENTS); }
+export function renderStyle(body, app) { showEventEditor(body, app, STYLE); }
+
+function showEventEditor(body, app, config) {
+    showSetAccess(body, app, app[config.route].name, () => { cfg = config; renderEdit(body, app); }, name => openEventSet(app, name, config));
+}
 
 const go = (app, route, c = cfg) => { app[c.route] = route; app.resetScroll = true; app.render(); app.root?.scrollIntoView?.({ block: 'start' }); };
 
@@ -79,7 +81,7 @@ const go = (app, route, c = cfg) => { app[c.route] = route; app.resetScroll = tr
 export async function openEventSet(app, name, c, { created = false } = {}) {
     const data = await loadSet(name);
     const entry = findEventEntry(data, c.type, name);
-    if (!entry) { toast('error', `This World Info book is not a ${c.set}.`); return; }
+    if (!entry) { toast('error', `This book has no ${c.set} to open.`); return; }
     await app.openPage(c.kind === 'style' ? 'style' : 'events', { editor: { view: 'edit', name, draft: readEvent(entry, setName(name)), open: {}, created } });
 }
 
@@ -98,7 +100,7 @@ export function eventSetCard(app, name, c) {
     const info = h('div', { class: 'ri-grid' }, h('div', { class: 'ri-kv' }, h('span', { class: 'ri-k' }, 'Categories'), h('span', { class: 'ri-v' }, '...')));
     loadSet(name).then((data) => {
         const entry = findEventEntry(data, c.type, name);
-        if (!entry) { info.replaceChildren(h('span', { class: 'ri-muted' }, `This World Info book is not a ${c.set}.`)); return; }
+        if (!entry) { info.replaceChildren(h('span', { class: 'ri-muted' }, `This book has no ${c.set} to open.`)); return; }
         const ev = readEvent(entry, setName(name));
         const on = ev.categories.filter(c => c.on);
         const kv = (k, v) => h('div', { class: 'ri-kv' }, h('span', { class: 'ri-k' }, k), h('span', { class: 'ri-v' }, v));
@@ -106,7 +108,7 @@ export function eventSetCard(app, name, c) {
         const left = c.kind !== 'style' && isChatOpen() ? eventLeft(setInfo(name).book, entry) : null;
         const leftRow = left && left.lists.length ? [
             kv('Left in this chat', left.lists.map(l => `${l.name}: ${l.left} of ${l.total}${l.main ? ' (main list)' : l.left === 0 ? ' (left out of events now)' : ''}`).join(', ')),
-            left.usedUp ? h('div', { class: 'ri-note ri-note-warn' }, 'Used up in this chat: every item of the main list has happened, so this set sends no more events here.',
+            left.usedUp ? h('div', { class: 'ri-note ri-note-warn' }, 'Used up in this chat: every item of the main list has happened, so this list sends no more events here.',
                 h('div', { class: 'ri-row ri-row-tight' }, button('Bring the used items back', () => { unburnSet(setInfo(name).book, entry); toast('success', `Every item of "${setName(name)}" can be picked again in this chat.`); app.render(); }, { kind: 'ghost', title: 'Earlier replies keep their record. From now on, items that already happened in this chat can be picked again.' }))) : null,
         ] : [];
         info.replaceChildren(
@@ -138,7 +140,7 @@ function itemFlags(cat, text) {
     if (cat.driver && userDrives(text)) checks.push('This item makes {{user}} the one who drives the event. Events work best when someone else, or the surroundings, drive them; keep it if it reads right.');
     // Items are short phrases, so the checks for full orders that do not apply here are left out.
     const keep = warns.filter(w => !/makes this optional/.test(w));
-    if (cfg.kind === 'style' && /\b(arrives?|appears?|enters?|bursts? in|interrupts?|attacks?|a stranger|a storm|a letter|a knock|discovers?|finds? out|confess(?:es)?|reveals?)\b/i.test(text)) keep.push('This reads like something that happens in the story, and writing style items change how the reply is written. Story happenings belong in Direction, Random sets, Random story events.');
+    if (cfg.kind === 'style' && /\b(arrives?|appears?|enters?|bursts? in|interrupts?|attacks?|a stranger|a storm|a letter|a knock|discovers?|finds? out|confess(?:es)?|reveals?)\b/i.test(text)) keep.push('This reads like something that happens in the story, and writing style items change how the reply is written. Add events in Story controls, Random story events.');
     return { blocks, checks, node: (blocks.length || checks.length || keep.length) ? h('div', { class: 'ri-flags' }, blocks.map(b => h('div', { class: 'ri-flag ri-flag-block' }, `Must fix: ${b}`)), checks.map(c => h('div', { class: 'ri-flag ri-flag-check' }, `Check: ${c}`)), keep.map(w => h('div', { class: 'ri-flag ri-flag-warn' }, w))) : null };
 }
 
@@ -188,9 +190,9 @@ function categoryCard(app, draft, cat, index, redraw, dirty) {
         onclick: () => openPoolSheet({ title: `${cat.name || 'Category'}: pool`, items: values, pool: cat.pool, onChange: (pool) => { cat.pool = pool; dirty(); poolButton.textContent = `Pool: ${poolSummary(pool, values)}`; }, onBias: cat.bank ? (id, n) => setBankBias(cat.bank, id, n) : null }) },
         `Pool: ${poolSummary(cat.pool, values)}`);
     body.push(h('div', { class: 'ri-grid2' },
-        field('Option bank', cat.bank ? `Values come from "${bankInfo(cat.bank)?.name || cat.bank}" in the World Info book "${BANK_BOOK}". The pool and pick count are saved with this set.` : 'Its own list: the items below. Pick a bank to draw from a shared list of values instead.',
+        field('Shared list', cat.bank ? `Values come from "${bankInfo(cat.bank)?.name || cat.bank}". The pool and pick count are saved with this category.` : 'Its own list: the items below. Choose a shared list to pick from there.',
             select([{ value: '', label: 'Its own list' }, ...bankChoices(cfg.type, { adult: !!settings().banksAdult || !!bankInfo(cat.bank)?.adult }).map(b => ({ value: b.id, label: `${b.name} (${b.count})${b.adult ? ', adult' : ''}` }))],
-                cat.bank, (v) => { cat.bank = v; cat.pool = []; cat.fixed = ''; dirty(); redraw(); }, { 'aria-label': `Option bank for ${cat.name}` })),
+                cat.bank, (v) => { cat.bank = v; cat.pool = []; cat.fixed = ''; dirty(); redraw(); }, { 'aria-label': `Shared list for ${cat.name}` })),
         field('Pool', 'Tick the values a roll may use. None ticked uses every value that is on; one ticked uses that value every time.', poolButton)));
     body.push(h('div', { class: 'ri-grid2' },
         field('How it changes', modeHelp[cat.mode], select(Object.keys(MODES).map(value => ({ value, label: modeLabel[value] })), cat.mode, (v) => { cat.mode = v; dirty(); redraw(); })),
@@ -199,7 +201,7 @@ function categoryCard(app, draft, cat, index, redraw, dirty) {
         cat.mode === 'keepFixed' ? field('Item to keep', tick === 'events' ? 'Every event uses this item.' : 'Every reply uses this item.', select([{ value: '', label: usable.length ? 'Choose an item' : 'Add an item first' }, ...usable.map(i => ({ value: i.id, label: i.text.slice(0, 70) }))], cat.fixed || '', (v) => { cat.fixed = v; dirty(); })) : null,
         cat.mode === 'keepFixed' ? null : field('Pick count', tick === 'events' ? 'How many different values from the pool go into one event. A count above the pool size uses the whole pool.' : 'How many different values from the pool are used at the same time. A count above the pool size uses the whole pool.', numberInput(cat.count, { min: 1, max: 5, unit: 'values', label: `Pick count for ${cat.name}` }, (n) => { cat.count = n; dirty(); redraw(); })),
         cat.mode === 'keepFixed' || cat.count < 2 ? null : field('How the picks share the reply', 'All together, one for each beat in turn, or one for each paragraph in turn.', select(Object.entries(SEND_RULES).map(([value, s]) => ({ value, label: s.label })), cat.send || 'together', (v) => { cat.send = v; dirty(); }, { 'aria-label': `How the picks of ${cat.name} share the reply` })),
-        cat.mode === 'keepFixed' || cfg.kind === 'style' ? null : field('Retire an item once it has happened', ['On: an item from this list that has happened in a chat never comes back in that chat.', howItWorks('The first list that retires its items is the main list (Situation, to start with). When it is used up, the set sends no more events in that chat and you are told so; any other used-up list is left out of later events. With checking on, an item retires when the check finds the event happened; with checking off, it retires when it is sent.')], select([{ value: 'on', label: 'On' }, { value: 'off', label: 'Off' }], cat.burn ? 'on' : 'off', (v) => { cat.burn = v === 'on'; dirty(); })),
+        cat.mode === 'keepFixed' || cfg.kind === 'style' ? null : field('Retire an item once it has happened', ['On: an item from this list that has happened in a chat never comes back in that chat.', howItWorks('The first list that retires its items is the main list (Situation, to start with). When it is used up, the list sends no more events in that chat and you are told so; any other used-up list is left out of later events. With checking on, an item retires when the check finds the event happened; with checking off, it retires when it is sent.')], select([{ value: 'on', label: 'On' }, { value: 'off', label: 'Off' }], cat.burn ? 'on' : 'off', (v) => { cat.burn = v === 'on'; dirty(); })),
         cat.mode === 'keepFixed' ? null : field('Use every item before repeating', 'On: no item comes back until all the others have had a turn.', select([{ value: 'on', label: 'On' }, { value: 'off', label: 'Off' }], cat.useAll ? 'on' : 'off', (v) => { cat.useAll = v === 'on'; dirty(); })),
         cat.mode === 'keepFixed' ? null : field('Wait before an item can return (picks)', 'An item that was just used sits out this many fresh picks. 0 turns this off.', numberInput(cat.itemWait, { min: 0, max: 50, unit: 'picks' }, (n) => { cat.itemWait = n; dirty(); })),
         cfg.kind !== 'style' || cat.mode === 'keepFixed' ? null : field('Chance to be used when a new pick is due (%)', '100 always uses this category. 50 leaves it out about half the time.', numberInput(cat.chance, { min: 0, max: 100, unit: '%' }, (n) => { cat.chance = n; dirty(); })),
@@ -218,7 +220,7 @@ function categoryCard(app, draft, cat, index, redraw, dirty) {
             const more = cfg.kind === 'style' ? [
                 h('div', { class: 'ri-label' }, 'While this item is the pick (all three are optional)'),
                 field('Added to every story event', 'One sentence that says how events are to go while this style is in use. Example for a tense style: "The event starts with no warning."', textInput(e.dEvent, (v) => { e.dEvent = v; }, { placeholder: 'Nothing is added' })),
-                field('Question asked about the reply', 'Asked when the reply is checked anyway, with no extra model call, and shown in What was sent. Example: "Does the reply end on something happening?"', textInput(e.dCheck, (v) => { e.dCheck = v; }, { placeholder: 'No question' })),
+                field('Question asked about the reply', 'Asked when the reply is checked anyway, with no extra model call, and shown in Reply guidance history. Example: "Does the reply end on something happening?"', textInput(e.dCheck, (v) => { e.dCheck = v; }, { placeholder: 'No question' })),
                 field('Note sent with the reply after it', 'Sent once with the next reply. Example: "What was set up in the last reply now happens."', textInput(e.dNext, (v) => { e.dNext = v; }, { placeholder: 'No note' })),
             ] : [
                 field(cat.driver ? 'Where events driven by this come from' : 'Where this event comes from', cat.driver ? 'Items in the other lists that are marked with a place of origin are only used with a driver from the same place.' : 'Used only when the dice pick a driver from the same place. "Anyone or anything" fits every driver.', select(Object.entries(ORIGINS).map(([value, o]) => ({ value, label: o.label })), e.from, (v) => { e.from = v; })),
@@ -258,12 +260,12 @@ function categoryCard(app, draft, cat, index, redraw, dirty) {
                 button('Edit', () => { ui.editing = it.id; ui.edit = null; redraw(); }, { kind: 'ghost', title: cfg.kind === 'style' ? 'Change the text, and what this item adds while it is the pick' : 'Change the text, and when the dice may use this item' }),
                 button('Delete', () => { cat.items.splice(i, 1); if (cat.fixed === it.id) cat.fixed = ''; dirty(); redraw(); }, { kind: 'danger' }))));
     });
-    if (cat.bank) body.push(h('div', { class: 'ri-help' }, `${values.length} values in the bank, ${usable.length} of them on. Edit the bank in World Info (book "${BANK_BOOK}"), or add a value below; it goes into the bank for every set that uses it.`));
+    if (cat.bank) body.push(h('div', { class: 'ri-help' }, `${usable.length} of ${values.length} values are on. A value you add below is available wherever this shared list is used.`));
     else {
         if (!cat.items.length) list.appendChild(h('div', { class: 'ri-empty' }, 'No items yet. Type one below, or press "Write items with AI".'));
         body.push(h('div', { class: 'ri-label' }, 'Items (weight +10 is about three times as likely, -10 is never rolled)'), list);
     }
-    body.push(h('div', { class: 'ri-help' }, ['Tags are your own words for grouping items, separated by commas. "Never use items tagged" and "Never together" read them.', cfg.kind === 'style' && howItWorks('Four tags are also checked against the reply and shown in What was sent: rule:no-dialogue, rule:mostly-dialogue, rule:max-sentences-2 and rule:max-words-200 (any number works).')]));
+    body.push(h('div', { class: 'ri-help' }, ['Tags are your own words for grouping items, separated by commas. "Never use items tagged" and "Never together" read them.', cfg.kind === 'style' && howItWorks('Four tags are also checked against the reply and shown in Reply guidance history: rule:no-dialogue, rule:mostly-dialogue, rule:max-sentences-2 and rule:max-words-200 (any number works).')]));
 
     const addBox = textInput(ui.adding, (v) => { ui.adding = v; }, { placeholder: cfg.itemPlaceholder });
     const addItem = () => {
@@ -398,7 +400,7 @@ function renderEdit(body, app) {
     const redraw = () => app.render();
     const dirty = () => { r.dirty = true; };
     // First use of an editor makes "RI Option banks", or brings a shipped update into the book she has.
-    if (!banksReady) { banksReady = true; ensureBankBook().then(redraw, e => toast('error', `The option banks could not be set up: ${e.message}`)); }
+    if (!banksReady) { banksReady = true; ensureBankBook().then(redraw, e => toast('error', `The shared lists could not be loaded: ${e.message}`)); }
 
     body.appendChild(h('div', { class: 'ri-row' }, button(`‹ Back to ${cfg.sets}`, async () => {
         if (r.dirty && !await confirmBox(`Leave without saving your changes to this ${cfg.set}?`)) return;
@@ -408,15 +410,15 @@ function renderEdit(body, app) {
     if (r.created) body.append(h('p',{class:'ri-note',role:'status'},`${c.Set} created. Save any changes you make below.`));
 
     if (cfg.kind === 'style') body.appendChild(section('When it is sent',
-        h('div', { class: 'ri-help' }, 'Sent with every reply while this set is on for the chat. Each category below decides how long its pick lasts.'),
+        h('div', { class: 'ri-help' }, 'Sent with every reply while this list is on for the chat. Each category below decides how long its pick lasts.'),
         field('Sent as', SENT_AS[draft.sentAs].help, select([{ value: 'system', label: SENT_AS.system.label }, { value: 'ooc', label: SENT_AS.ooc.label }], draft.sentAs, (v) => { draft.sentAs = v; dirty(); redraw(); }))));
     else body.appendChild(section('When an event happens',
         h('div', { class: 'ri-grid2' },
             field('Chance of an event each reply (%)', '10 gives an event about once in 10 replies. Big story moments feel right at 2 to 10.', numberInput(draft.chance, { min: 0, max: 100, unit: '%' }, (n) => { draft.chance = n; dirty(); })),
-            field('Wait after an event (replies)', 'After an event, no new event from this set for this many replies.', numberInput(draft.wait, { min: 0, max: 500, unit: 'replies' }, (n) => { draft.wait = n; dirty(); })),
+            field('Wait after an event (replies)', 'After an event, no new event from this list for this many replies.', numberInput(draft.wait, { min: 0, max: 500, unit: 'replies' }, (n) => { draft.wait = n; dirty(); })),
             field('Keep sending the event for (replies)', 'The same event order is sent again with this many more replies. 0 sends it once.', numberInput(draft.keep, { min: 0, max: 50, unit: 'replies' }, (n) => { draft.keep = n; dirty(); })),
             field('No events before reply number', '0 lets events happen from the start of the chat.', numberInput(draft.notBefore, { min: 0, max: 1000, unit: '' }, (n) => { draft.notBefore = n; dirty(); })),
-            field('Events from this set are big', settings().pace.quiet ? `On: after one has happened, nothing new starts for ${settings().pace.quiet} ${settings().pace.quiet === 1 ? 'reply' : 'replies'}, across every set (the number is in Direction, Random sets). The story gets room to take the event in.` : 'On: after one has happened, nothing new starts for a number of replies. That number is 0 right now, so this does nothing until you set it in Direction, Random sets.', select([{ value: 'on', label: 'On' }, { value: 'off', label: 'Off' }], draft.big ? 'on' : 'off', (v) => { draft.big = v === 'on'; dirty(); })),
+            field('Count these as big events', settings().pace.quiet ? `On: after one has happened, nothing new starts for ${settings().pace.quiet} ${settings().pace.quiet === 1 ? 'reply' : 'replies'}, across all event and instruction lists (see Story controls, Story pacing). The story gets room to take the event in.` : 'On: after one has happened, nothing new starts for a number of replies. That number is 0 right now, so this does nothing until you set it in Story controls, Story pacing.', select([{ value: 'on', label: 'On' }, { value: 'off', label: 'Off' }], draft.big ? 'on' : 'off', (v) => { draft.big = v === 'on'; dirty(); })),
             field('Sent as', SENT_AS[draft.sentAs].help, select([{ value: 'system', label: SENT_AS.system.label }, { value: 'ooc', label: SENT_AS.ooc.label }], draft.sentAs, (v) => { draft.sentAs = v; dirty(); redraw(); })))));
 
     const cats = h('div', {}, draft.categories.map((cat, i) => categoryCard(app, draft, cat, i, redraw, dirty)));
@@ -434,7 +436,7 @@ function renderEdit(body, app) {
             const at = draft.categories.findIndex(c => c.driver);
             draft.categories.splice(at < 0 ? draft.categories.length : at, 0, cat); r.open[cat.id] = true; dirty(); redraw();
         }, { title: 'An empty list of what an event puts at stake and for whom, for you to fill.' }) : null,
-        button('Import options from a preset or plugin file', () => { r.importing = { open: true, found: null, error: '', done: '' }; redraw(); }, { title: 'Read value lists from a file on this device into the option banks. Nothing in the file is run or sent.' })),
+        button('Import options from a preset or plugin file', () => { r.importing = { open: true, found: null, error: '', done: '' }; redraw(); }, { title: 'Read value lists from a file on this device into the shared lists. Nothing in the file is run or sent.' })),
         r.importing?.open ? importBox(r.importing, cfg.type, redraw) : null));
 
     // How a roll is built
@@ -444,7 +446,7 @@ function renderEdit(body, app) {
             field('Most categories in one roll', 'Categories over this number wait for the next roll, in turn, so the order stays short.', numberInput(draft.cap || 6, { min: 1, max: 30, unit: 'categories', label: 'Most categories in one roll' }, (n) => { draft.cap = n; dirty(); })),
             field('Smooth the rolled parts into prose', ['On: after a roll that fires, a background model blends the rolled parts into one or two sentences. That is one extra model call per fired roll.', howItWorks('The rolled parts and the last reply go to the background model, which keeps every part. After 8 seconds or a failure the parts are sent as rolled.')],
                 select([{ value: 'off', label: 'Off' }, { value: 'on', label: 'On (one model call per fired roll)' }], draft.polish ? 'on' : 'off', (v) => { draft.polish = v === 'on'; dirty(); redraw(); })),
-            field('Show adult option banks', 'The adult banks ship off. On lists them in each category\'s Option bank choice.',
+            field('Show adult lists', 'When on, adult lists appear in each category\'s Shared list choice.',
                 select([{ value: 'off', label: 'Off' }, { value: 'on', label: 'On' }], settings().banksAdult ? 'on' : 'off', (v) => { settings().banksAdult = v === 'on'; saveSettings(); redraw(); })))));
 
     // Never together
@@ -458,7 +460,7 @@ function renderEdit(body, app) {
     const csNow = chatState();
     const inUse = csNow?.presets?.[name] && names.includes(csNow.presets[name]) ? csNow.presets[name] : '';
     body.appendChild(section('Saved category settings',
-        h('div', { class: 'ri-help' }, 'Save how the categories are set up right now under a name, for example "Slow burn". Items are not part of it, and a chat can use a saved setup while the set stays as it is.'),
+        h('div', { class: 'ri-help' }, 'Save how the categories are set up right now under a name, for example "Slow burn". Items are not part of it, and a chat can use a saved setup while other chats keep their own settings.'),
         h('div', { class: 'ri-row' }, button('Save the current settings under a name', async () => {
             const n = await inputBox('Name for these settings (for example: Slow burn):');
             if (!n) return;
@@ -469,7 +471,7 @@ function renderEdit(body, app) {
             button('Load into the editor', () => { loadSettings(draft.categories, draft.presets[n]); dirty(); redraw(); toast('info', `The categories now use "${n}". Press Save to keep it that way for every chat.`); }, { kind: 'ghost' }),
             button('Delete', () => { delete draft.presets[n]; dirty(); redraw(); }, { kind: 'danger' })))),
         csNow && names.length ? field('Settings used in this chat', 'Applies right away to this chat only. Saved settings you just added can be chosen here after you press Save.',
-            select([{ value: '', label: "The set's own settings" }, ...names.map(n => ({ value: n, label: n }))], inUse, (v) => { if (v) csNow.presets[name] = v; else delete csNow.presets[name]; saveChatState(); })) : null));
+            select([{ value: '', label: "Use this list's settings" }, ...names.map(n => ({ value: n, label: n }))], inUse, (v) => { if (v) csNow.presets[name] = v; else delete csNow.presets[name]; saveChatState(); })) : null));
 
     // Try it
     const preview = h('div', { class: 'ri-preview' }, r.example || 'Press the button to see one example of what the AI would receive.');
@@ -506,8 +508,8 @@ function renderEdit(body, app) {
     };
     body.appendChild(h('div', { class: 'ri-row ri-savebar' },
         button(`Save ${cfg.set}`, save, { kind: 'primary' }),
-        button('Back to sets', async () => {
-            if (r.dirty && !await confirmBox('Discard unsaved changes to this set?')) return;
+        button('Back to list', async () => {
+            if (r.dirty && !await confirmBox('Discard unsaved changes to this list?')) return;
             go(app, { view: 'list' }, c);
         }, { kind: 'ghost' }),
         deleteButton(app, name, `Delete ${c.set}`, () => {

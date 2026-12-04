@@ -1,5 +1,5 @@
 // Judgment calls before the reply (memory DESIGN 7.7 and 9.2): a dice attempt with its difficulty and stance, an
-// out-of-character aside that code cannot settle. Whether a reply changed a lasting fact is capture's call (MB17). Each runs in code first;
+// out-of-character aside that code cannot settle. Whether a reply changed a lasting fact is capture's call. Each runs in code first;
 // code skips the call on a turn with no action by anyone. Every other turn goes to the routes in order:
 //   1. the desktop's resident gemma4:12b over Tailscale, one structured answer, within a 1 s limit;
 //   2. with the desktop unreachable or late, the on-phone Gemma 4 E2B, as one-word items (about 2.6 s each);
@@ -7,7 +7,7 @@
 //      jev-1.13 on OpenRouter's decisions endpoint (typed questions, one call); with no key, or when that fails or is
 //      refused, jev-router through SillyTavern's own OpenRouter connection (that key stays there);
 //   4. code's default.
-// B22 writes the dice judge's wording (src/dice-judge.js) and MB14 stores the roll; this file routes the call.
+// Writes the dice judge's wording (src/dice-judge.js) and stores the roll; this file routes the call.
 import { askFull, parseJson } from '../st.js';
 import { chainFor, diagnoseLocal, reportChainResult, resolveRoute, routeHealth, runChain, schemaAnswerProblem } from '../routing.js';
 import { saveSettings, settings } from '../store.js';
@@ -19,7 +19,7 @@ import { desktopQueue } from './queue.js';
 export const DESKTOP_LIMIT_MS = 1000;
 export const MISS_MS = 60 * 1000;
 export const JEV_ROUTER = Object.freeze({ route: 'openrouter', model: 'typesafe/jev-router', price: { in: 0.10, out: 0.40 }, timeoutMs: 3000 });
-// The calibrated decision model (DECISIONS, MB8 follow-ups): typed questions posted straight to OpenRouter with her key.
+// The calibrated route posts typed questions to OpenRouter using the configured key.
 // OpenRouter billed US$0.042 per million input tokens and nothing for output when measured (memory/m1b-jeved.md 6.2).
 export const JEV_MODEL = 'typesafe/jev-1.13';
 export const JEV_ENDPOINT = 'https://openrouter.ai/api/alpha/decisions';
@@ -40,7 +40,7 @@ export function setJevKey(key) {
     return hasJevKey();
 }
 
-/** The five difficulty steps and their numbers (M1l 5). Fair is the middle step and code's default. */
+/** The five difficulty steps and their numbers. Fair is the middle step and code's default. */
 export const STEPS = Object.freeze([['Easy', 8], ['Fair', 11], ['Hard', 14], ['Very hard', 17], ['Extreme', 20]]);
 export const STANCES = Object.freeze(['helping', 'neutral', 'resisting']);
 export const STATS = Object.freeze(['Strength', 'Agility', 'Wits', 'Charm', 'Will', 'Senses']);
@@ -91,13 +91,11 @@ export function actorFromText(text, npcNames = []) {
 
 const stepName = index => STEPS[Math.max(0, Math.min(STEPS.length - 1, index))][0];
 
-// The unsure band (MB15). Jev answers a noul question with the probability that the statement is true. A score at or above
+// The unsure band. Jev answers a noul question with the probability that the statement is true. A score at or above
 // the upper cut is yes, at or below the lower cut is no, and a score between them takes the question's default. The default
 // is what code does today on a "no": no roll for an attempt, the message stays in the story, no fact change to write. An
 // unsure score is never handed to another route, so the band adds no calls.
-// Source of the numbers: Statosphere's classifier threshold defaults to 0.7 (src/Stage.tsx:37, :457; audit/A13-statosphere.md
-// rec. 3), and the lower cut is its mirror, 1 - 0.7 = 0.3. Heather's ruling of 25 November 2026 (DECISIONS.md) adopts the band.
-// Measured on the M1g story with d3:4b, in docs/ux-overhaul/tickets/MB15.md.
+// The upper cut follows Statosphere's 0.7 threshold. The lower cut is its mirror, 1 - 0.7 = 0.3.
 export const BAND_UPPER = 0.7;
 export const BAND_LOWER = 0.3;
 export const BANDS = Object.freeze({
@@ -187,7 +185,7 @@ export const ASIDE = Object.freeze({
     schema: { name: 'aside_judgment', strict: true, value: { type: 'object', required: ['aside'], properties: { aside: { type: 'boolean' } } } },
     system: 'Say whether the player steps out of the story to speak to the narrator or the app. Acting or speaking as their character is inside the story. Answer with JSON on one line and nothing else.',
     user: ({ message }) => `Player message: ${message}`,
-    // No phone items: the on-phone model answered "no" to 11 of 12 real asides (MB16), so the aside goes to the desktop or Jev's slot.
+    // Desktop and Jev handle aside judgments.
     codeDefault: (_input, screen) => ({ aside: !!screen.ooc }),
     normalize: value => typeof value?.aside === 'boolean' ? { aside: value.aside } : null,
     decision: {
@@ -212,10 +210,10 @@ async function askDesktop({ system, user, schema, signal }) {
     const entry = chainFor('judgment').find(item => item.route === 'desktop') || { route: 'desktop', model: 'gemma4:12b' };
     const target = resolveRoute(entry);
     if (!target || target.kind !== 'profile' && !target.local) return { skipped: 'no desktop connection on this host' };
-    // B70: the Ollama found on this computer goes through SillyTavern's Custom source at its loopback address.
+    // The Ollama found on this computer goes through SillyTavern's Custom source at its loopback address.
     const via = target.local ? { source: 'custom', customUrl: target.url } : { profileId: target.profileId };
     let res = null;
-    // B62: the request is one entry in the request stats, answered or not.
+    // The request is one entry in the request stats, answered or not.
     try { res = await askFull({ system, user, tokens: 120, ...via, model: entry.model, schema, mode: 'schema', effort: 'none', signal }); }
     finally { recordRequest({ job: 'judgment', route: 'desktop', model: entry.model, usage: res?.usage || null, inChars: String(system).length + String(user).length, outChars: String(res?.raw ?? '').length, ok: !!res }); }
     return { ...res, model: entry.model };
@@ -245,7 +243,7 @@ export async function askJevDecision({ def, input = {}, screen = {}, signal, fet
             response = await fetchImpl(JEV_ENDPOINT, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${key}` }, body, signal: controller.signal });
             data = await response.json().catch(() => null);
         } finally {
-            // B62: the request is one entry in the request stats, with the cost the provider reported or the catalog price.
+            // The request is one entry in the request stats, with the cost the provider reported or the catalog price.
             const u = data?.usage, c = u && Number.isFinite(Number(u.cost)) && u.cost !== null ? Number(u.cost) : catalogCost(JEV_PRICE, Number(u?.input_tokens) || 0, Number(u?.output_tokens) || 0);
             recordRequest({ job: 'judgment', route: 'openrouter', model: JEV_MODEL, usage: u || null, inChars: body.length, usd: u ? c ?? 0 : 0, ok: !!response?.ok && !data?.error });
         }
@@ -358,7 +356,7 @@ async function runJudgment(def, input, deps) {
             // A desktop that does not answer at all is skipped by later judgment calls for a minute.
             if (!controller.signal.aborted) desktopMissUntil = d.clock() + MISS_MS;
             const reason = String(error?.message || error).slice(0, 200);
-            // B64: why, as far as RI can tell, for the fallback note (Tailscale off on the phone, the desktop asleep, its server down).
+            // Why, as far as RI can tell, for the fallback note (Tailscale off on the phone, the desktop asleep, its server down).
             let diagnosis = '';
             try {
                 const url = resolveRoute(chainFor('judgment').find(item => item.route === 'desktop') || { route: 'desktop' })?.url || '';
@@ -380,7 +378,7 @@ async function runJudgment(def, input, deps) {
                 if (item.when && !item.when(answers)) continue;
                 const question = item.question(input);
                 let word = null;
-                // B62: each one-word item is one request to the on-phone model, one entry in the request stats.
+                // Each one-word item is one request to the on-phone model, one entry in the request stats.
                 try { word = await d.phoneAsk(question, item.options, {}); }
                 finally { recordRequest({ job: 'judgment', route: 'phone', model: 'gemma-4-e2b-litert', inChars: String(question).length, outChars: String(word ?? '').length, ok: word !== null }); }
                 if (!word) throw new Error(`no allowed answer for ${item.key}`);

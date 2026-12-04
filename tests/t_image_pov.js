@@ -312,7 +312,7 @@ function asPinned(request) {
     return copy;
 }
 
-test('with third person, or none set, every fixture is byte-for-byte the request it was before IG11', () => {
+test('third person and the default match the historical requests', () => {
     const pinned = JSON.parse(readFileSync(new URL('./fixtures/image-requests-third.pinned.json', import.meta.url), 'utf8'));
     // IG6 added Juggernaut Z and Krea interaction workflows after this historical snapshot.
     const added = Object.keys(ALL).filter(k => !(k in pinned));

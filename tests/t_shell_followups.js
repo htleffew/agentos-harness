@@ -1,7 +1,7 @@
 // B25: three follow-ups from the first integration pass, on a real SillyTavern 1.19.0 host with touch input at
 // 523 x 1021 and 1006 x 909, both in SillyTavern's phone layout on a touch screen (B45).
 //   1. With nothing under the fold handle it stays centered where B1 puts it. (The check of the handle beside
-//      Pathweaver's left with her ruling of 2026-11-24 that the composer bar replaces Pathweaver.)
+//      The composer bar replaces Pathweaver.)
 //   2. A chat change leaves the menu on the page it shows, a cross-linked page included, and the reopen rule of
 //      B5 (last page reached through the tabs) still applies when the menu is closed and opened.
 //   3. Restoring a built-in quick action from the Library saves at once: its own save is answered well inside

@@ -131,12 +131,12 @@ async function tapFeature(page,id) {
     if (!await target.isVisible()) await page.locator('.ri-feature-more > summary').tap();
     await target.tap();
 }
-// B27: one list of sets with one Add set button. Kinds: instructions, events, style. The new set opens in its editor.
+// Open the create form for one kind and save the list.
 async function addSet(page, kind, name) {
-    await openPanel(page, 'sets');
-    await page.locator('#ri_root').getByRole('button', { name: 'Add set', exact: true }).click();
-    await page.locator('#ri_root select[aria-label="Kind of set"]').selectOption(kind);
-    await page.locator('#ri_root input[aria-label="Name for the new set"]').fill(name);
+    const label = { instructions:'Add instruction list', events:'Add event list', style:'Add style list' }[kind];
+    await openPanel(page, kind);
+    await page.locator('#ri_root').getByRole('button', { name: label, exact: true }).click();
+    await page.locator('#ri_root input[aria-label="Name for the new list"]').fill(name);
     await page.locator('#ri_root').getByRole('button', { name: 'Create', exact: true }).click();
     await page.waitForTimeout(1200);
 }

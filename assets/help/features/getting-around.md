@@ -6,7 +6,7 @@ Open Roleplay Instructions in the Extensions drawer. On a phone the feature butt
 
 ### Choose a feature
 
-Tap **Story now** for the current scene and characters, **Pictures** for a scene picture or character sheet, **Direction** for sets and goals, or **Quick actions** for the bar and library. Tap **More** to find the remaining features. For example, open **Memory and World Info** to manage story memory, or **Connections and models** to choose a route. If a feature has several pages, their buttons appear below the page title.
+Tap **Story now** for the current scene and characters, **Pictures** for a scene picture or character sheet, **Story controls** for sets and goals, or **Quick actions** for the bar and library. Tap **More** to find the remaining features. For example, open **Memory and World Info** to manage story memory, or **Connections and models** to choose a route. If a feature has several pages, their buttons appear below the page title.
 
 ### Change a setting
 

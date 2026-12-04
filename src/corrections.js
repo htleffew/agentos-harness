@@ -1,8 +1,8 @@
-import { ctx, KEY, isStory, isReply, isGenerating, loadBook, parseJson, replyLabels } from './st.js';
+import { ctx, KEY, isStory, isReply, isGenerating, loadBook, ownedBook, parseJson, replyLabels } from './st.js';
 import { settings, chatState, saveChatState } from './store.js';
 import { setInfo } from './books.js';
 import { chatWorld, saveWorld, listWorld, writeWorldEntry, WORLD_KINDS } from './world.js';
-import { baseWorld, readRecord } from './v10.js';
+import { readBaseBooks, readRecord } from './v10.js';
 import { chatBooks } from './chat-books.js';
 import { request } from './ai.js';
 import { promptText } from './prompts.js';
@@ -49,9 +49,9 @@ function fieldOrigins(history, field, structured) {
 }
 
 /**
- * The records of the memory store as correction sources (MB7): one source per current record, read from the fold, so the
+ * The records of the memory store as correction sources: one source per current record, read from the fold, so the
  * correction search finds the same facts the request and the Story World page read. Empty until the chat's memory moved
- * into chat data (MB2).
+ * into chat data.
  */
 export function recordSources(chat, meta) {
     if (!meta?.[MEMORY]?.imported) return [];
@@ -69,13 +69,14 @@ async function sourceInventory(target) {
     // Once memory lives in chat data, the record store is the source of story facts and the older Story World book is not read.
     const records = recordSources(chat,ctx().chatMetadata);
     for (const source of records) add(source.id,source.label,source.before,source);
-    const worldData = !records.length && target.world && await loadDurableWorld(target.world);
+    const worldName = target.world && setInfo(target.world).book;
+    const isMemory = worldName && await ownedBook(worldName, 'memory', String(target.id || ''));
+    const worldData = !records.length && isMemory && await loadDurableWorld(target.world);
     const effective = worldData && projectStoryJournal(worldData,target.world,{chat,root:target.root}).data;
     const rows = effective ? listWorld(effective,target.world) : [];
     const filed = worldData ? new Map(listWorld(worldData,target.world).map(row=>[row.uid,row])) : new Map();
     const originsByEntry = origins(chat,target.world);
     const slots = storySlots(chat);
-    const worldName = target.world && setInfo(target.world).book;
     for (const row of rows) {
         const record = readRecord(row);
         const sourceIndex = chat.findIndex(message=>record?.source && String(message.extra?.[KEY]?.time)===String(record.source));
@@ -104,11 +105,12 @@ async function sourceInventory(target) {
         for (const [field,title] of SCENE_FIELDS) add(['scene',index,field].join(':'),label+' / '+title,
             record?.sceneSnapshotEdits?.[field] ?? record?.scene?.[field],{kind:'scene',index,field,identity,evidenceAt:index});
     });
-    const base = baseWorld(target.root?.v10);
-    const books = chatBooks().filter(book=>book.name!==worldName && book.name!==base?.name && book.exists && book.active &&
-        book.roles.some(role=>/^Host |^Knowledge & Reference$|^Behavior & Guidelines$/.test(role)));
-    const data = await Promise.all(books.map(async book=>({book:book.name,entries:(await loadBook(book.name).catch(()=>null))?.entries})));
-    if (base) data.unshift({book:base.name,entries:base.entries});
+    const bases = await readBaseBooks(target.root?.v10);
+    const names = new Set(bases.map(book => book.name));
+    const books = chatBooks().filter(book => !names.has(book.name) && !(isMemory && book.name === worldName) && book.exists && book.active &&
+        (book.name === worldName || book.roles.some(role => /^Host |^Knowledge & Reference$|^Behavior & Guidelines$/.test(role))));
+    const data = [...bases.map(book => ({ book: book.name, entries: book.entries })),
+        ...await Promise.all(books.map(async book => ({ book: book.name, entries: (await loadBook(book.name).catch(() => null))?.entries })))];
     for (const {book,entries} of data) for (const entry of Object.values(entries || {})) {
         const title = entry.comment || entry.key?.[0] || 'Entry '+entry.uid;
         add('lore:'+JSON.stringify([book,String(entry.uid)]),book+' / '+title,correctedLoreEntry(entry,book).content,
@@ -116,7 +118,7 @@ async function sourceInventory(target) {
     }
     for (const {uid,field,after} of characterCorrectionFields()) add('card:'+uid+':'+field,
         'Character card / '+field,after,{kind:'card',uid,field,subject:ctx().name2});
-    if (!matchesScope(target)) throw new Error('The open chat or Story World changed. Trace the correction again.');
+    if (!matchesScope(target)) throw new Error('The open chat or its World Info book changed. Trace the correction again.');
     return {sources,worldData,effective};
 }
 
@@ -273,7 +275,7 @@ export async function applyStoryCorrection(review, edits, truth = review.truth) 
     await syncWorld();
     return enqueue(async () => {
         const target = review.target, {root,chat,world} = target;
-        if (!matchesScope(target) || root.branchPendingWorld) throw new Error('The Story World changed. Trace the correction again.');
+        if (!matchesScope(target) || root.branchPendingWorld) throw new Error('The chat’s World Info book changed. Trace the correction again.');
         if (isGenerating()) throw new Error('Wait for the current reply to finish.');
         const {sources,worldData,effective} = edits.length ? await sourceInventory(target) : {sources:[]};
         const changes = [];
@@ -340,7 +342,7 @@ export async function applyStoryCorrection(review, edits, truth = review.truth) 
         if (data) {
             const latest = await loadDurableWorld(world);
             if (!matchesScope(target) || JSON.stringify(latest)!==JSON.stringify(worldData)) {
-                throw new Error('The Story World changed before saving. Trace the correction again.');
+                throw new Error('The chat’s World Info book changed before saving. Trace the correction again.');
             }
             await saveVerifiedWorld(world,data);
         }
@@ -455,7 +457,7 @@ export function undoStoryCorrection(id) {
         const {root,chat,world} = target;
         const correction = root?.storyCorrections?.find(item=>item.id===id);
         if (!correction?.undo || !matchesScope(target) || isGenerating()) throw new Error('Open the correction in its idle source chat.');
-        if (correction.undo.world !== (world || '')) throw new Error('The Story World changed. Reopen the original world to undo the edit.');
+        if (correction.undo.world !== (world || '')) throw new Error('The chat’s World Info book changed. Reopen the original world to undo the edit.');
         const redo = [];
         const bookEdits = correction.undo.entries || [];
         const updates = new Set();
@@ -500,7 +502,7 @@ export function undoStoryCorrection(id) {
         if (data) {
             const latest = await loadDurableWorld(world);
             if (!matchesScope(target) || JSON.stringify(latest)!==JSON.stringify(original)) {
-                throw new Error('The Story World changed while preparing the undo.');
+                throw new Error('The chat’s World Info book changed while preparing the undo.');
             }
             await saveVerifiedWorld(world,data);
         }

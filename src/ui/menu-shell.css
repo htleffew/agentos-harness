@@ -1,23 +1,18 @@
 /* Menu shell: feature dock, page header, breadcrumbs,
    search and the Prompts foot row. Colors and sizes come from src/ui/theme/tokens.css. */
 
-.ri-shell {
-    --ri-shell-ink: var(--ri-setup);
-    --ri-shell-line: var(--ri-setup-line);
-}
-.ri-shell[data-family="story"], .ri-shell [data-family="story"] { --ri-shell-ink: var(--ri-story); --ri-shell-line: var(--ri-story-line); }
-.ri-shell[data-family="direction"], .ri-shell [data-family="direction"] { --ri-shell-ink: var(--ri-direction); --ri-shell-line: var(--ri-direction-line); }
-.ri-shell[data-family="reply"], .ri-shell [data-family="reply"] { --ri-shell-ink: var(--ri-reply); --ri-shell-line: var(--ri-reply-line); }
-.ri-shell[data-family="review"], .ri-shell [data-family="review"] { --ri-shell-ink: var(--ri-review); --ri-shell-line: var(--ri-review-line); }
-.ri-shell[data-family="setup"], .ri-shell [data-family="setup"] { --ri-shell-ink: var(--ri-setup); --ri-shell-line: var(--ri-setup-line); }
+.ri-shell { --ri-shell-ink: var(--ri-fam); font-family: var(--ri-font-read); }
 
 .ri-shell :is(.ri-shell-head, .ri-shell-page, .ri-shell-search, .ri-shell-foot) {
-    font-family: var(--ri-font);
+    font-family: var(--ri-font-read);
     color: var(--ri-text);
 }
 .ri-shell :is(.ri-shell-head, .ri-shell-page, .ri-shell-search, .ri-shell-foot) button {
-    font-family: var(--ri-font);
     border-radius: var(--ri-radius);
+}
+
+.ri-shell :is(.ri-shell-back, .ri-shell-icon, .ri-shell-section, .ri-shell-crumb, .ri-shell-result, .ri-shell-foot-link, .ri-shell-helplink) {
+    font-family: var(--ri-font-read);
 }
 
 /* Header with the extension switch, Back, search and close. */
@@ -29,7 +24,14 @@
 }
 .ri-shell-row { min-width: 0; box-sizing: border-box; }
 .ri-shell-row-one { display: flex; align-items: center; gap: var(--ri-gap); }
-.ri-shell-switch { display: flex; align-items: center; gap: 6px; flex: none; }
+.ri-shell-switch {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex: none;
+    padding-inline-end: var(--ri-pad);
+    border-inline-end: 1px solid var(--ri-line);
+}
 .ri-shell-switch .ri-switch {
     width: calc(var(--ri-hit-size) * 1.5);
     min-width: calc(var(--ri-hit-size) * 1.5);
@@ -51,11 +53,11 @@
 .ri-shell-onoff, .ri-shell-title {
     font-size: var(--ri-type-label);
     font-weight: 700;
-    letter-spacing: var(--ri-track-label);
-    text-transform: uppercase;
+    text-transform: none;
     color: var(--ri-text-muted);
 }
-.ri-shell-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ri-shell-onoff, .ri-shell-title { font-family: var(--ri-font-heading); }
+.ri-shell-title { flex: 1; min-width: 0; color: var(--ri-text); }
 .ri-shell-back {
     flex: 1;
     min-width: 0;
@@ -87,58 +89,77 @@
     cursor: pointer;
     padding: 0;
 }
-.ri-shell-icon[aria-expanded="true"] { border-color: var(--ri-focus); color: var(--ri-focus); }
+.ri-shell-icon[aria-expanded="true"] { border-color: var(--ri-select-line); color: var(--ri-select); }
 
 .ri-shell :is(.ri-feature-pill, .ri-feature-dock summary, .ri-shell-section, .ri-shell-icon, .ri-shell-back, .ri-shell-crumb, .ri-shell-result, .ri-shell-foot-link):focus-visible {
     outline: 2px solid var(--ri-focus);
     outline-offset: -2px;
 }
 
-/* Page anatomy: icon, title and status pill; one sentence of help; sections; breadcrumbs. */
+/* The band joins the page heading, status and Help with its description. */
 .ri-shell-page { padding-top: var(--ri-pad); }
-.ri-shell-pagehead { display: flex; align-items: center; gap: 8px; min-width: 0; }
-.ri-shell-pageicon { color: var(--ri-shell-ink); font-size: var(--ri-icon-size); flex: none; }
+.ri-shell-band {
+    border-inline-start: 6px solid var(--ri-fam);
+    background: var(--ri-fam-tint);
+    background: linear-gradient(90deg, color-mix(in srgb, var(--ri-fam) 22%, var(--ri-surface)), var(--ri-fam-tint));
+    padding: max(12px, var(--ri-pad));
+    margin-bottom: var(--ri-pad);
+}
+.ri-shell-pagehead { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; min-width: 0; }
+.ri-shell-page-name, .ri-shell-page-actions { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.ri-shell-page-name { flex: 1 1 auto; }
+.ri-shell-page-actions { flex-wrap: wrap; max-width: 100%; }
+.ri-shell-pageicon { color: var(--ri-fam); font-size: max(26px, var(--ri-icon-size)); flex: none; }
 .ri-shell .ri-shell-pagehead .ri-page-title {
-    flex: 1;
     min-width: 0;
     margin: 0;
-    font-size: var(--ri-type-title);
+    font-size: max(21px, calc(var(--ri-type-title) * 1.3));
     font-weight: 700;
-    letter-spacing: var(--ri-track-title);
-    text-transform: uppercase;
-    color: var(--ri-text);
+    letter-spacing: normal;
+    text-transform: none;
+    color: var(--ri-text-bright);
     overflow-wrap: anywhere;
 }
 .ri-shell-pill {
-    flex: none;
+    font-family: var(--ri-font-heading);
+    flex: 0 1 auto;
+    min-width: 0;
+    max-width: 100%;
+    overflow-wrap: anywhere;
     padding: 2px 6px;
-    border: 1px solid var(--ri-shell-line);
-    color: var(--ri-shell-ink);
+    background: var(--ri-surface);
+    border: 1px solid var(--ri-fam-line);
+    color: var(--ri-fam);
     font-size: var(--ri-type-label);
     font-weight: 700;
     letter-spacing: var(--ri-track-label);
 }
 .ri-shell-pill-off { border-color: var(--ri-line); color: var(--ri-text-muted); }
-/* B58: the page's Help link, a text button with an invisible hit area up to the target size. */
 .ri-shell-helplink {
-    flex: none;
+    flex: 0 1 auto;
+    max-width: 100%;
     display: inline-flex;
     align-items: center;
     gap: 4px;
-    min-height: var(--ri-hit-min);
+    min-height: var(--ri-hit-size);
     min-width: var(--ri-hit-min);
     padding: 2px 6px;
-    background: none;
+    background: var(--ri-surface);
     border: 1px solid var(--ri-line);
-    color: var(--ri-text-muted);
+    color: var(--ri-text);
     font: inherit;
     font-size: var(--ri-type-label);
     font-weight: 700;
     cursor: pointer;
 }
 .ri-shell-helplink:focus-visible { outline: 2px solid var(--ri-focus); outline-offset: 2px; }
-.ri-shell-helplink:active { color: var(--ri-text); border-color: var(--ri-shell-line); }
-.ri-shell-help { margin: 4px 0 var(--ri-pad); color: var(--ri-text-muted); font-size: var(--ri-type-help); }
+.ri-shell-helplink:active { border-color: var(--ri-fam-line); }
+.ri-shell-help {
+    margin: 6px 0 0;
+    color: var(--ri-text-bright);
+    font-size: max(15px, var(--ri-type-body));
+    line-height: 1.45;
+}
 
 .ri-shell-sections, .ri-shell-crumbs ol {
     display: flex;
@@ -160,7 +181,13 @@
     white-space: nowrap;
     cursor: pointer;
 }
-.ri-shell-section[aria-current="page"] { color: var(--ri-text); border-color: var(--ri-shell-line); font-weight: 700; }
+.ri-shell-sections { padding-bottom: var(--ri-pad); border-bottom: 1px solid var(--ri-fam-line); }
+.ri-shell-section[aria-current="page"] {
+    background: var(--ri-fam-tint);
+    color: var(--ri-text-bright);
+    border-color: var(--ri-select-line);
+    font-weight: 700;
+}
 .ri-shell-crumbs[hidden] { display: none; }
 .ri-shell-crumbs li { display: flex; align-items: center; gap: var(--ri-gap); flex: none; }
 .ri-shell-crumb {
@@ -173,7 +200,7 @@
     color: var(--ri-shell-ink);
     font-size: var(--ri-type-label);
     font-weight: 700;
-    letter-spacing: var(--ri-track-label);
+    letter-spacing: var(--ri-track-read);
     text-transform: uppercase;
     white-space: nowrap;
 }
@@ -183,7 +210,7 @@ button.ri-shell-crumb { cursor: pointer; text-decoration: underline; text-underl
 
 .ri-shell-bridge p { margin: 0 0 8px; }
 
-/* The Prompts foot row opens Setup, Prompts, so it wears the Setup color. */
+/* The Prompts foot row wears the color of Prompts and presets. */
 .ri-shell-foot { margin-top: calc(var(--ri-pad) * 2); padding-top: var(--ri-pad); border-top: 1px solid var(--ri-line-faint); }
 .ri-shell-foot-link {
     display: flex;
@@ -192,11 +219,11 @@ button.ri-shell-crumb { cursor: pointer; text-decoration: underline; text-underl
     min-height: var(--ri-hit-size);
     padding: 0 8px;
     background: none;
-    border: 1px solid var(--ri-setup-line);
-    color: var(--ri-setup);
+    border: 1px solid var(--ri-menu-presets-line);
+    color: var(--ri-menu-presets-ink);
     font-size: var(--ri-type-label);
     font-weight: 700;
-    letter-spacing: var(--ri-track-label);
+    letter-spacing: var(--ri-track-read);
     text-transform: uppercase;
     cursor: pointer;
 }
@@ -213,7 +240,7 @@ button.ri-shell-crumb { cursor: pointer; text-decoration: underline; text-underl
     overflow-y: auto;
 }
 .ri-shell-search-row { display: flex; gap: var(--ri-gap); align-items: center; }
-.ri-shell .ri-shell-search-input { flex: 1; min-width: 0; background: var(--ri-raised); border: 1px solid var(--ri-line); border-radius: 0; color: var(--ri-text); font-family: var(--ri-font); }
+.ri-shell .ri-shell-search-input { flex: 1; min-width: 0; background: var(--ri-raised); border: 1px solid var(--ri-line); border-radius: 0; color: var(--ri-text); font-family: var(--ri-font-read); }
 .ri-shell-results { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
 .ri-shell-result {
     width: 100%;
@@ -229,10 +256,9 @@ button.ri-shell-crumb { cursor: pointer; text-decoration: underline; text-underl
 }
 .ri-shell-result-path, .ri-shell-result-kind, .ri-shell-result-note {
     font-size: var(--ri-type-label);
-    letter-spacing: var(--ri-track-label);
     color: var(--ri-text-muted);
 }
-.ri-shell-result-path, .ri-shell-result-kind { text-transform: uppercase; }
+.ri-shell-result-path, .ri-shell-result-kind { font-family: var(--ri-font-heading); letter-spacing: var(--ri-track-label); text-transform: uppercase; }
 .ri-shell-result-label { font-size: var(--ri-type-body); font-weight: 700; }
 
 /* A control reached from search or a link shows the focus ring for two seconds. */
@@ -246,39 +272,51 @@ button.ri-shell-crumb { cursor: pointer; text-decoration: underline; text-underl
 }
 .ri-root.ri-shell.ri-expanded .ri-body { padding-right: max(4px, calc((100% - 720px) / 2)); }
 
-.ri-feature-dock span { min-width:0; max-width:100%; overflow-wrap:anywhere; }
-.ri-shell [data-page="image-desk"] :is(.ri-btn, .ri-input, .ri-shell-helplink) { min-height: 44px; }
-.ri-shell [data-page="image-desk"] .ri-btn { min-width: 44px; max-width: 100%; }
-.ri-shell .ri-desk-address-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: var(--ri-gap); }
-.ri-shell .ri-desk-address-row .ri-input { box-sizing: border-box; min-width: 0; }
+.ri-shell [data-page="image-desk"] :is(.text_pole,.menu_button) { border-radius:var(--ri-radius); }
 .ri-shell .ri-feature-dock {
-    position: relative; z-index: 3; display: grid; grid-template-columns: repeat(5,minmax(0,1fr));
-    flex: none; gap: 3px; padding: 6px 2px max(6px,env(safe-area-inset-bottom));
+    position: relative; z-index: 3; display: grid; grid-template-columns: minmax(0,1fr) max-content;
+    flex: none; gap: var(--ri-gap); padding: 6px 2px max(6px,env(safe-area-inset-bottom));
     background: var(--ri-bg); border-top: 1px solid var(--ri-line-faint);
 }
+.ri-feature-primary { display: flex; gap: var(--ri-gap); overflow-x: auto; scrollbar-width: thin; color-scheme: dark; }
 .ri-feature-dock :is(.ri-feature-pill,summary) {
     display: flex; flex-direction: column; justify-content: center; align-items: center;
-    min-height: 44px; min-width: 0; width: 100%; gap: 2px; margin: 0; padding: 3px;
+    min-height: max(44px,var(--ri-hit-size)); min-width: var(--ri-hit-size); width: 100%; gap: 2px; margin: 0; padding: 3px;
     border: 1px solid transparent; border-radius: 9px; background: transparent;
-    color: var(--ri-text); font: inherit; font-size: max(12px,var(--ri-type-label)); line-height: 1.2; text-align: center;
+    color: var(--ri-text); font: inherit; font-family: var(--ri-font-read); font-size: var(--ri-type-label); line-height: 1.2; text-align: center;
+    white-space: normal; overflow-wrap: normal; word-break: normal; hyphens: none;
     cursor: pointer; list-style: none;
 }
+/* The four pills share the row and wrap their labels, so the dock never scrolls sideways on a narrow phone. */
+.ri-feature-primary > .ri-feature-pill { flex: 1 1 0; min-width: var(--ri-hit-size); width: auto; }
+.ri-feature-pill > i { color: var(--ri-fam); }
+.ri-feature-dock > .ri-feature-more > summary { min-width: max(44px,var(--ri-hit-size)); }
+/* The three dots already say More; the shared chevron sat on top of the label. */
+.ri-root.ri-shell .ri-feature-dock > .ri-feature-more > summary { padding-right: 3px; }
+.ri-root.ri-shell .ri-feature-dock > .ri-feature-more > summary::after { content: none; }
 .ri-feature-dock summary::-webkit-details-marker { display:none; }
-.ri-feature-pill[aria-current="page"],.ri-feature-more[open]>summary,.ri-feature-more:has([aria-current="page"])>summary {
-    color: var(--ri-text); background: var(--ri-surface); border-color: var(--ri-shell-line);
+.ri-feature-more[open]>summary {
+    color: var(--ri-text); background: var(--ri-surface); border-color: var(--ri-fam-line);
 }
-.ri-feature-pill[aria-current="page"],.ri-feature-more:has([aria-current="page"]) > summary { box-shadow: inset 0 -2px 0 var(--ri-shell-ink); }
+.ri-shell .ri-feature-dock :is(.ri-feature-pill[aria-current="page"], .ri-feature-more:has([aria-current="page"]) > summary) {
+    color: var(--ri-text); background: var(--ri-surface); border-color: var(--ri-select-line);
+    box-shadow: inset 0 -2px 0 var(--ri-select-line);
+}
 .ri-feature-options {
     position: absolute; bottom: 100%; right: 0; width: min(100%,400px); max-height: min(55dvh,380px); overflow: auto;
     display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 5px; padding: 8px;
     border: 1px solid var(--ri-line-faint); border-radius: var(--ri-radius); background: var(--ri-bg);
 }
 .ri-feature-options .ri-feature-pill { flex-direction: row; justify-content:flex-start; gap:8px; padding-inline:8px; text-align:left; }
-.ri-shell .ri-feature-pages { flex-wrap:wrap; gap:4px; }
-.ri-shell .ri-feature-pages .ri-shell-section { min-height:44px; white-space:normal; }
+.ri-shell .ri-feature-pages { display: flex; flex-flow: row wrap; gap: var(--ri-gap); }
+.ri-shell .ri-feature-pages .ri-shell-section {
+    flex: 0 0 auto; width: auto; max-width: 100%; min-height: max(44px,var(--ri-hit-size));
+    font-family: var(--ri-font-read); white-space: normal;
+}
 @media (min-width:900px) {
     .ri-root.ri-shell.ri-expanded { display:grid; grid-template-columns:150px minmax(0,1fr);grid-template-rows:auto auto minmax(0,1fr); }
     .ri-root.ri-shell.ri-expanded .ri-feature-dock { grid-row:1 / 4; grid-column:1; display:flex; flex-direction:column; padding:8px 6px; border-top:0; border-right:1px solid var(--ri-line-faint); }
+    .ri-root.ri-shell.ri-expanded .ri-feature-primary { flex-direction: column; overflow: visible; }
     .ri-root.ri-shell.ri-expanded .ri-feature-dock :is(.ri-feature-pill,summary) { flex-direction:row; justify-content:flex-start; gap:8px; text-align:left; padding-inline:8px; }
     .ri-root.ri-shell.ri-expanded .ri-feature-options { position:static; width:auto; display:block; max-height:50vh; }
     .ri-root.ri-shell.ri-expanded :is(.ri-feature-head,.ri-body,.ri-shell-search) { grid-column:2; padding-inline:max(8px,calc((100% - 720px)/2)); }

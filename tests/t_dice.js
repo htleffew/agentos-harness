@@ -8,7 +8,7 @@ const path = require('node:path');
 const L = require('./lib.js');
 const V10 = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'presets', 'Roleplay Instructions V10.json'), 'utf8'));
 const assert = (c, msg) => { console.log((c ? 'PASS ' : 'FAIL ') + msg); if (!c) process.exitCode = 1; };
-const PROSE = 'Hale stood by the stall. "You look wonderful tonight," he said.';
+const PROSE = 'Vesk stood by the stall. "You look wonderful tonight," he said.';
 const width = Number(process.env.RI_WIDTH || 390), height = Number(process.env.RI_HEIGHT || 780);
 const touch = width < 768;
 const dir = process.env.RI_EVIDENCE || path.join(__dirname, '..', 'docs', 'ux-overhaul', 'audit', 'evidence', 'build', 'B22');
@@ -26,7 +26,7 @@ const savedChat = (page) => page.evaluate(async () => {
 });
 const attempts = list => JSON.stringify({ attempts: list });
 const CLIMB = { actor: 'user', attempt: 'climb the harbor wall', stat: 'Agility', difficulty: 'Hard', stance: 'neutral' };
-const BRANNIC = { actor: 'Brannic', attempt: 'grab the satchel', stat: 'Strength', difficulty: 'Fair', stance: 'resisting' };
+const SELWYN = { actor: 'Selwyn', attempt: 'grab the satchel', stat: 'Strength', difficulty: 'Fair', stance: 'resisting' };
 const SHEETS = JSON.stringify({ sheets: [{ who: 'Sam', stats: [{ stat: 'Agility', value: 3, reason: 'nimble fingers' }] }, { who: 'CHAR', stats: [{ stat: 'Strength', value: 4, reason: 'strong as an ox' }] }] });
 const trayText = (page) => page.evaluate(() => { const t = [...document.querySelectorAll('#chat .mes')].at(-1)?.querySelector('.ri-tray'); return t ? t.innerText : ''; });
 
@@ -111,7 +111,7 @@ const trayText = (page) => page.evaluate(() => { const t = [...document.querySel
         await page.locator('#chat .mes').last().scrollIntoViewIfNeeded();
         await shot(page, 'roll-line');
 
-        // B73: a swipe judges and rolls again, and nothing is stored (her answers of 30 November)
+        // B73: a swipe judges and rolls again, and nothing is stored
         const SWIPE_CLIMB = { ...CLIMB, stat: 'Strength', difficulty: 'Easy' };
         L.mode({ reply: PROSE, dice: attempts([SWIPE_CLIMB]) });
         L.resetLog(); await L.swipe(page); await L.waitChecks(page); await idle(page);
@@ -154,22 +154,22 @@ const trayText = (page) => page.evaluate(() => { const t = [...document.querySel
 
         // Hidden: nothing in the tray, the verdict still goes, and the roll stays in the Sent card
         await page.evaluate(async (B) => { (await import(`${B}/src/dice.js`)).setDiceDisplay('hidden'); await (await import(`${B}/src/ui/stat-sheet.js`)).redrawTrays(); }, L.BASE);
-        L.mode({ reply: PROSE, dice: attempts([CLIMB, BRANNIC]) });
-        const r2 = await send(page, 'I try to climb the harbor wall again while Brannic grabs at my satchel.');
+        L.mode({ reply: PROSE, dice: attempts([CLIMB, SELWYN]) });
+        const r2 = await send(page, 'I try to climb the harbor wall again while Selwyn grabs at my satchel.');
         await page.evaluate(async (B) => { await (await import(`${B}/src/ui/stat-sheet.js`)).redrawTrays(); }, L.BASE);
         await page.waitForTimeout(800);
         const d2 = await lastRolls(page);
         const hiddenLines = await lineOf();
-        assert(r2.dice.length === 1 && d2.rolls.length === 2 && /Brannic's attempt to grab the satchel/.test(r2.text) && hiddenLines.length === 0,
+        assert(r2.dice.length === 1 && d2.rolls.length === 2 && /Selwyn's attempt to grab the satchel/.test(r2.text) && hiddenLines.length === 0,
             'Hidden: no roll line in the tray, the verdicts are still sent');
-        const brannic = d2.rolls.find(r => r.actor === 'Brannic');
-        const npcSheet = await page.evaluate(async (B) => (await import(`${B}/src/stat-sheets.js`)).sheetOf('Brannic'), L.BASE);
-        assert(brannic && brannic.name === 'Brannic' && npcSheet && ['play', 'book'].includes(npcSheet.source), 'NPC: an NPC attempt is rolled with the NPC\'s sheet, made during play and stored with the chat');
+        const selwyn = d2.rolls.find(r => r.actor === 'Selwyn');
+        const npcSheet = await page.evaluate(async (B) => (await import(`${B}/src/stat-sheets.js`)).sheetOf('Selwyn'), L.BASE);
+        assert(selwyn && selwyn.name === 'Selwyn' && npcSheet && ['play', 'book'].includes(npcSheet.source), 'NPC: an NPC attempt is rolled with the NPC\'s sheet, made during play and stored with the chat');
         await openCard('sent');
         await page.waitForTimeout(600);
         const sentText = await page.evaluate(() => [...document.querySelectorAll('#chat .mes')].at(-1)?.querySelector('.ri-c-sent-dice')?.innerText || '');
         console.log('sent dice:', sentText.replace(/\s+/g, ' '));
-        assert(/Dice judgment, 1 model call · extra request/.test(sentText) && /Brannic: Grab the satchel/.test(sentText), 'Sent card: the judgment call shows with the extension-added call words, and the hidden rolls stay there');
+        assert(/Dice judgment, 1 model call · extra request/.test(sentText) && /Selwyn: Grab the satchel/.test(sentText), 'Sent card: the judgment call shows with the extension-added call words, and the hidden rolls stay there');
         await shot(page, 'hidden-sent');
         await page.evaluate(async (B) => { (await import(`${B}/src/dice.js`)).setDiceDisplay('line'); }, L.BASE);
 
@@ -206,7 +206,7 @@ const trayText = (page) => page.evaluate(() => { const t = [...document.querySel
         await L.openPanel(page, 'stat-sheets', {});
         await page.waitForTimeout(800);
         const pageText = await page.evaluate(() => document.querySelector('#ri_root')?.innerText || '');
-        assert(/Stats/.test(pageText) && /yours/.test(pageText) && /Brannic/.test(pageText), 'Story, Characters, Stats lists every sheet with her value marked yours');
+        assert(/Stats/.test(pageText) && /yours/.test(pageText) && /Selwyn/.test(pageText), 'Story, Characters, Stats lists every sheet with her value marked yours');
         const sideways = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
         assert(sideways <= 1, `no sideways scroll on the Stats page (${sideways})`);
         await shot(page, 'stats-page');

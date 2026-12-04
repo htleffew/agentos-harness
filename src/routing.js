@@ -2,9 +2,9 @@
 // and runs on a chain of routes tried in order: the desktop over Tailscale, the NanoGPT plan, free tiers, paid routes
 // within the monthly spend ceiling, then the Main API. A route that fails, times out, refuses or is rate limited
 // passes the job on; a route that is down or timed out is skipped for 10 minutes (the Main API, 60 s after three failures in a row). Every attempt leaves
-// a receipt that reads "attempt n of chain length". B67: each step takes a slot on its connection first
+// a receipt that reads "attempt n of chain length". each step takes a slot on its connection first
 // (connection-queue.js); a rate limit rests the connection for its stated wait, else 30 s then 60 s, and only a third
-// in a row sets the route aside for 10 minutes. B72: a rate limit whose words name a usage limit (isUsageLimit) sets the
+// in a row pauses the route for 10 minutes. A rate limit whose words name a usage limit (isUsageLimit) sets the
 // route aside at once and the job moves on.
 import { FORM_TEXT, askFull, ctx, isLocalUrl, parseJson, probeStatus, profileDetails, wholeSentences } from './st.js';
 import { settings, saveSettings } from './store.js';
@@ -21,16 +21,14 @@ export const EXTENSION_OFF = 'Roleplay Instructions is off, so nothing was sent.
 const PROBE_FRESH_MS = 60 * 1000;
 const CLOUD_TIMEOUT_MS = 90 * 1000;
 const DESKTOP_TIMEOUT_MS = 8000;
-// B64: her capture requests are 10,000 to 13,500 prompt tokens and take 9 to 17 s on gemma4:12b (Ollama's log,
-// 28 November), so the 8 s limit cut every one at 7.98 s. A background job waits on nobody: its desktop step gets 60 s,
-// whatever limit a chain saved earlier holds. The judgment call keeps its own 1 s, and a tapped call keeps its limit.
+// Background jobs use a longer desktop timeout for larger capture requests. Judgment has a 1 s limit.
+// A tapped call uses its own configured limit.
 export const DESKTOP_BACKGROUND_MS = 60 * 1000;
 // B70: the Main API is her own chat connection, so one failure never sets it aside for 10 minutes. A failed step moves
 // this job on and the next job tries it again; three failures in a row pause it for 60 s at most.
 export const MAIN_PAUSE_MS = 60 * 1000;
 export const MAIN_FAILS_IN_A_ROW = 3;
-// Her order of 1 December, when the image desk shares the desktop's graphics card: her chat reply, then pictures, then
-// background jobs. The image page sets the gate: it answers whether the desk is drawing now. While it is, a background job's
+// The shared GPU gives priority to chat replies, then pictures, then background jobs. The image page sets the gate: it answers whether the desk is drawing now. While it is, a background job's
 // desktop step waits in line for it (time in line never counts), and a desktop step that timed out while the desk drew is
 // sent again once it is done, where it would have been set aside for 10 minutes.
 let desktopGate = null;
@@ -39,7 +37,7 @@ export const DESK_POLL_MS = 3000;
 const deskDrawing = async () => { try { return !!(desktopGate && await desktopGate()); } catch { return false; } };
 
 /**
- * B70: the output limit one background step sends: the answer's tokens plus room for reasoning (twice the answer, 1,024
+ * the output limit one background step sends: the answer's tokens plus room for reasoning (twice the answer, 1,024
  * at least and 4,096 at most). A reasoning model given a 500-token limit spent all of it reasoning and answered nothing;
  * a model that does not reason stops at its answer, so the larger limit costs nothing.
  */
@@ -48,7 +46,7 @@ export const outputBudget = tokens => {
     return answer + Math.min(4096, Math.max(1024, answer * 2));
 };
 
-/** Reasoning effort per tier on the cloud routes for a tapped call. A background job and the desktop run with reasoning off (B70). */
+/** Reasoning effort per tier on the cloud routes for a tapped call. A background job and the desktop run with reasoning off. */
 export const TIERS = Object.freeze({
     quick: { label: 'Quick', effort: 'none' },
     writer: { label: 'Writer', effort: 'low' },
@@ -72,8 +70,7 @@ export const ROUTES = Object.freeze({
     voice: { label: 'Desktop voice over Tailscale', cost: 'local', kind: 'voice' },
 });
 
-// V1, the voice route. Chatterbox on her desktop, reachable over Tailscale only and never through Funnel or the public
-// internet (DECISIONS 2026-11-25; A19 section 2.6). The address is a tailnet address (100.64.0.0/10 or
+// The voice service uses a private Tailscale connection. The address can be a tailnet address (100.64.0.0/10 or
 // fd7a:115c:a1e0::/48), a MagicDNS name on a port Funnel cannot publish, or this machine. Funnel publishes only ports
 // 443, 8443 and 10000, so a ts.net name on one of those ports is refused.
 export const FUNNEL_PORTS = Object.freeze(['443', '8443', '10000']);
@@ -111,7 +108,7 @@ export function noteVoiceHealth(ok, reason = '', clock = Date.now, diagnosis = '
     else { state.downUntil = clock() + DOWN_MS; state.reason = String(reason || 'down'); state.diagnosis = String(diagnosis || ''); }
 }
 
-// B64: what a failed tailnet route means. RI cannot read the phone's Tailscale state, so it reasons from what it sees:
+// What a failed tailnet route means. RI cannot read the phone's Tailscale state, so it reasons from what it sees:
 // a tailnet address that gives no answer while the phone is online most likely means Tailscale is off on the phone or
 // the desktop is asleep; a refused connection or an HTTP error means the desktop answered and its server is down.
 
@@ -159,11 +156,10 @@ export const JOBS = Object.freeze({
     catchUp: { label: 'Catch-up map', tier: 'writer' },
     catchUpNow: { label: 'Catch-up map, run now', tier: 'writer' },
     carryOver: { label: 'Continue in a new chat', tier: 'writer', waiting: true },
-    behaviorDrafts: { label: 'Behavior book drafts', tier: 'writer', chain: 'carryOver', waiting: true },
+    behaviorDrafts: { label: 'Instruction book drafts', tier: 'writer', chain: 'carryOver', waiting: true },
     // B52: free routes only. story-outline.js drops every paid step of this chain before it runs, so it never spends.
     outline: { label: 'Story outline', tier: 'writer', chain: 'chapter', freeOnly: true },
-    // IG6: the shot call on a Picture tap. Her answer of 30 November: it waits for the desktop's decision model, with no
-    // cloud fallback, so its recommended chain is the desktop alone; she can add routes on Background jobs.
+    // Picture waits for the desktop decision model by default. Background jobs can add routes to that chain.
     shot: { label: 'Picture shot', tier: 'quick', waiting: true },
 });
 
@@ -208,7 +204,7 @@ export const RECOMMENDED_CHAINS = Object.freeze({
         { route: 'googleFree', model: GEMMA_FREE },
         { route: 'openrouter', model: FLASH, price: FLASH_PRICE },
     ],
-    // IG6: 60 s, since the decision model reloads in 5 to 11 s after a picture held the graphics card (ticket question 1).
+    // Allow time for the decision model to reload after an image job uses the graphics card.
     shot: [{ route: 'desktop', model: DESKTOP, timeoutMs: 60000 }],
     carryOver: [
         { route: 'desktop', model: DESKTOP, timeoutMs: 60000, warmOnly: true },
@@ -228,7 +224,7 @@ const healthOf = key => {
 };
 
 /**
- * B70: the one "down until" of a route, read by the Spend page, the Background jobs badge and the chain's receipts.
+ * the one "down until" of a route, read by the Spend page, the Background jobs badge and the chain's receipts.
  * A route id covers the route and each saved profile that carries it (`nanogpt`, `nanogpt:<profile>`); a key with its
  * profile (`override:<profile>`) is that profile alone. The latest time any of them is down until, or 0 when it is up.
  */
@@ -244,7 +240,7 @@ export function routeDownUntil(id, now = Date.now()) {
 /** The time a route is down until, in the words every page shows ("3:14 PM"). */
 export const untilText = ms => new Date(ms).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
 
-/** B70: a Test that answered brings the route back at once, so the page never reads Healthy beside "Skipped until". */
+/** A Test that answered brings the route back at once, so the page never reads Healthy beside "Skipped until". */
 export function noteRouteTested(entry, ok, clock = Date.now) {
     if (!ok) return;
     let target = null;
@@ -307,7 +303,7 @@ export function chainFor(jobId) {
     return chain.map(entry => ({ ...entry }));
 }
 
-// ---- B64: editing a chain (Setup, Connections, Background jobs) ----
+// ---- editing a chain (Setup, Connections, Background jobs) ----
 // A chain entry is { route, model?, timeoutMs?, effort?, price?, warmOnly? } for a named route, or { route: 'override',
 // profileId } for a saved connection profile, the same entry a Fixed model function uses (execution.js). Saved chains of
 // earlier versions hold the same entries, so they load as they were.
@@ -446,12 +442,12 @@ export function stepCostClass(entry, target) {
 }
 
 /**
- * B59: meter one call made outside runChain (a Fixed Main API or Connection Profile that a tap or an automatic function
+ * meter one call made outside runChain (a Fixed Main API or Connection Profile that a tap or an automatic function
  * sends to directly). A paid call reserves its estimate, is refused with CEILING_LINE at the ceiling (kind 'ceiling', no
  * request sent), and settles at the cost the provider reports, else the estimate. Free, plan and local calls pass through.
  */
 export async function meterCall({ cost = 'paid', route = 'main', model = '', job = '', estimate = 0, chars = 0, statJob = '', profileId = '', tap = true, signal, label = '' } = {}, send) {
-    // B67: a Fixed call has one route, so it always waits for its connection (the Main API, or the saved profile), in line
+    // A Fixed call has one route, so it always waits for its connection (the Main API, or the saved profile), in line
     // as a tap or as its job when an automatic trigger sent it.
     let target = null;
     if (profileId) { try { target = resolveRoute({ route: 'override', profileId }); } catch { /* the send reports it */ } }
@@ -463,7 +459,7 @@ export async function meterCall({ cost = 'paid', route = 'main', model = '', job
 }
 
 async function meteredSend({ cost, route, model, job, estimate, chars, statJob }, send) {
-    // B62: every request sent here is one entry in the request stats, under statJob (the function) when given; chars is
+    // Every request sent here is one entry in the request stats, under statJob (the function) when given; chars is
     // the prompt's length, for the estimate.
     const stat = (res, usd, ok) => recordRequest({ job: statJob || job, route, model, usage: res?.usage || null, inChars: chars,
         outChars: String(res?.raw ?? res?.text ?? '').length, usd, ok });
@@ -498,27 +494,24 @@ const FIT = {
  * and address, a binding saved by hand where there is one, and the on-phone model once it is registered.
  * Returns { [routeId]: { kind, profileId?, name?, url?, source?, detected } }.
  */
-// ---- B70: the desktop app's own Ollama ----
-// Her desktop TauriTavern had no saved desktop connection, so the desktop route read "skipped, no connection here" while
-// Ollama answered on 127.0.0.1:11434 beside it. On a desktop host the route is found there: one status request to this
+// ---- the desktop app's own Ollama ----
+// With no saved desktop route, TauriTavern can find Ollama at 127.0.0.1:11434. It makes one status request to this
 // computer's own loopback address through SillyTavern (the list of models, no prompt), never any other address. A
 // desktop host is TauriTavern on a computer (its host ABI, window.__TAURITAVERN__, and no phone user agent). Stock
 // SillyTavern in a browser is left out, because a browser there cannot tell whether its server shares the computer with
-// Ollama, and the test hosts run that way beside her own Ollama.
+// Ollama.
 export const LOCAL_OLLAMA_URL = 'http://127.0.0.1:11434/v1';
 const LOCAL_RECHECK_MS = 10 * 60 * 1000;
-// B72: TauriTavern 2.4.0 sends nothing to a Custom address until its user trusts that address once, in a window of its
+// TauriTavern 2.4.0 sends nothing to a Custom address until its user trusts that address once, in a window of its
 // own ("Allow custom endpoint?", Trust & Connect or Cancel; src-tauri .../commands/user_endpoint_access.rs). Its status
 // and generate commands wait for that answer with no time limit, and one window left open holds every later Custom
-// request behind it. That is why her desktop's look read "no answer (timed out)" while Ollama answered curl: the request
-// never left TauriTavern. No other path reaches Ollama from the page there (Ollama refuses the page's origin,
+// request behind it. A pending trust prompt can make Ollama look offline. Other paths from the page are unavailable (Ollama refuses the page's origin,
 // http://tauri.localhost; the app grants the page no HTTP plugin; its text-completions routes are not built). So the
-// extension looks on its own only once a look has answered on this device, which means she trusted the address; before
-// that the row asks her to tap Test, which looks with time to answer the window.
+// extension probes automatically after its first successful connection. Tap Test to allow time for the trust prompt.
 export const LOCAL_TRUST_MS = 120 * 1000;
 const local = { found: null, probing: null, probedAt: 0, url: LOCAL_OLLAMA_URL, host: null, last: null, trusted: null };
 
-/** Whether a look at this computer's Ollama has answered on this device, so TauriTavern trusts the address (B72). */
+/** Whether a look at this computer's Ollama has answered on this device, so TauriTavern trusts the address. */
 export function localOllamaTrusted() {
     if (local.trusted !== null) return local.trusted;
     return String(settings().routing?.localOllama?.url || '') === local.url;
@@ -539,7 +532,7 @@ const localTarget = target => !!target && (target.kind === 'profile' || target.l
 /** Whether this extension runs on a desktop host that may have its own Ollama. */
 export function desktopHost(win = globalThis) {
     if (local.host !== null) return local.host;
-    // B71: TauriTavern states its own platform (window.__TAURITAVERN_HOST__, kind 'desktop' or 'mobile'); it is read first.
+    // TauriTavern states its own platform (window.__TAURITAVERN_HOST__, kind 'desktop' or 'mobile'); it is read first.
     const identity = win.__TAURITAVERN_HOST__;
     if (identity && typeof identity === 'object' && (identity.kind === 'desktop' || identity.kind === 'mobile')) return identity.kind === 'desktop';
     const nav = win.navigator || {};
@@ -549,7 +542,7 @@ export function desktopHost(win = globalThis) {
 
 /**
  * Tests: act as a desktop host whose Ollama answers at a loopback address (the mock). Any other address is refused.
- * trusted: true or false stands in for the saved record of an answered look (B72); null reads the saved record.
+ * trusted: true or false stands in for the saved record of an answered look; null reads the saved record.
  */
 export function useLocalOllama({ url = LOCAL_OLLAMA_URL, host = null, trusted = null } = {}) {
     if (!LOOPBACK(url)) throw new Error('The desktop app looks for Ollama on this computer only.');
@@ -560,7 +553,7 @@ export function useLocalOllama({ url = LOCAL_OLLAMA_URL, host = null, trusted = 
 export const localOllama = () => (local.found ? { ...local.found, models: [...local.found.models] } : null);
 
 /**
- * B71: what the last look for Ollama on this computer found: { ok, url, kind, message, models, at }, or null before the
+ * what the last look for Ollama on this computer found: { ok, url, kind, message, models, at }, or null before the
  * first look (and always on a phone or in a browser host). The Background jobs rows read it, so a desktop row names the
  * detected address, or why the look failed, before any Test.
  */
@@ -580,7 +573,7 @@ export function detectLocalOllama({ force = false, timeoutMs = PROBE_MS, trustMs
     if (!desktopHost() || !LOOPBACK(local.url)) return Promise.resolve(null);
     if (local.probing) return local.probing;
     // B72: before a look has answered here, TauriTavern would open its trust window for a look she did not ask for, and
-    // the look would hang behind it. Only Test (force) looks then, and it waits up to trustMs for her answer.
+    // the look would hang behind it. Only Test (force) looks then, and it waits up to trustMs for a response.
     const trusted = localOllamaTrusted();
     if (!force && !trusted) {
         if (!local.last) local.last = { ok: false, url: local.url, kind: 'untrusted', message: '', models: [], at: clock() };
@@ -622,7 +615,7 @@ export function detectRoutes() {
         if (match) found[id] = { kind: 'profile', profileId: match.id, name: match.name, url: match.url, api: match.api, detected: !bound };
         else if (bindings[id]?.direct && def.source && typeof ctx().ChatCompletionService?.processRequest === 'function') found[id] = { kind: 'direct', source: def.source, detected: false };
     }
-    // B70: no saved connection carries the desktop route; on a desktop host, this computer's own Ollama does.
+    // No saved connection carries the desktop route; on a desktop host, this computer's own Ollama does.
     if (!found.desktop && desktopHost()) {
         if (local.found && typeof ctx().ChatCompletionService?.processRequest === 'function') {
             found.desktop = { kind: 'direct', source: 'custom', url: local.found.url, name: 'Ollama on this computer', detected: true, local: true };
@@ -632,7 +625,7 @@ export function detectRoutes() {
 }
 
 // Listeners hear each finished chain: { job, background, ok, route, model, waiting, attempts }. Setup, Connections,
-// Spend (B19) reads them for its fallback notices and per-route counts. A listener never stops a chain.
+// Spend reads them for its fallback notices and per-route counts. A listener never stops a chain.
 const chainListeners = new Set();
 
 /** Hear every finished chain. Returns a function that stops listening. */
@@ -648,9 +641,9 @@ export function reportChainResult(result) {
 
 const routeKey = (entry, target) => target?.profileId ? `${entry.route}:${target.profileId}` : entry.route;
 
-// B70: one log entry per cycle of retries of a queued job. The queue runs one job at a time and names it here while its
+// One log entry per cycle of retries of a queued job. The queue runs one job at a time and names it here while its
 // handler runs; a chain of that job's kind sent in the background writes into the entry its first try opened, with a
-// count of retries, where each retry made an entry of its own before (about 40 in 20 minutes on her phone).
+// count of retries that the entry represents.
 let jobCycle = null;
 const cycleEntries = new Map();
 
@@ -707,7 +700,7 @@ export function schemaProblem(value, schema, path = 'answer') {
 const allowsNull = schema => [].concat(schema?.type || []).includes('null') || (Array.isArray(schema?.enum) && schema.enum.includes(null));
 
 /**
- * B70: real models send null for an empty optional field (NanoGPT's deepseek sent `"mind": null`). A null in an optional
+ * A model can send null for an empty optional field. A null in an optional
  * property whose schema does not take null reads as empty: '' for a string, [] for an array, and left out for a number,
  * an enum or an object, which the readers treat as not given. A null in a required property stays, so the check names it.
  * Changes the parsed value in place and returns it.
@@ -737,7 +730,7 @@ export function schemaAnswerProblem(value, schema) {
 
 /**
  * Read a schema answer from text: the first JSON value in it, checked against the schema. schema.read, when given, is the
- * schema code checks against; providers get schema.value (capture sends the strict form and reads the plain one, MB3).
+ * schema code checks against; providers get schema.value (capture sends the strict form and reads the plain one).
  */
 export function readSchemaAnswer(text, schema) {
     const value = parseJson(text, { object: schema?.value?.type === 'object' });
@@ -774,9 +767,9 @@ function classify(error, timedOut) {
     return 'error';
 }
 
-// B71's words for a rate limit that names a quota or plan limit: the account is used up, which no wait of a minute fixes.
+// Match provider messages for exhausted quotas or plan limits.
 const QUOTA = /quota|usage limit|limit exceeded|limit reached|included [\w\s]*limit|insufficient (credit|balance|funds)|out of credits|credits? (are |is )?exhausted|billing|(daily|weekly|monthly) (limit|cap)/i;
-// B72: a limit per minute or per second is a short rate limit even when its words say "quota" or "limit exceeded"
+// A limit per minute or per second is a short rate limit even when its words say "quota" or "limit exceeded"
 // (Google's "GenerateRequestsPerMinute", OpenRouter's "Rate limit exceeded: free-models-per-min"), unless they also name a
 // day, week or month. A bare "Rate limit exceeded" is a short one too, unless it names a longer period, credits or a plan.
 const SHORT_LIMIT = /per[\s_-]?(second|minute)|per[\s_-]?(sec|min)\b|\b(rpm|tpm)\b|(requests?|tokens?) per minute/i;
@@ -784,9 +777,9 @@ const LONG_PERIOD = /per[\s_-]?(day|week|month)|\b(day|daily|week|weekly|month|m
 const ACCOUNT_WORDS = /credits?\b|\bplan\b|subscription|billing|balance|funds/i;
 
 /**
- * B72: whether a rate limit's words name a usage limit (a weekly plan quota, a daily free allowance, an empty balance).
+ * whether a rate limit's words name a usage limit (a weekly plan quota, a daily free allowance, an empty balance).
  * The one test the chain and the bar note share: such a 429 sets its route aside at once, where a short "busy" 429 rests
- * its connection (B67), and the note reads "hit its usage limit" where the other reads "was busy".
+ * its connection, and the note reads "hit its usage limit" where the other reads "was busy".
  */
 export function isUsageLimit(text) {
     const s = String(text || '');
@@ -797,12 +790,12 @@ export function isUsageLimit(text) {
 }
 
 const BREAKS = new Set(['timeout', 'down', 'rate-limit']);
-// B67: a rate-limited step is sent again at most this many times before its job moves on.
+// A rate-limited step is sent again at most this many times before its job moves on.
 export const MAX_RESENDS = 3;
 const waitWords = ms => (ms < 60000 ? `${Math.max(1, Math.round(ms / 1000))} s` : `${Math.round(ms / 60000)} min`);
 export const UNUSABLE_CAP = 4000;
 
-// B64: what each answer that could not be used said, for the log's "What came back", one block per answer, labelled
+// What each answer that could not be used said, for the log's "What came back", one block per answer, labelled
 // with its attempt and whether it was the first answer or the repair request's.
 function unusableLines(n, base, answered) {
     const kinds = ['first answer', 'repair answer'];
@@ -814,7 +807,7 @@ function unusableLines(n, base, answered) {
 }
 const OUTCOME_TEXT = { timeout: 'timed out', down: 'did not answer', 'rate-limit': 'was rate limited', refusal: 'refused', invalid: 'returned an answer that could not be used', error: 'failed' };
 
-// B66 (from B68): why the model stopped, as the provider reports it, in three words the log and catch-up read: 'length'
+// The log and catch-up classify the reason the provider stopped as 'length'
 // (cut off at the token limit), 'stop' (it finished) and 'content filter' (the provider withheld it). Gemini's own names
 // arrive through SillyTavern as the OpenAI ones; both are read.
 export function finishWord(finish) {
@@ -827,10 +820,10 @@ export function finishWord(finish) {
 }
 export const CUT_OFF = 'cut off at the token limit';
 
-/** A refused schema form, as its own line in the receipt and the route log (B65 retries, B66). */
+/** A refused schema form, as its own line in the receipt and the route log. */
 export const retryLine = (base, retry) => `Attempt ${base.n} of ${base.of}, sent again: ${base.label}${base.model ? ` (${base.model})` : ''} refused ${FORM_TEXT[retry.form] || 'the schema'}: ${wholeSentences(String(retry.reason || ''), 300)}.`;
 
-/** The schema forms refused on the way to the answers a step got (askFull's retries, B65). */
+/** The schema forms refused on the way to the answers a step got (askFull's retries). */
 const retriesOf = answered => answered.flatMap(res => (Array.isArray(res?.retries) ? res.retries : []));
 
 function timed(promise, ms, controller) {
@@ -848,14 +841,14 @@ function timed(promise, ms, controller) {
  * Run one job on a chain. Returns { ok, value, text, route, model, attempts, waiting, reason }.
  * value is the parsed schema answer when a schema is given, else the text. waiting is true when no route can take the
  * job now and a paid route was skipped at the spend ceiling, so the job waits for a free or local route.
- * Every paid step counts against the ceiling (B59). background: a call no tap started; it decides the receipt words and
+ * Every paid step counts against the ceiling. background: a call no tap started; it decides the receipt words and
  * the route notices, and a tapped call refused at the ceiling reads CEILING_LINE. clock: test hook for time. statJob: the
- * name each request goes under in the request stats (B62), when it is not the job (a function of Setup, Connections).
+ * name each request goes under in the request stats, when it is not the job (a function of Setup, Connections).
  */
 export async function runChain(chain, { job = 'capture', system = '', user = '', schema = null, tokens = 800, signal, background = true,
     toolName = 'commit_memory_ops', label = '', probeMs = PROBE_MS, clock = Date.now, onAttempt, statJob = '', replies = [], tap = false, busy = '' } = {}) {
     const def = JOBS[job] || { tier: 'quick', label: job };
-    // B67: a call no tap started is a background job and takes its job's choice for a busy connection; a tapped call (a
+    // A call no tap started is a background job and takes its job's choice for a busy connection; a tapped call (a
     // tapped function, a help question, a tapped outline) waits 5 s unless its own setting (busy) says otherwise.
     const tapped = !!tap || !background;
     // The whole extension is off: nothing the extension starts by itself reaches a model. A call the user taps for still goes.
@@ -875,7 +868,7 @@ export async function runChain(chain, { job = 'capture', system = '', user = '',
     const entry = cycleEntry(job, background, { what: label || `${def.label} (background)`, details: [`Route chain of ${of} for ${def.label}, ${tier.label} tier.`], sent: system ? `${system}\n\n${user}` : user });
     let ceilingSkipped = false;
     const unusable = [];
-    // B66: the chat and the replies a job ran for, so the reply marker can name the route that answered on that reply.
+    // The chat and the replies a job ran for, so the reply marker can name the route that answered on that reply.
     let chatId = '';
     try { chatId = String(ctx().getCurrentChatId?.() || ''); } catch { /* no chat open */ }
     const report = result => reportChainResult({ ...result, label: label || def.label, chatId, replies: Array.isArray(replies) ? replies.filter(Number.isInteger) : [], statJob, at: clock() });
@@ -884,14 +877,14 @@ export async function runChain(chain, { job = 'capture', system = '', user = '',
         // Each schema form the provider refused on this step is its own line before the step's own line.
         for (const retry of attempt.retries || []) updateLog(entry, { details: [retryLine(attempt, retry)] });
         attempts.push(attempt);
-        // B72: a rate limit whose words name a usage limit reads "hit its usage limit", as the bar note does.
+        // A rate limit whose words name a usage limit reads "hit its usage limit", as the bar note does.
         const failed = attempt.outcome === 'rate-limit' && attempt.usageLimit ? 'hit its usage limit' : OUTCOME_TEXT[attempt.outcome] || 'failed';
         const line = `Attempt ${attempt.n} of ${of}: ${attempt.label}${attempt.model ? ` (${attempt.model})` : ''} ${attempt.outcome === 'completed' ? 'answered' : attempt.outcome === 'skipped' ? `skipped, ${attempt.reason}` : `${failed}: ${attempt.reason}`}${attempt.ms != null ? ` in ${(attempt.ms / 1000).toFixed(1)} s` : ''}${attempt.cost ? `, US$${attempt.cost.toFixed(4)}` : ''}.`;
         attempt.receipt = attempt.diagnosis ? `${line} ${attempt.diagnosis}` : line;
         updateLog(entry, { details: [attempt.receipt] });
         try { onAttempt?.(attempt); } catch { /* a listener must not stop the chain */ }
     };
-    // B71: a chain that stops on an unexpected error still closes its log entry, so no entry reads Running forever.
+    // A chain that stops on an unexpected error still closes its log entry, so no entry reads Running forever.
     try {
         chainLoop: for (const [index, item] of chain.entries()) {
             if (signal?.aborted) break;
@@ -923,7 +916,7 @@ export async function runChain(chain, { job = 'capture', system = '', user = '',
                 const paid = stepCostClass(item, target) === 'paid';
                 const estimate = paid ? catalogCost(item.price, Math.ceil((system.length + user.length) / 4), tokens) ?? 0 : 0;
                 if (paid && !canSpend(estimate)) { ceilingSkipped = true; note({ ...base, outcome: 'skipped', reason: 'the monthly spend ceiling is reached' }); continue chainLoop; }
-                // B67: the step takes a slot on its connection before anything is sent. Its time limit starts when it is sent, so
+                // The step takes a slot on its connection before anything is sent. Its time limit starts when it is sent, so
                 // time in line never counts. A busy connection makes it wait or move on, as its job or function is set.
                 const waitMs = onlyRouteLeft(index) ? Infinity : waitFor(busyChoice);
                 let told = false;
@@ -951,7 +944,7 @@ export async function runChain(chain, { job = 'capture', system = '', user = '',
                         if (!probe.ok) {
                             state.downUntil = clock() + DOWN_MS;
                             state.reason = 'probe';
-                            // B64: the receipt, the route health line and the fallback note say why, as far as RI can tell.
+                            // The receipt, the route health line and the fallback note say why, as far as RI can tell.
                             state.diagnosis = diagnoseLocal(probe.kind, target.url);
                             note({ ...base, outcome: 'down', reason: `no answer to the ${Math.round(probeMs / 1000)} s probe; skipped for 10 minutes`, ms: clock() - started, diagnosis: state.diagnosis });
                             continue chainLoop;
@@ -959,13 +952,13 @@ export async function runChain(chain, { job = 'capture', system = '', user = '',
                     }
                     const reservation = paid ? reserveSpend({ route: item.route, estimate }) : null;
                     if (paid && !reservation) { ceilingSkipped = true; note({ ...base, outcome: 'skipped', reason: 'the monthly spend ceiling is reached' }); continue chainLoop; }
-                    // B70: a background job asks for reasoning off (NanoGPT's lowest step, "min"); a tapped call keeps its tier's effort.
-                    // B71: a background step on the Main API asks for reasoning off too, set on its one request (st.js mainEffortHook),
+                    // A background job asks for reasoning off (NanoGPT's lowest step, "min"); a tapped call keeps its tier's effort.
+                    // A background step on the Main API asks for reasoning off too, set on its one request (st.js mainEffortHook),
                     // so her preset's reasoning no longer spends a Writer job's budget; a tapped call there keeps her preset.
                     const effort = item.route === 'desktop' || localTarget(target) ? 'none'
                         : item.effort ?? (target.kind === 'phone' ? '' : target.kind === 'main' ? (background ? 'none' : '') : background ? 'none' : tier.effort);
                     const mode = item.mode || (item.caps?.schema === false ? (item.caps?.tools ? 'tool' : 'prompt') : 'schema');
-                    // B70: a model that reasons anyway counts its reasoning against the same output limit, so the step asks for the
+                    // A model that reasons anyway counts its reasoning against the same output limit, so the step asks for the
                     // answer's tokens plus room for reasoning. The spend estimate stays on the answer's tokens.
                     const budget = target.kind === 'phone' ? tokens : outputBudget(tokens);
                     const SPENT_REASONING = `The model spent its budget reasoning: ${budget} output tokens went to reasoning and no answer came back.`;
@@ -977,7 +970,7 @@ export async function runChain(chain, { job = 'capture', system = '', user = '',
                     signal?.addEventListener?.('abort', stop, { once: true });
                     const started = clock();
                     // Every answer the provider sent back on this step, so each paid request is billed once, a repair request and an
-                    // answer that could not be used included (B59).
+                    // answer that could not be used included.
                     const answered = [];
                     // What one answered request cost: the provider's figure, else the catalog price for its usage, else the estimate.
                     const priceOf = res => {
@@ -992,7 +985,7 @@ export async function runChain(chain, { job = 'capture', system = '', user = '',
                         // The switch is read before every request a background job sends: after its server check, and before a repair or a second try.
                         if (!tapped && settings().enabled === false) throw Object.assign(new Error(EXTENSION_OFF), { off: true });
                         let res;
-                        // B62: every request this step sends is one entry in the request stats, answered or not, free or paid.
+                        // Every request this step sends is one entry in the request stats, answered or not, free or paid.
                         const stat = (answer, ok) => recordRequest({ job: statJob || job, route: item.route, model: item.model || '', usage: answer?.usage || null,
                             inChars: String(s || '').length + String(u || '').length, outChars: String(answer?.raw ?? answer?.text ?? '').length,
                             usd: paid && answer ? priceOf(answer).usd : 0, ok });
@@ -1066,14 +1059,14 @@ export async function runChain(chain, { job = 'capture', system = '', user = '',
                         // A provider may bill a request that timed out, and bills one whose answer came back unusable.
                         if (paid && reservation) bill({ timedOut: outcome === 'timeout' });
                         let diagnosis = '';
-                        // B64: a local server that answered its probe (or a job) in the last minute and then ran past the limit is
+                        // A local server that answered its probe (or a job) in the last minute and then ran past the limit is
                         // slow on this request, not down: this job moves on and the next job still tries it.
                         const deskDrew = outcome === 'timeout' && localStep && !cancelled && await deskDrawing();
                         const slowNotDown = outcome === 'timeout' && localStep && (deskDrew || Math.max(state.probedAt, state.lastOk) >= started - PROBE_FRESH_MS);
                         if (deskDrew && resend < MAX_RESENDS) again = true;
                         const mainStep = target.kind === 'main';
                         let mainNote = '';
-                        // B67: a rate limit rests the connection where it used to set the route aside for 10 minutes. With a
+                        // A rate limit rests the connection where it used to set the route aside for 10 minutes. With a
                         // stated wait (Retry-After or the provider's retry delay) the connection rests that long and the step
                         // is sent again; with none it rests 30 s, then 60 s, and a third rate limit in a row sets it aside.
                         let rateNote = '', rateHandled = false;
@@ -1101,7 +1094,7 @@ export async function runChain(chain, { job = 'capture', system = '', user = '',
                             } else if (usageLimit) {
                                 // A stated wait still wins above (a per-minute quota that says "retry in 40s" rests and sends
                                 // again). With none, the route is set aside at once for its usual time (the Main API its
-                                // 60 s pause, B70), and this job moves on down its chain in the same run.
+                                // 60 s pause), and this job moves on down its chain in the same run.
                                 rateHandled = true;
                                 state.downUntil = clock() + (mainStep ? MAIN_PAUSE_MS : DOWN_MS);
                                 state.reason = outcome;
@@ -1126,7 +1119,7 @@ export async function runChain(chain, { job = 'capture', system = '', user = '',
                         }
                         if (rateHandled) state.diagnosis = '';
                         else if (mainStep && !cancelled) {
-                            // B70: the Main API is never set aside by one failure; three in a row pause it for 60 s at most.
+                            // The Main API is never set aside by one failure; three in a row pause it for 60 s at most.
                             state.fails = (state.fails || 0) + 1;
                             if (state.fails >= MAIN_FAILS_IN_A_ROW) {
                                 state.downUntil = clock() + MAIN_PAUSE_MS;
@@ -1137,7 +1130,7 @@ export async function runChain(chain, { job = 'capture', system = '', user = '',
                         } else if (BREAKS.has(outcome) && !slowNotDown) {
                             state.downUntil = clock() + DOWN_MS;
                             state.reason = outcome;
-                            // A local server that stopped answering mid-job reads the same way as a failed probe (B64).
+                            // A local server that stopped answering mid-job reads the same way as a failed probe.
                             if (outcome !== 'rate-limit' && localTarget(target)) {
                                 const refused = outcome === 'down' && /\b5\d\d\b|refused|status/i.test(String(error?.message || error));
                                 diagnosis = diagnoseLocal(refused ? 'refused' : 'silent', target.url);
@@ -1145,14 +1138,14 @@ export async function runChain(chain, { job = 'capture', system = '', user = '',
                             state.diagnosis = diagnosis;
                         }
                         if (answered.some(res => res)) unusable.push(...unusableLines(n, base, answered));
-                        // B66 (from B68): an answer the model ran out of room for says so, where it read "held no JSON" before.
+                        // Report when output length cut off the answer.
                         const finish = finishWord(error?.finish || answered.at(-1)?.finish);
                         let message = wholeSentences(String(error?.message || error), 600);
                         if (finish === 'length' && outcome === 'invalid') message = `The answer was ${CUT_OFF}: ${message.charAt(0).toLowerCase()}${message.slice(1)}`;
-                        // B71: SillyTavern's words for an empty Main API answer, which a reasoning model gives when its reasoning takes
+                        // SillyTavern's words for an empty Main API answer, which a reasoning model gives when its reasoning takes
                         // the whole output limit.
                         if (mainStep && /^No message generated\.?$/i.test(message.trim())) message = 'No message generated: the answer came back empty, as it does when a reasoning model spends its whole output limit reasoning';
-                        // B71: what set the route aside, so a later job that skips it can say why (a usage limit reads apart from a busy route).
+                        // What set the route aside, so a later job that skips it can say why (a usage limit reads apart from a busy route).
                         if (!cancelled && state.downUntil > clock()) state.cause = { outcome, reason: message.slice(0, 300) };
                         note({ ...base, outcome, reason: deskDrew ? `${message.replace(/\.$/, '')}; the image desk was drawing, so ${again ? 'it waits for the desk and sends again' : 'this job moves on and the route stays in use'}`
                             : slowNotDown ? `${message.replace(/\.$/, '')}; it answered its probe, so only this job moves on`

@@ -45,7 +45,7 @@ const systemOf = row => (row?.messages || []).filter(m => m.role === 'system').m
 
         // ------------------------------------------------------------ a reply on the mock, then its capture
         const before = captures().length;
-        await L.send(page, 'I hand Hale the sealed letter and wait for his answer.');
+        await L.send(page, 'I hand Vesk the sealed letter and wait for his answer.');
         await settle(page);
         const first = captures().slice(before).at(-1);
         const system = systemOf(first);
@@ -58,7 +58,7 @@ const systemOf = row => (row?.messages || []).filter(m => m.role === 'system').m
         // ------------------------------------------------------------ Emotions off: none of its Recording prompts
         await page.evaluate(async B => { const S = await import(`${B}/src/store.js`); const st = S.chatState(); ((st.v10 ||= {}).modules ||= {}).emotions = false; S.saveChatState(); }, B);
         const mid = captures().length;
-        await L.send(page, 'I ask Hale who else has seen the seal.');
+        await L.send(page, 'I ask Vesk who else has seen the seal.');
         await settle(page);
         const second = systemOf(captures().slice(mid).at(-1));
         check('with Emotions off the capture request has no Emotions Recording prompt', !!second && !second.includes(EDIT), second ? 'absent' : 'no capture row');

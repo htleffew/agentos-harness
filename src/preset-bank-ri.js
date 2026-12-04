@@ -1,4 +1,4 @@
-// The extension's own cards in the block bank (A11 c.5 and c.3a, ticket B31; DECISIONS.md, decision 16).
+// The extension's own cards in the block bank.
 //
 // Each feature in FEATURES is one RI card. Its clean version is the shipped default prompt of the feature (the prompts in
 // MODULE_PROMPTS joined). Her customized version, when she has one, is the stored prompt override the Prompts page keeps,

@@ -16,13 +16,23 @@ const L = require('./lib.js');
             const { app } = await import(`${base}/src/ui/panel.js`);
             V.prefs().enabled = true;
             const tag = Date.now();
-            const upload = async (name, role, entries) => V.uploadReusableBook(
-                new File([JSON.stringify({ entries })], `${name} ${tag}.json`), role);
+            const upload = async (label, role, entries) => {
+                const name = `${label} ${tag}`;
+                if (role === 'base') {
+                    await S.ctx().saveWorldInfo(name, { entries }, true);
+                    await S.refreshWorldList();
+                    await V.addBaseBook(name);
+                    return name;
+                }
+                const made = await S.createBook(name, { entries }, 'instruction');
+                V.assignReusableBook(made, role);
+                return made;
+            };
             const odds = await upload('Odds fixture', 'reference', {
                 0: { ...B.blankEntry(0), comment: 'An occasional clue', content: 'A clue.', probability: 10,
                     useProbability: true, constant: true, key: ['Archive'], cooldown: 10, sticky: 2 },
                 1: { ...B.blankEntry(1), comment: 'A rarer clue', content: 'A different clue.', probability: 3,
-                    useProbability: undefined, constant: false, key: ['Archive door'], cooldown: 12, sticky: 4 },
+                    useProbability: true, constant: false, key: ['Archive door'], cooldown: 12, sticky: 4 },
                 2: { ...B.blankEntry(2), comment: 'A disabled roll', content: 'No roll.', probability: 15,
                     useProbability: false, constant: false, key: ['Study'] },
             });
@@ -37,7 +47,7 @@ const L = require('./lib.js');
         const card = name => root.locator('.ri-book-catalog > .ri-card')
             .filter({ has: page.getByText(name, { exact: true }) });
         const assigned = root.locator('.ri-assigned-book').filter({ has: page.getByText(names.odds, { exact: true }) });
-        await assigned.getByText('Edit or delete entries', { exact: true }).click();
+        await assigned.getByText('View entries', { exact: true }).click();
         await assigned.getByText(/Constant · 10% chance · Sticky 2 · Cooldown 10 messages/).waitFor();
         await assigned.getByText(/Normal.*3% chance · Sticky 4 · Cooldown 12 messages/).waitFor();
         await assigned.getByText('Change recall settings for selected entries', { exact: true }).click();
@@ -82,58 +92,31 @@ const L = require('./lib.js');
         await open('books');
         await card(names.odds).getByRole('button', { name: 'Remove from this chat', exact: true }).click();
         await assigned.waitFor({ state: 'detached' });
-        const pinnedCopy = await page.evaluate(async base => (await import(`${base}/src/v10.js`)).prefs().base, L.BASE);
-        await card(names.pinned).getByRole('button', { name: 'Remove from this chat', exact: true }).click();
-        await card(names.pinned).getByText(/Removed from this chat/).waitFor();
-        await card(names.story).getByRole('button', { name: 'Remove from this chat', exact: true }).click();
-        await card(names.story).getByText(/Earlier or source Story World/).waitFor();
-
-        const state = () => page.evaluate(async base => {
-            const { chatWorld } = await import(`${base}/src/world.js`);
-            const { chatState } = await import(`${base}/src/store.js`);
-            const { worldNames, ctx } = await import(`${base}/src/st.js`);
-            return { book: chatWorld(), detached: chatState().worldDetached, base: chatState().v10.base,
-                attachment: ctx().chatMetadata.world_info, names: worldNames() };
-        }, L.BASE);
-        const detached = await state();
-        assert.ok(detached.detached);
-        assert.equal(detached.book, '');
-        assert.equal(detached.base, null);
-        assert.equal(detached.attachment, undefined);
-        assert.ok(Object.values(names).every(name => detached.names.includes(name)));
-        await card(names.story).getByRole('button', { name: 'Hide from list', exact: true }).click();
-        await card(names.story).waitFor({ state: 'detached' });
-        await root.getByRole('button', { name: 'Show hidden books', exact: true }).click();
-        await card(names.story).getByRole('button', { name: 'Show in list', exact: true }).waitFor();
-
-        await page.evaluate(name => { SillyTavern.getContext().chatMetadata.world_info = name; }, names.pinned);
-        L.resetLog();
-        await L.send(page, 'What do I see?');
-        assert.doesNotMatch(L.text(L.requests()[0]), /DISPOSABLE_BASE_MARK/);
-        assert.equal((await state()).book, '');
+        await open('books-memory');
+        const baseList = root.locator('[data-ri-books-memory] li').filter({ has: page.getByText(names.pinned, { exact: true }) });
+        await baseList.getByText('View entries', { exact: true }).click();
+        await baseList.getByRole('button', { name: 'Open in World Info', exact: true }).waitFor();
+        assert.equal(await baseList.getByRole('button', { name: 'Delete book everywhere', exact: true }).count(), 0);
+        await baseList.getByRole('button', { name: 'Remove from Base books', exact: true }).click();
+        await baseList.getByRole('button', { name: 'Remove from Base books', exact: true }).waitFor({ state: 'detached' });
+        const state = await page.evaluate(async ([base, name]) => {
+            const { baseWorld } = await import(`${base}/src/v10.js`);
+            const { ctx, loadBook } = await import(`${base}/src/st.js`);
+            return { bases: baseWorld(), attachment: ctx().chatMetadata.world_info, content: (await loadBook(name)).entries[0].content };
+        }, [L.BASE, names.pinned]);
+        assert.deepEqual(state, { bases: [], attachment: names.pinned, content: 'DISPOSABLE_BASE_MARK' });
         await open('books');
-        await card(names.pinned).getByRole('button', { name: 'Delete book everywhere', exact: true }).click();
-        await page.locator('dialog[open] .popup-button-cancel').click();
-        assert.ok((await state()).names.includes(names.pinned));
-        await card(names.pinned).getByRole('button', { name: 'Delete book everywhere', exact: true }).click();
-        await page.locator('dialog[open] .popup-button-ok').click();
-        await card(names.pinned).getByText('Referenced by this chat. SillyTavern no longer lists this book.', { exact: true }).waitFor();
-        assert.ok(!(await state()).names.includes(names.pinned));
-        const cached = await page.evaluate(async ([base, oldPin]) => {
-            const V = await import(`${base}/src/v10.js`);
-            V.prefs().base = oldPin;
-            const lore = { chatLore: [] };
-            try {
-                await V.addConfiguredBooks(lore, [lore.chatLore], {}, {});
-                return { pin: V.baseWorld(), entries: lore.chatLore };
-            } finally { V.prefs().base = null; }
-        }, [L.BASE, pinnedCopy]);
-        assert.deepEqual(cached, { pin: null, entries: [] });
+        assert.equal(await card(names.pinned).getByRole('button', { name: 'Delete book everywhere', exact: true }).count(), 0);
+        await page.evaluate(async ([base, name]) => {
+            const { assignReusableBook } = await import(`${base}/src/v10.js`);
+            assignReusableBook(name, 'reference');
+        }, [L.BASE, names.odds]);
+        await open('books');
         await card(names.odds).getByRole('button',{name:'Open in World Info',exact:true}).click();
         await page.locator('#WorldInfo').waitFor({state:'visible'});
         assert.equal(await root.evaluate(node=>node.classList.contains('ri-expanded')),false);
         assert.equal(await page.locator('#world_editor_select option:checked').textContent(),names.odds);
         assert.deepEqual(errors, []);
-        console.log('PASS book odds, numeric contrast, removal, historical cards and confirmed host deletion');
+        console.log('PASS Instruction book editing and Base book removal with the native attachment intact');
     } finally { await browser.close(); }
 })().catch(error => { console.error(error); process.exitCode = 1; });

@@ -15,20 +15,20 @@ const T0 = Date.parse('2026-11-20T18:00:00.000Z');
 // ---------------------------------------------------------------- a chat in SillyTavern's shape
 
 function line(n, where) {
-    return `Hale and Heather rode to ${where} on day ${n}. They counted ${n * 3} wagons at the crossing, paid the ferryman ${n} silver marks and agreed to leave at dawn. Edren loaded ${n + 2} sacks of grain.`;
+    return `Vesk and Selka rode to ${where} on day ${n}. They counted ${n * 3} wagons at the crossing, paid the ferryman ${n} silver marks and agreed to leave at dawn. Brinton loaded ${n + 2} sacks of grain.`;
 }
 
 /** A chat: the greeting, then exchanges; scenes: the place of each reply, by exchange number from 1. */
-function makeChat(exchanges, place = n => (n <= 7 ? 'Marrow Ford' : n <= 14 ? 'Elerian Keep' : n <= 21 ? 'Aldermarch' : 'Verath Road')) {
-    const chat = [{ name: 'Hale', is_user: false, mes: 'The column waits at the gate of Elerian Keep.', send_date: new Date(T0).toISOString(), extra: {} }];
+function makeChat(exchanges, place = n => (n <= 7 ? 'Marrow Ford' : n <= 14 ? 'Elerian Keep' : n <= 21 ? 'Aldermarch' : 'Belmere Road')) {
+    const chat = [{ name: 'Vesk', is_user: false, mes: 'The column waits at the gate of Elerian Keep.', send_date: new Date(T0).toISOString(), extra: {} }];
     for (let n = 1; n <= exchanges; n++) addExchange(chat, n, place(n));
     return chat;
 }
 function addExchange(chat, n, where) {
     const t = T0 + chat.length * 60000;
-    chat.push({ name: 'Heather', is_user: true, mes: `I ask Hale about the road to ${where}, exchange ${n}.`, send_date: new Date(t).toISOString(), extra: {} });
+    chat.push({ name: 'Selka', is_user: true, mes: `I ask Vesk about the road to ${where}, exchange ${n}.`, send_date: new Date(t).toISOString(), extra: {} });
     const text = line(n, where);
-    chat.push({ name: 'Hale', is_user: false, mes: text, send_date: new Date(t + 30000).toISOString(), swipe_id: 0, swipes: [text], swipe_info: [{ send_date: new Date(t + 30000).toISOString(), extra: {} }], extra: { [KEY]: { scene: { where } } } });
+    chat.push({ name: 'Vesk', is_user: false, mes: text, send_date: new Date(t + 30000).toISOString(), swipe_id: 0, swipes: [text], swipe_info: [{ send_date: new Date(t + 30000).toISOString(), extra: {} }], extra: { [KEY]: { scene: { where } } } });
 }
 const hostOf = (chat, meta, id = 'c1') => ({ chat: () => chat, meta: () => meta, chatId: () => id, save: async () => {}, now: (() => { let t = T0; return () => ++t; })() });
 
@@ -37,9 +37,9 @@ function goodAnswer(chat, from, to, { badQuote = false } = {}) {
     const msgs = chat.slice(from, to + 1).filter(S.storyMessage);
     const evidence = msgs.filter(m => !m.is_user).slice(0, 3).map(m => ({ message: storedMark(m), quote: badQuote ? 'words that are in no reply at all' : proseOf(m).slice(0, 48) }));
     const summary = msgs.filter(m => !m.is_user).map(m => proseOf(m)).join(' ').split(' ').slice(0, 180).join(' ');
-    return { evidence, title: 'The crossing', start_time: 'Day 1', end_time: 'Day 7', summary, people: ['Hale', 'Heather', 'Edren'], places: ['Marrow Ford'], threads_opened: [], threads_closed: [], importance: 6, secrets: [{ text: 'Edren carries a letter for the general.', holders: ['Edren'] }], final_changes: [], event_seeds: [] };
+    return { evidence, title: 'The crossing', start_time: 'Day 1', end_time: 'Day 7', summary, people: ['Vesk', 'Selka', 'Brinton'], places: ['Marrow Ford'], threads_opened: [], threads_closed: [], importance: 6, secrets: [{ text: 'Brinton carries a letter for the general.', holders: ['Brinton'] }], final_changes: [], event_seeds: [] };
 }
-const CAST = [{ name: 'Hale', aliases: ['Hale of Verath'] }, { name: 'Heather', aliases: [] }, { name: 'Edren', aliases: [] }];
+const CAST = [{ name: 'Vesk', aliases: ['Vesk of Belmere'] }, { name: 'Selka', aliases: [] }, { name: 'Brinton', aliases: [] }];
 
 async function closeInStore(store, chat, from, to, id) {
     const answer = goodAnswer(chat, from, to);
@@ -94,17 +94,17 @@ test('the chapter call quotes first; code checks every quote against its message
     const prompt = S.chapterPrompt({ chat, from: 1, to: 14, cast: CAST, titles: ['The gate'] });
     assert.ok(prompt.indexOf('"evidence"') < prompt.indexOf('"summary"'), 'evidence is asked before the summary');
     assert.match(prompt, /incident report/);
-    assert.match(prompt, new RegExp(`\\[${storedMark(chat[2])}\\] Hale:`));
+    assert.match(prompt, new RegExp(`\\[${storedMark(chat[2])}\\] Vesk:`));
     assert.deepEqual(Object.keys(S.CHAPTER_SCHEMA.value.properties)[0], 'evidence');
     const good = goodAnswer(chat, 1, 14);
     assert.deepEqual(S.checkChapter(good, { chat, from: 1, to: 14, cast: CAST }).problems, []);
     const bad = goodAnswer(chat, 1, 14, { badQuote: true });
     assert.ok(S.checkChapter(bad, { chat, from: 1, to: 14, cast: CAST }).problems.some(p => /not in message/.test(p)));
-    const stranger = { ...good, people: ['Hale', 'Lord Mortimer'] };
+    const stranger = { ...good, people: ['Vesk', 'Lord Mortimer'] };
     assert.ok(S.checkChapter(stranger, { chat, from: 1, to: 14, cast: CAST }).problems.some(p => /Lord Mortimer/.test(p)));
-    const moody = { ...good, summary: `${good.summary} Heather felt a wave of dread and her heart sank.` };
+    const moody = { ...good, summary: `${good.summary} Selka felt a wave of dread and her heart sank.` };
     assert.ok(S.checkChapter(moody, { chat, from: 1, to: 14, cast: CAST }).mood.length >= 2, 'mood outside a stated line is found');
-    const stated = { ...good, summary: `${good.summary} Heather said, "I am afraid of the ford."` };
+    const stated = { ...good, summary: `${good.summary} Selka said, "I am afraid of the ford."` };
     assert.deepEqual(S.checkChapter(stated, { chat, from: 1, to: 14, cast: CAST }).mood, [], 'a feeling inside a stated line passes');
 });
 
@@ -130,7 +130,7 @@ test('messages leave the request only while a valid chapter covers them, and the
     assert.equal(prompt[1].extra.type, 'narrator', 'SillyTavern sends it with the system role');
     assert.equal(prompt[2].mes, chat[15].mes, 'the open chapter follows word for word');
     assert.match(prompt[1].mes, /<chapter n="1" title="The crossing"/);
-    assert.match(prompt[1].mes, /<secret known_by="Edren">/, 'a secret line is labelled with its holders, never bare');
+    assert.match(prompt[1].mes, /<secret known_by="Brinton">/, 'a secret line is labelled with its holders, never bare');
 });
 
 test('a branch cut inside a chapter, an edit and a delete each send the affected messages raw', async () => {
@@ -186,7 +186,7 @@ test('a branch cut inside a chapter, an edit and a delete each send the affected
 // ---------------------------------------------------------------- the story so far and the view (6.4, 5.3)
 
 test('the condensed account reads stored chapter records alone, shorter with age, with arcs for the oldest', () => {
-    const chapters = Array.from({ length: 18 }, (_, i) => ({ id: `ch-${i + 1}`, n: i + 1, valid: true, record: { title: `Part ${i + 1}`, text: `Chapter ${i + 1} text. `.repeat(40), places: [i < 6 ? 'Marrow Ford' : 'Verath Road'], when: { start: `Day ${i + 1}` } } }));
+    const chapters = Array.from({ length: 18 }, (_, i) => ({ id: `ch-${i + 1}`, n: i + 1, valid: true, record: { title: `Part ${i + 1}`, text: `Chapter ${i + 1} text. `.repeat(40), places: [i < 6 ? 'Marrow Ford' : 'Belmere Road'], when: { start: `Day ${i + 1}` } } }));
     const older = chapters.slice(0, -2);
     const plan = S.condensedPlan(older, { budgetTokens: 5000 });
     assert.equal(plan.at(-1).target, 90, 'the chapter just behind the full ones gets about 90 words');
@@ -247,7 +247,7 @@ test('a Writer-made condensed account is used only while it was built from exact
 function fakeHost() {
     const calls = [];
     const host = {
-        chat: [], chatMetadata: {}, id: 'flow-1', mode: {}, name1: 'Heather', name2: 'Hale', maxContext: 16384,
+        chat: [], chatMetadata: {}, id: 'flow-1', mode: {}, name1: 'Selka', name2: 'Vesk', maxContext: 16384,
         extensionSettings: { [KEY]: { enabled: true, summary: { on: true, hide: true } } },
         eventSource: { on() {} }, eventTypes: {},
         getCurrentChatId() { return host.id; },
@@ -257,7 +257,7 @@ function fakeHost() {
             calls.push({ system: systemPrompt, user });
             if (/Write the record of one chapter/.test(user)) {
                 const labelled = [...user.matchAll(/^\[(\S+)\] (\w+): (.+)$/gm)].map(m => ({ label: m[1], name: m[2], text: m[3] }));
-                const replies = labelled.filter(x => x.name === 'Hale');
+                const replies = labelled.filter(x => x.name === 'Vesk');
                 const bad = host.mode.failChapter;
                 const evidence = replies.slice(0, 3).map(x => ({ message: x.label, quote: bad ? 'words that are in no reply at all' : x.text.slice(0, 48) }));
                 const summary = replies.map(x => x.text).join(' ').split(' ').slice(0, 170).join(' ');
@@ -265,9 +265,9 @@ function fakeHost() {
                 const ride = host.mode.chapterCapture && /Records to file:/.test(user) ? (() => {
                     const first = /Exchange 1 \(reply \d+\):[\s\S]*?The reply[^\n]*:\n([^\n]+)/.exec(user)?.[1] || '';
                     return { capture: { decisions: { durable_change: true, scene_ended: false, out_of_character: false }, time: [], state: [],
-                        ops: [{ op: 'add', id: 'ridden-fact', target: [], kind: 'fact', subject: 'Hale', text: 'Hale filed this in the chapter call.', quote: first.slice(0, 40), exchange: 1 }] } };
+                        ops: [{ op: 'add', id: 'ridden-fact', target: [], kind: 'fact', subject: 'Vesk', text: 'Vesk filed this in the chapter call.', quote: first.slice(0, 40), exchange: 1 }] } };
                 })() : {};
-                return JSON.stringify({ ...ride, evidence, title: `Part at ${(replies[0]?.text.match(/rode to ([A-Z]\w+(?: [A-Z]\w+)?)/) || [])[1] || 'the road'}`, start_time: '', end_time: '', summary, people: ['Hale', 'Heather', 'Edren'], places: [], threads_opened: [], threads_closed: [], importance: 6, secrets: [], final_changes: [], event_seeds: [] });
+                return JSON.stringify({ ...ride, evidence, title: `Part at ${(replies[0]?.text.match(/rode to ([A-Z]\w+(?: [A-Z]\w+)?)/) || [])[1] || 'the road'}`, start_time: '', end_time: '', summary, people: ['Vesk', 'Selka', 'Brinton'], places: [], threads_opened: [], threads_closed: [], importance: 6, secrets: [], final_changes: [], event_seeds: [] });
             }
             if (/Condense these stored chapter records/.test(user)) {
                 const parts = [...user.matchAll(/^\[(\S+)\] target (\d+) words\. (.+)$/gm)].map(m => ({ id: m[1], text: m[3].split(' ').slice(0, Number(m[2])).join(' ') }));
@@ -316,7 +316,7 @@ test('the host closes chapters through the queue and the Writer chain; the inter
     assert.equal(host.chat.filter(m => m.is_system).length, 0, 'no hidden flag was stored on any message');
     // Two more scenes: the third close rebuilds the condensed account from the stored chapter records.
     for (let n = 9; n <= 22; n++) {
-        addExchange(host.chat, n, n <= 14 ? 'Elerian Keep' : n <= 21 ? 'Aldermarch' : 'Verath Road');
+        addExchange(host.chat, n, n <= 14 ? 'Elerian Keep' : n <= 21 ? 'Aldermarch' : 'Belmere Road');
         (await import('../src/memory/store.js')).memoryStore().marks();
         await C.queueChapterWork();
         await runQueue();
@@ -377,7 +377,7 @@ test('a stale chapter sends its messages raw and is rebuilt as soon as the Write
     await C.queueChapterWork();
     await runQueue();
     const id = C.chapterState().chapters[0].id;
-    host.chat[4].mes = `${host.chat[4].mes} Edren counted the sacks twice.`;
+    host.chat[4].mes = `${host.chat[4].mes} Brinton counted the sacks twice.`;
     host.chat[4].swipes[0] = host.chat[4].mes;
     assert.equal(C.chapterState().chapters[0].valid, false);
     const prompt = coreChatOf(host);

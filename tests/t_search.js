@@ -1,7 +1,7 @@
 // MB4: search and recall (memory DESIGN 4). Run with:
 //   node --test tests/t_search.js
 // The suite runs on the mock model: a deterministic embedder stands in for all-MiniLM-L6-v2. Rows that need the real model
-// (the 256-token limit by the model's own tokenizer, the section 13 Retrieval row, the 12 reworded Hale questions, query
+// (the 256-token limit by the model's own tokenizer, the section 13 Retrieval row, the 12 reworded Vesk questions, query
 // timings) run when RI_TRANSFORMERS_NODE names a node_modules folder that holds @huggingface/transformers; the model
 // downloads once into RI_MODEL_CACHE (default: a folder beside it). Set RI_EVIDENCE_MB4 to a folder to save results.
 import assert from 'node:assert/strict';
@@ -11,7 +11,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { createRequire } from 'node:module';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { fresh } from './fixtures/mb2/story-play.mjs';
+import { fresh, storyFixture } from './fixtures/mb2/story-play.mjs';
 import { memoryItems } from '../src/memory/device-db.js';
 import { createEmbedder, expandRuntime, hashEmbedder, modelCache, ollamaBooster, SEARCH_MODEL } from '../src/memory/embed.js';
 import { createSearchIndex, hiddenQuotesFor, sourcesFromChat } from '../src/memory/index.js';
@@ -93,7 +93,7 @@ test('the search model is all-MiniLM-L6-v2 at q8 and the runtime loads from the 
 test('every unit, header included, is cut to fit the token limit, and every piece keeps its header', () => {
     const sentence = 'The column rode out of Elerian Keep before dawn with ten riders and a sealed letter for the General.';
     const body = Array.from({ length: 80 }, (_, i) => `${sentence} Mile ${i}.`).join(' ');
-    const header = 'Chapter 3: the Saltmar road | Blossomtide 14 | Hale, Heather';
+    const header = 'Chapter 3: the Fenbury road | Springtide 14 | Vesk, Selka';
     const pieces = cutToUnits(header, body, approxTokens, 256);
     assert.ok(pieces.length > 3);
     for (const piece of pieces) { assert.ok(approxTokens(piece) <= 256, `${approxTokens(piece)} tokens`); assert.ok(piece.startsWith(header)); }
@@ -105,12 +105,12 @@ test('every unit, header included, is cut to fit the token limit, and every piec
     for (let i = 0; i < 80; i += 9) assert.ok(all.includes(`Mile ${i}.`));
 });
 
-test('records, chapters, exchanges of closed chapters and managed book entries become units; the open chapter does not', async () => {
+test('records, chapters, exchanges of closed chapters and managed book entries become units; the open chapter does not', storyFixture, async () => {
     const p = await fresh(34);
     const sources = sourcesFromChat({ chat: p.chat, result: p.fold() });
     assert.equal(sources.chapters.length, 3, 'three chapters closed in 34 turns');
     assert.equal(sources.exchanges.length, 30, 'only the exchanges of closed chapters');
-    const units = buildUnits({ ...sources, entries: [{ book: 'Lore', uid: 1, title: 'Night', content: 'A black horse.' }] });
+    const units = buildUnits({ ...sources, entries: [{ book: 'Lore', uid: 1, title: 'Flint', content: 'A black horse.' }] });
     const types = units.reduce((o, u) => (o[u.type] = (o[u.type] || 0) + 1, o), {});
     assert.ok(types.record > 20 && types.chapter >= 3 && types.exchange >= 30 && types.lore === 1, JSON.stringify(types));
     assert.ok(units.every(u => u.type !== 'exchange' || u.text.startsWith('Chapter ')), 'every exchange unit starts with its header line');
@@ -119,7 +119,7 @@ test('records, chapters, exchanges of closed chapters and managed book entries b
     assert.ok(last <= 30, `the newest indexed exchange is from reply ${last}, inside the third chapter`);
 });
 
-test('a replaced or retired record is not searchable, and a revised one is searched at its newest text', async () => {
+test('a replaced or retired record is not searchable, and a revised one is searched at its newest text', storyFixture, async () => {
     const p = await fresh(30);
     const result = p.fold();
     const ids = new Set(result.current.map(r => r.id));
@@ -133,10 +133,10 @@ test('a replaced or retired record is not searchable, and a revised one is searc
 
 test('word search stems, ignores filler and counts a repeated word once', () => {
     const word = createWordIndex();
-    const units = unitsOf([record('a', 'Night', 'The horses refused the ford and bolted.'), record('b', 'Hale', 'He keeps a bird button.'), record('c', 'Edren', 'The armorer packed waterskins.')]);
+    const units = unitsOf([record('a', 'Flint', 'The horses refused the ford and bolted.'), record('b', 'Vesk', 'He keeps a bird button.'), record('c', 'Brinton', 'The armorer packed waterskins.')]);
     for (const u of units) word.add(u);
     assert.equal(word.search('a horse that refuses')[0].id, 'rec:a');
-    assert.equal(word.search('Hale Hale Hale Hale')[0].id, 'rec:b');
+    assert.equal(word.search('Vesk Vesk Vesk Vesk')[0].id, 'rec:b');
     assert.deepEqual(word.search('the and of'), [], 'a query of filler words finds nothing');
     word.remove('rec:a');
     assert.ok(!word.search('horses').length, 'a removed unit is gone');
@@ -151,14 +151,14 @@ test('RRF merges ranked lists by rank alone at k = 60', () => {
 });
 
 test('query expansion adds the other names of a subject the message uses, and the scene line', () => {
-    const groups = aliasGroups([{ subject: 'Aldric', aliases: ['the General', 'Lord Aldric'] }, { subject: 'Night', aliases: [] }]);
-    const q = expandQuery({ message: 'Hale asks the General about the road', scene: { place: 'Gatehouse', time: 'Blossomtide 14', present: ['Hale', 'Edren'] }, groups });
-    assert.ok(/Aldric/.test(q) && /Lord Aldric/.test(q) && /Gatehouse/.test(q) && /Edren/.test(q));
-    assert.ok(!/Night/.test(q), 'a subject the message does not name is not added');
+    const groups = aliasGroups([{ subject: 'Rollan', aliases: ['the General', 'Lord Rollan'] }, { subject: 'Flint', aliases: [] }]);
+    const q = expandQuery({ message: 'Vesk asks the General about the road', scene: { place: 'Gatehouse', time: 'Springtide 14', present: ['Vesk', 'Brinton'] }, groups });
+    assert.ok(/Rollan/.test(q) && /Lord Rollan/.test(q) && /Gatehouse/.test(q) && /Brinton/.test(q));
+    assert.ok(!/Flint/.test(q), 'a subject the message does not name is not added');
 });
 
 test('the score is relevance scaled over the candidates plus 0.99 to the power of the turns since plus importance over ten', () => {
-    const records = [record('old', 'Night', 'The shoe is loose.', { srcTurn: 1, importance: 5 }), record('new', 'Night', 'The shoe is tied with hide.', { srcTurn: 90, importance: 5, attribute: 'other' })];
+    const records = [record('old', 'Flint', 'The shoe is loose.', { srcTurn: 1, importance: 5 }), record('new', 'Flint', 'The shoe is tied with hide.', { srcTurn: 90, importance: 5, attribute: 'other' })];
     const units = unitsOf(records);
     const vectors = new Map([['rec:old', [1, 0]], ['rec:new', [1, 0]]]);
     const out = searchTurn({ units, records: mapOf(records), vectors, queryVec: [1, 0], query: 'shoe', turn: 100, word: createWordIndex() }, {});
@@ -172,58 +172,58 @@ test('the score is relevance scaled over the candidates plus 0.99 to the power o
 
 test('a secret goes only when the viewpoint character knows it; a secret only the persona holds stays out', async () => {
     const records = [
-        record('s1', 'Heather', 'Marten told Heather he sent a rider to Crossroads.', { kind: 'secret', holders: ['Heather'] }),
-        record('s2', 'Hale', 'Heather told Hale about the sealed packet.', { kind: 'secret', holders: ['Hale', 'Heather'] }),
-        record('f1', 'Marten', 'Marten sent a rider to Crossroads.'),
+        record('s1', 'Selka', 'Corven told Selka he sent a rider to Crossroads.', { kind: 'secret', holders: ['Selka'] }),
+        record('s2', 'Vesk', 'Selka told Vesk about the sealed packet.', { kind: 'secret', holders: ['Vesk', 'Selka'] }),
+        record('f1', 'Corven', 'Corven sent a rider to Crossroads.'),
     ];
     const units = unitsOf(records);
     const vectors = new Map(units.map(u => [u.id, [1, 0]]));
     const run = pov => searchTurn({ units, records: mapOf(records), vectors, queryVec: [1, 0], query: 'rider packet', turn: 5, pov, word: createWordIndex() }, {}).items.map(i => i.key);
-    assert.deepEqual(run('Hale').filter(k => k.startsWith('rec:s')), ['rec:s2']);
-    assert.deepEqual(run('Heather').filter(k => k.startsWith('rec:s')).sort(), ['rec:s1', 'rec:s2']);
-    assert.ok(holderAllows([], 'Hale') && holderAllows(undefined, 'Hale'), 'a secret with no holders is open to every reader');
-    assert.ok(holderAllows(['the General'], 'Aldric', ['the General']), 'the viewpoint character is matched through the names the story uses');
+    assert.deepEqual(run('Vesk').filter(k => k.startsWith('rec:s')), ['rec:s2']);
+    assert.deepEqual(run('Selka').filter(k => k.startsWith('rec:s')).sort(), ['rec:s1', 'rec:s2']);
+    assert.ok(holderAllows([], 'Vesk') && holderAllows(undefined, 'Vesk'), 'a secret with no holders is open to every reader');
+    assert.ok(holderAllows(['the General'], 'Rollan', ['the General']), 'the viewpoint character is matched through the names the story uses');
     // with the rule switched off, as the harness fault does, the secret leaks: the self-checking pair of the test above
-    const leaked = searchTurn({ units, records: mapOf(records), vectors, queryVec: [1, 0], query: 'rider', turn: 5, pov: 'Hale', word: createWordIndex() }, { holderRule: false }).items.map(i => i.key);
+    const leaked = searchTurn({ units, records: mapOf(records), vectors, queryVec: [1, 0], query: 'rider', turn: 5, pov: 'Vesk', word: createWordIndex() }, { holderRule: false }).items.map(i => i.key);
     assert.ok(leaked.includes('rec:s1'));
 });
 
 test('a raw exchange excerpt that carries a hidden secret quote is dropped, and so is a chapter secret line', () => {
     const quote = 'sent a rider from Aldermarch to Crossroads';
-    const units = buildUnits({ exchanges: [{ id: 'm1', header: 'Chapter 1', reply: `Marten told her he ${quote}. The rain fell.`, srcTurn: 3, records: [] }, { id: 'm2', header: 'Chapter 1', reply: 'The rain fell on the keep.', srcTurn: 4, records: [] }] });
+    const units = buildUnits({ exchanges: [{ id: 'm1', header: 'Chapter 1', reply: `Corven told her he ${quote}. The rain fell.`, srcTurn: 3, records: [] }, { id: 'm2', header: 'Chapter 1', reply: 'The rain fell on the keep.', srcTurn: 4, records: [] }] });
     const vectors = new Map(units.map(u => [u.id, [1, 0]]));
-    const out = searchTurn({ units, records: new Map(), vectors, queryVec: [1, 0], query: 'rain rider', turn: 9, pov: 'Hale', hiddenQuotes: [quote], word: createWordIndex() }, {});
+    const out = searchTurn({ units, records: new Map(), vectors, queryVec: [1, 0], query: 'rain rider', turn: 9, pov: 'Vesk', hiddenQuotes: [quote], word: createWordIndex() }, {});
     assert.ok(!out.items.some(i => /Aldermarch/.test(i.text || '')), 'the excerpt with the quote stays out');
     assert.ok(out.items.some(i => i.type === 'excerpt'), 'the other excerpt is admitted');
-    const chapter = { secrets: [{ text: 'Marten sent the rider.', holders: ['Heather'] }, { text: 'The toll was paid.', holders: [] }, { text: 'Hale owes Darius.', holders: ['Hale'] }] };
-    assert.deepEqual(chapterSecretLines(chapter, 'Hale').map(l => l.text), ['The toll was paid.', 'Hale owes Darius.']);
-    assert.deepEqual(chapterSecretLines(chapter, 'Heather').map(l => l.text), ['Marten sent the rider.', 'The toll was paid.']);
-    assert.ok(!loreHolderOk('Marten sent a rider. Known to: Heather.', 'Hale') && loreHolderOk('Marten sent a rider. Known to: Hale, Heather.', 'Hale'));
+    const chapter = { secrets: [{ text: 'Corven sent the rider.', holders: ['Selka'] }, { text: 'The toll was paid.', holders: [] }, { text: 'Vesk owes Marlo.', holders: ['Vesk'] }] };
+    assert.deepEqual(chapterSecretLines(chapter, 'Vesk').map(l => l.text), ['The toll was paid.', 'Vesk owes Marlo.']);
+    assert.deepEqual(chapterSecretLines(chapter, 'Selka').map(l => l.text), ['Corven sent the rider.', 'The toll was paid.']);
+    assert.ok(!loreHolderOk('Corven sent a rider. Known to: Selka.', 'Vesk') && loreHolderOk('Corven sent a rider. Known to: Vesk, Selka.', 'Vesk'));
 });
 
-test('the holder rule holds on the real story chat: a secret only the persona holds is not in the rendered block', async () => {
+test('the holder rule holds on the real story chat: a secret only the persona holds is not in the rendered block', storyFixture, async () => {
     const p = await fresh(40);
     const result = p.fold();
     const sources = sourcesFromChat({ chat: p.chat, result });
-    const secret = sources.records.find(r => r.id === 'heather-knows-rider');
-    assert.ok(secret && secret.holders.length === 1 && secret.holders[0] === 'Heather');
+    const secret = sources.records.find(r => r.id === 'selka-knows-rider');
+    assert.ok(secret && secret.holders.length === 1 && secret.holders[0] === 'Selka');
     const index = createSearchIndex({ embedder: hashEmbedder(), db: memoryItems() });
     await index.sync(sources);
-    const ask = 'Marten sent a rider from Aldermarch to Crossroads with the route of the column.';
+    const ask = 'Corven sent a rider from Aldermarch to Crossroads with the route of the column.';
     const as = async pov => {
         const hiddenQuotes = hiddenQuotesFor({ chat: p.chat, meta: p.meta, result, pov, allows: holderAllows });
         const res = await index.search({ message: ask, turn: 41, pov, hiddenQuotes });
         return renderBlock(res.items, {});
     };
-    const hale = await as('Hale'), heather = await as('Heather');
-    assert.ok(!/heather-knows-rider|sent a rider from Aldermarch/i.test(hale) || !/Marten told Heather he sent a rider/.test(hale), 'Hale is never sent the persona-only secret');
-    assert.ok(/Marten told Heather he sent a rider/.test(heather), 'written from the persona, the secret is sent');
-    assert.ok(!/Marten told Heather he sent a rider/.test(hale));
+    const vesk = await as('Vesk'), selka = await as('Selka');
+    assert.ok(!/selka-knows-rider|sent a rider from Aldermarch/i.test(vesk) || !/Corven told Selka he sent a rider/.test(vesk), 'Vesk is never sent the persona-only secret');
+    assert.ok(/Corven told Selka he sent a rider/.test(selka), 'written from the persona, the secret is sent');
+    assert.ok(!/Corven told Selka he sent a rider/.test(vesk));
 });
 
 test('a record that repeats a constant entry already in the prefix drops, and one that replaces it stays with a flag', () => {
-    const constant = 'The Elerian Iron Vanguard has two hundred riders under Hale.';
-    const records = [record('dup', 'Vanguard', constant), record('chg', 'Vanguard', 'The Elerian Iron Vanguard now has one hundred riders under Hale.', { attribute: 'size' })];
+    const constant = 'The Elerian Iron Vanguard has two hundred riders under Vesk.';
+    const records = [record('dup', 'Vanguard', constant), record('chg', 'Vanguard', 'The Elerian Iron Vanguard now has one hundred riders under Vesk.', { attribute: 'size' })];
     const units = unitsOf(records);
     const vectors = new Map(units.map(u => [u.id, [1, 0]]));
     const out = searchTurn({ units, records: mapOf(records), vectors, queryVec: [1, 0], query: 'Vanguard riders', turn: 3, staticTexts: [constant], word: createWordIndex() }, {});
@@ -232,7 +232,7 @@ test('a record that repeats a constant entry already in the prefix drops, and on
 });
 
 test('between two records of one subject and attribute the later reply stays', () => {
-    const records = [record('a', 'Night', 'The shoe is loose.', { attribute: 'left foreshoe', srcTurn: 3 }), record('b', 'Night', 'The shoe is tied with hide.', { attribute: 'left foreshoe', srcTurn: 12 })];
+    const records = [record('a', 'Flint', 'The shoe is loose.', { attribute: 'left foreshoe', srcTurn: 3 }), record('b', 'Flint', 'The shoe is tied with hide.', { attribute: 'left foreshoe', srcTurn: 12 })];
     const units = unitsOf(records);
     const vectors = new Map(units.map(u => [u.id, [1, 0]]));
     const out = searchTurn({ units, records: mapOf(records), vectors, queryVec: [1, 0], query: 'shoe', turn: 20, word: createWordIndex() }, {});
@@ -254,26 +254,26 @@ test('admission follows the cap, the size and the cut, with pinned records first
     const tight = searchTurn(base, { tokenCap: 60 });
     assert.ok(tight.tokens <= 60 && tight.items.length < capped.items.length);
     const empty = searchTurn({ ...base, vectors: new Map(units.map(u => [u.id, [1, 0]])), queryVec: [0, 1] }, {});
-    assert.equal(renderBlock(empty.items, { scene: { place: 'Gatehouse', time: 'Dusk', present: ['Hale'] } }), '<recall>\n<scene>Gatehouse | Dusk | present: Hale</scene>\n</recall>', 'a block with only the scene line is a valid result');
+    assert.equal(renderBlock(empty.items, { scene: { place: 'Gatehouse', time: 'Dusk', present: ['Vesk'] } }), '<recall>\n<scene>Gatehouse | Dusk | present: Vesk</scene>\n</recall>', 'a block with only the scene line is a valid result');
     assert.equal(renderBlock([], {}), '');
 });
 
 test('fired entries of a managed book come first within their own token share, apart from the item cap', () => {
-    const fired = [{ book: 'Lore', uid: 1, title: 'Night', content: 'A black stallion.' }, { book: 'Lore', uid: 2, title: 'Saltmar', content: 'A harbor town. '.repeat(60) }];
-    const records = [record('a', 'Hale', 'Hale keeps a button.')];
+    const fired = [{ book: 'Lore', uid: 1, title: 'Flint', content: 'A black stallion.' }, { book: 'Lore', uid: 2, title: 'Fenbury', content: 'A harbor town. '.repeat(60) }];
+    const records = [record('a', 'Vesk', 'Vesk keeps a button.')];
     const units = unitsOf(records);
     const out = searchTurn({ units, records: mapOf(records), vectors: new Map([['rec:a', [1, 0]]]), queryVec: [1, 0], query: 'button', turn: 3, fired, word: createWordIndex() }, { loreShare: 40 });
-    assert.deepEqual(out.items.filter(i => i.fired).map(i => i.title), ['Night']);
+    assert.deepEqual(out.items.filter(i => i.fired).map(i => i.title), ['Flint']);
     assert.ok(out.dropped.some(d => d.key === 'lore:Lore:2' && /share/.test(d.reason)));
     assert.ok(out.items.some(i => i.key === 'rec:a'));
     const block = renderBlock(out.items, {});
-    assert.ok(block.indexOf('<lore title="Night">') < block.indexOf('<fact'), 'story order puts the ageless entries first');
+    assert.ok(block.indexOf('<lore title="Flint">') < block.indexOf('<fact'), 'story order puts the ageless entries first');
 });
 
 test('items render in fixed XML with attributes, plain sentences and escaped text', () => {
-    const rec = { kind: 'secret', subject: 'Heather', attribute: 'rider', text: 'Marten told her <a rider> left & came back.', story_time: 'Day 3, dusk', holders: ['Hale', 'Brannic'] };
-    assert.equal(renderItem({ type: 'record', rec, srcTurn: 34 }), '<secret subject="Heather" attribute="rider" when="Day 3, dusk" from="reply 34" known_by="Hale, Brannic">Marten told her &lt;a rider&gt; left &amp; came back.</secret>');
-    assert.equal(renderItem({ type: 'lore', title: 'Night "the black"', text: 'A horse.' }), '<lore title="Night &quot;the black&quot;">A horse.</lore>');
+    const rec = { kind: 'secret', subject: 'Selka', attribute: 'rider', text: 'Corven told her <a rider> left & came back.', story_time: 'Day 3, dusk', holders: ['Vesk', 'Selwyn'] };
+    assert.equal(renderItem({ type: 'record', rec, srcTurn: 34 }), '<secret subject="Selka" attribute="rider" when="Day 3, dusk" from="reply 34" known_by="Vesk, Selwyn">Corven told her &lt;a rider&gt; left &amp; came back.</secret>');
+    assert.equal(renderItem({ type: 'lore', title: 'Flint "the black"', text: 'A horse.' }), '<lore title="Flint &quot;the black&quot;">A horse.</lore>');
 });
 
 // ---------------------------------------------------------------- thresholds named by measure (4.3)
@@ -299,7 +299,7 @@ test('the threshold self-test passes as shipped and fails when a cosine setting 
 
 // ---------------------------------------------------------------- the index, the model id and the booster (4.2)
 
-test('each index stores its model id; switching the model re-indexes; a branch reuses its parent vectors', async () => {
+test('each index stores its model id; switching the model re-indexes; a branch reuses its parent vectors', storyFixture, async () => {
     const p = await fresh(24);
     const sources = sourcesFromChat({ chat: p.chat, result: p.fold() });
     const db = memoryItems();
@@ -326,7 +326,7 @@ test('each index stores its model id; switching the model re-indexes; a branch r
     assert.ok([...two.vectors.values()].every(v => v.length === 96));
 });
 
-test('the booster list merges by rank only: its vectors have their own model id, size and scale', async () => {
+test('the booster list merges by rank only: its vectors have their own model id, size and scale', storyFixture, async () => {
     const p = await fresh(24);
     const sources = sourcesFromChat({ chat: p.chat, result: p.fold() });
     const db = memoryItems();
@@ -343,9 +343,9 @@ test('the booster list merges by rank only: its vectors have their own model id,
     assert.ok(added > 40 && calls.length > 2, `${added} units embedded by the desktop in batches ${calls.join(',')}`);
     assert.ok((await db.keys('bvec:nomic-embed-text:')).length >= added - 1, 'booster vectors live under their own model id');
     assert.ok((await db.keys('vec:model-a:')).length > 0 && !(await db.keys('vec:')).some(k => k.includes('nomic')));
-    const res = await index.search({ message: 'Edren packs the waterskins', turn: 25, options: {} });
+    const res = await index.search({ message: 'Brinton packs the waterskins', turn: 25, options: {} });
     assert.equal(res.mode, 'fused+booster');
-    const none = await createSearchIndex({ embedder: hashEmbedder({ dim: 64, id: 'model-a' }), booster: { ...booster, query: async () => null }, db }).sync(sources).then(i => i.search({ message: 'Edren packs the waterskins', turn: 25 }));
+    const none = await createSearchIndex({ embedder: hashEmbedder({ dim: 64, id: 'model-a' }), booster: { ...booster, query: async () => null }, db }).sync(sources).then(i => i.search({ message: 'Brinton packs the waterskins', turn: 25 }));
     assert.equal(none.mode, 'fused', 'a late or missing booster list is skipped');
 });
 
@@ -362,13 +362,13 @@ test('the booster answers within its limit or not at all', async () => {
     assert.equal(body.input[0], 'search_query: hello');
 });
 
-test('a search with no model yet is word search alone and still answers', async () => {
+test('a search with no model yet is word search alone and still answers', storyFixture, async () => {
     const p = await fresh(24);
     const sources = sourcesFromChat({ chat: p.chat, result: p.fold() });
     const offline = { ...hashEmbedder(), isReady: () => false, load: async () => false };
     const index = createSearchIndex({ embedder: offline, db: memoryItems() });
     await index.sync(sources, { embed: 'none' });
-    const res = await index.search({ message: 'Night left foreshoe loose', turn: 25 });
+    const res = await index.search({ message: 'Flint left foreshoe loose', turn: 25 });
     assert.equal(res.mode, 'word');
     assert.ok(res.items.length > 0 && res.items.every(i => i.type !== 'record' || i.rec.id));
 });
@@ -376,7 +376,7 @@ test('a search with no model yet is word search alone and still answers', async 
 // ---------------------------------------------------------------- books Recall manages (4.1, 4.2 step 2)
 
 test('a behavior book is never offered "Recall manages this book" by default', () => {
-    const plain = [{ uid: 1, key: ['Night'], content: 'A horse.' }, { uid: 2, key: ['Hale'], content: 'A captain.', constant: true }];
+    const plain = [{ uid: 1, key: ['Flint'], content: 'A horse.' }, { uid: 2, key: ['Vesk'], content: 'A captain.', constant: true }];
     assert.deepEqual({ kind: recallOffered(plain).kind, offered: recallOffered(plain).offered }, { kind: 'reference', offered: true });
     const chance = [...plain, { uid: 3, key: ['dice'], content: 'A random event.', useProbability: true, probability: 40 }];
     const grouped = [...plain, { uid: 4, key: ['x'], content: 'Group.', group: 'weather' }];
@@ -420,7 +420,7 @@ test('the entries the host fires in a managed book are taken out of the host req
 
 // ---------------------------------------------------------------- the turn: one request, from the host's own inputs
 
-test('the recall turn builds its block from the fold and the host\'s entries; a swipe leaves out what the replaced reply filed', async () => {
+test('the recall turn builds its block from the fold and the host\'s entries; a swipe leaves out what the replaced reply filed', storyFixture, async () => {
     globalThis.SillyTavern = { getContext: () => ({ extensionSettings: {}, chatMetadata: {} }) };
     const { runRecallTurn } = await import('../src/recall.js');
     const p = await fresh(36);
@@ -432,16 +432,16 @@ test('the recall turn builds its block from the fold and the host\'s entries; a 
     const parts = () => ({ embedder: hashEmbedder(), booster: null, db: memoryItems() });
     const values = { ...SEARCH };
     const lore = { chatLore: [
-        { world: 'Lore', uid: 1, key: ['night'], content: 'Night is the black stallion of Hale, tall and sure of foot.', comment: 'Night' },
+        { world: 'Lore', uid: 1, key: ['flint'], content: 'Flint is the black stallion of Vesk, tall and sure of foot.', comment: 'Flint' },
         { world: 'Lore', uid: 2, key: ['x'], content: 'A timed omen.', comment: 'Omen', sticky: 3 },
         { world: 'Lore', uid: 3, constant: true, key: [], content: 'The kingdom of Ostrem lies in the north.', comment: 'Ostrem' },
-        { world: 'Other', uid: 4, key: ['night'], content: 'A different book entirely.', comment: 'Other' },
+        { world: 'Other', uid: 4, key: ['flint'], content: 'A different book entirely.', comment: 'Other' },
     ] };
     const base = { lore, values, managed: name => name === 'Lore' };
-    const normal = await runRecallTurn({ ...base, parts: parts(), host: { chat: p.chat, meta: p.meta, pov: 'Hale', type: 'normal', message: target.text } });
+    const normal = await runRecallTurn({ ...base, parts: parts(), host: { chat: p.chat, meta: p.meta, pov: 'Vesk', type: 'normal', message: target.text } });
     assert.ok(normal.block.includes(target.text.slice(0, 40)), 'a normal turn finds what the newest reply filed');
     assert.ok(normal.block.startsWith('<recall>') && normal.block.endsWith('</recall>'));
-    const swipe = await runRecallTurn({ ...base, parts: parts(), host: { chat: p.chat, meta: p.meta, pov: 'Hale', type: 'swipe', message: target.text } });
+    const swipe = await runRecallTurn({ ...base, parts: parts(), host: { chat: p.chat, meta: p.meta, pov: 'Vesk', type: 'swipe', message: target.text } });
     assert.ok(!swipe.block.includes(target.text.slice(0, 40)), 'a swipe does not see the records of the reply it replaces');
     // the managed book's plain entry is indexed; a behavior entry, a constant entry and another book's entry are not
     const index = (await import('../src/recall.js')).recallRuntime().index;
@@ -460,7 +460,7 @@ test('a query costs well under 0.15 s at 2,000 indexed units, and the steps are 
     assert.equal(index.units.size, 2000);
     const times = [];
     for (let i = 0; i < 25; i++) {
-        const res = await index.search({ message: `What did subject ${i} do near place ${i % 37} with person ${i % 53}?`, turn: 401, scene: { place: 'Gatehouse', time: 'Dusk', present: ['Hale', 'Edren'] } });
+        const res = await index.search({ message: `What did subject ${i} do near place ${i % 37} with person ${i % 53}?`, turn: 401, scene: { place: 'Gatehouse', time: 'Dusk', present: ['Vesk', 'Brinton'] } });
         times.push(res.time);
     }
     const med = key => times.map(t => t[key] || 0).sort((a, b) => a - b)[Math.floor(times.length / 2)];
@@ -474,12 +474,12 @@ test('a query costs well under 0.15 s at 2,000 indexed units, and the steps are 
 
 const real = { skip: NODE_LIB ? false : 'RI_TRANSFORMERS_NODE is not set' };
 
-test('every indexed unit is 256 tokens or fewer by the model\'s own tokenizer', real, async () => {
+test('every indexed unit is 256 tokens or fewer by the model\'s own tokenizer', { ...real, ...storyFixture }, async () => {
     const embedder = await realEmbedder();
     const p = await fresh(60);
     const sources = sourcesFromChat({ chat: p.chat, result: p.fold() });
-    const longReply = Array.from({ length: 120 }, (_, i) => `Marten rode the northern road past marker ${i} and counted the wagons.`).join(' ');
-    sources.exchanges.push({ id: 'long', header: 'Chapter 9: a long reply | Blossomtide 14 | Hale, Heather, Marten, Darius', user: 'I ask again.', reply: longReply, srcTurn: 61, records: [] });
+    const longReply = Array.from({ length: 120 }, (_, i) => `Corven rode the northern road past marker ${i} and counted the wagons.`).join(' ');
+    sources.exchanges.push({ id: 'long', header: 'Chapter 9: a long reply | Springtide 14 | Vesk, Selka, Corven, Marlo', user: 'I ask again.', reply: longReply, srcTurn: 61, records: [] });
     sources.chapters.push({ id: 'chapter-long', order: 9, title: 'the long one', text: longReply, srcTurn: 61 });
     sources.entries = [{ book: 'Lore', uid: 1, title: 'The Elerian Reckoning', content: longReply }];
     const units = buildUnits({ ...sources, count: text => embedder.count(text) });
@@ -497,7 +497,7 @@ test('every indexed unit is 256 tokens or fewer by the model\'s own tokenizer', 
     await embedder.dispose();
 });
 
-test('section 13, Retrieval: memory recall 10 points over baseline, probes found, 12 reworded questions', real, async () => {
+test('section 13, Retrieval: memory recall 10 points over baseline, probes found, 12 reworded questions', { ...real, ...storyFixture }, async () => {
     const embedder = await realEmbedder();
     const adapter = require(path.join(here, 'mb4_adapter.cjs'));
     await adapter.install({ embedder });
@@ -509,7 +509,7 @@ test('section 13, Retrieval: memory recall 10 points over baseline, probes found
     await embedder.dispose();
 });
 
-test('the 12 reworded Hale questions through the production index: right entry first for 10 or more, in the top 3 for all 12', real, async () => {
+test('the 12 reworded Vesk questions through the production index: right entry first for 10 or more, in the top 3 for all 12', { ...real, ...storyFixture }, async () => {
     const embedder = await realEmbedder();
     const adapter = require(path.join(here, 'mb4_adapter.cjs'));
     const { REWORDED } = require(path.join(adapter.HARNESS, 'scen_retrieval.js'));
@@ -535,7 +535,7 @@ test('the 12 reworded Hale questions through the production index: right entry f
         entries: entries.length, scoredFirst: count('rank', r => r === 1), scoredTop3: count('rank', r => r <= 3), mergedListFirst: count('mergedListRank', r => r === 1), mergedListTop3: count('mergedListRank', r => r <= 3),
         sentAtCut04: ranks.filter(r => r.sentAtCut).length, ranks,
     };
-    save('reworded-hale', out);
+    save('reworded-vesk', out);
     assert.ok(out.scoredFirst >= 10 && out.scoredTop3 === 12, `${out.scoredFirst} first, ${out.scoredTop3} in the top 3: ${JSON.stringify(ranks.filter(r => r.rank > 1))}`);
     assert.ok(out.mergedListTop3 === 12, 'the merged list holds all 12 in its top 3');
     await embedder.dispose();
@@ -543,7 +543,7 @@ test('the 12 reworded Hale questions through the production index: right entry f
 
 // MB5: the cut for a book entry meaning search found with no keyword. Each step of the sweep counts the reworded questions
 // whose entry reaches the request and the other entries sent beside it (entries the question is not about).
-test('the lore cosine cut is swept on the 12 reworded Hale questions, and the shipped value is the lowest step where most entries sent are the ones asked about', real, async () => {
+test('the lore cosine cut is swept on the 12 reworded Vesk questions, and the shipped value is the lowest step where most entries sent are the ones asked about', { ...real, ...storyFixture }, async () => {
     const embedder = await realEmbedder();
     const adapter = require(path.join(here, 'mb4_adapter.cjs'));
     const { REWORDED } = require(path.join(adapter.HARNESS, 'scen_retrieval.js'));

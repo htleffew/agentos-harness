@@ -1,4 +1,4 @@
-// B53: a note on the composer bar when a reply lands broken. Code checks each reply: empty, only an error line, or the
+// A note on the composer bar when a reply lands broken. Code checks each reply: empty, only an error line, or the
 // same text as the previous reply. The note offers Regenerate, which runs SillyTavern's own regenerate. Nothing
 // regenerates by itself, and a normal reply makes no request and shows nothing.
 import { ctx, isReply, on } from './st.js';
@@ -28,8 +28,7 @@ export function brokenKind(chat, index) {
     return '';
 }
 
-// Clearing redraws the composer bar, which held a 181 ms frame on every chat change in a profile (1 December), so a clear
-// with no note showing does nothing.
+// Clearing redraws the composer bar only when a note is showing.
 let showing = false;
 async function setNote(notice) {
     if (!notice && !showing) return;

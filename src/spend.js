@@ -1,4 +1,4 @@
-// The monthly meter for paid model calls (memory DESIGN 9.4 and 10). Every paid call, background or tapped (B59),
+// The monthly meter for paid model calls (memory DESIGN 9.4 and 10). Every paid call, background or tapped,
 // reserves its estimated cost before it is sent and settles at the provider's reported cost, or the catalog price when
 // none comes back.
 // A call that timed out keeps its reservation as spent, because the provider may still bill it. At the warning point
@@ -9,7 +9,7 @@ import { toast } from './st.js';
 export const DEFAULT_CEILING = 5;
 export const DEFAULT_WARNING = 4;
 
-/** B59: the line a paid call refused at the ceiling shows, with where to raise it. */
+/** The line a paid call refused at the ceiling shows, with where to raise it. */
 export const CEILING_LINE = 'The monthly spend ceiling is reached. Raise it in Connections and models › Spend.';
 
 const listeners = new Set();
@@ -57,7 +57,7 @@ export function spendState(now = Date.now()) {
     };
 }
 
-/** Change the ceiling or the warning point. B19's Spend section calls this. */
+/** Change the ceiling or warning point from the Spend page. */
 export function setSpendLimits({ ceiling, warning } = {}, now = Date.now()) {
     const spend = meter(now);
     if (ceiling !== undefined && Number.isFinite(Number(ceiling)) && Number(ceiling) >= 0) spend.ceiling = Number(ceiling);

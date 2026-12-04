@@ -30,7 +30,7 @@ export const STAKES_NAME = 'What it puts at stake';
 
 /**
  * Who drives a story event: the event settings the "Who drives it" list starts with. They are kept in code, each
- * with its origin, so the roll picks where an event comes from (B74). Fixed ids keep pools and roll records stable.
+ * with its origin, so the roll picks where an event comes from. Fixed ids keep pools and roll records stable.
  */
 export const DRIVERS = Object.freeze([
     { id: 'driver.char', text: '{{char}}', from: 'char' },
@@ -123,7 +123,7 @@ export function newStyle(name) {
 }
 
 const tagList = s => String(s || '').split(',').map(t => t.trim().toLowerCase()).filter(Boolean);
-/** How many categories one roll may use (A12 d.4). */
+/** How many categories one roll may use. */
 const capOf = ev => Math.max(1, Math.min(30, Math.round(Number(ev?.cap) || DEFAULT_CAP)));
 
 /**
@@ -204,7 +204,7 @@ export function liveCategory(c) {
     const out = normalCategory(c);
     if (out.bank) {
         const items = bankItems(out.bank);
-        // A set saved before B74 links "Who drives it" to the old driver bank; with no such bank, it reads the origins in code.
+        // An older set links "Who drives it" to the old driver bank; with no such bank, it reads the origins in code.
         out.items = (items || (out.driver && out.bank === 'driver' ? driverItems() : [])).map(normalItem).filter(it => it.text.trim());
     }
     return out;
@@ -339,7 +339,7 @@ export function pairList(text) {
 
 const clash = (tags, chosen, pairs) => pairs.some(([a, b]) => (tags.includes(a) && chosen.has(b)) || (tags.includes(b) && chosen.has(a)));
 
-/** One line of the order for one category: its header and its values, joined by its send rule (A12 d.1a). */
+/** One line of the order for one category: its header and its values, joined by its send rule. */
 export function buildLine(part) {
     return `${part.name}: ${joinValues(part.items, part.send)}${part.after ? ` (${part.after})` : ''}`;
 }

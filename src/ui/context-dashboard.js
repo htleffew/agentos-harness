@@ -26,12 +26,12 @@ const approx = n => `~${number(n)} tokens`;
 const row = (name, value, help = '') => h('div', { class: 'ri-context-metric' }, h('div', { class: 'ri-context-metric-label' }, name), h('strong', {}, value), help ? h('div', { class: 'ri-help' }, help) : null);
 
 const catchUpPlan = () => { try { return ctx().chatMetadata?.ri_memory?.catchup || null; } catch { return null; } };
-// B70: a part waiting in the queue names the route it will run on, read from the same down-until time as Spend.
+// A part waiting in the queue names the route it will run on, read from the same down-until time as Spend.
 const describePlan = plan => describe(plan, Date.now(), { nextRoute: nextPartRoute(plan, chainFor, route => routeDownUntil(route) > 0) });
 const catchUpWaiting = () => { try { const c = ctx(); return pending(c.chat || [], { result: foldMemory(c.chat || [], c.chatMetadata || {}), key: KEY }).count; } catch { return 0; } };
 
 /**
- * The words of a catch-up plan for the page (B68): the line in a polite live region, and while a part runs, its time against
+ * The words of a catch-up plan for the page: the line in a polite live region, and while a part runs, its time against
  * the route's limit in a line of its own beside it that counts up each second. Only that line's text changes on the tick, so
  * nothing redraws under a tap and a screen reader is not read the clock every second.
  */
@@ -91,9 +91,9 @@ function historyTools(app, components) {
         const opening = h('input', { type: 'checkbox', 'aria-label': 'Write an opening message too' });
         const secrets = h('input', { type: 'checkbox', 'aria-label': 'Leave secrets out of the book' });
         const go = executionAction(button('Write the synopsis and start', () => run(async () => trackJob('carryOver', async () => (await hostCarryOver()).start({ opening: opening.checked, wish: wish.value, leaveSecretsOut: secrets.checked }), { text: out => (out?.book ? 'New chat open' : '') }),
-            out => `The new chat is open. The carry-over book "${out.book}" is bound to it, and the old chat is unchanged.`), { kind: 'primary', disabled: !on }), '1 model call (the Writer)');
+            out => `The new chat is open. The Memory book "${out.book}" is bound to it, and the old chat is unchanged.`), { kind: 'primary', disabled: !on }), '1 model call (the Writer)');
         return h('details', { class: 'ri-card ri-tight', 'data-ri-continue': '' }, h('summary', {}, 'Continue in a new chat'),
-            h('p', { class: 'ri-help' }, ['Starts a fresh chat with the same character. The story’s canon and current state go into a carry-over book bound to the new chat, and the old chat is not changed.', howItWorks('The old chat’s habits stay behind: no message text and no example replies. This is one Writer call.')]),
+            h('p', { class: 'ri-help' }, ['Starts a fresh chat with the same character. The story’s canon and current state go into a Memory book bound to the new chat, and the old chat is not changed.', howItWorks('The old chat’s habits stay behind: no message text and no example replies. This is one Writer call.')]),
             wish,
             h('label', { class: 'ri-row' }, opening, 'Write an opening message too'),
             h('label', { class: 'ri-row' }, secrets, 'Leave secrets out of the book'),
@@ -118,7 +118,7 @@ function historyTools(app, components) {
                     view.state === 'asking' ? button('Wait for the desktop', () => run(async () => (await runner()).waitForDesktop()), { kind: 'ghost' }) : null,
                     button('Not now', () => run(async () => (await runner()).notNow()), { kind: 'ghost' }))));
         }
-        // B71: the plan's own controls share one row with the page's spacing; Resume sat loose above Catch up this chat and
+        // The plan's own controls share one row with the page's spacing; Resume sat loose above Catch up this chat and
         // touched it on her desktop and phone.
         const planControls = [
             running ? button('Cancel', () => run(async () => (await runner()).cancel(), () => 'Catch-up cancelled. What was filed stays.'), { kind: 'ghost' }) : null,
@@ -205,10 +205,10 @@ export function renderMemory(body, app) {
     const recall = section('Recall',
         h('p',{class:'ri-help'},'Memory switches apply to this chat; thresholds, history windows and budgets are extension-wide defaults.'),
         isChatOpen() && !chatWorld() && h('div',{class:'ri-note ri-note-warn'},
-            'Chapter settings are saved. Automatic summaries and hiding are paused until this chat has a Story World.',
-            button('Open Story World, World Info',()=>app.openPage('books',{anchor:'#ri-world-create'}),{kind:'ghost'})),
+            'Chapter settings are saved. Automatic summaries and hiding are paused until this chat has a World Info book.',
+            button('Open World Info books',()=>app.openPage('books',{anchor:'#ri-world-create'}),{kind:'ghost'})),
         otherSummaryOn() && components.chapters && h('p',{class:'ri-note ri-note-warn'},'SillyTavern’s own Summarize also adds a summary. Choose the summary source in Setup.'),
-        control('world','World Info recall','Include the pinned Base World and relevant Story World entries. World Info remains under SillyTavern control.',components.world),
+        control('world','World Info recall','Include the Base books and relevant Memory book. World Info remains under SillyTavern control.',components.world),
         control('chapters','Chapter summaries','Write and recall chapter summaries. Each new chapter uses one model call.',components.chapters),
         control('hide','Exclude summarized messages from prompts','Enable Chapter summaries first. Only saved chapters can hide messages.',components.hide),
         ...storyNotesFields(app),
@@ -234,8 +234,8 @@ export function renderMemory(body, app) {
         ...worldUpkeepFields(app),
         worldUpdatePrompts(),
         field('Earlier replies kept editable',
-            editableReplySlots() ? `The Story World book holds filed facts; recent changes appear in reply cards and Recall. ${editableReplySlots()} editable slots in total.`
-                : 'Automatic Story World changes file as soon as a reply is accepted.',
+            editableReplySlots() ? `The chat’s World Info book holds filed facts; recent changes appear in reply cards and Recall. ${editableReplySlots()} editable slots in total.`
+                : 'Automatic changes to the Memory book file as soon as a reply is accepted.',
             select([{value:'-1',label:'File immediately'},...Array.from({length:21},(_,n)=>({value:String(n),label:String(n)}))],
                 String(editableReplySlots()-1), value=>{st.world.editableReplies=Number(value);save();},
                 {'aria-label':'Earlier replies kept editable'})),
@@ -248,7 +248,7 @@ export function renderMemory(body, app) {
             button('Chapter summary connection & automatic requests',()=>app.openSetting('settings','ri-operation-chapterSummary'),{kind:'ghost'}),
             button('Chapter combine connection & automatic requests',()=>app.openSetting('settings','ri-operation-chapterCombine'),{kind:'ghost'})),
         h('div', {class:'ri-grid2'},
-            field('Write a chapter when the scene ends', 'Requires Story World updates and at least the minimum number of replies.', choose(o.onSceneEnd !== false, v => {o.onSceneEnd=v;})),
+            field('Write a chapter when the scene ends', 'Requires automatic updates to the Memory book and at least the minimum number of replies.', choose(o.onSceneEnd !== false, v => {o.onSceneEnd=v;})),
             numeric('Minimum replies for a scene-end chapter', o.minReplies, 1, 100, 'replies', n => {o.minReplies=n;}, 'A reply is a model message.'),
             numeric('Write a chapter at least every', o.every, 0, 200, 'replies', n => {o.every=n;}, 'Set 0 to disable the reply-count threshold.'),
             numeric('Summarize at estimated tokens',o.everyTokens || 0,0,1000000,'tokens',n=>{o.everyTokens=n;},
@@ -296,7 +296,7 @@ export function renderContext(body, app) {
         content.push(h('div', {class:'ri-context-grid'},
             row('Whole request', approx(last.total), 'All visible text in the assembled request; excludes model-specific overhead.'),
             row('Recent conversation recognized', `${number(last.history.count)} messages · ${approx(last.history.tokens)}`, last.history.unmatched ? `${number(last.history.unmatched)} visible chat messages were not matched; they may have been omitted, trimmed or reformatted.` : 'Full messages recognized in the request.'),
-            metric('Story World notes', last.notes), metric('Chapter summaries', last.chapters), metric('Recalled World Info and structured records',last.lore),
+            metric('Memory book in context', last.notes), metric('Chapter summaries', last.chapters), metric('Recalled World Info and structured records',last.lore),
             metric('Story events and world orders', last.events), metric('Other extension instructions', last.other), metric('Scene, state and update instructions', last.updates)));
         if (last.unsupportedContent) content.push(h('div', {class:'ri-note ri-note-warn'}, 'The request contains non-text content, which is not included in these estimates.'));
         content.push(h('div', {class:'ri-help'}, ['This is the last request observed in this session, not a prediction of the next reply.', howItWorks('Matching can miss text changed by a preset or another extension, and categories are partial, so they do not add up to the total. SillyTavern or the provider may change the request afterward. Text is estimated at roughly four characters per token, so counts vary by model and language.')]));

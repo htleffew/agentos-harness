@@ -132,9 +132,9 @@ const metrics = page => page.evaluate(() => {
                 const chips = await page.locator('[data-ri-sheet] .ri-card-top').innerText();
                 check(`${width}: linked to Character A, the sheet shows A's LoRA and no "before LoRA" mark`, /Has a LoRA \(Character A\)/i.test(chips) && !/before LoRA/i.test(chips), chips.replace(/\n/g, ' | '));
                 const album = await page.locator('[data-ri-sheet] figure[data-view="facefront"] figcaption').innerText();
-                check(`${width}: A's album face photo fills the face view`, /Character A face\.png/.test(album), album);
+                check(`${width}: A's album face photo fills the face view`, album.includes(privatePictureFixture().held.A.photos.face), album);
                 const look = page.locator('[data-ri-sheet] textarea').first();
-                await look.fill('a man in his thirties, tall and broad-shouldered, blue-grey eyes, long dirty-blond hair in braids');
+                await look.fill('an older man with a square jaw, grey eyes and short black hair');
                 await look.dispatchEvent('change');
                 await page.waitForTimeout(300);
                 const cm = page.getByLabel(`${names.char} height in centimetres`);
@@ -142,7 +142,7 @@ const metrics = page => page.evaluate(() => {
                 await cm.dispatchEvent('change');
                 await page.waitForTimeout(300);
                 const kept = await page.evaluate(async B => { const { settings } = await import(`${B}/src/store.js`); return Object.values(settings().imageSheets.sheets).find(s => s.kind === 'character'); }, B);
-                check(`${width}: her look line and height are stored and marked hers`, kept?.edited?.look && kept.heightCm === 191 && /braids/.test(kept.look), JSON.stringify({ edited: kept?.edited, cm: kept?.heightCm }));
+                check(`${width}: her look line and height are stored and marked hers`, kept?.edited?.look && kept.heightCm === 191 && /square jaw/.test(kept.look), JSON.stringify({ edited: kept?.edited, cm: kept?.heightCm }));
                 const help = await page.locator('[data-ri-sheet] .ri-sheet-fields').innerText();
                 check(`${width}: the page says her look line stays and the height band it draws`, /Capture leaves it as you wrote it/.test(help) && /Drawn as very tall/.test(help), help.replace(/\n/g, ' | ').slice(0, 300));
                 await shot('2-linked-edited');

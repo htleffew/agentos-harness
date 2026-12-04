@@ -81,7 +81,7 @@ function personBlock(title, body, chips) {
 
 function emotionBlock(record, { index, updated, on }) {
     const before = previousAxes(record, index);
-    // B76: the eight meters by plain name; an old fury or dread reads as Angry or Scared
+    // The eight meters by plain name; an old fury or dread reads as Angry or Scared
     const live = liveAxes(record.axes) || {};
     const axes = on('axes') ? AXES.filter(key => Number.isInteger(live[key]) && live[key] >= 0 && live[key] <= 10) : [];
     const meters = axes.length ? h('div', { class: 'ri-c-axes' }, axes.map(key => h('div', { class: 'ri-c-axis', 'data-axis': key },
@@ -94,7 +94,7 @@ function emotionBlock(record, { index, updated, on }) {
     ], [{ text: updated ? 'Recorded this reply' : 'Earlier record', tone: updated ? 'mint' : undefined }, ...recordChips(record)]);
 }
 
-/** The one-line meaning of each meter, folded under the Emotions card (B76). */
+/** The one-line meaning of each meter, folded under the Emotions card. */
 export function meterGuide() {
     return h('details', { class: 'ri-c-fold', 'data-meter-guide': '' }, h('summary', {}, 'What the meters mean'),
         h('ul', { class: 'ri-changes' }, METERS.map(m => h('li', { 'data-meter-meaning': m.id }, `${m.label}: ${m.meaning}.`))));
@@ -142,13 +142,13 @@ function recordDetails(record) {
     const trip = record.travel;
     return rows([
         row('Voice', record.voice), row('Facet', record.facet), row('Also known as', join(record.aliases)),
-        row('Portrayal sources', join(record.baseline?.sources)), row('Whereabouts', record.whereabouts), row('Location requirement', record.location),
+        row('Portrayal sources', join(record.baseline?.sources, source => String(source).replace(/^Base World\b/, 'Base book'))), row('Whereabouts', record.whereabouts), row('Location requirement', record.location),
         row('Parent arc', words(record.parent)), row('Prerequisites', join(record.requires, words)), row('Due at story minute', record.due),
         row('Travel', trip && `${trip.from} → ${trip.to} · earliest arrival at story minute ${trip.earliest}`),
         row('Schedule', record.schedule && `Weight ${record.weight ?? 1} · ${record.spacing ?? 0} replies between offers`),
         row('Possible payoff', record.payoff), row('Outcome', record.outcome), row('Related record', words(record.link)),
-        row('Base World', record.baseEntry && `${record.baseBook || 'Base World'} · entry ${record.baseEntry}`),
-        row('Relationship to Base World', words(record.baseRelation)),
+        row('Base book', record.baseEntry && `${record.baseBook || 'Base book'} · entry ${record.baseEntry}`),
+        row('Relationship to Base book', words(record.baseRelation)),
     ]);
 }
 

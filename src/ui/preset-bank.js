@@ -1,4 +1,4 @@
-// Setup, Presets: the bank and the stack (A11 c.3, c.3a, c.4, c.6 and c.10; ticket B32; DECISIONS.md, 24 November 2026).
+// Setup, Presets: the bank and the stack.
 //
 // The bank lists every block she could send: every Chat Completion preset loaded in SillyTavern, the extension's own cards
 // (RI), the companion preset, files she imported and her customized versions. The stack is what the next request sends for
@@ -13,11 +13,11 @@ import { h, button, toggle, select, field, howItWorks } from './dom.js';
 import { slot, homeLink } from './homes.js';
 import { conflictSection } from './preset-conflicts.js';
 import { fitBottom } from './generate-sheet.js';
-import { confirmBox, isChatOpen } from '../st.js';
+import { confirmBox, isChatOpen, ownedBook } from '../st.js';
 import { activePreset } from '../v10.js';
 import { FEATURES, plainName } from '../preset-library.js';
 import { MODULE_PROMPTS } from '../module-layout.js';
-import { knownSets, editSet, entriesOf, loadSet } from '../books.js';
+import { knownSets, editSet, entriesOf, setInfo, loadSet } from '../books.js';
 import { checkList, summary as noteSummary } from '../preset-checks.js';
 import * as B from '../preset-bank.js';
 import { reportFor } from '../import-report.js';
@@ -131,7 +131,7 @@ const tokenText = card => card.marker ? 'filled by SillyTavern' : `${card.raw ? 
 
 /**
  * The feature of a card that holds her saved wording of an extension card, also once its record is gone. A loadout carries
- * that wording (B35), but the wording itself is a stored prompt of the Prompts page. On a device whose Prompts page has no
+ * that wording, but the wording itself is a stored prompt of the Prompts page. On a device whose Prompts page has no
  * saved wording for the feature, the card shows Source removed. Like any card whose source is gone it keeps sending the text
  * it came with, inserted at the end of the request by the working copy; the feature's own guidance, when the feature is on in
  * Setup, Features, is the shipped default, because riGroup reads the stored prompt.
@@ -185,7 +185,7 @@ function cardRow(data, card, item, where, extra = {}) {
     return row;
 }
 // ----------------------------------------------------------------------------------------------------------------------
-// Where a card is sent (B56): the in-chat position and depth, the role and the first reply, shown on the card and set in
+// Where a card is sent: the in-chat position and depth, the role and the first reply, shown on the card and set in
 // its Placement editor. The extension's own cards are placed by the extension in its group, so they carry none of this.
 
 const placesItself = card => !card || card.marker || card.source === B.SOURCE_RI;
@@ -280,7 +280,7 @@ function cardDetail(data, card, item, where) {
         tools.push(button('Compare with the new text', () => { ui.diffing = ui.diffing === `new|${item.key}` ? '' : `new|${item.key}`; draw(); }, { kind: 'ghost' }));
         tools.push(button('Take the new text', () => act(() => B.takeNewText(data.bank, data.stack.key, [item.key], { base: data.preset }), 'This card sends the new text from now on.')));
     }
-    // Placement is a stack edit, so the editor opens on a card in the stack (B56).
+    // Placement is a stack edit, so the editor opens on a card in the stack.
     if (item && !placesItself(item)) tools.push(button('Placement', () => { ui.placing = ui.placing === item.key ? '' : item.key; draw(); }, { kind: 'ghost' }));
     const compared = ui.compare.includes(show.key);
     tools.push(button(compared ? 'Leave Compare' : 'Add to Compare', () => {
@@ -434,7 +434,7 @@ function batchBar(data) {
 }
 
 /**
- * For a selected loadout, the blocks SillyTavern's prompt manager has on that the loadout leaves out (B35). The loadout's
+ * For a selected loadout, the blocks SillyTavern's prompt manager has on that the loadout leaves out. The loadout's
  * preset object is read from the bank's own copy of the preset list, so the note follows a change made there.
  */
 function loadoutExtra(data) {
@@ -454,7 +454,7 @@ function conflicts(preset, onOpenCard) {
     return conflictBox.el;
 }
 
-/** The check list at the foot of the stack: code notes, then the conflict call (B33, B34). Neither changes the stack. */
+/** The check list at the foot of the stack: code notes, then the conflict call. Neither changes the stack. */
 function checkSection(data) {
     const list = checkList(data.plan, { extra: loadoutExtra(data) });
     const focusCard = key => { ui.view = 'stack'; ui.openCards.add(`stack|${key}`); draw(); globalThis.document?.getElementById(`ri-bank-card-${cssId(key)}`)?.scrollIntoView({ block: 'center' }); };
@@ -576,7 +576,7 @@ function sourceFold(data, group, open) {
     return fold;
 }
 
-// Hidden subtext and ambient pulse: gated items of the story event sets (B37). Switched on here, they roll every reply on
+// Hidden subtext and ambient pulse: gated items of the story event sets. Switched on here, they roll every reply on
 // their own gates, whether or not their event set rolls.
 const LAYERS = [{ bank: 'subtext', name: 'Hidden subtext' }, { bank: 'ambient', name: 'Ambient pulse' }];
 /** The layer a gated category belongs to: its option bank, or its default name when she wrote its items herself. */
@@ -598,6 +598,7 @@ async function readLayers() {
 export async function setEventLayer(bank, on) {
     let touched = 0;
     for (const id of knownSets('events')) {
+        if (!await ownedBook(setInfo(id).book, 'instruction')) continue;
         await editSet(id, data => {
             for (const entry of entriesOf(data, id)) {
                 const ri = entry?.extensions?.ri;
@@ -613,11 +614,11 @@ function eventLayers() {
     if (!ui.layers && !ui.layersBusy) { ui.layersBusy = true; readLayers().then(state => { ui.layers = state; }).catch(() => { ui.layers = { sets: 0 }; }).finally(() => { ui.layersBusy = false; queueDraw(); }); }
     const state = ui.layers;
     return h('div', { class: 'ri-bk-layers', id: 'ri-bk-layers' }, h('strong', {}, 'Story event layers'),
-        hint('Hidden subtext and ambient pulse roll every reply on their own earliest reply and die, without waiting for their story event set to roll. At most two are active at once.'),
-        !state ? hint('Reading the story event sets.') : !state.sets ? hint('There is no story event set yet. Make one in Direction, Random story events, then switch these on here.')
+        hint('Hidden subtext and ambient pulse roll every reply on their own earliest reply and die, without waiting for their event list to roll. At most two are active at once.'),
+        !state ? hint('Reading the event lists.') : !state.sets ? hint('Add an event list in Story controls, Random story events, then turn these on here.')
             : LAYERS.map(layer => h('div', { class: 'ri-switch-row', 'data-layer': layer.bank }, toggle(!!state[layer.bank], async on => {
                 ui.layersBusy = true;
-                try { await setEventLayer(layer.bank, on); ui.layers = { ...ui.layers, [layer.bank]: on }; ui.status = `${layer.name} ${on ? 'on' : 'off'} in every story event set.`; }
+                try { await setEventLayer(layer.bank, on); ui.layers = { ...ui.layers, [layer.bank]: on }; ui.status = `${layer.name} ${on ? 'on' : 'off'} in the Instruction books for story events.`; }
                 catch (error) { ui.status = error?.message || String(error); }
                 finally { ui.layersBusy = false; draw(); }
             }, layer.name), h('span', {}, layer.name))));
@@ -690,7 +691,7 @@ function featureView(data) {
     return box.childElementCount ? box : hint('No card carries a feature tag yet.');
 }
 
-/** A By feature cell: name and tokens with the include control, as in A11 c.10. */
+/** A By feature cell: name and tokens with the include control, as in c.10. */
 function laneCell(data, card) {
     const key = stackKeyFor(data, card.key);
     const item = data.byKey.get(key) || null;

@@ -156,7 +156,7 @@ if (process.env.RI_HOST_URL) {
             await page.screenshot({ path: path.join(OUT, 'w390-weight-control.png') });
             const over = await page.evaluate(() => ({ page: document.documentElement.scrollWidth > window.innerWidth + 1, panel: document.querySelector('#ri_root').scrollWidth > document.querySelector('#ri_root').clientWidth + 1 }));
             assert.deepEqual(over, { page: false, panel: false }, 'no sideways overflow at 390 px');
-            await page.locator('button', { hasText: /^Save story event set$/ }).tap();
+            await page.locator('button', { hasText: /^Save event list$/ }).tap();
             await page.waitForTimeout(1500);
             const saved = await page.evaluate(async ({ BASE, setId }) => {
                 const K = await import(`${BASE}/src/books.js`), Ev = await import(`${BASE}/src/events.js`);

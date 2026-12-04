@@ -24,7 +24,7 @@ import { armFreshStart, cancelQueued, freshRemaining, moveQuickPin, pinQuickActi
     queueDirections, queuedRetry, quickChat, quickChatIdentity, rememberQuickActions, restoreHeldRetryDraft, retryQueuedReply, stopFreshStart } from '../quick-action-chat.js';
 
 const families = {
-    steer: { title:'Direction for the next reply', primary:'Queue with my next message' },
+    steer: { title:'Next-reply guidance', primary:'Queue with my next message' },
     swipe: { title:taskLabels.alternate, primary:taskLabels.generateAlternate },
     continue: { title:taskLabels.continue, primary:taskLabels.continue },
     draft: { title:'Impersonate', primary:'Write my next message' },
@@ -302,12 +302,12 @@ function pendingView() {
     return h('div',{}, !entries.length && info('No directions are waiting for your next message.'),
         remaining > 0 && actionRow(info(`Fresh start · ${remaining} story replies remaining`), button('Stop Fresh start', () => { stopFreshStart(); renderSheet(); })),
         ...entries.map((entry, index) => h('article',{class:'ri-quick-card'},
-            h('strong',{},entry.rows.map(row=>row.title).filter(Boolean).join(' · ') || `Direction ${index + 1}`),
+            h('strong',{},entry.rows.map(row=>row.title).filter(Boolean).join(' · ') || `Guidance ${index + 1}`),
             entry.rows.map(row=>h('p',{},`${row.visibility === 'visible' ? 'Visible OOC' : 'Private'} · ${row.required ? 'Required direction' : 'Optional'}`, h('br'),row.text)),
             entry.freshStart && info(entry.freshStart === 'five' ? 'Fresh start for five story replies' : 'Fresh start for this action'),
             entry.roll && info(entry.roll.text),
-            session.pendingEdit === entry.id && h('div',{},entry.rows.map((row, i) => field(row.title || `Direction ${i + 1}`, '',
-                textArea(row.text,text=>{session.queueEdits[i] = text;},{'aria-label':row.title || `Direction ${i + 1}`})))),
+            session.pendingEdit === entry.id && h('div',{},entry.rows.map((row, i) => field(row.title || `Guidance ${i + 1}`, '',
+                textArea(row.text,text=>{session.queueEdits[i] = text;},{'aria-label':row.title || `Guidance ${i + 1}`})))),
             actionRow(session.pendingEdit === entry.id ? button('Save wording', () => {
                 if (state.bindings?.some(binding=>binding.entries.some(row=>row.id===entry.id))) {
                     session.notice = 'This direction is attached to a sent message. Retry or cancel it to start over.';
@@ -402,7 +402,7 @@ function rootView() {
         })),
         h('details',{},h('summary',{},'Search quick actions'), query, hits),
         h('details',{},h('summary',{},'Review and settings'),
-            actionRow(button('Context & Memory',()=>openPanel('context',null,'#ri-memory-status')),button('What was sent',()=>openPanel('sent')))));
+            actionRow(button('Context & Memory',()=>openPanel('context',null,'#ri-memory-status')),button('Reply guidance history',()=>openPanel('sent')))));
 }
 
 function openLibrarySettings(showLibrary = true) {
@@ -503,7 +503,7 @@ function rememberDraftBatch(edit, owner, batch) {
 function draftHistory(edit, state) {
     if (!state?.draftBatches?.length) return null;
     return h('details',{},h('summary',{},'Recent drafts and choices'),state.draftBatches.map((batch,index)=>{
-        const label=batch.mode==='choices' ? 'Options' : batch.mode==='expand' ? 'Expanded choice' : 'Impersonate';
+        const label=batch.mode==='choices' ? 'Reply suggestions' : batch.mode==='expand' ? 'Expanded choice' : 'Impersonate';
         return h('details',{class:'ri-quick-card'},h('summary',{},label+' · '+batch.candidates[0]?.text.slice(0,65)),
             batch.candidates.map(candidate=>info(candidate.text)),
             actionRow(button('Restore for editing',()=>{
@@ -767,7 +767,7 @@ function familyView(edit) {
     updateControls();
     const waiting=edit.lastQueued && group.pending.some(entry=>entry.id===edit.lastQueued);
     const undoQueue=waiting && button('Undo queue',()=>{
-        cancelQueued(edit.lastQueued);edit.lastQueued=null;edit.message='Direction removed.';renderSheet();
+        cancelQueued(edit.lastQueued);edit.lastQueued=null;edit.message='Guidance removed.';renderSheet();
     });
     const queueNotice=edit.family==='steer' && (!edit.lastQueued || waiting) && edit.message;
     const footer = actionRow(queueNotice && status(queueNotice),undoQueue,
@@ -830,7 +830,7 @@ function activeInstructionSets() {
 }
 
 const familyButtons = {
-    steer: ['Direction','fa-signs-post'],
+    steer: ['Next-reply guidance','fa-signs-post'],
     swipe: ['Swipe','fa-rotate'],
     continue: ['Continue','fa-forward-step'],
     draft: ['Draft','fa-pen'],
@@ -882,7 +882,7 @@ async function barCue(action, family) {
     return {...resolveQuickAction(action,{sources,variables:{direction:''}}), reference:action.id};
 }
 
-// Edit opens that quick action in Quick actions, Library; Bar settings opens Quick actions, Bar (B3).
+// Edit opens that quick action in Quick actions, Library; Bar settings opens Quick actions, Bar.
 async function openBarSettings(action) {
     if (action?.id) requestQuickActionEdit(action.id);
     const external = {label:'Back to chat',returnFocus:document.activeElement};
@@ -902,7 +902,7 @@ function insertDraft(text, mode, before) {
     writeComposer({text:value, start:start + text.length, end:start + text.length});
 }
 
-// B2's titled option cards (results-sheet.js); Generate again reruns with the sheet's typed text.
+// Show titled option cards (results-sheet.js); Generate again reruns with the sheet's typed text.
 function showOptionResults(sheet, action, choices) {
     showOptions(sheet,choices,{insert:text=>insertDraft(text,action.insertMode),onGenerateAgain:()=>sheet.generate()});
 }
@@ -914,7 +914,7 @@ async function runBarOptions(action, typed, job) {
     const cues = [];
     if (config.set) {
         const set = canonSet(config.set);
-        if (!activeInstructionSets().includes(set)) throw new Error('Activate the Random Instruction Set this action rolls in this chat.');
+        if (!activeInstructionSets().includes(set)) throw new Error('Turn on this action\'s instruction list for this chat.');
         cues.push(rollQuickAction(await loadQuickActionSources({family:'draft',sets:[set]}),{scope:{set}}));
     }
     if (job.cancelled) throw new DOMException('Cancelled before the model call.','AbortError');
@@ -1008,7 +1008,7 @@ function showBarFailure(sheet) {
     sheet.showError(job.error,retry,connection);
 }
 
-// B79: the action's standing prompt on its sheet, saved through the Library editor's own path.
+// The action's standing prompt on its sheet, saved through the Library editor's own path.
 function barPrompt(action) {
     const saved = readQuickAction(action.id) || action;
     const prompt = standingPrompt(saved);
@@ -1073,7 +1073,7 @@ const barRunner = {
                 return;
             }
             if (kind === 'check') {
-                // B22: a named roll for the next message; for that attempt it replaces what detection sets (src/dice.js).
+                // A named roll for the next message; for that attempt it replaces what detection sets (src/dice.js).
                 const dc = Number(action.difficulty);
                 const named = queueRoll({actor:action.who || 'user',attempt:action.text || '',stat:action.stat || '',dc:Number.isInteger(dc) && dc > 0 ? dc : undefined});
                 setBarStatus({state:'done',message:`${action.title} queued: ${[named.stat,named.step].filter(Boolean).join(', ')}. It rolls with your next message.`});
@@ -1240,7 +1240,7 @@ function registerBarCommand() {
 
 export function mountQuickActions() {
     loadStyles();
-    registerPage({id:'look',group:'setup',label:'Look',help:'Set text, icon and touch-target sizes.',
+    registerPage({id:'look',group:'setup',label:'Look',help:'Adjust menu text, icons, buttons, and results panel height, or use Phone layout on wide touchscreens.',
         aliases:'size compact comfortable scale text icons touch targets sheet height phone layout drawers fold tablet wide screen',withoutChat:true,render:body=>renderLookPage(body)});
     registerBarCommand();
     knownChat=quickChatIdentity();

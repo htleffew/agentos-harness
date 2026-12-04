@@ -17,16 +17,19 @@ Choose a feature to find its pages. The Help button on an open page takes you to
 - [Image desk](help:image-desk), Pictures › Image desk
 - [Scene pictures](help:scene-pictures), Pictures › Scene pictures
 
-## Direction
+## Story controls
 
-- [Stats](help:stat-sheets), Direction › Stats
-- [All sets](help:sets), Direction › All sets
-- [Story rules](help:story-rules), Direction › Story rules
-- [Sets and pacing](help:set-rules), Direction › Sets and pacing
-- [Character goals](help:goals), Direction › Character goals
-- [Story outline](help:story-outline), Direction › Story outline
-- [Writing guidance](help:writing), Direction › Writing guidance
-- [Notes inside your message](help:inline-notes), Direction › Notes inside your message
+- [Story rules](help:story-rules-link), Story controls › Story rules
+- [Stats](help:stat-sheets), Story controls › Stats
+- [Random instructions](help:instructions), Story controls › Random instructions
+- [Random story events](help:events), Story controls › Random story events
+- [Random writing style](help:style), Story controls › Random writing style
+- [Story rules](help:story-rules), Story controls › Story rules
+- [Story pacing](help:set-rules), Story controls › Story pacing
+- [Character goals](help:goals), Story controls › Character goals
+- [Story outline](help:story-outline), Story controls › Story outline
+- [Writing guidance](help:writing), Story controls › Writing guidance
+- [Notes inside your message](help:inline-notes), Story controls › Notes inside your message
 
 ## Voice
 
@@ -34,10 +37,10 @@ Choose a feature to find its pages. The Help button on an open page takes you to
 
 ## Memory and World Info
 
-- [Story World](help:world), Memory and World Info › Story World
+- [Memory book](help:world), Memory and World Info › Memory book
 - [World Info books](help:books), Memory and World Info › World Info books
-- [Books and memory](help:books-memory), Memory and World Info › Books and memory
-- [Tracker book](help:tracker-book), Memory and World Info › Tracker book
+- [World Info permissions](help:books-memory), Memory and World Info › World Info permissions
+- [Tracker World Info book](help:tracker-book), Memory and World Info › Tracker World Info book
 - [Memory](help:memory), Memory and World Info › Memory
 
 ## Quick actions
@@ -47,10 +50,10 @@ Choose a feature to find its pages. The Help button on an open page takes you to
 
 ## Review
 
-- [What was sent](help:sent), Review › What was sent
+- [Reply guidance history](help:sent), Review › Reply guidance history
 - [Context & memory](help:context), Review › Context & memory
-- [What the next request sees](help:what-was-sent), Review › What was sent
-- [Tracker book](help:tracker-book-size), Review › Tracker book
+- [Request memory](help:what-was-sent), Review › Request memory
+- [Tracker token use](help:tracker-book-size), Review › Tracker token use
 - [Diagnostics log](help:diagnostics-log), Review › Diagnostics log
 - [Request log](help:log), Review › Request log
 
@@ -60,7 +63,7 @@ Choose a feature to find its pages. The Help button on an open page takes you to
 
 ## Prompts and presets
 
-- [Presets](help:presets), Prompts and presets › Presets
+- [Preset prompts](help:presets), Prompts and presets › Preset prompts
 - [Cleanup](help:preset-cleanup), Prompts and presets › Cleanup
 - [Prompts](help:prompts), Prompts and presets › Prompts
 
@@ -75,7 +78,7 @@ Choose a feature to find its pages. The Help button on an open page takes you to
 - [Look](help:look), Appearance › Look
 - [Reply display](help:display), Appearance › Reply display
 - [Theme](help:look-theme), Appearance › Theme
-- [Story style](help:look-story-style), Appearance › Story style
+- [Reply panel theme](help:look-story-style), Appearance › Reply panel theme
 - [Reply tray](help:reply-tray), Appearance › Reply tray
 
 ## Help

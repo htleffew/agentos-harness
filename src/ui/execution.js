@@ -92,7 +92,7 @@ export function executionSettings({ operation, receipt, onChange = () => {}, can
             const connection = !def.mainOnly && h('div',{},field('Mode','',
                 select([{value:'auto',label:'Automatic'},{value:'fixed',label:'Fixed'}],setting.mode,value=>onSetting({mode:value}),
                     {'aria-label':`${def.label} mode`,style:{minHeight:'44px'}})),route,fixed);
-            // B67: what a tap does when its connection is busy with another request.
+            // What a tap does when its connection is busy with another request.
             const busy = !def.mainOnly && field('When the connection is busy',BUSY_HELP,
                 select([{value:'tap',label:'Wait 5 s, then next route'},{value:'wait',label:'Wait in its queue'},{value:'next',label:'Next route at once'}],
                     setting.busy,value=>onSetting({busy:value}),{'aria-label':`${def.label}: when the connection is busy`,style:{minHeight:'44px'}}));

@@ -369,18 +369,16 @@ function styleSample(style, pressed, choose) {
         h('span', { class: 'ri-style-line' }, style.face));
 }
 
-/** The four styles as buttons. `current` is the one in use; `suggested` gets a mark. Used by the pages and the tray. */
-export function styleChoices(current, choose, { suggested = '' } = {}) {
+export const STORY_STYLE_HELP = 'You can pick a reply panel theme for this chat or use your Setup default.';
+
+export function styleChoices(current, choose) {
     loadThemeSheets();
-    return h('div', { class: 'ri-style-grid', role: 'group', 'aria-label': 'Story style' }, STORY_STYLES.map(style => {
-        const node = styleSample(style, style.id === current, () => choose(style.id));
-        if (style.id === suggested) node.querySelector('.ri-style-line').textContent = 'Suggested for this chat';
-        return node;
-    }));
+    return h('div', { class: 'ri-style-grid', role: 'group', 'aria-label': 'Reply panel theme' },
+        STORY_STYLES.map(style => styleSample(style, style.id === current, () => choose(style.id))));
 }
 
 /**
- * B61: the Suggest with a model button, the status line under it and, once a usable answer is in, a button that applies
+ * the Suggest with a model button, the status line under it and, once a usable answer is in, a button that applies
  * it. Nothing is sent until she taps; the answer is a suggestion and the chat's style changes only on the second tap.
  * apply(id) makes the choice. The state lives in story-style.js, so a redraw of the tray keeps it.
  */
@@ -410,16 +408,15 @@ export function renderStoryStylePage(body) {
     const host = h('div', { class: 'ri-look ri-story-style-page', id: 'ri-story-style' });
     const rerender = () => { const fresh = h('div'); renderStoryStylePage(fresh); host.replaceWith(fresh.firstChild); };
     add(host, [
-        h('p', { class: 'ri-help' }, 'Story cards in the reply tray take a style; the menus and tray controls keep the terminal look. The scene header line keeps SillyTavern’s chat font.'),
+        h('p', { class: 'ri-help' }, chatOpen ? STORY_STYLE_HELP : 'Choose the default look for your chats.'),
         h('h3', { class: 'ri-tray-subhead' }, 'Default for every chat'),
         styleChoices(defaultStoryStyle(), id => { setDefaultStoryStyle(id); rerender(); })]);
     if (chatOpen) {
         const own = chatStoryStyle();
         add(host, [h('h3', { class: 'ri-tray-subhead' }, 'This chat'),
-            styleChoices(own || defaultStoryStyle(), id => { setChatStoryStyle(id); rerender(); }),
+            styleChoices(own, id => { setChatStoryStyle(id); rerender(); }),
             modelSuggestControl(id => { setChatStoryStyle(id); rerender(); }),
-            h('p', { class: 'ri-help' }, own ? 'This chat has its own style.' : 'This chat follows the default.'),
-            own ? h('button', { type: 'button', class: 'ri-bar-btn', id: 'ri-style-use-default', onclick: () => { setChatStoryStyle(''); rerender(); } }, 'Use the default for this chat') : null]);
+            own ? h('button', { type: 'button', class: 'ri-bar-btn', id: 'ri-style-use-default', onclick: () => { setChatStoryStyle(''); rerender(); } }, 'Use Setup default') : null]);
     }
     body.append(host);
 }
@@ -433,8 +430,8 @@ export function mountThemes() {
     registerPage({ id: 'look-theme', group: 'setup', subgroup: 'Look', label: 'Theme', withoutChat: true,
         help: 'Pick a theme for the menus and controls, save variations, share them, or save a matching SillyTavern theme.',
         aliases: 'themes emerald sapphire violet accent colors chrome scanlines density icon weight export import bind sillytavern theme', render: body => renderThemePage(body) });
-    registerPage({ id: 'look-story-style', group: 'setup', subgroup: 'Look', label: 'Story style', withoutChat: true,
+    registerPage({ id: 'look-story-style', group: 'setup', subgroup: 'Look', label: 'Reply panel theme', withoutChat: true,
         help: 'Choose how story cards look in the reply tray: Parchment, Noir, Sci-fi readout or Modern minimal.',
-        aliases: 'story styles parchment noir sci-fi readout modern minimal cards font face', render: body => renderStoryStylePage(body) });
+        aliases: 'Story style parchment noir sci-fi readout modern minimal cards font face', render: body => renderStoryStylePage(body) });
     on('CHAT_CHANGED', () => applyTheme());
 }

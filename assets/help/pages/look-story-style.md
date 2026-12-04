@@ -1,6 +1,6 @@
-# Story style
+# Reply panel theme
 
-Story style sets how the story cards in the reply tray look, from their surface and ink to their accent and type face. The menus and the tray's own controls keep the terminal look, and the scene header line (the place, time and people line a reply opens with) keeps SillyTavern's chat font. Open it to change the default style or the style of the open chat.
+Reply panel theme sets how the story cards in the reply tray look, from their surface and ink to their accent and type face. The menus and the tray's own controls keep the terminal look, and the scene header line (the place, time and people line a reply opens with) keeps SillyTavern's chat font. Open it to change the default style or the style of the open chat.
 
 ## What it does
 

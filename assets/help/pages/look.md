@@ -1,6 +1,6 @@
 # Look
 
-Look sets the size of the extension's text, icons and touch targets, the height of the results sheet, and whether SillyTavern uses its phone layout on a touch screen. The same tab holds [Reply display](page:display), [Theme](page:look-theme), [Story style](page:look-story-style) and [Reply tray](page:reply-tray).
+Look sets the size of the extension's text, icons and touch targets, the height of the results sheet, and whether SillyTavern uses its phone layout on a touch screen. The same tab holds [Reply display](page:display), [Theme](page:look-theme), [Reply panel theme](page:look-story-style) and [Reply tray](page:reply-tray).
 
 Open it when text reads too small on the phone, when buttons are hard to hit, or when SillyTavern's drawers open too narrow on a wide touch screen.
 

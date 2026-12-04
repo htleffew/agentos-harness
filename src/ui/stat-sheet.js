@@ -58,7 +58,7 @@ const STYLE = {
     grid: { display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(8.5em, 1fr))', gap: '4px 12px' },
     cell: { display: 'flex', flexDirection: 'column', minWidth: '0' },
     label: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '6px', minHeight: '32px' },
-    input: { width: '4.2em', minHeight: '32px', boxSizing: 'border-box', font: 'inherit' },
+    input: { width: '4.2em', minHeight: '32px', boxSizing: 'border-box', font: 'inherit', fontFamily: 'var(--ri-font)' },
     note: { fontSize: '12px', opacity: '0.85', overflowWrap: 'anywhere', textAlign: 'left', minHeight: '24px' },
 };
 
@@ -119,7 +119,7 @@ function statList(onChange) {
 }
 
 registerPage({ id: 'stat-sheets', group: 'story', tab: 'characters', label: 'Stats', aliases: 'dice stat sheet modifiers npc persona',
-    help: 'This chat\'s stat sheets for your persona, the character and NPCs. A value you set stays yours.',
+    help: 'Set the numbers added to dice rolls for your persona and other characters.',
     render(body, app) {
         const redraw = () => { app?.render?.(); redrawTrays(); };
         body.append(h('div', { class: 'ri-stat-page' },

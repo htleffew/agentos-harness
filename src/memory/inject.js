@@ -1,12 +1,12 @@
 // The request layout and the prompt cache (memory DESIGN 5). The first half is pure code over Chat Completion messages, so
-// the tests and the MB11 harness run it with no host; the second half wires it to SillyTavern.
+// the tests and the harness run it with no host; the second half wires it to SillyTavern.
 //
 //   Layout (5.1)        The memory instruction joins the stable prefix (the end of the main prompt). The chapter view sits
 //                       directly above the open chapter's history (src/chapters.js puts it there). The recall block is the
 //                       depth-1 block; Tracker book entries follow it at depth 1; the rule reminder sits at depth 0.
 //   Cache (5.2)         prefixReport compares two consecutive requests: the first changed message and the tokens a provider
 //                       reprocesses. cachingDepthFor gives the cachingAtDepth value that puts the Claude marker on the
-//                       message just above the deepest in-chat block (M1c rule 15).
+// message just above the deepest in-chat block.
 //   Sizes (5.3)         SIZE_CAPS by the chat model's size; placeTracker keeps the Tracker book inside its cap.
 //   Theirs (5.4)        theirsFeatures and captureModules: a feature on Theirs sends none of the extension's text, and
 //                       capture still files records for it from the reply.
@@ -18,7 +18,7 @@ import { chaptersOf } from './story-so-far.js';
 
 /** The memory instruction, about 80 tokens, at the end of the main prompt. It never changes, so it never breaks the cache. */
 export const MEMORY_INSTRUCTION = 'Memory notes. The story_so_far tags hold the account of earlier chapters. The recall tags hold reference data from the story so far: records, World Info entries and passages. When two records describe the same thing, the newer record holds. A record names who knows it in known_by, and a character acts only on what that character knows.';
-/** The rule reminder at depth 0: the two rules a model breaks most (M1c rule 4). */
+/** The rule reminder at depth 0: the two rules a model breaks most. */
 export const RULE_REMINDER = 'Reminder: write from the point of view the scene sets, and let each character speak and act only on what that character knows.';
 
 // Extension prompt keys. SillyTavern joins the prompts of one depth and role in the sort order of their keys, and World Info
@@ -114,7 +114,7 @@ export function prefixReport(prev, next, { count = tokensOf } = {}) {
 }
 
 /**
- * The cachingAtDepth value for a request (M1c rule 15): the run depth, as SillyTavern's Claude converter counts it, of the
+ * The cachingAtDepth value for a request: the run depth, as SillyTavern's Claude converter counts it, of the
  * message just above the deepest in-chat block. route 'claude' is the direct route, where every system message after the
  * first non-system message becomes a user message and neighbours of one role merge; 'openrouter' skips system messages.
  * A trailing assistant prefill is skipped, as the converter does. isBlock(message, index) names the in-chat blocks; by
@@ -198,14 +198,14 @@ export function placeTracker(entries, { cap = SIZE_CAPS.mid.tracker, trayOrder =
     return { kept: list, dropped, tokens: total() };
 }
 
-/** The cards the chat's Tracker book publishes, from chat data (B21 writes meta.ri_memory.trackerBook.cards). */
+/** The cards the chat's Tracker book publishes, from chat data. */
 export const trackerCardsOf = meta => (Array.isArray(meta?.[MEMORY]?.trackerBook?.cards) ? meta[MEMORY].trackerBook.cards.map(String) : []);
 
-// ---------------------------------------------------------------- what upkeep holds out of the request (MB7)
+// ---------------------------------------------------------------- what upkeep holds out of the request
 
 /**
- * The three things upkeep (MB7) keeps out of the recall block: your World Info entries a "The story changed" record replaces
- * (also left out of the host's own request), records that only repeat one of your entries (M1c rule 5), and records outside
+ * The three things upkeep keeps out of the recall block: your World Info entries a "The story changed" record replaces
+ * (also left out of the host's own request), records that only repeat one of your entries, and records outside
  * the recall pool (retired, replaced, merged, suspect, or a thread that closed before the last chapter close).
  * chat and result: the chat and its fold; entries: the World Info entries loaded for this request.
  * Returns { overridden: Set of "book:uid", repeats: Set of record ids, outside: Set of record ids }.

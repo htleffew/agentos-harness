@@ -78,7 +78,7 @@ function fill(target, defaults) {
 export const HOME_BOOK = 'Roleplay Instructions';
 
 // The settings object already filled with DEFAULTS. settings() is read thousands of times while a long chat opens, and
-// the deep fill was its top cost in a profile of desktop TauriTavern (1 December, her report of freezing on the phone),
+// the deep fill was its top cost in a profile of desktop TauriTavern,
 // so a filled object is filled again only when it is a new object or a top-level default is missing.
 let filled = null;
 const TOP_KEYS = Object.keys(DEFAULTS);
@@ -88,6 +88,10 @@ export function settings() {
     if (!root[KEY] || typeof root[KEY] !== 'object') root[KEY] = {};
     const st = filled === root[KEY] && TOP_KEYS.every(k => root[KEY][k] !== undefined) ? root[KEY] : fill(root[KEY], DEFAULTS);
     filled = st;
+    if (st.memory && Object.hasOwn(st.memory, 'bookAdditions')) {
+        delete st.memory.bookAdditions;
+        saveSettings({ quiet: true });
+    }
     if (st.writer.rules === ORIGINAL_WRITER_RULES) st.writer.rules = DEFAULT_WRITER_RULES;
     if (Object.hasOwn(st.cards,'voice')) {
         const voice = typeof st.cards.voice==='string' ? st.cards.voice.trim() : '';

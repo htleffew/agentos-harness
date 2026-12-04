@@ -1,4 +1,4 @@
-// Block bank, customized versions and the stack (A11 c.2 to c.4, ticket B29; DECISIONS.md, 24 November 2026).
+// Block bank, customized versions and the stack.
 //
 // The bank indexes every Chat Completion preset in SillyTavern's preset list, the extension's own feature cards (RI)
 // and the companion preset, with nothing added by hand. A card is keyed by source and identifier and carries the P1 block
@@ -14,7 +14,7 @@
 //   companion::<id>   a block of the companion preset
 //   ri::<feature>     the extension's own card for one feature (sent in the fixed RI group at depth 0)
 //   v::<version id>   one of her customized versions
-//   imp:<iid>::<id>   a block read from a preset or plugin file by the option bank import (B37), one source per file
+// imp:<iid>::<id> a block read from a preset or plugin file by the option bank import, one source per file
 import { ctx, on } from './st.js';
 import { settings, saveSettings, chatState, saveChatState } from './store.js';
 import { FEATURES, FEATURE_KEYS, blockHash, loadLibrary } from './preset-library.js';
@@ -33,7 +33,7 @@ export const RI_LABEL = 'Roleplay Instructions';
 const SEP = '::';
 const UNDO_DEPTH = 10;
 
-// Host rows SillyTavern fills itself; only the base supplies them (the landmarks of A11 c.2).
+// Host rows SillyTavern fills itself; only the base supplies them (the landmarks of c.2).
 export const HOST_MARKERS = Object.freeze(['chatHistory', 'worldInfoBefore', 'worldInfoAfter', 'dialogueExamples', 'charDescription',
     'charPersonality', 'scenario', 'personaDescription']);
 const LANDMARK = new Set(HOST_MARKERS);
@@ -407,7 +407,7 @@ export function shippedOn(bank, sourceKey) {
 }
 
 // ----------------------------------------------------------------------------------------------------------------------
-// Default RI cards. B31 supplies the full cards through setRiCards(); until then each feature's card holds its stored prompts.
+// The default RI cards hold the stored prompts until setRiCards() supplies the full cards.
 
 let riProvider = null;
 /** Replace the provider of the extension's cards: () => [{ id, name, text, on, tags, live }]. */
@@ -717,7 +717,7 @@ export function stackFor(bank, base = activePreset(), data = null) {
     const key = stackKey(base, data || findPreset(base), bank);
     const stored = storedStack(key);
     if (stored) return stored;
-    // A loadout made from a stack restores that stack from its marker (B35); a version 1 loadout starts from its own blocks
+    // A loadout made from a stack restores that stack from its marker; a version 1 loadout starts from its own blocks
     // with the cards of its Theirs features off.
     const preset = data || findPreset(base);
     const restored = restoreLoadoutStack(base, preset);
@@ -930,7 +930,7 @@ export function pinStack(bank, key, pinned, { base = activePreset() } = {}) {
 }
 
 // ----------------------------------------------------------------------------------------------------------------------
-// Reading a stack: the plan B30 sends, its cost and the feature states
+// Reading a stack: the planned prompts, cost and feature states
 
 /**
  * Each stack card resolved against the bank, in send order (main group, then the RI group):
@@ -983,7 +983,7 @@ export function stackPlan(bank, stack, base = stack?.base || activePreset()) {
 }
 
 /**
- * Presets that share one stack key are copies of one edition and share one stored stack (B29, kept by B32). A base row one
+ * Presets that share one stack key are copies of one edition and share one stored stack. A base row one
  * copy holds and the selected copy lacks is read from that other copy, so its card shows "In another copy: <name>" in place
  * of Source removed and sends that copy's text while it is on.
  */
@@ -1017,7 +1017,7 @@ function companionTwins(cards, base) {
     });
 }
 
-/** The identifier a card is sent under in the live prompt list: base blocks keep theirs, other cards are namespaced (B30). */
+/** The identifier a card is sent under in the live prompt list: base blocks keep theirs, other cards are namespaced. */
 export function sendId(key, bank, base) {
     const { source, id } = parseKey(key);
     if (source === SOURCE_BASE) return id;
@@ -1061,7 +1061,7 @@ export function featureStates(plan) {
     for (const item of plan) for (const tag of item.tags || []) if (!keys.includes(tag)) keys.push(tag);
     return Object.fromEntries(keys.map(key => [key, featureState(plan, key)]));
 }
-/** Module owners for effectiveModules() (B30's syncOwners): an RI card on in the stack gives 'both', otherwise 'preset'. */
+/** When an RI card is enabled, effectiveModules() returns both. The preset owns other modules. */
 export function ownersFromStack(plan) {
     return Object.fromEntries(FEATURE_KEYS.map(key => [key, featureState(plan, key).ri.length ? 'both' : 'preset']));
 }
@@ -1222,7 +1222,7 @@ export function installBankHooks() {
 }
 
 // ----------------------------------------------------------------------------------------------------------------------
-// Blocks read from a file (the option bank import of B37 sends its instruction blocks here)
+// Instruction blocks read from an imported file
 
 const slug = text => String(text || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 48) || 'block';
 const fileTitle = file => String(file).replace(/[.][a-z0-9]+$/i, '');
@@ -1233,7 +1233,7 @@ const fileTitle = file => String(file).replace(/[.][a-z0-9]+$/i, '');
  * whose text changed shows Changed in source on every stack card taken from it. Nothing goes into a stack: the blocks wait in
  * the bank for her tap. blocks: [{ name, text, source: { file, block }, role, notBefore, injection_position, injection_depth,
  * injection_order, injection_trigger, chance, wordings, background, origin }]. Each record keeps the role, where the file sends
- * the block (placement) and its reply-number gate (B56).
+ * the block (placement) and its reply-number gate.
  * Returns [{ source, file, added, updated, kept }].
  */
 export function intakeBlocks(blocks) {
@@ -1286,7 +1286,7 @@ export function intakeBlocks(blocks) {
 }
 
 /**
- * The reply-number gate an imported block keeps (B56). The reader finds a gate wherever the text compares the preset's turn
+ * The reply-number gate an imported block keeps. The reader finds a gate wherever the text compares the preset's turn
  * counter; the bank keeps it when the gate wraps the whole block, so RI sends the block from that reply on. A comparison
  * inside other text (an init block that counts the turns) stays the preset's own macro, sent from the first reply.
  */

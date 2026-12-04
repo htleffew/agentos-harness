@@ -1,48 +1,29 @@
-# Books and memory
+# World Info permissions
 
-Books and memory lists every World Info book in SillyTavern with its kind and two switches that decide how the story's memory treats it. It also holds the tools for behavior books (random events, writing styles and chance instructions) and the books the extension writes for each chat. The list works with no chat open; the per-chat choices need one.
+Choose the Base books this chat reads and see the Memory books and Instruction books the extension made. A Base book is a Lore book attached to this chat.
 
 ## What it does
 
-The story may add keywords, lines or entries to a book of yours, and each addition can be undone. The **How it works** fold adds that [Recall](help:glossary), the records and entries chosen for each reply, sends a Reference book's entries when they fire.
+### Base books
 
-### Books
+Choose a book and tap **Add Base book** to use its starting facts. To assign guidance or reference material, open [World Info books](page:books). Add as many as this chat needs. **Remove from Base books** takes a book off this chat's list. **Facts for the opening** lets you pick entries to include in the [First message](page:opening). A Lore book stays read-only in the extension.
 
-Every World Info book, sorted Reference, Carry-over, Behavior, then Generated. Each card shows the name, its kind and a count of its entries and of those that roll a chance, sit in groups, are timed or are Constant.
+**Recall manages this book** is available when SillyTavern's entry settings allow Recall to handle the book. **Review older books** lists books the extension may have made before it recorded ownership. Use **This book was made by the extension** only for an older book you recognize as its own.
 
-- **Kind** switches a book between Reference (facts to look up) and Behavior (entries that roll, group or time themselves). A book starts as Behavior when its entries use chance, inclusion groups or timing, and as Reference otherwise. Carry-over books (made when a story continues in a new chat) and Generated books show their kind without a switch.
-- **Recall manages this book** starts off. Turned on, the entries of a Reference or Carry-over book that fire go out inside Recall. It is unavailable for Behavior books, whose entries keep their chance, groups and timing with SillyTavern, and for Generated books.
-- **Story may add to this book** is Off, Keywords only, or Keywords, lines and entries. Books shared by many chats (global, character and persona books) start at Keywords only; books tied to one chat start at Keywords, lines and entries. It is unavailable for Generated books.
-- **Export** downloads the book as a standard World Info file.
+### Books the extension made
 
-Each addition remembers the reply it came from. When that reply leaves the chat (deleted, swiped away, or cut off by a branch), the addition is removed with it. An addition you have edited since counts as your text and stays.
+**Open in World Info** opens a book in SillyTavern. **Memory books from deleted chats** lists books you can delete when you no longer need them.
 
-### Behavior books
-
-- **Receive story events** picks the one behavior book in this chat that takes the story events chapters propose. It starts on none. Each event waits on the review list in [Setup, Memory](page:memory) first.
-- **New behavior book** asks for a name and makes an empty behavior book.
+**New Instruction book** makes a book for directions and events. **Receive story events** chooses which Instruction book gets the events from chapter review. Events wait in [Memory](page:memory) until you review them and an Instruction book is available.
 
 ### Draft entries from a description
 
-- **Book** picks the behavior book the entries go to.
-- **Kind** is Random story event, Writing style or Chance instruction. It starts on Random story event.
-- **What the entries should do** is a sentence, for example "rival smugglers turn up at the docks now and then".
-- **Draft entries** writes a draft list. Each entry shows its title, text and chips for its chance, its group and Plays once.
-- **Add the ticked entries** adds the entries left ticked to the book.
-- **Drop the draft** discards the list.
-
-A drafted story event starts at a 10 percent chance in the group Story events, with a cooldown of 10 messages. A writing style entry is Constant in the group Style. A chance instruction that names no chance starts at 25 percent.
-
-### Generated books
-
-The extension writes two books for each chat from its records, the Story World book and the [Tracker book](page:tracker-book), each named after the chat. A book whose chat no longer exists is marked so and offers **Delete**, which needs a confirmation and cannot be undone.
+Choose an **Instruction book**, the **Kind** of entries, and **What the entries should do**. Tap **Draft entries** to review the result, then **Add the ticked entries** to save your choices or **Drop the draft** to close it.
 
 ## Model calls and cost
 
-**Draft entries** is [1 model call](help:model-calls), marked with the amber dot; a draft that fails its checks is asked for once more. It uses the route order for behavior book drafts in [Connections and models › Background jobs](page:background-jobs). A paid route's cost counts toward the monthly ceiling in [Connections and models › Spend](page:spend); at the ceiling a free or local route still drafts, and with none left the button says the ceiling is reached. The switches, Export and the additions themselves run in code; additions come from records the story has already filed.
+**Draft entries** starts [1 model call](help:model-calls) using the route for Instruction book drafts in [Setup, Background jobs](page:background-jobs). If a draft fails its checks, the extension asks once more. The book picker and save controls run in code.
 
 ## Why it works this way
 
-- Your books stay ordinary World Info books. The story only adds to them, and your own text, keywords and settings stay as you wrote them.
-- Behavior books keep SillyTavern's chance, groups and timing, so Recall leaves them to SillyTavern.
-- Every addition is tied to its reply, so a swipe or a delete takes it back.
+The extension reads Base books for your story's facts and guidance. It writes saved story records to Memory books and random instructions, events, and style choices to Instruction books it made.

@@ -1,6 +1,5 @@
 // The card catalog (DESIGN.md 6.2 and 6.3): every card, section and field the reply tray can show, as data.
-// It is the single list of fields capture asks for. MB3 reads `captureFields()`; B20 built its rows (renderers in
-// src/ui/cards/, one module per card) and gives each of them a capture hint (HINTS below); B22 draws the Roll and Stats cards.
+// Capture reads captureFields(). Each field has a capture hint and its reply card reads the corresponding value.
 //
 // Saved values (the per-reply tracker values of the memory design, 3.3) live in the reply's own record, one
 // set per swipe, under `rec.tracker`:
@@ -14,7 +13,7 @@
 // Setting defaults (row 36 of DESIGN.md section 12): a card, section or field the extension draws today keeps its
 // setting (`today: true`); everything new starts off.
 
-export const FAMILIES = Object.freeze({ story: 'Story', direction: 'Direction', review: 'Review' });
+export const FAMILIES = Object.freeze({ story: 'Story', direction: 'Story controls', review: 'Review' });
 export const MODES = Object.freeze({ off: 'Off', strip: 'Strip only', tray: 'In the tray' });
 export const PRESET_NAMES = Object.freeze({ Vexa: 'Vexa (Tavo Vexa v1.0)', Sola: 'Neon Sola V5', Deus: 'Deus Ex Machina V4', Pura: "Pura's Director 16.0" });
 
@@ -57,7 +56,7 @@ export const CARDS = Object.freeze([
         s('grid', 'Room grid', [f('grid', 'Room grid', 'grid', { owner: 'B20', from: [V('World Map')] })], { owner: 'B20' }),
     ], { owner: 'B20', module: 'state' }),
 
-    c('characters', 'Characters', 'fa-masks-theater', 'story', 'What each present character is doing, thinking and feeling, and who they are.', [
+    c('characters', 'Characters', 'fa-masks-theater', 'story', 'See what each character did, thought, and felt in this reply alongside their Character profile.', [
         s('now', 'Right now', [
             f('avatar', 'Avatar', 'avatar'),
             f('doing', 'Doing now', 'text', { from: [V('On-Screen'), D('Status (all characters or present only)')] }),
@@ -103,7 +102,7 @@ export const CARDS = Object.freeze([
         ], { owner: 'B20' }),
     ], { today: true, module: 'emotions' }),
 
-    c('relationships', 'Relationships', 'fa-people-arrows', 'story', 'Each pair, how far along they are and what moved it.', [
+    c('relationships', 'Relationships', 'fa-people-arrows', 'story', 'See how relationships between characters changed in this reply and what prompted each change.', [
         s('pairs', 'Pairs', [
             f('pair', 'Pair', 'text', { today: true, from: [V('Pairs')] }),
             f('level', 'Level', 'gauge', { from: [V('Pairs')] }),
@@ -162,7 +161,7 @@ export const CARDS = Object.freeze([
         s('earned', 'Earned', [f('earned', 'Achievement', 'stars', { owner: 'B20', from: [P('Achievements Tracker')] })], { owner: 'B20' }),
     ], { owner: 'B20', module: 'state' }),
 
-    c('changes', 'Story changes', 'fa-list-check', 'story', 'What this reply filed into the story and which threads it closed.', [
+    c('changes', 'Story changes', 'fa-list-check', 'story', 'See which Memory book this reply changed and undo those changes if needed.', [
         s('filed', 'Filed this reply', [f('filed', 'Filed this reply', 'list', { today: true, derived: true, from: [V('Story notes')] })], { today: true }),
         s('closed', 'Threads closed', [f('closed', 'Threads closed', 'list', { derived: true })]),
         s('facts_on_record', 'Facts on record', [f('facts_on_record', 'Facts on record', 'list', { today: true, derived: true })], { today: true, kinds: ['fact'] }),
@@ -172,7 +171,7 @@ export const CARDS = Object.freeze([
         s('entries', 'Entries used', [f('entries', 'Entries used', 'list', { today: true, derived: true })], { today: true }),
     ], { today: true }),
 
-    c('plan', "Director's desk", 'fa-route', 'direction', 'The reply plan and where the next beat heads.', [
+    c('plan', "Director's desk", 'fa-route', 'direction', 'See the Reply plan, the current conflict, and possible next developments.', [
         s('plan', 'Plan', [f('plan', 'Plan', 'folded', { today: true, derived: true })], { today: true }),
         s('course', 'Course', [f('course', 'Course', 'text', { owner: 'B20', from: [S('Continuity Codex: Horizon'), S("Director's Desk: Dare, Course, Branches, Engine, Graded")] })], { owner: 'B20' }),
         s('pressure', 'Pressure', [f('pressure', 'Pressure', 'text', { owner: 'B20',
@@ -187,11 +186,11 @@ export const CARDS = Object.freeze([
         s('moves', 'Moves', [f('moves', 'Moves', 'list', { owner: 'B20', derived: true, from: [D('Choices List'), P('CYOA Choices, CYOA Choices with Skill Checks')] })], { owner: 'B20' }),
     ], { owner: 'B20' }),
 
-    c('stats', 'Stats', 'fa-chart-simple', 'direction', 'This chat\'s stat sheets with level and growth notes.', [
+    c('stats', 'Stats', 'fa-chart-simple', 'direction', 'See the numbers each character adds to a roll.', [
         s('sheets', 'Stat sheets', [f('sheets', 'Stat sheets', 'grid', { owner: 'B22', from: [P('Persona-Based Stat Generator, Level-Up Companion, Diegetic Stats Mode')] })], { owner: 'B22' }),
     ], { owner: 'B22' }),
 
-    c('roll', 'Roll', 'fa-dice-d20', 'direction', 'One line per roll in this reply.', [
+    c('roll', 'Roll', 'fa-dice-d20', 'direction', 'See the dice results used in this reply.', [
         s('lines', 'Roll lines', [f('lines', 'Roll lines', 'one-line', { owner: 'B22',
             from: [D('Fate Outcomes'), P('CYOA Choices with Skill Checks (the checks)')] })], { owner: 'B22' }),
     ], { owner: 'B22' }),
@@ -201,7 +200,7 @@ export const CARDS = Object.freeze([
         s('diaries', 'Diaries', [f('diaries', 'Diaries', 'quote', { owner: 'B20', from: [D('Diaries')] })], { owner: 'B20' }),
     ], { owner: 'B20' }),
 
-    c('roast', 'Roast', 'fa-fire', 'review', 'A reader commenting on the reply, in one voice or as a panel.', [
+    c('roast', 'Roast', 'fa-fire', 'review', 'Read comments about the reply from one commentator or several.', [
         s('voice', 'One voice', [f('voice', 'Roast', 'quote', { today: true, derived: true, from: [V('Vent'), S('Continuity Codex: Sola Comment')] })], { today: true }),
         s('panel', 'Panel', [f('panel', 'Panel', 'quote', { owner: 'B20', from: [D('Companions (Notes)')] })], { owner: 'B20' }),
     ], { today: true, module: 'roast' }),
@@ -210,7 +209,7 @@ export const CARDS = Object.freeze([
         s('sent', 'Sent', [f('sent', 'Sent', 'list', { today: true, derived: true })], { today: true }),
     ], { today: true }),
 
-    c('notes', 'Notes', 'fa-note-sticky', 'review', 'Reply screening notes and problems found in this reply.', [
+    c('notes', 'Notes', 'fa-note-sticky', 'review', 'See flagged wording and writing patterns flagged for review in this reply.', [
         s('notes', 'Notes', [f('notes', 'Notes', 'list', { today: true, derived: true })], { today: true }),
     ], { today: true }),
 ]);
@@ -226,7 +225,7 @@ export function allFields() {
     return CARDS.flatMap(card => card.sections.flatMap(section => section.fields.map(field => ({ card, section, field, key: fieldKey(card.id, field.id) }))));
 }
 
-/** Whether a card, section or field is built: its owner is B11 or B20, whose renderers ship. B22 flips its own on adding a renderer. */
+/** A card is available when its renderer registers. */
 const built = new Set(['B11', 'B20']);
 export function markBuilt(owner) { built.add(owner); }
 export const isBuilt = item => built.has(item.owner);
@@ -332,7 +331,7 @@ export function captureFields(config, modules = {}) {
  */
 export const HINTS = Object.freeze({
     'scene.detail': 'one concrete detail of the world this reply shows, in one sentence',
-    'map.grid': 'the current room as a text grid of at most 12 lines and 32 columns, one letter per person or object, then one legend line per letter, "H: Hale"',
+    'map.grid': 'the current room as a text grid of at most 12 lines and 32 columns, one letter per person or object, then one legend line per letter, "V: Vesk"',
     'characters.conditions': 'each condition with its severity, mild, moderate or severe, separated by semicolons: "sprained ankle (moderate); fever (mild)"',
     'emotions.side': 'the side of the character this moment brings out',
     'emotions.read': 'how the character reads the moment',

@@ -217,7 +217,7 @@ test('probeStatus reads silence, refusal and the model list in one request each'
     assert.equal(st.serverRoot('http://100.97.0.9:11434/v1/'), 'http://100.97.0.9:11434');
 });
 
-// ---- B64 additions of 28 November: the desktop's time limit and the unusable answers in the log ----
+// ---- The desktop timeout and failed answers in the log ----
 
 test.after(() => { slowServer.closeAllConnections?.(); slowServer.close(); });
 const withSlowProfile = async fn => {

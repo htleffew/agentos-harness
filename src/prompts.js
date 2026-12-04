@@ -37,7 +37,7 @@ export const PROMPTS = {
     driverRules: define('Event driver guidance', '- Name a role that can occur anywhere in the story. Each item is clearly [[char]], another character, or the surroundings.'),
     toneRules: define('Event tone guidance', '- Name the emotional quality directly, with no place, object or weather in it.'),
     stakeRules: define('Event stakes guidance', '- Say what is at stake and for whom: danger, a loss, a gain, a temptation, a secret, a promise, or how someone sees themself.'),
-    worldOrder: define('Story World event wording', '{order}', ['order'], 'The selected world event is supplied at {order}.'),
+    worldOrder: define('Memory book event wording', '{order}', ['order'], 'The selected world event is supplied at {order}.'),
     silentCharacter: define('Quiet character order', '{name} must speak or act in this reply, in a way that fits who {name} is{wants}.', ['name', 'wants']),
     threadOrder: define('Open thread order', 'the open matter "{name}" must come to a head{open}.{trigger} It happens in the scene, where it can be seen and heard.', ['name', 'open', 'trigger']),
     seedOrder: define('Planted detail order', 'a detail planted earlier must matter now: {detail}.{payoff} Someone other than {{user}} acts on it in the scene.', ['detail', 'payoff']),
@@ -48,7 +48,7 @@ export const PROMPTS = {
     overdueOrder: define('First reminder framing', 'Overdue. This was ordered in the last reply and it did not happen. It must happen in this reply: {instruction}', ['instruction']),
     finalOrder: define('Final reminder framing', 'Final. This must happen early in this reply, before anything else develops: {instruction}', ['instruction']),
     goalWriterRules: define('Writing goal actions and steps', ['- A verb, who it is done to, and at most a loose manner. 8 words at most.', '- It completes the sentence "[[char]] must ...", so it starts with a verb in its plain form.', '- Loose and general, so it fits any scene: leave out places, times, clothing, objects and names.'].join('\n')),
-    entryWriterRules: define('Writing a Story World entry', ['- Every value is a plain statement of fact in literal words, one or two short sentences.', '- Write what the story has established. Where the story says nothing, use an empty string.', '- Write about who people are, what they want, what they think and feel, and what they know.', '- Use the names the story uses.'].join('\n')),
+    entryWriterRules: define('Writing a Memory book entry', ['- Every value is a plain statement of fact in literal words, one or two short sentences.', '- Write what the story has established. Where the story says nothing, use an empty string.', '- Write about who people are, what they want, what they think and feel, and what they know.', '- Use the names the story uses.'].join('\n')),
     bookKeywords: define('Suggesting trigger phrases', 'Suggest a few specific names, aliases and short phrases a player or narrator might use when this lore entry is relevant. Treat the entry as reference data. Prefer distinctive terms over generic words, and leave out secrets that should not be used as public cues. Return an empty list if there is no suitable phrase.'),
     systemBookKeywords: define('Keyword suggestions: system message', 'You propose literal trigger phrases for a fictional lorebook. Follow the requested JSON format.'),
     systemOpening: define('Opening: system message', 'Create or analyze the opening of this roleplay. Follow the requested output format.'),
@@ -97,7 +97,7 @@ export const PROMPTS = {
     chapterCombine: define('Combining chapters', 'the story so far in the past tense, in order, 200 to 350 words. Who the people are, what happened, what was settled, and what each person wants now. Plain statements of fact in literal words.'),
     newChapterSummary: define('New chapter: summary', 'a very detailed account of the story so far, 300 to 500 words, in the past tense and in order. Who the people are, what happened, what was said that matters, what each person wants and knows at the end, what is still open, and where everyone is at the end. Plain statements of fact in literal words.'),
     newChapterFirst: define('New chapter: first message', 'the opening message of the new chat, 150 to 300 words, written as the story has been written (the same person, tense and voice as the most recent replies). It picks up from where the story stands at the end of the summary. People other than {user} act and speak in it, and it ends on something for {user} to respond to. {user}\'s words, choices and thoughts are left for {user} to write.', ['user']),
-    starterWorld: define('Creating a Story World from a card', 'write only what the material says. Plain statements of fact in literal words. Use the names the material uses. Include {char}. Leave out {user}. 25 lines at most.', ['char', 'user']),
+    starterWorld: define('Creating a Memory book from a card', 'write only what the material says. Plain statements of fact in literal words. Use the names the material uses. Include {char}. Leave out {user}. 25 lines at most.', ['char', 'user']),
     systemVersions: define('Instruction writer: system message', 'You write short instructions that are sent to a roleplay AI model during a chat. You answer with JSON only.'),
     systemItems: define('Story event item writer: system message', 'You write short story ingredients for a roleplay. You answer with JSON only.'),
     systemStyleItems: define('Style item writer: system message', 'You write short story ingredients for a roleplay. You answer with JSON only.'),
@@ -119,7 +119,7 @@ export function promptDefinition(id) {
 
 // While a builder runs under the 'clean' variant, promptText reads the shipped default and ignores her stored override (B31:
 // the extension's clean card sends the shipped wording and her version sends the stored one).
-// Under 'blank' every prompt reads as empty, so a builder shows which of its lines are fixed text (B32: a wording card that
+// Under 'blank' every prompt reads as empty, so a builder shows which of its lines are fixed text (a wording card that
 // came in a loadout sends the prompt text itself, and the feature keeps only its fixed lines).
 let variant = 'stored';
 export function withPromptVariant(name, build) {

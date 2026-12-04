@@ -139,7 +139,7 @@ async function run(browser, tag, viewport) {
     assert.deepEqual(out.overflowEditor, { page: false, panel: false, sheet: false }, `${tag}: no sideways overflow in the editor`);
 
     // Save the set, then send a reply: the roll travels in the one reply request and its record stays with the reply.
-    await page.locator('.ri-savebar button', { hasText: /^Save story event set$/ }).tap();
+    await page.locator('.ri-savebar button', { hasText: /^Save event list$/ }).tap();
     await page.waitForTimeout(1200);
     const sent = requestCount();
     await H.send(page, 'An evening at the inn.');
@@ -165,7 +165,7 @@ async function run(browser, tag, viewport) {
     await sentRecord.locator('button', { hasText: /^Roll again with this seed$/ }).tap();
     await page.waitForTimeout(800);
     out.sentReplay = await sentRecord.locator('[data-ri-replay]').textContent();
-    assert.match(out.sentReplay, /^Same values as the saved roll/, `${tag}: What was sent replays the saved roll`);
+    assert.match(out.sentReplay, /^Same values as the saved roll/, `${tag}: Reply guidance history replays the saved roll`);
     await page.screenshot({ path: path.join(OUT, `${tag}-5-sent-record.png`) });
 
     // Import a fixture file by touch.

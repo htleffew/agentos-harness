@@ -9,7 +9,7 @@ Portrayal & knowledge, at Story, Characters, Portrayal & knowledge, holds the pr
 - **Pronouns for** the character and **Pronouns for** you each offer she / her, he / him, they / them, it / its and Other (type your own). Both start on they / them, or on what you chose for that character or persona before.
 - Other (type your own) shows five boxes, one for each form of "they", "them", "their", "theirs" and "themself".
 
-A choice is saved for this chat and remembered for that character and persona in new chats. Instruction versions written with a pronoun placeholder, such as {{char.they}} in "{{char}} keeps working toward this goal in what {{char.they}} says", get these words, so one instruction set works with any character.
+A choice is saved for this chat and remembered for that character and persona in new chats. Instruction versions written with a pronoun placeholder, such as {{char.they}} in "{{char}} keeps working toward this goal in what {{char.they}} says", get these words, so one instruction list works with any character.
 
 ### Portrayal & Knowledge
 
@@ -24,7 +24,7 @@ The records of this chat. **Search portrayal & knowledge** matches names, wordin
 A Portrayal record adds these fields.
 
 - **Voice**, **Current facet or mask** and **Aliases**, each with its own protect box. Typing in a field ticks its box.
-- **Restore source** puts back the wording from the character card or the Base World (the canon book chosen in [Story, World Info](page:books)) and clears the protection.
+- **Restore source** puts back the wording from the character card or the [Base books](page:books-memory) attached to this chat and clears the protection.
 
 A Knowledge record adds these fields.
 
@@ -43,7 +43,7 @@ Edits apply in every chat and show in [Setup, Prompts](page:prompts) at once.
 
 ### Related settings
 
-New NPC names to avoid, a list of names new characters should not get, lives in [Direction, Writing guidance](page:writing).
+New NPC names to avoid, a list of names new characters should not get, lives in [Story controls, Writing guidance](page:writing).
 
 ## Model calls and cost
 
@@ -51,7 +51,7 @@ No control on this page makes a model call; pronouns and record edits [run in co
 
 - The records that fit the scene go out in [Recall](help:glossary) inside SillyTavern's reply request.
 - The Character knowledge check rides the same request while [Continuity guidance](help:glossary) and Character knowledge are both on in [Setup, Features](page:v10).
-- Recording portrayal and growth and Recording character knowledge are sent with Draft or read an opening on [Story, First message](page:opening), which is 1 model call on the connection set for it in [Connections and models › Connections](page:settings).
+- Recording portrayal and growth and Recording character knowledge are sent with Draft or read an opening on [Story, First message](page:opening), which is 1 model call on the connection set for it in [Setup, Connections](page:settings).
 
 ## Why it works this way
 

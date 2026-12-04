@@ -3,7 +3,7 @@
         "0": {
             "uid": 0,
             "key": [
-                "Valen",
+                "Willowport",
                 "courier",
                 "dispatch"
             ],
@@ -304,14 +304,14 @@
         "6": {
             "uid": 6,
             "key": [
-                "Night"
+                "Flint"
             ],
             "keysecondary": [
                 "storm",
                 "rain"
             ],
-            "comment": "Night, but not in a storm",
-            "content": "Night is calm.",
+            "comment": "Flint, but not in a storm",
+            "content": "Flint is calm.",
             "constant": false,
             "vectorized": false,
             "selective": true,
@@ -358,11 +358,11 @@
         "7": {
             "uid": 7,
             "key": [
-                "Hale"
+                "Vesk"
             ],
             "keysecondary": [],
-            "comment": "Late Hale note",
-            "content": "Hale is watchful.",
+            "comment": "Late Vesk note",
+            "content": "Vesk is watchful.",
             "constant": false,
             "vectorized": false,
             "selective": false,
@@ -409,12 +409,12 @@
         "8": {
             "uid": 8,
             "key": [
-                "Heather"
+                "Selka"
             ],
             "keysecondary": [
-                "Hale"
+                "Vesk"
             ],
-            "comment": "Heather and Hale together",
+            "comment": "Selka and Vesk together",
             "content": "They share a look.",
             "constant": false,
             "vectorized": false,
@@ -462,11 +462,11 @@
         "9": {
             "uid": 9,
             "key": [
-                "Marten"
+                "Corven"
             ],
             "keysecondary": [],
             "comment": "Group override",
-            "content": "Marten is stiff.",
+            "content": "Corven is stiff.",
             "constant": false,
             "vectorized": false,
             "selective": false,
@@ -483,7 +483,7 @@
             "useProbability": false,
             "depth": 1,
             "outletName": "",
-            "group": "Marten notes",
+            "group": "Corven notes",
             "groupOverride": true,
             "groupWeight": 100,
             "scanDepth": null,
@@ -513,11 +513,11 @@
         "10": {
             "uid": 10,
             "key": [
-                "Marten"
+                "Corven"
             ],
             "keysecondary": [],
             "comment": "Group override two",
-            "content": "Marten is quiet.",
+            "content": "Corven is quiet.",
             "constant": false,
             "vectorized": false,
             "selective": false,
@@ -534,7 +534,7 @@
             "useProbability": false,
             "depth": 1,
             "outletName": "",
-            "group": "Marten notes",
+            "group": "Corven notes",
             "groupOverride": false,
             "groupWeight": 100,
             "scanDepth": null,
@@ -564,11 +564,11 @@
         "11": {
             "uid": 11,
             "key": [
-                "Saltmar"
+                "Fenbury"
             ],
             "keysecondary": [],
             "comment": "Plain key",
-            "content": "Saltmar smells of brine.",
+            "content": "Fenbury smells of brine.",
             "constant": false,
             "vectorized": false,
             "selective": false,

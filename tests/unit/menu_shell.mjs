@@ -1,33 +1,91 @@
 // B5: the menu tree, placement of registered pages, and menu search. Run with: node --test tests/unit/menu_shell.mjs
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { readFileSync } from 'node:fs';
 import { buildTree, locate, pathName, placeRegistered, tabs, pages } from '../../src/ui/destinations.js';
-import { pageEntries, parseQuery, searchMenu, SILLYTAVERN_TERMS } from '../../src/ui/menu-search.js';
+import { harvest, pageEntries, parseQuery, searchMenu, SILLYTAVERN_TERMS } from '../../src/ui/menu-search.js';
 import { buildDock, featurePath } from '../../src/ui/feature-dock.js';
 
 const render = () => {};
+const source = file => readFileSync(new URL(`../../src/ui/${file}`, import.meta.url), 'utf8');
 
 test('the dock preserves every page ID once and includes later registrations',()=>{
     const tree=buildTree([{id:'new-page',group:'setup',label:'New page',render},
         {id:'scene-pictures',group:'story',label:'Scene pictures',render}]);
     const dock=buildDock(tree);
     assert.deepEqual(dock.slice(0,4).map(group=>group.id),['story','pictures','direction','quick']);
+    assert.deepEqual(dock.slice(0,4).map(group=>group.label),['Story now','Pictures','Story controls','Quick actions']);
     const ids=dock.flatMap(group=>group.pages.map(page=>page.id));
     assert.deepEqual(ids.slice().sort(),tree.flatMap(top=>top.nested.flatMap(tab=>tab.pages.map(page=>page.id))).sort());
     assert.equal(featurePath(dock,'new-page'),'Settings, New page');
 });
 
+test('the dock can scroll its intact labels without clipping More, and Story now pages use compact tabs',()=>{
+    const css = source('menu-shell.css');
+    assert.match(source('panel.js'), /class:'ri-feature-primary'[^\n]*primary\.map\(buttonFor\)\),more/);
+    assert.match(css, /\.ri-feature-primary\s*\{[^}]*overflow-x:\s*auto/);
+    assert.match(css, /\.ri-feature-dock :is\(\.ri-feature-pill,summary\)\s*\{[^}]*min-height:\s*max\(44px,[^}]*overflow-wrap:\s*normal;\s*word-break:\s*normal;\s*hyphens:\s*none/);
+    assert.match(css, /\.ri-shell \.ri-feature-pages\s*\{[^}]*flex-flow:\s*row wrap/);
+    assert.match(css, /\.ri-shell \.ri-feature-pages \.ri-shell-section\s*\{[^}]*flex:\s*0 0 auto;\s*width:\s*auto/);
+    assert.match(css, /\.ri-shell-section\[aria-current="page"\]\s*\{[^}]*border-color:\s*var\(--ri-select-line\)/);
+    assert.match(css, /\.ri-feature-pill\[aria-current="page"\][^\n]*\{[^}]*border-color:\s*var\(--ri-select-line\)/);
+});
+
+test('field labels are stronger than help and the switch announces its own state',()=>{
+    const components = source('components.css');
+    assert.match(components, /\.ri-field > \.ri-label[^\n]*\{[^}]*font-size:\s*var\(--ri-type-body\);\s*font-weight:\s*700/);
+    assert.match(components, /\.ri-intro, \.ri-help, \.ri-hint\)\s*\{[^}]*color:\s*var\(--ri-text-help\)/);
+    assert.match(source('menu-shell.css'), /\.ri-shell-switch\s*\{[^}]*border-inline-end:/);
+    assert.match(source('panel.js'), /'Enable the extension'\),\s*h\('span',\{class:'ri-shell-onoff','aria-hidden':'true'\}[^\n]*\n[^\n]*class:'ri-shell-title'/);
+    assert.match(source('dom.js'), /role: 'switch', 'aria-checked': String\(!!checked\), 'aria-label': label/);
+});
+
+test('Quick actions uses the shell header and keeps the labelled native pin controls',()=>{
+    const bar = source('quick-action-bar-editor.js'), library = source('quick-action-library.js');
+    assert.match(library, /id: 'quick-bar'[^\n]*label: 'Bar'[^\n]*\n\s*help: 'Choose and arrange/);
+    assert.match(library, /id: 'quick-library'[^\n]*label: 'Library'[^\n]*\n\s*help: 'Find quick actions/);
+    assert.doesNotMatch(bar + library, /'ri-qa-head-title'\s*\},\s*'(Bar|Library)'/);
+    assert.doesNotMatch(bar + library, /Choose which quick actions sit above|Every quick action, by kind/);
+    assert.match(bar, /h\('button', \{ type: 'button', class: 'ri-bar-btn ri-qa-pin-control'[^\n]*\n[^\n]*'aria-label': `\$\{name\} \$\{label\}`/);
+    for (const action of ["'Move up', 'Up', 'fa-arrow-up'", "'Move down', 'Down', 'fa-arrow-down'", "'Unpin', 'Unpin', 'fa-xmark'"]) assert.ok(bar.includes(action));
+    assert.match(source('quick-action-library.css'), /\.ri-qa-pin-control\s*\{[^}]*text-transform:\s*none/);
+});
+
+test('the shared band contains the group icon, page title, status, Help and its description', () => {
+    const panel = source('panel.js');
+    assert.match(panel, /app\.root\.dataset\.riGroup = feature\.id/);
+    assert.match(panel, /h\('div',\{class:'ri-shell-band'\},\s*h\('div',\{class:'ri-shell-pagehead'\},/);
+    assert.match(panel, /\$\{feature\.icon\} ri-shell-pageicon[^]*?\),heading\),\s*h\('div',\{class:'ri-shell-page-actions'\},\s*h\('span',\{class:`ri-shell-pill/);
+    assert.match(panel, /class:'ri-shell-helplink'[^]*?h\('p',\{class:'ri-shell-help'\},page\.help \|\| nested\.help\)\)\s*,/);
+    assert.match(source('menu-shell.css'), /\.ri-shell-band\s*\{[^}]*border-inline-start:\s*6px solid var\(--ri-fam\)[^}]*linear-gradient/);
+});
+
+test('the shell places one page explainer after the band and the tabs and before rendering controls', () => {
+    const panel = source('panel.js');
+    assert.match(panel, /h\('h2',\{class:'ri-page-title'[^}]+\},page\.label\);/);
+    assert.match(panel, /h\('p',\{class:'ri-shell-help'\},page\.help \|\| nested\.help\)\),[^]*?sections,crumbs,\s*page\.explain && explainer\(page\.explain\)\),[^]*?renderPage\(app\.tab, app\.body, app\);/);
+    assert.equal([...panel.matchAll(/\bexplainer\(/g)].length, 1);
+    assert.doesNotMatch(panel, /aria-(?:label|describedby)[^\n]*page\.explain/);
+    assert.doesNotMatch(source('set-list.js'), /\bexplainer\(/);
+
+    const figure = source('explainer.js');
+    assert.equal([...figure.matchAll(/'aria-label'/g)].length, 1);
+    assert.match(figure, /h\('figure', \{[^}]*role: 'img', 'aria-label': description/);
+    assert.match(figure, /h\('ol', \{[^}]*'aria-hidden': 'true'/);
+    assert.match(figure, /h\('figcaption', \{ 'aria-hidden': 'true' \}, caption\)/);
+    assert.doesNotMatch(figure, /h\('h[1-6]'/);
+});
+
 test('five top tabs with the nested tabs of DESIGN.md 3.1, in order',()=>{
-    assert.deepEqual(tabs.map(top=>top.label),['Story','Direction','Quick actions','Review','Setup']);
+    assert.deepEqual(tabs.map(top=>top.label),['Story','Story controls','Quick actions','Review','Setup']);
     assert.deepEqual(tabs.map(top=>top.nested.map(item=>item.label)),[
-        ['Scene','Characters','Story World','World Info'],
-        ['Random sets','Goal','Writing'],
+        ['Scene','Characters','Memory book','World Info'],
+        ['Random instructions','Random story events','Random writing style','Goal','Writing'],
         ['Bar','Library'],
-        ['Replies','Context','Request log'],
-        ['Features','Presets','Memory','Connections','Look','Prompts','Help'],
+        ['Reply guidance history','Context','Request log'],
+        ['Features','Preset prompts','Memory','Connections','Look','Prompts','Help'],
     ]);
-    // MB10: Facts and Plot are filters of Story World (UI design 3.5), so 19 pages; B13 retired Action checks, so 18; B58 added Setup, Help, so 19
-    assert.equal(tabs.flatMap(top=>top.nested).length,19);
+    assert.equal(tabs.flatMap(top=>top.nested).length,21);
     assert.deepEqual(tabs.map(top=>top.family),['story','direction','reply','review','setup']);
     assert.equal(tabs.find(top=>top.id==='quick').short,'Quick');
     for (const top of tabs) for (const item of top.nested) assert.match(item.icon,/^fa-/);
@@ -41,10 +99,10 @@ test('every nested tab has a page, so any page is a top tab and a nested tab awa
     const at=id=>{ const found=locate(tree,id); return `${found.top.label}, ${found.nested.label}`; };
     assert.equal(at('state'),'Story, Scene');
     assert.equal(at('corrections'),'Story, Scene');
-    assert.equal(at('goals'),'Direction, Goal');
+    assert.equal(at('goals'),'Story controls, Goal');
     assert.equal(at('speakers'),'Story, Characters');
-    assert.equal(at('events'),'Direction, Random sets');
-    assert.equal(at('sent'),'Review, Replies');
+    assert.equal(at('events'),'Story controls, Random story events');
+    assert.equal(at('sent'),'Review, Reply guidance history');
     assert.equal(at('settings'),'Setup, Connections');
     assert.equal(at('display'),'Setup, Look');
     assert.equal(at('bridge-bar'),'Quick actions, Bar');
@@ -54,7 +112,7 @@ test('registered pages land in the nested tab of the 3.1 tree and replace its br
     const look={id:'look',group:'setup',label:'Look',render};
     const bar={id:'quick-bar',group:'quick-actions',label:'Bar',render};
     const library={id:'qa-library',group:'quick',label:'Library',render};
-    const presets={id:'presets-page',group:'setup',label:'Presets',render};
+    const presets={id:'presets-page',group:'setup',label:'Preset prompts',render};
     const spend={id:'connections-spend',group:'setup',tab:'connections',label:'Spend',render};
     const prompts={id:'prompts-home',group:'setup',subgroup:'Prompts',label:'Every prompt',render};
     const stray={id:'b1-fixture',group:'review',label:'Fixture page',render};
@@ -80,13 +138,11 @@ test('registered pages land in the nested tab of the 3.1 tree and replace its br
 
 test('pages are named as the navigation shows them',()=>{
     const tree=buildTree([]);
-    assert.equal(pathName(tree,'sent'),'Review, Replies');
-    assert.equal(pathName(tree,'instructions'),'Direction, Random sets');
-    assert.equal(pathName(tree,'events'),'Direction, Random sets');
-    assert.equal(pathName(tree,'sets'),'Direction, Random sets');
-    // The set editors are pages of their own that stay out of the sections row.
-    assert.deepEqual(['instructions','events','style'].map(id=>locate(tree,id).page.sub),[true,true,true]);
-    assert.equal(locate(tree,'sets').page.sub,undefined);
+    assert.equal(pathName(tree,'sent'),'Review, Reply guidance history');
+    assert.equal(pathName(tree,'instructions'),'Story controls, Random instructions');
+    assert.equal(pathName(tree,'events'),'Story controls, Random story events');
+    assert.equal(pathName(tree,'sets'),'Story controls, Random instructions');
+    for (const id of ['instructions','events','style']) assert.ok(!locate(tree,id).page.sub);
 });
 
 test('SillyTavern words find their page and setting',()=>{
@@ -117,15 +173,24 @@ test('SillyTavern words find their page and setting',()=>{
     assert.equal(first('request log').page,'log');
     // "he" matches at the start of a word (Help, B58) and never inside one ("the").
     assert.ok(searchMenu(entries,'he').every(item=>/(^|[^a-z])he/.test(item.terms)));
-    assert.ok(!searchMenu(entries,'he').some(item=>item.page==='writing'));
+    assert.ok(searchMenu(entries,'he').some(item=>item.page==='writing')); // Heightened drama is in its explanation.
     assert.deepEqual(searchMenu(entries,''),[]);
+});
+
+test('menu search finds unvisited pages by their explanation words', () => {
+    const tree = buildTree([{ id:'diagnostics-log', group:'review', tab:'context',
+        label:'Diagnostics log', help:'Record skipped prompts and World Info entries.', render }]);
+    const entries = pageEntries(tree);
+    for (const query of ['left out', 'save the logs']) {
+        assert.equal(searchMenu(entries, query)[0]?.page, 'diagnostics-log', query);
+    }
 });
 
 test('quick-action and preset searches reach the installed pages when they replace their bridges',()=>{
     const tree=buildTree([
         {id:'quick-bar',group:'quick',tab:'bar',label:'Bar',render},
         {id:'quick-library',group:'quick',tab:'library',label:'Library',render},
-        {id:'presets',group:'setup',tab:'presets',label:'Presets',render},
+        {id:'presets',group:'setup',tab:'presets',label:'Preset prompts',render},
     ]);
     const entries=pageEntries(tree);
     const matches=query=>searchMenu(entries,query).filter(item=>item.synonym).map(item=>item.page);
@@ -133,6 +198,77 @@ test('quick-action and preset searches reach the installed pages when they repla
     assert.deepEqual(matches('regenerate'),['quick-bar']);
     assert.deepEqual(matches('impersonate'),['quick-bar','v10']);
     assert.deepEqual(matches('preset'),['presets']);
+});
+
+test('old menu names find the current pages by their original routes', async t => {
+    const host = { extensionSettings: {} };
+    globalThis.SillyTavern = { getContext: () => host };
+    globalThis.document = {
+        head: { append() {} }, documentElement: { dataset: {} }, styleSheets: [],
+        createElement: () => ({ setAttribute() {} }), getElementById: () => null, addEventListener() {}, dispatchEvent() {},
+    };
+    const profiles = new URL('../../src/image/model-profiles.json', import.meta.url);
+    t.mock.method(globalThis, 'fetch', async url => {
+        assert.equal(String(url), profiles.href);
+        return { ok: true, json: async () => JSON.parse(readFileSync(profiles, 'utf8')) };
+    });
+    globalThis.MutationObserver = class { observe() {} };
+    await import('../../src/ui/settings.js');
+    await import('../../src/ui/world.js');
+    await import('../../src/ui/presets-page.js');
+    await import('../../src/ui/preset-cleanup.js');
+    await import('../../src/ui/quick-action-library.js');
+    const { mountThemes } = await import('../../src/ui/themes.js');
+    const { registeredPages } = await import('../../src/ui/page-registry.js');
+    mountThemes();
+    await import('../../src/ui/tracker-book.js');
+    await import('../../src/ui/what-was-sent.js');
+    const tree = buildTree(registeredPages());
+    const dock = buildDock(tree);
+    const entries = pageEntries(tree).map(entry => ({
+        ...entry, label: locate(tree, entry.page).page.label, path: featurePath(dock, entry.page),
+    }));
+    const cases = [
+        ['Direction', 'instructions', 'Random instructions', 'Story controls, Random instructions'],
+        ['Story World', 'world', 'Memory book', 'Memory and World Info, Memory book'],
+        ['Sets and pacing', 'set-rules', 'Story pacing', 'Story controls, Story pacing'],
+        ['Presets', 'presets', 'Preset prompts', 'Prompts and presets, Preset prompts'],
+        ['Books and memory', 'books-memory', 'World Info permissions', 'Memory and World Info, World Info permissions'],
+        ['Options', 'quick-bar', 'Bar', 'Quick actions, Bar'],
+        ['Options', 'quick-library', 'Library', 'Quick actions, Library'],
+        ['Story style', 'look-story-style', 'Reply panel theme', 'Appearance, Reply panel theme'],
+    ];
+    for (const [query, id, label, path] of cases) {
+        const result = searchMenu(entries, query).find(item => item.kind === 'page' && item.page === id);
+        assert.equal(result?.label, label, query);
+        assert.equal(result?.path, path, query);
+    }
+    const payloadLabel = { page:'log', kind:'section', label:'What was sent', terms:'what was sent' };
+    for (const [oldId, oldLabel, id] of [
+        ['sets', 'All sets', 'instructions'], ['sent', 'What was sent', 'sent'], ['tracker-book', 'Tracker book', 'tracker-book'],
+    ]) {
+        assert.equal(locate(tree, oldId).page.id, id, oldId);
+        assert.equal(featurePath(dock, oldId), featurePath(dock, id));
+        assert.equal(searchMenu([...entries, payloadLabel], oldLabel)[0]?.page, id, oldLabel);
+    }
+    assert.equal(locate(tree, 'what-was-sent').page.label, 'Request memory');
+    assert.equal(locate(tree, 'tracker-book-size').page.label, 'Tracker token use');
+    assert.equal(searchMenu(entries, 'Presets')[0].synonym, 'Presets');
+    assert.equal(searchMenu(entries, "Author's Note")[0].synonym, 'Author’s Note');
+    assert.equal(locate(tree, 'preset-cleanup').nested.id, 'presets');
+});
+
+test('menu search indexes a prompt fold by its title', () => {
+    const summary = {
+        closest: () => null,
+        childNodes: [
+            { textContent:'Customize in-chat instruction wording' },
+            { textContent:'Advanced', classList:{ contains:name => name === 'ri-prompt-advanced' } },
+            { textContent:'Default', classList:{ contains:name => name === 'ri-prompt-badge' } },
+        ],
+    };
+    const body = { querySelectorAll:selector => selector.includes('summary') ? [summary] : [] };
+    assert.deepEqual(harvest(body,'instructions').map(entry => entry.label), ['Customize in-chat instruction wording']);
 });
 
 test('queries split into SillyTavern terms and plain words',()=>{

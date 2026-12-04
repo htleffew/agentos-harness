@@ -64,10 +64,10 @@ async function main() {
             const loaded = await embedder.load();
             const loadMs = performance.now() - t0;
             const status = embedder.status();
-            const vecs = loaded ? await embedder.embed(['Night, the black stallion, has a loose left foreshoe.', 'The horse has a loose shoe.', 'The harbor fee at Saltmar is twenty silver.']) : [];
+            const vecs = loaded ? await embedder.embed(['Flint, the black stallion, has a loose left foreshoe.', 'The horse has a loose shoe.', 'The harbor fee at Fenbury is twenty silver.']) : [];
             const dot = (a, b) => a.reduce((s, x, i) => s + x * b[i], 0);
             const files = await indexedDB.databases?.().then(list => list.map(d => d.name)).catch(() => []);
-            return { loaded, loadMs: Math.round(loadMs), status, dim: vecs[0]?.length || 0, similar: vecs.length ? +dot(vecs[0], vecs[1]).toFixed(3) : 0, different: vecs.length ? +dot(vecs[0], vecs[2]).toFixed(3) : 0, tokens: embedder.count('Night, the black stallion, has a loose left foreshoe.'), databases: files };
+            return { loaded, loadMs: Math.round(loadMs), status, dim: vecs[0]?.length || 0, similar: vecs.length ? +dot(vecs[0], vecs[1]).toFixed(3) : 0, different: vecs.length ? +dot(vecs[0], vecs[2]).toFixed(3) : 0, tokens: embedder.count('Flint, the black stallion, has a loose left foreshoe.'), databases: files };
         }, EXT);
         const before = requests.length;
         const first = await probe();
@@ -102,12 +102,12 @@ async function main() {
             { key: ['castle'], group: 'castles', comment: 'Castle A', content: 'Castle Brenholt stands on the northern ridge with two towers.' },
             { key: ['castle'], group: 'castles', groupWeight: 100, comment: 'Castle B', content: 'Castle Dunmere stands on the southern shore with one tower.' },
             { key: [], constant: true, comment: 'Ostrem', content: 'The kingdom of Ostrem lies in the north and keeps four seasons.' },
-            { key: ['moon'], comment: 'Moon', content: 'The new moon is the night of the harbor market in Saltmar.' },
+            { key: ['moon'], comment: 'Moon', content: 'The new moon is the night of the harbor market in Fenbury.' },
         ];
         await makeBook(page, BOOK, entries);
         await L.setSettings(page, { recall: { books: {} } });
         const has = (text, snippet) => text.includes(snippet);
-        const FIRED = ['dragon Veyrath', 'river Alder', 'new moon is the night'];
+        const FIRED = ['dragon Veyrath', 'river Alder', 'new moon is the flint'];
         const CASTLES = ['Castle Brenholt', 'Castle Dunmere'];
         const messages = ['I ask about the dragon and the river by the castle.', 'I ask about the new moon and the river.', 'I talk about the dragon only.'];
 
@@ -179,18 +179,18 @@ async function main() {
             const { memoryStore } = await import(`${ext}/src/memory/store.js`);
             const store = memoryStore();
             await store.record([
-                { op: 'add', record: { id: 'persona-secret', kind: 'secret', subject: 'Brannic', attribute: 'letter', text: 'Brannic burned the copper letter in the forge before the vanguard arrived.', holders: [persona], status: 'current', importance: 8 }, origin: { type: 'you', route: 'test' } },
-                { op: 'add', record: { id: 'shared-secret', kind: 'secret', subject: 'Brannic', attribute: 'debt', text: 'Brannic owes Darius forty silver for the stolen mule.', holders: [char, persona], status: 'current', importance: 8 }, origin: { type: 'you', route: 'test' } },
-                { op: 'add', record: { id: 'plain', kind: 'fact', subject: 'Brannic', attribute: 'forge', text: 'Brannic keeps the forge at the keep gate and shoes the vanguard horses.', status: 'current', importance: 5 }, origin: { type: 'you', route: 'test' } },
+                { op: 'add', record: { id: 'persona-secret', kind: 'secret', subject: 'Selwyn', attribute: 'letter', text: 'Selwyn burned the copper letter in the forge before the vanguard arrived.', holders: [persona], status: 'current', importance: 8 }, origin: { type: 'you', route: 'test' } },
+                { op: 'add', record: { id: 'shared-secret', kind: 'secret', subject: 'Selwyn', attribute: 'debt', text: 'Selwyn owes Marlo forty silver for the stolen mule.', holders: [char, persona], status: 'current', importance: 8 }, origin: { type: 'you', route: 'test' } },
+                { op: 'add', record: { id: 'plain', kind: 'fact', subject: 'Selwyn', attribute: 'forge', text: 'Selwyn keeps the forge at the keep gate and shoes the vanguard horses.', status: 'current', importance: 5 }, origin: { type: 'you', route: 'test' } },
             ]);
         }, { ext: EXT, persona: names.persona, char: names.char });
         L.resetLog();
-        await L.send(page, 'I ask Brannic what happened to the copper letter in the forge and whether he owes Darius for the mule.');
+        await L.send(page, 'I ask Selwyn what happened to the copper letter in the forge and whether he owes Marlo for the mule.');
         const t = requestText(lastReply());
         const block = (t.match(/<recall>[\s\S]*?<\/recall>/) || [''])[0];
         save('secret-request-block', block);
         check('a secret held only by the persona stays out of the request (final payload)', !/burned the copper letter|before the vanguard arrived/.test(t), `block: ${block.replace(/\n/g, ' ').slice(0, 300)}`);
-        check('a secret the viewpoint character knows is sent, with its holders named', /owes Darius forty silver/.test(block) && new RegExp(`known_by="[^"]*${names.char}`).test(block), '');
+        check('a secret the viewpoint character knows is sent, with its holders named', /owes Marlo forty silver/.test(block) && new RegExp(`known_by="[^"]*${names.char}`).test(block), '');
         check('the plain fact is sent in the recall block', /shoes the vanguard horses/.test(block), '');
     }
 
@@ -209,7 +209,7 @@ async function main() {
                 const median = xs => xs.slice().sort((a, b) => a - b)[Math.floor(xs.length / 2)];
                 const { embedder } = R.recallRuntime();
                 await embedder.load();
-                const passage = 'Chapter 2 | Heather\'s room | Blossomtide 23 | Hale, Heather\nI ask Hale what he carries. He keeps his mother\'s wooden bird button in the inner pocket of his left saddlebag and turns it over while the column waits at the ford. '.repeat(3);
+                const passage = 'Chapter 2 | Selka\'s room | Springtide 23 | Vesk, Selka\nI ask Vesk what he carries. He keeps his mother\'s wooden bird button in the inner pocket of his left saddlebag and turns it over while the column waits at the ford. '.repeat(3);
                 const tokens = embedder.count(passage);
                 const embedTimes = [];
                 for (let i = 0; i < 8; i++) { const t0 = performance.now(); await embedder.embed([`Who keeps the button ${i} in the saddlebag?`]); embedTimes.push(performance.now() - t0); }
@@ -224,7 +224,7 @@ async function main() {
                 await index.sync({ records, chapters: [], exchanges: [], entries: [], turn: 400 }, { embed: 'wait' });
                 const resyncMs = performance.now() - t2;
                 const scoreTimes = [], totalTimes = [];
-                for (let i = 0; i < 20; i++) { const res = await index.search({ message: `What did subject ${i} do near place ${i % 37} with person ${i % 53}?`, turn: 401, scene: { place: 'Gatehouse', time: 'Dusk', present: ['Hale'] } }); scoreTimes.push(res.time.score); totalTimes.push(res.time.total); }
+                for (let i = 0; i < 20; i++) { const res = await index.search({ message: `What did subject ${i} do near place ${i % 37} with person ${i % 53}?`, turn: 401, scene: { place: 'Gatehouse', time: 'Dusk', present: ['Vesk'] } }); scoreTimes.push(res.time.score); totalTimes.push(res.time.total); }
                 const word = S.createWordIndex();
                 for (const u of S.buildUnits({ records })) word.add(u);
                 const wordTimes = [];

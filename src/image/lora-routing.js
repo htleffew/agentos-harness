@@ -1,5 +1,5 @@
-// IG8 item 11: LoRA routing from the scene. A pure function, no DOM and no network: from the structured scene, the
-// LoRA cards on the desk (IG3 item 13) and her routing rules, it decides which LoRAs a picture uses, at what strength,
+// LoRA routing from the scene. A pure function, no DOM and no network: from the structured scene, the
+// LoRA cards on the desk and the saved routing rules, it decides which LoRAs a picture uses, at what strength,
 // and where (the whole picture, or one person's region), with a reason line for every choice for the picture's receipt.
 // A LoRA no rule needs is left out. The graph side (regional LoRA hooks) waits for the two-LoRA regional test.
 //
@@ -156,7 +156,7 @@ export function checkRules(rules, cards = null) {
     return problems;
 }
 
-/** Her rules with a variation's overrides applied: same id merges over the rule, { id, off: true } switches it off, a new id adds one. */
+/** Saved rules with overrides from the variation: same id merges over the rule, { id, off: true } switches it off, a new id adds one. */
 export function applyVariation(rules, variation) {
     const out = list(rules).map(r => ({ ...r }));
     for (const o of list(variation?.loraRules)) {
@@ -187,7 +187,7 @@ const fmt = n => String(Math.round(n * 100) / 100);
  * @param {object} a
  * @param {object} a.scene     { people, shot, action, style }
  * @param {object[]} a.cards   the LoRA cards on the desk
- * @param {object[]} a.rules   her routing rules
+ * @param {object[]} a.rules   saved routing rules
  * @param {object} a.model     { id, family, label? } (a model profile works; a card matches its family or its id)
  * @param {object} [a.variation] { id, name, loraRules } overriding any rule
  */

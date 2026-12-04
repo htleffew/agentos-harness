@@ -105,8 +105,8 @@ function strictTerms(prose, avoid) {
         .filter(([key]) => key && text.includes(` ${key} `));
 }
 const sentenceWords = prose => prose.split(/(?<=[.!?])\s+/).map(phrase).filter(text => words(text).length >= 7);
-// The scene header the model writes as each reply's first line (DECISIONS 23 November) names the same place and time reply
-// after reply, so the opening check starts after it; it made "Opening repeated" fire on every reply (1 December).
+// The scene header the model writes as each reply's first line names the same place and time reply
+// after reply, so the opening check starts after it; it made "Opening repeated" fire on every reply.
 const afterHeader = prose => (parseSceneHeader(prose) ? String(prose).replace(/^\s*[^\n]*\n?/, '') : String(prose));
 const firstSeven = prose => words(afterHeader(prose)).slice(0, 7).join(' ');
 const endsWithQuestion = prose => /\?[”"'’*\])]*\s*$/.test(prose);

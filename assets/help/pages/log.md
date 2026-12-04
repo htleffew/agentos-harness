@@ -12,7 +12,7 @@ Every request the extension made on its own, newest first, with what was sent, w
 
 The three buttons are greyed out while the log is empty, and a line says how many logged requests are showing.
 
-Each entry is a fold headed by what the request was, its outcome, the time and the result. Inside are the details (the attempt number when several routes were tried, the connection used, the room given for the answer, and the size of what was sent and what came back), then **What was sent** and **What came back** in full. When the entry belongs to a reply still in the chat, **Review this reply** opens its receipt in [Review, Replies](page:sent).
+Each entry is a fold headed by what the request was, its outcome, the time and the result. Inside are the details (the attempt number when several routes were tried, the connection used, the room given for the answer, and the size of what was sent and what came back), then **What was sent** and **What came back** in full. When the entry belongs to a reply still in the chat, **Review this reply** opens its receipt in [Review, Reply guidance history](page:sent).
 
 ## Model calls and cost
 

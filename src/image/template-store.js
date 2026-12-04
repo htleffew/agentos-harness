@@ -1,12 +1,10 @@
-// IG8 item 8: her editable image prompt defaults, saved in the extension settings. The interface IG3's desk and IG6's
-// Picture button call. Every function takes the profile (model-profiles.json) first and an optional last argument
+// Editable image prompt defaults live in extension settings. Every function takes the profile (model-profiles.json) first and an optional last argument
 // { store, names }:
 //   store  { read(): object, save(): void }, where read() returns the saved state object (created when missing).
 //          Default: the extension settings, settings().imagePrompts, saved through SillyTavern (src/store.js).
 //   names  the story names to warn about (characters, aliases, places); pass every name the chat knows.
-// Her text is hers: a story name in it, or a word her ratings found the model exaggerates (practice.exaggeration),
-// comes back as a warning and is saved. A write is refused only when the template would not work (an unknown part
-// or slot, a dropped slot that carries the people or the references, a stray brace, a bad setting); then
+// A custom template can save with name and vocabulary warnings. Validation rejects an unknown part
+// or slot, a missing required slot, an unmatched brace or an invalid setting. Then
 // ImagePromptError names what is wrong and nothing is saved.
 //
 // Templates (one override per model and job)
@@ -85,11 +83,11 @@ function needTemplate(profiles, model, job) {
 
 // ---------- checks ----------
 
-/** Warnings for her own text: a story name, and a word her ratings found this model exaggerates. Never a refusal. */
+/** Warn about story names or model-specific wording in a custom template. */
 function textWarnings(text, names, practice) {
     const out = namesIn(text, names).map(n => `It names "${n}", a story name; image prompts leave story names out.`);
     const words = practice ? wordsIn(text, practice.words) : [];
-    if (words.length) out.push(`It uses ${words.map(w => `"${w}"`).join(', ')}, which her ratings found this model draws exaggerated (IG8 item 5).`);
+    if (words.length) out.push(`It uses ${words.map(w => `"${w}"`).join(', ')}, which this model may exaggerate.`);
     return out;
 }
 

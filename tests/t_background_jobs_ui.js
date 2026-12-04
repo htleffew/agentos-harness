@@ -180,7 +180,7 @@ const overflow = page => page.evaluate(() => { const p = document.querySelector(
         const trustStep = await page.evaluate(async B => (await import(`${B}/src/ui/background-jobs.js`)).TRUST_STEP, B);
         await page.waitForFunction(step => document.querySelector('#ri-job-list [data-job="capture"] [data-index="0"] .ri-job-local')?.textContent === step, trustStep, { timeout: 8000 });
         await page.waitForTimeout(400);
-        assert.equal(probes.length, 0, 'no look before her Test');
+        assert.equal(probes.length, 0, 'no probe before Test');
         await shot(page, 'local-ollama-trust-step');
         await rows.nth(0).locator('.ri-job-test').tap();
         await page.waitForFunction(() => /Found Ollama on this computer/.test(document.querySelector('#ri-job-list [data-job="capture"] [data-index="0"] .ri-job-result')?.textContent || ''), null, { timeout: 8000 });

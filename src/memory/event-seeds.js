@@ -4,24 +4,24 @@
 // names, depth 1, the system role), checks every name against the records and the cast, and drops a seed that resembles
 // an entry already in the book (Dice 0.85 on its text with the same keys). Seeds go to the one behavior book chosen for
 // the chat under "Receive story events":
-//   - a book the extension created takes them directly, each with Undo in History;
-//   - a book of yours takes them as new entries when its "Story may add to this book" is Keywords, lines and entries;
-//   - otherwise they wait in the review list with Add to book and Dismiss.
+//   - an Instruction book the extension made takes them directly, with Undo in History;
+//   - without an Instruction book they wait in the review list.
 //
 // A seed is anchored to its chapter. The entries it made are rows of the additions log (additions.js) whose source is the
 // chapter's last message and the chapter record, so a delete or branch that removes the chapter removes them, unless you
 // edited them, and Undo in History removes one the same way. A seed waiting for review is a `flag` entry in the chat log
 // anchored to the chapter, so it leaves the list with its chapter.
 import { fold as foldChat } from './fold.js';
-import { additionsLog, levelOf, settleLog, sourcePresent, takeBack } from './additions.js';
+import { additionsLog, settleLog, sourcePresent, takeBack } from './additions.js';
 import { bare } from './similarity.js';
 import { dice, diceNearDuplicate } from './validate.js';
 import { entryFields } from './behavior-books.js';
+import { entrySig } from './book-writer.js';
 
 export const SEED_FLAG = 'event-seed';
 export const MAX_SEEDS = 3;
 export const MAX_KEYS = 4;
-export const ROUTES = Object.freeze({ direct: 'direct', entry: 'entry', review: 'review' });
+export const ROUTES = Object.freeze({ direct: 'direct', review: 'review' });
 
 const clean = text => String(text ?? '').replace(/\s+/g, ' ').trim();
 // Capitalized words that open or join sentences without naming anyone.
@@ -78,11 +78,11 @@ export function groundSeed(seed, known) {
     const vocabulary = new Set(known.flatMap(k => bare(k.name).split(' ')).filter(Boolean));
     const unknown = properWords(text, vocabulary).filter(w => !vocabulary.has(bare(w)));
     const mentioned = known.filter(k => lowerText.includes(` ${bare(k.name)} `));
-    // a longer name wins over a word of it ("Ser Marten Drey" over "Marten")
+    // a longer name wins over a word of it ("Ser Corven Fenwick" over "Corven")
     // in the order the seed names them
     const names = mentioned.filter(k => !mentioned.some(o => o !== k && o.name.length > k.name.length && ` ${bare(o.name)} `.includes(` ${bare(k.name)} `)))
         .sort((a, b) => lowerText.indexOf(` ${bare(a.name)} `) - lowerText.indexOf(` ${bare(b.name)} `));
-    // the cast by full name or first name ("Hale" for "Hale of Verath"), wherever the records list them
+    // the cast by full name or first name ("Vesk" for "Vesk of Belmere"), wherever the records list them
     const cast = new Set(known.filter(k => k.cast).flatMap(k => [bare(k.name), bare(k.name).split(' ')[0]]));
     const keys = [...new Map(names.filter(k => !cast.has(bare(k.name)) && ['person', 'place'].includes(k.kind)).map(k => [bare(k.name), k.name])).values()].slice(0, MAX_KEYS);
     return { ok: !!text && !unknown.length, unknown: [...new Set(unknown)], names: [...new Set(names.map(k => k.name))], keys };
@@ -114,13 +114,6 @@ export function seedItems(chapter, { known, entries = [] }) {
         items.push(item);
     }
     return { items, dropped };
-}
-
-/** Where a book takes seeds: a book the extension made takes them directly; yours only at Keywords, lines and entries. */
-export function routeFor({ book = '', made = false, level = 'keywords' } = {}) {
-    if (!book) return ROUTES.review;
-    if (made) return ROUTES.direct;
-    return level === 'full' ? ROUTES.entry : ROUTES.review;
 }
 
 const nextAdditionId = log => `a${(log.reduce((n, row) => Math.max(n, Number(String(row.id).slice(1)) || 0), 0) + 1)}`;
@@ -184,25 +177,24 @@ async function host() {
     const st = await import('../st.js');
     const books = await import('./behavior-books.js');
     const memStore = await import('./store.js');
-    const upkeep = await import('./upkeep.js');
-    H = { st, books, memStore, upkeep };
+    H = { st, books, memStore };
     return H;
 }
 
-const bookIo = st => ({ load: name => st.loadBook(name), save: (name, data) => st.saveBook(name, data), names: () => st.worldNames(), now: () => Date.now() });
+const bookIo = st => ({
+    load: name => st.loadBook(name),
+    identity: (name, data) => st.bookIdentity(name, data),
+    save: (name, data, id) => st.saveBook(name, data, { purpose: 'instruction', id }),
+    names: () => st.worldNames(), now: () => Date.now(),
+});
 const castOf = c => [c.name1, c.name2].filter(Boolean);
-
-/** The roles chat-books.js lists for a book, for its default "Story may add" level. */
-async function rolesOf(name) {
-    try { const { chatBooks } = await import('../chat-books.js'); return chatBooks().find(b => b.name === name)?.roles || []; } catch { return []; }
-}
 
 /**
  * Seed the chapters closed since the last pass. Each new chapter's seeds go to the book that receives story events, or to
  * the review list. Returns { added: rows, review: flags, dropped, chapters }.
  */
 export async function seedChapters({ context, store, io } = {}) {
-    const { st, books: B, memStore, upkeep } = await host();
+    const { st, books: B, memStore } = await host();
     const c = context || st.ctx();
     const meta = c.chatMetadata || {};
     if (!meta.ri_memory?.imported) return { added: [], review: [], dropped: [], chapters: 0 };
@@ -212,36 +204,37 @@ export async function seedChapters({ context, store, io } = {}) {
     if (!fresh.length) return { added: [], review: [], dropped: [], chapters: 0 };
     const bio = io || bookIo(st);
     const target = b.receive && bio.names().includes(b.receive) ? b.receive : '';
-    const made = target ? await B.isMadeBook(target) : false;
-    const level = target ? levelOf(target, { saved: await upkeep.savedLevels(), roles: await rolesOf(target) }) : 'off';
-    const route = routeFor({ book: target, made, level });
     let data = target ? await bio.load(target) : null;
+    const identity = bio.identity(target, data);
+    const route = identity?.purpose === 'instruction' ? ROUTES.direct : ROUTES.review;
     const known = knownNames(result.current, castOf(c));
     const log = additionsLog(meta);
-    const added = [], review = [], dropped = [];
+    const added = [], review = [], dropped = [], uids = [], seeded = [];
     const s = store || memStore.memoryStore();
     for (const { r, order } of fresh) {
         const entries = Object.values(data?.entries || {});
         const planned = seedItems(r, { known, entries });
         dropped.push(...planned.dropped.map(d => ({ ...d, chapter: r.id })));
         if (planned.items.length && route !== ROUTES.review && data) {
-            const applied = applySeeds(target, data, planned.items, { chapter: r, log, at: bio.now(), order });
+            const applied = applySeeds(target, data, planned.items, { chapter: r, log: [...log, ...added], at: bio.now(), order });
             data = applied.data;
-            log.push(...applied.rows);
             added.push(...applied.rows);
-            const { oneShot } = await B.behaviorSettings();
-            for (const uid of applied.uids) oneShot[`${target}#${uid}`] = true;
+            uids.push(...applied.uids);
         } else if (planned.items.length) {
             const flags = planned.items.map(item => seedFlag(item, r, { book: target }));
             await s.record(flags);
             review.push(...flags);
         }
-        b.seeded.push(seedKey(r));
+        seeded.push(seedKey(r));
     }
     if (added.length) {
-        await bio.save(target, data);
+        await bio.save(target, data, identity.id);
+        log.push(...added);
+        const { oneShot } = await B.behaviorSettings();
+        for (const uid of uids) oneShot[`${target}#${uid}`] = { book: identity.id, sig: entrySig(data.entries[uid]) };
         (await import('../store.js')).saveSettings?.();
     }
+    b.seeded.push(...seeded);
     await (c.saveChat?.() ?? c.saveMetadata?.());
     return { added, review, dropped, chapters: fresh.length, route, book: target };
 }
@@ -263,8 +256,13 @@ export async function reconcileSeeds({ context, io } = {}) {
     for (const name of new Set(log.filter(row => gone.has(row.id)).map(row => row.book))) {
         const data = await bio.load(name).catch(() => null);
         if (!data?.entries) { removed.push(...log.filter(row => gone.has(row.id) && row.book === name).map(row => ({ ...row, note: 'the book is gone' }))); continue; }
+        const identity = bio.identity(name, data);
+        if (identity?.purpose !== 'instruction') {
+            kept.push(...log.filter(row => row.book === name && gone.has(row.id)).map(row => ({ ...row, note: 'the base book stays as it is' })));
+            continue;
+        }
         const out = takeBack(data, log.filter(row => row.book === name && row.state === 'live'), row => gone.has(row.id));
-        if (out.removed.length) await bio.save(name, out.data);
+        if (out.removed.length) await bio.save(name, out.data, identity.id);
         removed.push(...out.removed);
         kept.push(...out.kept);
     }
@@ -284,21 +282,26 @@ export async function resolveSeed(flag, action, { book = '', context, store, io 
     const s = store || memStore.memoryStore();
     if (action === 'dismiss') { await s.revert(flag.entry, 'Dismissed from the review list.'); return { dismissed: flag.entry }; }
     if (action !== 'add-to-book') throw new Error(`The action ${action} does not apply to a story event.`);
-    const target = book || flag.seed?.book || B.chatBehavior(meta).receive;
-    if (!target) throw new Error('Choose a book for this story event.');
+    const bio = io || bookIo(st);
+    const candidates = book ? [book] : [...new Set([B.chatBehavior(meta).receive, flag.seed?.book].filter(Boolean))];
+    let target, data, identity;
+    for (const name of candidates) {
+        const candidate = await bio.load(name);
+        const match = bio.identity(name, candidate);
+        if (match?.purpose === 'instruction') { target = name; data = candidate; identity = match; break; }
+    }
+    if (!target) return { review: true, reason: 'Choose an Instruction book to receive this story event. The event is still in review.' };
     const result = foldChat(c.chat || [], meta, { cache: false });
     const found = chaptersIn(result).find(({ r }) => r.id === flag.seed?.chapter);
     if (!found) throw new Error('The chapter of this story event is no longer in this chat.');
-    const bio = io || bookIo(st);
-    const data = await bio.load(target);
-    if (!data?.entries) throw new Error(`The World Info book "${target}" was not found.`);
     const log = additionsLog(meta);
     const item = { kind: 'event', title: flag.title, content: flag.theirs?.text || flag.seed?.text, keys: flag.seed?.keys || [], seed: flag.seed?.seed || '' };
     const applied = applySeeds(target, data, [item], { chapter: found.r, log, at: bio.now(), order: found.order });
-    await bio.save(target, applied.data);
+    await bio.save(target, applied.data, identity.id);
     log.push(...applied.rows);
     const { oneShot } = await B.behaviorSettings();
-    oneShot[`${target}#${applied.uids[0]}`] = true;
+    const uid = applied.uids[0];
+    oneShot[`${target}#${uid}`] = { book: identity.id, sig: entrySig(applied.data.entries[uid]) };
     (await import('../store.js')).saveSettings?.();
     await s.revert(flag.entry, `Added to ${target}.`);
     return { added: applied.rows[0] };
@@ -309,7 +312,8 @@ let started = false;
 export async function startEventSeeds() {
     if (started) return;
     started = true;
-    const { st, upkeep } = await host();
+    const { st } = await host();
+    const upkeep = await import('./upkeep.js');
     // in upkeep's line, after the additions pass of the same reply, so no two jobs write one book at once
     const run = () => upkeep.upkeepPass(async () => { await seedChapters(); await reconcileSeeds(); }, 'story events');
     try { (await import('./capture.js')).onCapture(event => { if (event.phase === 'done') run(); }); } catch (error) { console.warn(st.LOG, 'story events', error); }

@@ -1,6 +1,6 @@
 // The scene header (DESIGN.md 6.8): the model writes it as the first line of each reply, code reads it,
 // and a chat whose replies miss it 3 times in the last 10 moves the header into the reply tray.
-// This file imports nothing from v10.js or engine.js, so the request files (MB3) can import it freely.
+// This file imports nothing from v10.js or engine.js, so the request files can import it freely.
 import { ctx, isReply, on } from './st.js';
 import { chatState, saveChatState, settings } from './store.js';
 
@@ -12,7 +12,7 @@ export const HEADER_MODES = Object.freeze({ reply: 'In the reply, with fallback'
 export const PROMPT_KEY = 'roleplay_instructions_scene_header';
 
 const { place: P, time: T, weather: W, present: C } = SCENE_SYMBOLS;
-export const SCENE_HEADER_EXAMPLE = `**${P} The Gilded Hound, taproom** · ${T} Day 3, Thursday, 21:40 · ${W} rain, cold · ${C} Hale, Marten`;
+export const SCENE_HEADER_EXAMPLE = `**${P} The Copper Lantern, taproom** · ${T} Day 3, Thursday, 21:40 · ${W} rain, cold · ${C} Vesk, Corven`;
 
 /** The instruction the chat request carries while the header lives in the reply. */
 export function sceneHeaderInstruction() {

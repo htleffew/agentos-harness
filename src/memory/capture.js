@@ -73,9 +73,8 @@ export function fieldsByCard(fields) {
     return out;
 }
 
-// Meters move in steps (B40, her ruling of 25 November): the answer carries how far each meter (B76) and relationship
-// level moved, -5 to +5 with 0 the default, and the reason in the reply's own words or a character's action. Code adds
-// the step to the value of the previous reply and holds it between 0 and 10 (applySteps below).
+// Capture returns meter and relationship deltas from -5 to 5 with evidence from the reply. Code applies the step
+// to the previous value and clamps the result to 0 through 10.
 export const STEP_MIN = -5;
 export const STEP_MAX = 5;
 export const METER_MIN = 0;
@@ -150,8 +149,8 @@ const opSchema = loose => ({
 });
 
 /** The schema of one capture answer. */
-// The story time a reply's events took (lead decision, 24 November): minutes, with the reply's own words that state it.
-// B71: cue is optional, as the prompt asks for null when the reply states no time. Listed as required it reached the
+// Capture returns the elapsed story minutes and the reply wording that gives the duration.
+// Cue is optional, as the prompt asks for null when the reply states no time. Listed as required it reached the
 // providers as a string that takes no null, and the read refused `answer.time[0].cue: null` on Gemini 2.5 Flash Lite.
 const TIME_SCHEMA = { type: 'object', required: ['elapsed'], properties: { elapsed: { type: 'integer' }, cue: { type: 'string' } } };
 
@@ -171,7 +170,7 @@ function plainCapture(fields, { batch = false, suspects = false, loose = false, 
     };
     if (fields.length) props.state = batch ? { type: 'array', items: { type: 'object', properties: { exchange: { type: 'integer' }, ...stateSchema(fields, loose).properties }, required: ['exchange'] } } : stateSchema(fields, loose);
     if (suspects) props.rulings = { type: 'array', items: { type: 'object', required: ['id', 'ruling'], properties: { id: { type: 'string' }, ruling: { type: 'string', enum: ['keep', 'drop', 'replaces'] } } } };
-    // IG4: only on a reply where someone has just become significant.
+    // Only on a reply where someone has just become significant.
     if (looks) props.looks = { type: 'array', items: { type: 'object', required: ['name', 'look', 'sex', 'noun', 'toneTag'], properties: { name: { type: 'string' }, look: { type: 'string' }, sex: { type: 'string', enum: ['female', 'male', 'unknown'] }, noun: { type: 'string' }, toneTag: { type: 'string' } } } };
     return { type: 'object', required: ['decisions', 'time', 'ops', ...(fields.length ? ['state'] : []), ...(looks && !loose ? ['looks'] : [])], properties: props };
 }
@@ -227,7 +226,7 @@ export function minutesBefore(chat, index, key, seed) {
 
 // ---------------------------------------------------------------- the prompt
 
-// Stable parts first so a provider can reuse them (DESIGN 7.2). Rules from M1i 4 and 8, M1b-4 5 and the MB11 findings.
+// Keep the stable rules first so a provider can reuse the request prefix.
 export const CAPTURE_RULES = [
     'You keep the records of a roleplay story. Read the newest exchange and answer in JSON.',
     'Step 1, decisions.durable_change: true only when the newest reply makes something true that will still matter in later scenes and that the stored records do not already hold. Examples: a new named person, place or item; an item changing hands, breaking or being used up; a wound or condition that lasts; an agreement with its terms, a price, a deadline or a number; a secret told or found out; a thread that opens, moves or ends; a change in how two characters stand.',
@@ -238,7 +237,7 @@ export const CAPTURE_RULES = [
     'quote: copy the exact words from the newest exchange, 200 characters or fewer, that show the change. text: one plain sentence of 300 characters or fewer.',
     'Write text like an incident report: who did what, when, where, how many, on what terms and with what result. Keep names, numbers, places, distances, deadlines and agreements exact. Leave out emotions, inner thoughts, opinions, motives and mood; a feeling enters only as an action or as a line a character spoke.',
     'A claim files the same way whether a character speaks it or the narration states it, about the speaker or about anyone else: a trait or fact on the person or thing it describes, with text stating the claim itself ("Mira dislikes tea"). When a spoken line carries it, set speaker to who said it and quote that line. A claim the story shows to be a lie, and a secret only some characters know, are secret records: holders lists who knows it and believes holds what a deceived character takes as true. When a later line, spoken or narrated, contradicts a stored record, use op supersede with the older id in target. A feeling a character states aloud moves that person\'s meters and files no trait.',
-    'A Plotline or Pending thread carries ends_when: one plain line naming what has to happen for the thread to end ("when Hale learns who sent the letter"). Each stored thread lists its ends when line. When the newest reply makes that line true, use op complete for that thread with a quote from the reply; otherwise the thread stays open. When the story sets an open thread aside, use op revise with thread_state "paused"; when the story returns to a paused thread, use op revise with thread_state "open". A revise repeats the thread\'s text.',
+    'A Plotline or Pending thread carries ends_when: one plain line naming what has to happen for the thread to end ("when Vesk learns who sent the letter"). Each stored thread lists its ends when line. When the newest reply makes that line true, use op complete for that thread with a quote from the reply; otherwise the thread stays open. When the story sets an open thread aside, use op revise with thread_state "paused"; when the story returns to a paused thread, use op revise with thread_state "open". A revise repeats the thread\'s text.',
     'temperament: on an op add that files a person for the first time, rate how fast that person\'s meters move from how the story introduces them: for each meter and level (their relationship level) a number from 0.5 (guarded, moves slowly) to 1.5 (volatile, moves fast), 1 for typical. Every other op leaves temperament null.',
     `Meters: each tracked character has eight, each 0 to 10. ${meterMeanings()}.`,
     'decisions.scene_ended: true when the reply moves the story to a new time or place or closes the scene. decisions.out_of_character: true when the player message is an aside to the writer outside the story.',
@@ -255,13 +254,10 @@ const STEP_RULE = 'Meters and levels report movement. Each meter and each relati
 // field list, so they change the prefix only when she edits one or switches a module.
 const RECORDING_RULE = 'Recording guidance from the player\'s settings. Follow it within the answer form above:';
 const SUSPECT_RULE = 'rulings: for each suspect listed, "keep" when it is a separate record, "drop" when it repeats the record it resembles, "replaces" when its newer state replaces that record.';
-// IG4, the look line of a person who has just become significant (her image survey calls of 25 November: written inside
+// Capture writes a look line when a person becomes significant. It is written inside
 // the next capture, no call of its own). It goes after every stable rule, so the reusable prefix stays as it was.
-// The look line is the description the new character workflow draws from (sheets.js description()), so it holds what that
-// workflow's note asks for and leaves out build, skin and clothes: the body comes from the person's photos or LoRA once they
-// exist (her ruling of 29 November, "with a full, curvy figure" drawn as heavy), Character C and Persona A carry her own body
-// words in every picture, added in code from model-profiles.json practice.herBody (1 December), and a picture's clothes come
-// from the scene. The height word stays, since heightFromText() reads it.
+// The look line supplies visible identity cues for a new character. References or a LoRA can supply body traits.
+// The builder adds any configured body wording and reads clothes from the scene. Height remains available to heightFromText().
 export const LOOK_RULE = 'looks: for each person listed under "Write a look line for", one entry with their name, sex (female, male or unknown), noun (the plain word for them, such as woman, man or girl) and look: one plain line about the person, each trait stated once: apparent age, hair (its colour, length and style), eye colour, a height word, face shape, and anything they always wear, such as glasses or earrings, and nothing more. Take each trait from the story where it gives one, and choose a plain, fitting one where it gives none. A height the story states in numbers goes in the line as written. toneTag: one to three words for the image model alone that set skin tone, an ethnicity or region such as Nordic, Mediterranean, British Isles, West African or East Asian, chosen from how the person looks.';
 
 const fieldLine = f => `${f.card}.${f.field} (${f.label}, ${f.type})${f.hint ? `: ${f.hint}` : ''}`;
@@ -284,9 +280,9 @@ export function recordsFor(text, records, { budget = RECORDS_BUDGET_CHARS, prese
 
 /**
  * The capture request for one exchange, or for a batch. Returns { system, user, schema }.
- *   exchanges: [{ prose, player, header, roll, fired, reply }]
- *   records: the fold's records; suspects: records held as suspects; fields: from captureFields; cast: names
- *   recording: the Recording prompt texts of the modules that are on (src/v10.js recordingPrompts, B60)
+ * exchanges: [{ prose, player, header, roll, fired, reply }]
+ * records: the fold's records; suspects: records held as suspects; fields: from captureFields; cast: names
+ * recording: the Recording prompt texts of the modules that are on (src/v10.js recordingPrompts)
  */
 export function buildCaptureRequest({ exchanges, records = [], fields = [], suspects = [], cast = [], headerReliable = true, recording = [], looks = [], previous = null }) {
     const batch = exchanges.length > 1;
@@ -356,7 +352,7 @@ export function sceneContext(tracker) {
 /**
  * The scene of a reply: the header line when it is reliable, else capture's state alone; weather from the prose when
  * capture reports a change; values not set in this reply carried from the previous scene with `from`, except weather
- * from an earlier story day, which expires (M1a W11, M1g B4).
+ * from an earlier story day, which expires.
  */
 export function sceneFor({ header = null, captured = {}, previous = {}, headerReliable = true, reply = 0, previousReply = 0 }) {
     const own = {};
@@ -381,7 +377,7 @@ export function sceneFor({ header = null, captured = {}, previous = {}, headerRe
     return scene;
 }
 
-// ---------------------------------------------------------------- steps that code applies (B40)
+// ---------------------------------------------------------------- steps that code applies
 
 const foldName = value => String(value ?? '').toLocaleLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 const clampMeter = n => Math.max(METER_MIN, Math.min(METER_MAX, n));
@@ -454,7 +450,7 @@ export function applySteps(state, fields, { chat = [], index = 0, key = '', meta
                 if (read.note) notes.push(`${f.card}.${f.field}${axis ? `.${axis}` : ''}${name ? ` (${name})` : ''}: ${read.note}`);
                 if (held !== null) return { value: clampMeter(held), step: 0, reason: '' };
                 const before = previousMeter(chat, index, key, f.card, name, f.field, axis) ?? meterStart(meta, f.card, name, f.field, axis);
-                // B48: the person's temperament scales the step (1 when none is filed); the step kept is the one applied.
+                // The person's temperament scales the step (1 when none is filed); the step kept is the one applied.
                 const speed = name ? speedOf(temperaments, name, axis || 'level') : 1;
                 const step = speed === 1 ? read.step : scaleStep(read.step, speed);
                 return { value: clampMeter(before + step), step, reason: read.reason };
@@ -827,13 +823,13 @@ export async function runCapture(indices, { signal, chain, runChainFn, context, 
     if (!live.length) return { ok: true, route: '', model: '', commits: [] };
     const foldResult = foldChat(chat, c.chatMetadata || {});
     const cast = [...new Set([H.st.names().char, H.st.names().user].filter(Boolean))];
-    // IG4: the people who passed the significance test after the last capture get their look line in this one.
+    // The people who passed the significance test after the last capture get their look line in this one.
     const sheets = sheetStore(st);
     const story = storyKey(c);
     const looks = lookRequests(sheets, story);
     const call = captureCall(chat, live, {
         records: foldResult.records, suspects: suspectsIn(foldResult, chat), fields, cast, headerReliable: reliable, key, recording: await recordingFor(modules), looks,
-        // The turn's dice rolls (MB14, src/memory/rolls.js), else a roll saved before degrees.
+        // The turn's dice rolls, else a roll saved before degrees.
         rollOf: (rec, message) => captureRollLines(message) || rollLine(rec?.v10Check || rec?.roll), firedOf: firedForCapture,
     });
     for (const i of live) tell({ index: i, phase: 'capturing' });
@@ -861,7 +857,7 @@ export async function runCapture(indices, { signal, chain, runChainFn, context, 
 export const storyKey = c => String(c?.characters?.[c?.characterId]?.avatar || c?.name2 || '');
 
 /**
- * IG4, after each capture: store the look lines the answer wrote (sheets.js applyLooks checks them), then run the
+ * after each capture: store the look lines the answer wrote (sheets.js applyLooks checks them), then run the
  * significance test over the story as it now stands, so whoever passes gets a look line in the next capture. Names in
  * the card's text and the entry keys and titles of the chat's World Info books count as defined. Returns
  * { stored, dropped, marked, changed }.
@@ -901,7 +897,7 @@ export function dueNow(chat, { mode = 'reply', oocMarks = [] } = {}) {
 
 /**
  * The replies still uncaptured up to a chapter's end, for the chapter call to read before its messages leave the request
- * (DESIGN 7.2, M1f 6.2). Returns { indices, request, commit(answer) } or null when nothing waits. MB6's chapter call puts
+ * (DESIGN 7.2, 6.2). Returns { indices, request, commit(answer) } or null when nothing waits. The chapter call puts
  * `request.user` beside its own input and passes back the capture part of its answer.
  */
 export async function remainderForChapter(upTo, options = {}) {
@@ -969,7 +965,7 @@ export async function startCapture({ modules = () => ({}) } = {}) {
         const due = dueNow(chat, { mode: captureEvery(H.store.settings(), fields) });
         return due.length ? [captureJob(chat, due, chatId, H.queue.desktopModelFor('capture'))] : [];
     });
-    // Upkeep (MB7) runs level 0 after each committed capture and owns the Tidy jobs.
+    // Upkeep runs level 0 after each committed capture and owns the Tidy jobs.
     await (await import('./upkeep.js')).startUpkeep();
 }
 
@@ -979,7 +975,7 @@ export async function queueCapture({ modules = {}, indices = null } = {}) {
     const c = H.st.ctx();
     const chat = c.chat || [];
     if (!H.store.settings().enabled) return null;
-    // A chat whose first open has not moved its memory into chat data yet has nothing to commit to (MB2).
+    // A chat whose first open has not moved its memory into chat data yet has nothing to commit to.
     if (!c.chatMetadata?.[MEMORY]?.imported) return null;
     // Memory switched off for this chat (Setup, Memory): nothing is captured and its records stay.
     if (c.chatMetadata[MEMORY].off === true) return null;

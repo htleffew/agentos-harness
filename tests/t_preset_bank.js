@@ -9,11 +9,12 @@ import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import needsDocs from './needs-docs.cjs';
-needsDocs('t_preset_bank', ['docs/ux-overhaul/presets/preset-families.json']);
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const shipped = JSON.parse(readFileSync(root + 'presets/preset-families.json', 'utf8'));
-const full = JSON.parse(readFileSync(root + 'docs/ux-overhaul/presets/preset-families.json', 'utf8'));
+const inventoryPath = 'docs/ux-overhaul/presets/preset-families.json';
+const inventoryFixture = needsDocs.options([inventoryPath]);
+const full = inventoryFixture.skip ? null : JSON.parse(readFileSync(root + inventoryPath, 'utf8'));
 const companionFile = JSON.parse(readFileSync(root + 'presets/Roleplay Instructions V10.json', 'utf8'));
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -47,6 +48,7 @@ export function fixtureLibrary() {
 }
 const writeAt = process.argv.indexOf('--write-fixtures');
 if (writeAt > 0) {
+    needsDocs('t_preset_bank --write-fixtures', [inventoryPath]);
     const folder = process.argv[writeAt + 1];
     mkdirSync(folder, { recursive: true });
     for (const entry of fixtureLibrary()) writeFileSync(`${folder}/${entry.name}.json`, JSON.stringify(entry.data, null, 4));
@@ -166,7 +168,13 @@ test('two blocks with one identifier in a preset keep two cards', () => {
     assert.deepEqual(source.cards.map(card => card.id), ['main', 'main#2']);
 });
 
-test('tags come from the P1 map, then the name tables, then her own tag; they only label cards', () => {
+function assertRecognition(data) {
+    const cards = bank.indexBank({ presets: [{ name: 'X', data }], library: shipped }).sources;
+    const mine = [...cards.values()].find(s => s.kind === 'preset').recognized;
+    const theirs = lib.recognize(data, shipped);
+    assert.equal(mine?.edition.key ?? null, theirs?.edition.key ?? null);
+}
+test('tags come from the P1 map, then the name tables, then the custom tag, and only label cards', () => {
     const b = reset([{ name: 'Edition copy', data: editionPreset(recognisedEdition) }, { name: 'Alpha', data: alpha() }, { name: COMPANION, data: companionFile }]);
     const source = b.sources.get(bank.presetSource(b.sids['Edition copy']));
     assert.equal(source.recognized?.edition.key, recognisedEdition.key);
@@ -176,13 +184,12 @@ test('tags come from the P1 map, then the name tables, then her own tag; they on
     assert.deepEqual(b.cards.get(keyIn(b, 'Alpha', 'a-dice')).tags, ['dice'], 'Dice Rolls matched by the name tables');
     assert.deepEqual(b.cards.get(bank.cardKey(bank.SOURCE_COMPANION, 'ri-craft-prose')).tags, ['style']);
     assert.equal(bank.stackKey('Alpha', null, b), 'preset:Alpha');
-    // Recognition over indexed cards gives what preset-library.js recognize() gives.
-    for (const entry of [{ data: editionPreset(recognisedEdition) }, { data: alpha() }, ...fixtureLibrary().slice(0, 12)]) {
-        const cards = bank.indexBank({ presets: [{ name: 'X', data: entry.data }], library: shipped }).sources;
-        const mine = [...cards.values()].find(s => s.kind === 'preset').recognized;
-        const theirs = lib.recognize(entry.data, shipped);
-        assert.equal(mine?.edition.key ?? null, theirs?.edition.key ?? null);
-    }
+    assertRecognition(editionPreset(recognisedEdition));
+    assertRecognition(alpha());
+});
+
+test('indexed recognition matches library recognition for the first 12 generated presets', inventoryFixture, () => {
+    for (const entry of fixtureLibrary().slice(0, 12)) assertRecognition(entry.data);
 });
 
 test('a new stack holds the base as shipped, every RI feature that is on and the companion shipped-on blocks', () => {
@@ -474,7 +481,7 @@ test('cold background indexing yields and publishes only the current complete ba
     }
 });
 
-test('190 fixture presets index in under 2 seconds and a one-preset change rehashes only that preset', { timeout: 6000 }, async () => {
+test('190 fixture presets index in under 2 seconds and a one-preset change rehashes only that preset', { ...inventoryFixture, timeout: 6000 }, async () => {
     const library = fixtureLibrary();
     const blocks = library.reduce((n, entry) => n + entry.data.prompts.length, 0);
     const textBlocks = library.reduce((n, entry) => n + entry.data.prompts.filter(p => !p.marker).length, 0);

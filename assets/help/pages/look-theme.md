@@ -1,6 +1,6 @@
 # Theme
 
-Theme dresses the extension's menus and controls. Three dark themes ship, and you can save your own variations, share them as files, bind one to a chat, or save a matching theme for SillyTavern itself. Story cards in the reply tray take their look from [Story style](page:look-story-style).
+Theme dresses the extension's menus and controls. Three dark themes ship, and you can save your own variations, share them as files, bind one to a chat, or save a matching theme for SillyTavern itself. Story cards in the reply tray take their look from [Reply panel theme](page:look-story-style).
 
 Open it to change the accent color of the menus or to make one chat look different from the rest.
 

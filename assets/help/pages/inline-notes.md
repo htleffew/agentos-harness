@@ -1,12 +1,12 @@
 # Notes inside your message
 
-Lets you give the model a private Direction from inside your own message, and sets which wrap buttons show on the Quick action bar. These settings apply to every chat.
+Lets you give the model private next-reply guidance from inside your own message, and sets which wrap buttons show on the Quick action bar. These settings apply to every chat.
 
 ## What it does
 
 ### Notes inside your message
 
-Write `[[OOC: plain words]]` anywhere in a message. The note is cut from the message before it is saved and goes out once, for that reply only, as a private Direction. It keeps its OOC prefix, and several notes go in the order you wrote them. The note shows in the queue and in the reply's receipt like any queued Direction.
+Write `[[OOC: plain words]]` anywhere in a message. The note is cut from the message before it is saved and goes out once, for that reply only, as private next-reply guidance. It keeps its OOC prefix, and several notes go in the order you wrote them. The note shows in the queue and in the reply's receipt like any queued next-reply guidance.
 
 **Notes in [[OOC: ]]** starts On. Turning it off leaves the brackets in your message like any other text.
 

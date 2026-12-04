@@ -1,12 +1,13 @@
 // Story, Story World as the record browser (memory DESIGN 12.2): the records of this chat from chat data, filtered by
 // People, Facts, Plot, Secrets, Chapters, Retired and Needs you, with search; each record with its history, sources,
-// Undo, Lock, Pin and Restore; the story so far; Open as World Info book and Export as World Info book (2.2, MB13).
+// Undo, Lock, Pin and Restore; the story so far; Open as World Info book and Export as World Info book (2.2).
 // Story, Facts and Story, Plot are two of its filters (UI design 3.5). Every write goes through the memory store, the
-// upkeep functions of MB7 or the Story World book of MB13; nothing here calls a model, apart from the chapter buttons,
+// upkeep functions or the Story World book writer. Nothing here calls a model, apart from the chapter buttons,
 // which carry the Cost chip.
-import { h, button, chip, field, section, select, textInput, toggle } from './dom.js';
+import { h, button, chip, field, section, select, textInput, toggle, download } from './dom.js';
 import { executionAction } from './execution.js';
 import { registerPage } from './page-registry.js';
+import { destination } from './destinations.js';
 import { MEMORY, OUT_OF_FORCE, fold } from '../memory/fold.js';
 import { memoryStore } from '../memory/store.js';
 import { historyRows, undoChange, restoreRecord, JOB_LABELS } from '../memory/upkeep.js';
@@ -84,7 +85,7 @@ export function metersOf(tracker, name) {
     const find = card => (Array.isArray(tracker?.[card]) ? tracker[card].find(x => fold_(x?.name) === fold_(name)) : null);
     const out = [];
     const emotion = find('emotions');
-    // B76: the eight meters by plain name; an old fury or dread reads as Angry or Scared, tenderness and yearning not at all
+    // The eight meters by plain name; an old fury or dread reads as Angry or Scared, tenderness and yearning not at all
     for (const axis of AXES) { const cell = axisCell(emotion?.axes, axis); if (cell !== undefined && cell !== null && Number.isFinite(Number(cell))) out.push({ card: 'emotions', field: 'axes', axis, label: meterLabel(axis), value: Number(cell) }); }
     const rel = find('relationships');
     if (Number.isFinite(Number(rel?.level))) out.push({ card: 'relationships', field: 'level', axis: '', label: 'Relationship level', value: Number(rel.level) });
@@ -176,7 +177,7 @@ function temperamentControl(app, r) {
                 { 'aria-label': `${r.subject} ${SPEED_LABELS[key]} speed` }))));
 }
 
-/** A thread's "ends when" line and its Paused switch (B49). */
+/** A thread's "ends when" line and its Paused switch. */
 function threadControls(app, r) {
     if (r.kind !== 'thread') return null;
     let line = endsWhenOf(r);
@@ -197,7 +198,7 @@ function recordCard(app, r, ctxt) {
     const restore = out ? button('Restore', () => act(app, () => restoreRecord(r.id), 'Restored.'), { kind: 'ghost', title: 'Bring the record back into force.' }) : null;
     const form = out ? null : editableRecord(r);
     const edit = form ? button('Edit', () => openEditor(form), { kind: 'ghost', title: 'Change this record. Your edit is kept as you wrote it.' }) : null;
-    // IG4: a person's character sheet (look line, height, photos, LoRA).
+    // A person's character sheet (look line, height, photos, LoRA).
     const sheet = r.kind === 'person' && !out ? button('Character sheet', () => import('../image/sheets-page.js').then(m => m.openPersonPage(r.subject)), { kind: 'ghost', title: 'Look line, height, photos and LoRA for the pictures.' }) : null;
     return h('li', { class: `ri-card ri-inscard ${out ? 'ri-off' : ''}`, 'data-ri-record': r.id },
         h('div', { class: 'ri-card-top' }, h('strong', { class: 'ri-card-name' }, r.subject || r.id), chip(kindWord(r.kind)), r.threadType ? chip(r.threadType) : null),
@@ -215,7 +216,7 @@ function recordCard(app, r, ctxt) {
         historyFold(app, r, chat, meta, result));
 }
 
-/** B66: the last successful run of each job whose result this page holds, for example "Last chapter filed yesterday 22:10". */
+/** The last successful run of each job whose result this page holds, for example "Last chapter filed yesterday 22:10". */
 const lastRunLines = jobs => jobs.map(job => [job, lastRunLine(job)]).filter(([, text]) => text)
     .map(([job, text]) => h('p', { class: 'ri-help', 'data-ri-last-run': job }, text));
 
@@ -251,13 +252,14 @@ function bookActions(app) {
         if (app.root?.classList.contains('ri-expanded') && !await app.setExpanded(false)) return;
         const { openHostBook } = await import('../chat-books.js');
         if (!openHostBook(res.name)) toast('info', `Select "${res.name}" in the World Info editor.`);
-    }), { kind: 'ghost', title: 'Write the generated book from the records and open it in SillyTavern\'s World Info screen.' });
-    const exporter = button('Export as World Info book', () => act(app, async () => {
-        const res = await storyWorld().exportToBook({ leaveSecretsOut: leave.checked });
-        app.worldBookNote = `Saved "${res.name}", an ordinary World Info book${res.secretsLeftOut ? ` with ${res.secretsLeftOut} secrets left out` : ''}. The chat's records are unchanged.`;
+    }), { kind: 'ghost', title: 'Write the Memory book from the records and open it in SillyTavern\'s World Info screen.' });
+    const exporter = button('Download Memory book JSON', () => act(app, async () => {
+        const res = await storyWorld().exportBook({ leaveSecretsOut: leave.checked });
+        if (!download(res.filename, res.file)) throw new Error('The download did not start.');
+        app.worldBookNote = `Downloaded "${res.filename}".`;
     }), { kind: '' });
-    const node = section('Story World book',
-        h('p', { class: 'ri-help' }, 'The generated book shows these records as World Info entries. An edit typed into it goes to the review list in Setup, Memory; an export is a new book of your own.'),
+    const node = section('Memory book',
+        h('p', { class: 'ri-help' }, 'Open these records as World Info entries. Review book edits in Memory, or export a separate book of your own.'),
         h('div', { class: 'ri-row' }, open),
         h('label', { class: 'ri-row ri-row-tight' }, leave, h('span', {}, 'Leave secrets out')),
         h('div', { class: 'ri-row' }, exporter), status);
@@ -340,7 +342,7 @@ export function openFromReply(app, index) {
 // Story, Facts and Story, Plot are filters of Story World (UI design 3.5): their page ids land on the browser with the
 // filter set. A chat whose memory has not moved into chat data keeps the old record screens.
 for (const [id, filter, label] of Object.entries(FILTER_PAGES).map(([page, f]) => [page, f, FILTERS.find(x => x.id === f).label])) {
-    registerPage({ id, group: 'story', tab: 'story-world', sub: true, label, help: `The ${label} filter of Story World.`,
+    registerPage({ id, group: 'story', tab: 'story-world', sub: true, label, help: destination(id).help,
         render: async (body, app) => {
             if (memoryActive()) {
                 const { renderWorld } = await import('./world.js');

@@ -4,7 +4,7 @@
 export const RATE = 24000;
 /** A reference clip runs 10 to 15 seconds from its first word to its last, mostly speech (the server's README). */
 export const CLIP = Object.freeze({ minSpeech: 10, maxSeconds: 15, frame: 0.02, pad: 0.15 });
-// Her King County levelling, the same numbers as the server: RMS 0.112, peak at -1 dBFS, lift at most four times.
+// Level audio to RMS 0.112 with peaks capped at -1 dBFS and gain capped at four times.
 export const LEVEL = Object.freeze({ target: 0.112, peak: 0.891, maxLift: 4 });
 export const FADE_S = 0.005;
 
@@ -52,12 +52,16 @@ export function fadeEdges(samples, rate = RATE, seconds = FADE_S) {
 }
 
 /** Loudness brought to a common RMS, capped so nothing clips and near-silence is not dragged up. */
-export function levelRms(samples, { target = LEVEL.target, peak = LEVEL.peak, maxLift = LEVEL.maxLift } = {}) {
+export function rmsGain(samples, { target = LEVEL.target, peak = LEVEL.peak, maxLift = LEVEL.maxLift } = {}) {
     let sum = 0, top = 0;
     for (const value of samples) { sum += value * value; top = Math.max(top, Math.abs(value)); }
-    if (!samples.length || !top) return Float32Array.from(samples);
+    if (!top) return 1;
     const rms = Math.sqrt(sum / samples.length);
-    const gain = Math.min(target / rms, maxLift, peak / top);
+    return Math.min(target / rms, maxLift, peak / top);
+}
+
+export function levelRms(samples, options) {
+    const gain = rmsGain(samples, options);
     return samples.map(value => Math.max(-1, Math.min(1, value * gain)));
 }
 

@@ -233,7 +233,7 @@ export async function editPresetBlock(preset,id,change) {
         }
     });
 }
-// The selected preset's context: its edition, blocks and features. (The per-feature Ours or Theirs switch retired in B36.)
+// The selected preset's context: its edition, blocks and features.
 let library = null;
 let libraryState = 'idle';
 const listeners = new Set();
@@ -277,7 +277,7 @@ export function featureBlockIds(context) {
 }
 
 // ----------------------------------------------------------------------------------------------------------------------
-// The stack as the working copy (A11 c.9 and d.3, ticket B30).
+// The stack as the working copy.
 //
 // The stack of the selected base (preset-bank.js) is applied for the length of one prompt assembly. When a generation
 // starts, the live prompt order switches off base blocks she took out, switches on base blocks she put in that ship off,
@@ -326,7 +326,7 @@ export function workingPlan(context = switchContext()) {
  * the stack gives 'both', taken out gives 'preset' (the extension sends none of its text and runs none of it). A feature
  * whose card was never in the stack follows its own on or off setting ('both'). A loadout's owners come from its own stack.
  */
-/** The plan of a loadout's own stack (B35), or null when the bank cannot read the loadout. */
+/** The plan of a loadout's own stack, or null when the bank cannot read the loadout. */
 function loadoutPlan(context) {
     try {
         let bank = currentBank() || refreshBank('working-copy');
@@ -428,7 +428,7 @@ function insertedPrompt(item, identifier) {
  * The live order the stack gives, without touching the live arrays: the entries in send order, the prompts to insert,
  * the flags to set, the texts to swap and the placement fields to change. Pure over its inputs, so tests and the page can
  * read it. reply is the number of the reply this request writes: a card whose first reply (notBefore) is later is left out
- * (B56); with no reply number every card is sent as the stack says.
+ * for this request. With no reply number, send all enabled cards in stack order.
  */
 export function workingCopyChanges(data, work, { reply = Infinity } = {}) {
     const order = sequence(data);
@@ -510,7 +510,7 @@ export function workingCopyChanges(data, work, { reply = Infinity } = {}) {
     return out;
 }
 
-/** A loadout's blocks that carry a first reply (B57): the order entries to switch off until that reply. */
+/** A loadout's blocks that carry a first reply: the order entries to switch off until that reply. */
 function loadoutGateChanges(data, reply) {
     const order = sequence(data) || [];
     const out = { order: [...order], inserts: [], flags: [], texts: [], fields: [] };
@@ -545,7 +545,7 @@ export function applyWorkingCopy(type = 'normal') {
     const name = activePreset();
     clearStale(data, name);
     const context = switchContext();
-    // With the extension off for the chat, a loadout sends as saved, except that a block it holds with a first reply (B57) waits for it.
+    // With the extension off for the chat, a loadout sends as saved, except that a block it holds with a first reply waits for it.
     // A loadout is not the companion preset, so a chat that never switched the extension on or off still honours its gates.
     if (!context || !enabledV10()) return 0;
     const reply = replyNumber(typeof type === 'string' ? type : 'normal', c.chat || []);

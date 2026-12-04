@@ -1,5 +1,5 @@
 // Pages built in parallel register here, so their tickets leave the panel file alone (DESIGN.md 11.2).
-// Today's panel and B5's menu shell read the same registry through registryView().
+// The panel and menu read this registry through registryView().
 const pages = new Map();
 const views = [];
 
@@ -38,7 +38,7 @@ function place(view, entry, replacing) {
 }
 
 /**
- * Wrap a navigation source (today's destinations.js, later B5's shell) so registered pages
+ * Wrap a navigation source (destinations.js or the menu) so registered pages
  * appear in its groups, resolve as destinations and turn up in Find a tool.
  */
 export function registryView({ destination, findDestinations, groups }) {

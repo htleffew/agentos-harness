@@ -93,7 +93,7 @@ test('an edited prompt may add a wildcard; it is filled from the request\'s list
     const q = buildImagePrompt({ profiles, model: 'qwenedit', job: 'one_known', scene: { place: 'a kitchen' }, people: [MIRA], shot: {}, wildcards: LISTS, seed: 77 });
     const qe = reviseImagePrompt(q, `${q.prompt} __weather__`, { wildcards: { weather: ['a pale sky'] } });
     assert.ok(qe.prompt.endsWith('a pale sky'));
-    assert.match(qe.warnings[0], /"pale", which her ratings found this model draws exaggerated/);
+    assert.match(qe.warnings[0], /"pale", which this model may exaggerate/);
 });
 
 test('a wildcard file is saved with a warning for a line that names a story name; only a bad name or an empty list is refused', () => {

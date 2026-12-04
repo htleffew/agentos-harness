@@ -3,14 +3,14 @@
 const STORE = 'roleplay_instructions_log';
 const MAX = 120;      // entries kept
 const CLIP = 6000;    // characters kept of each prompt and answer
-// B64: what came back can hold each unusable answer of a route chain (up to 4,000 characters each, routing.js), so the
+// What came back can hold each unusable answer of a route chain (up to 4,000 characters each, routing.js), so the
 // cause of "could not be used" can be read; it keeps more than the prompt.
 const GOT_CLIP = 16000;
 
 let entries = null;
 const listeners = new Set();
 
-// B71: an entry still open ("Running") whose request cannot still be in flight is closed: after a reload every saved open
+// An entry still open ("Running") whose request cannot still be in flight is closed: after a reload every saved open
 // entry (its page is gone, and with it the request), and while the page runs any entry with no word for STALE_MS, which is
 // longer than any route's time limit. "Capture, replies 1 to 3 RUNNING" from 1:23 PM stayed open for hours before.
 export const STALE_MS = 30 * 60 * 1000;

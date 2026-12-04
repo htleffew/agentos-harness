@@ -205,14 +205,14 @@ const chatLore = (page, name) => page.evaluate((name) => { const c = globalThis.
         await page.evaluate(async (B) => { const P = await import(`${B}/src/ui/panel.js`); P.app.tab = 'set-rules'; P.app.render(); }, L.BASE);
         await page.waitForTimeout(400);
         const ui = await page.evaluate(([S, own2]) => {
-            const sec = [...document.querySelectorAll('#ri_root .ri-section, #ri_root details, #ri_root section')].reverse().find(s => /Where your sets are kept/.test(s.textContent) && s.querySelector('.ri-where'));
+            const sec = [...document.querySelectorAll('#ri_root .ri-section, #ri_root details, #ri_root section')].reverse().find(s => /Where your lists are kept/.test(s.textContent) && s.querySelector('.ri-where'));
             const rows = [...sec.querySelectorAll('.ri-where')].map(r => ({ name: r.querySelector('.ri-where-name').firstChild.textContent, kind: r.querySelector('.ri-where-kind').textContent, value: r.querySelector('select').value }));
             return { home: sec.querySelector('select').value, mine: rows.filter(r => (['Alpha', 'Beta', 'Happenings', 'Voice'].includes(r.name) && r.value === S) || r.name === own2), moveAll: [...sec.querySelectorAll('button')].map(b => b.textContent).find(x => /^Move all/.test(x)) || '' };
         }, [S, out.r.id]);
         console.log('settings:', JSON.stringify(ui));
         assert(ui.home === S && ui.mine.length === 5 && ui.mine.filter(r => r.value === S).length === 4 && ui.mine.find(r => r.name === out.r.id).value === '', 'panel: Settings shows where new sets go and where each set is kept');
         assert(/^Move all/.test(ui.moveAll), 'panel: a button offers to move the sets that are elsewhere into the shared lorebook');
-        await page.evaluate(() => { const sec = [...document.querySelectorAll('#ri_root .ri-section, #ri_root details, #ri_root section')].reverse().find(s => /Where your sets are kept/.test(s.textContent) && s.querySelector('.ri-where')); sec.scrollIntoView(); });
+        await page.evaluate(() => { const sec = [...document.querySelectorAll('#ri_root .ri-section, #ri_root details, #ri_root section')].reverse().find(s => /Where your lists are kept/.test(s.textContent) && s.querySelector('.ri-where')); sec.scrollIntoView(); });
         await page.screenshot({ path: '/tmp/s51_where.png' });
         // move one set with the control in Settings
         await page.evaluate(([name, S]) => { const row = [...document.querySelectorAll('#ri_root .ri-where')].find(r => r.querySelector('.ri-where-name').firstChild.textContent === name); const sel = row.querySelector('select'); sel.value = S; sel.dispatchEvent(new Event('change', { bubbles: true })); }, [out.r.id, S]);
@@ -225,22 +225,22 @@ const chatLore = (page, name) => page.evaluate((name) => { const c = globalThis.
         await page.waitForFunction(() => document.querySelector('#ri_root .ri-h2')?.textContent === 'Made in panel' && /Kept in the shared World Info book/.test(document.querySelector('#ri_root .ri-kept')?.textContent || ''), null, { timeout: 8000 });
         const panelMade = await page.evaluate(async ([B, S]) => { const K = await import(`${B}/src/books.js`); const P = await import(`${B}/src/ui/panel.js`); return { route: P.app.route.name, info: K.setInfo(P.app.route.name), kept: document.querySelector('#ri_root .ri-kept').textContent, title: document.querySelector('#ri_root .ri-h2').textContent }; }, [L.BASE, S]);
         console.log('panel set:', JSON.stringify(panelMade));
-        assert(panelMade.info.shared && panelMade.info.book === S && panelMade.title === 'Made in panel' && panelMade.kept.includes(S), 'panel: "Add instruction set" puts the new set into the shared lorebook and the card says where it is kept');
+        assert(panelMade.info.shared && panelMade.info.book === S && panelMade.title === 'Made in panel' && panelMade.kept.includes(S), 'panel: "Add instruction list" puts the new set into the shared lorebook and the card says where it is kept');
         await page.screenshot({ path: '/tmp/s51_set.png' });
         assert(!(await worlds(page)).includes('Made in panel'), 'panel: no extra lorebook was made for it');
         // delete a set that lives in the shared lorebook, with the panel's button
         await page.evaluate(async (B) => { const P = await import(`${B}/src/ui/panel.js`); P.app.tab = 'instructions'; P.app.go({ view: 'sets' }); }, L.BASE);
         await page.waitForTimeout(400);
         const nBefore = Object.keys((await book(page, S)).entries).length;
-        await page.evaluate((S) => { const card = [...document.querySelectorAll('#ri_root .ri-setcard')].find(c => c.querySelector('.ri-card-name')?.textContent === 'Made in panel' && c.querySelector('.ri-kept')?.textContent.includes(S)); [...card.querySelectorAll('button')].find(b => b.textContent.trim() === 'Delete this set').click(); }, S);
+        await page.evaluate((S) => { const card = [...document.querySelectorAll('#ri_root .ri-setcard')].find(c => c.querySelector('.ri-card-name')?.textContent === 'Made in panel' && c.querySelector('.ri-kept')?.textContent.includes(S)); [...card.querySelectorAll('button')].find(b => b.textContent.trim() === 'Delete this list').click(); }, S);
         await page.waitForSelector('dialog[open] .popup-button-ok', { timeout: 5000 });
         await page.click('dialog[open] .popup-button-ok');
         await page.waitForFunction((S) => ![...document.querySelectorAll('#ri_root .ri-setcard')].some(c => c.querySelector('.ri-card-name')?.textContent === 'Made in panel' && c.querySelector('.ri-kept')?.textContent.includes(S)), S, { timeout: 8000 });
         data = await book(page, S);
         await makeIn(page, '', 'Standalone deletion ' + t, [{versions:['Z1']}]);
         await page.evaluate(async B => (await import(`${B}/src/ui/panel.js`)).app.render(), L.BASE);
-        const ownHasDelete = await page.evaluate(() => { const card = [...document.querySelectorAll('#ri_root .ri-setcard')].find(c => /Kept in a World Info book of its own/.test(c.textContent)); return card && [...card.querySelectorAll('button')].some(b => b.textContent.trim() === 'Delete this set'); });
-        assert(!data.extensions.ri.groups['Made in panel'] && data.extensions.ri.groups.Alpha && Object.keys(data.entries).length === nBefore, 'delete: "Delete this set" removes the set from the shared lorebook and leaves the other sets alone');
+        const ownHasDelete = await page.evaluate(() => { const card = [...document.querySelectorAll('#ri_root .ri-setcard')].find(c => /Kept in a World Info book of its own/.test(c.textContent)); return card && [...card.querySelectorAll('button')].some(b => b.textContent.trim() === 'Delete this list'); });
+        assert(!data.extensions.ri.groups['Made in panel'] && data.extensions.ri.groups.Alpha && Object.keys(data.entries).length === nBefore, 'delete: "Delete this list" removes the set from the shared lorebook and leaves the other sets alone');
         assert(ownHasDelete, 'delete: a set with a lorebook of its own also offers the delete control');
         await L.setSettings(page, { home: '' });
         assert(errors.length === 0, 'no page errors: ' + errors.join(' | ').slice(0, 400));

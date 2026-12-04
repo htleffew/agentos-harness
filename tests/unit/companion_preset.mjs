@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 // B15: the companion preset's rows, headings, annotations and sampler fields.
 const extensionSettings = {};
-globalThis.SillyTavern = { getContext: () => ({ extensionSettings, saveSettingsDebounced() {}, name1: 'User', name2: 'Hale', chat: [] }) };
+globalThis.SillyTavern = { getContext: () => ({ extensionSettings, saveSettingsDebounced() {}, name1: 'User', name2: 'Vesk', chat: [] }) };
 const { stripPresetComments, isCompanionPreset } = await import('../../src/v10.js');
 const preset = JSON.parse(readFileSync(new URL('../../presets/Roleplay Instructions V10.json', import.meta.url), 'utf8'));
 const byId = new Map(preset.prompts.map(p => [p.identifier, p]));

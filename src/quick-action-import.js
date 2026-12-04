@@ -1,7 +1,7 @@
-import { adoptSet, cleanSetName, setInfo } from './books.js';
+import { adoptSet, cleanSetName } from './books.js';
 import { newId } from './events.js';
 import { actionLibrary, QUICK_ACTION_FAMILIES, quickActionFingerprint, readQuickAction } from './quick-actions.js';
-import { refreshWorldList, saveBook, worldNames } from './st.js';
+import { createBook } from './st.js';
 import { saveSettings, settings } from './store.js';
 
 const FORMAT = 'roleplay-instructions/quick-actions';
@@ -187,17 +187,16 @@ function importLibrary(inspection) {
 }
 
 async function importLorebook(inspection) {
-    const taken = new Set([...worldNames(), ...Object.keys(settings().sets).map(id => setInfo(id).book)].map(name => name.toLowerCase()));
-    const base = inspection.name;
-    let name = base;
-    for (let suffix = 2; taken.has(name.toLowerCase()); suffix++) name = base + ' ' + suffix;
     const source = clone(inspection.original);
     source.entries = Object.fromEntries(Object.values(source.entries).map(entry => {
         const uid = Number(entry.uid);
         return [uid, { ...entry, uid, automationId: '' }];
     }));
-    await saveBook(name, source);
-    await refreshWorldList();
+    const rules = source.extensions?.ri;
+    if (rules?.kind === 'world' || Object.values(rules?.groups || {}).some(group => group.kind === 'world')) {
+        throw new Error('Import this Base book through SillyTavern World Info.');
+    }
+    const name = await createBook(inspection.name, { entries: source.entries, ...(rules && { extensions: { ri: rules } }) }, 'instruction');
     const sets = await adoptSet(name);
     return { actions: 0, book: name, sets };
 }

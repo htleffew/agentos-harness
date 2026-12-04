@@ -20,7 +20,7 @@ export function sheetText(kind, action, connection = '') {
     let saved;
     if (kind === 'options') saved = `Prompt: ${truncate(action.prompt || action.title)}`;
     else if (!text) saved = kind === 'impersonate' && action.prompt ? `Prompt: ${truncate(action.prompt)}` : 'No saved direction';
-    else saved = `Direction: ${action.title && action.title !== def.name ? action.title : truncate(text)}`;
+    else saved = `Next-reply guidance: ${action.title && action.title !== def.name ? action.title : truncate(text)}`;
     return {
         title: action.title || def.name,
         cost: costWords(kind, connection),
@@ -34,7 +34,7 @@ export function sheetText(kind, action, connection = '') {
 
 /**
  * Pin a fixed surface's bottom edge to a viewport y. Its containing block can differ from the
- * viewport (B16 found a test host where it sat above the screen), so the edge is measured and
+ * viewport, so the edge is measured and
  * corrected after it is placed.
  */
 export function fitBottom(element, bottomY) {
@@ -43,7 +43,7 @@ export function fitBottom(element, bottomY) {
     element.style.bottom = `${Math.round(offset * 100) / 100}px`;
 }
 
-/** B79: the help line under the standing prompt, by its state. Pure, so it can be tested without a page. */
+/** The help line under the standing prompt, by its state. Pure, so it can be tested without a page. */
 export function promptNote({ kind, saved = '', edited = false, follows = false, original = null, justSaved = false } = {}) {
     if (justSaved) return 'Saved as this action’s prompt. The Library shows the same text.';
     if (edited) return 'Edited. Generate uses your edit for this run only, unless you save it.';
@@ -58,7 +58,7 @@ export function promptNote({ kind, saved = '', edited = false, follows = false, 
 }
 
 /**
- * B79: the action's standing prompt, folded to three lines, editable for this run or saved as the action's
+ * the action's standing prompt, folded to three lines, editable for this run or saved as the action's
  * prompt through the Library's own store. `prompt` is { field, text, original, follows, kind, draft,
  * save(text) -> saved text, restore() -> saved text }.
  */
@@ -151,7 +151,7 @@ export const generateSheetOpen = () => current;
  * @param {(text:string)=>void} [options.onClose] receives the box text, which the caller keeps as the draft
  * @param {()=>void} [options.onEdit] opens the quick action's settings
  * @param {HTMLElement} [options.returnFocus]
- * @param {object} [options.prompt] B79: the action's standing prompt (see promptBlock); the sheet shows it above the box
+ * @param {object} [options.prompt] the action's standing prompt (see promptBlock); the sheet shows it above the box
  */
 export function openGenerateSheet({ kind, action, connection = '', draft = '', onGenerate, onClose, onEdit, returnFocus, prompt }) {
     current?.close({ reason: 'replaced' });
@@ -222,7 +222,7 @@ export function openGenerateSheet({ kind, action, connection = '', draft = '', o
         kind, action, element, box, results, generateButton: generate,
         closed: false,
         get text() { return box.value; },
-        /** B79: the edited standing prompt for this run, or null when it is unchanged. */
+        /** The edited standing prompt for this run, or null when it is unchanged. */
         get promptEdit() { return standing?.edited ? standing.text : null; },
         generate() {
             if (generate.disabled) return;
@@ -243,7 +243,7 @@ export function openGenerateSheet({ kind, action, connection = '', draft = '', o
                 controls.length ? h('span', { class: 'ri-gsheet-actions' }, controls) : null);
             error.hidden = false;
         },
-        /** Mount point for the Options results list (B2 renders into it). */
+        /** Mount point for the Options results list. */
         showResults(...nodes) {
             results.replaceChildren(...nodes);
             results.hidden = !nodes.length;

@@ -40,15 +40,12 @@ export function faceText(face) {
 /** File a face in this chat's Story World as a Character entry. Returns the word the button shows. */
 export async function addToStoryWorld(face) {
     const world = await import('../../world.js');
-    const id = world.chatWorld();
-    if (!id) {
-        toast('warning', 'This chat has no Story World yet. Choose one in Story, World Info, then add the character again.');
-        return 'No Story World';
-    }
-    const data = await world.loadWorld(id);
-    if (!data) throw new Error('The Story World could not be read.');
+    const { ensureWorld } = await import('../../v10.js');
+    const id = await ensureWorld();
+    const data = structuredClone(await world.loadWorld(id));
+    if (!data) throw new Error('The chat’s World Info book could not be read.');
     if (world.listWorld(data, id).some(entry => entry.kind === 'character' && fold(entry.name) === fold(face.name))) {
-        toast('info', `${face.name} is already in the Story World.`);
+        toast('info', `${face.name} is already in the Memory book.`);
         return 'Already there';
     }
     const entry = world.newWorldEntry(data, 'character');
@@ -59,13 +56,13 @@ export async function addToStoryWorld(face) {
     entry.fields.knows = face.knows || '';
     world.writeWorldEntry(data, entry, id);
     await world.saveWorld(id, data);
-    toast('success', `${face.name} was added to the Story World.`);
+    toast('success', `${face.name} was added to the Memory book.`);
     return 'Added';
 }
 
 function faceActions(face) {
     const copy = actionButton('Copy', 'fa-copy', async () => ((await copyText(faceText(face))) ? 'Copied' : 'Copy failed'), { aria: `Copy the sheet of ${face.name}` });
-    const add = actionButton('Add to Story World', 'fa-book-medical', () => addToStoryWorld(face), { aria: `Add ${face.name} to the Story World`, title: 'File this sheet as a Character entry in the Story World' });
+    const add = actionButton('Add to the Memory book', 'fa-book-medical', () => addToStoryWorld(face), { aria: `Add ${face.name} to the Memory book`, title: 'File this sheet as a Character entry in the Memory book' });
     return h('div', { class: 'ri-c-actions' }, copy, add);
 }
 

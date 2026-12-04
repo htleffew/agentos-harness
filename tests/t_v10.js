@@ -33,18 +33,19 @@ const chatRequests = () => L.requests().filter(request=>!/You keep the records o
             const V=await import(`${B}/src/v10.js`);
             if (!V.enabledV10()) throw new Error(`Companion did not activate V10: ${V.activePreset()}`);
             V.savePresetDefault(V.activePreset(),'relationships',undefined);
-            const {saveBook}=await import(`${B}/src/st.js`);
+            const {ctx, refreshWorldList}=await import(`${B}/src/st.js`);
             const {blankEntry}=await import(`${B}/src/books.js`);
             const base=`Harbor canon ${Date.now()}`;
-            await saveBook(base,{entries:{0:{...blankEntry(0),key:['dock'],constant:false,useProbability:false,comment:'Harbor marker',content:'THE-HARBOR-MARKER: The dock is public.'}}});
-            await V.pinBase(base);
+            await ctx().saveWorldInfo(base,{entries:{0:{...blankEntry(0),key:['dock'],constant:false,useProbability:false,comment:'Harbor marker',content:'THE-HARBOR-MARKER: The dock is public.'}}},true);
+            await ctx().updateWorldInfoList();
+            await V.addBaseBook(base);
             const guidelines=`Harbor guidance ${Date.now()}`;
-            await V.createGuidelines(guidelines,'REACTION-GUIDE: Use restrained reactions.');
-            await saveBook(guidelines,{entries:{
+            await ctx().saveWorldInfo(guidelines,{entries:{
                 0:{...blankEntry(0),comment:'Reaction guide',constant:true,useProbability:false,content:'REACTION-GUIDE: Use restrained reactions.'},
                 1:{...blankEntry(1),comment:'Dock guide',constant:true,useProbability:false,content:'DOCK-GUIDE: Keep landing logistics visible.'},
-            }});
-            V.prefs().guidelines=guidelines;
+            }},true);
+            await refreshWorldList();
+            V.assignReusableBook(guidelines, 'guidelines');
             V.prefs().guidelineScopes={[guidelines]:{1:{location:'Dock',module:'state'}}};
             V.prefs().modules={roast:true,roastFeedback:true};
             V.prefs().keepTurnGuidance=true;
@@ -103,7 +104,7 @@ const chatRequests = () => L.requests().filter(request=>!/You keep the records o
         assert(!state.mes.includes('story_update'));
         assert.doesNotMatch(state.mes,/PRIVATE-PRELUDE-MARKER|<page:/);
         assert.match(state.rec.v10Plan,/PRIVATE-PRELUDE-MARKER/); assert.equal(state.rec.v10Minutes,120);
-        assert.equal(state.rec.v10Lore.find(x=>x.role==='Base World').confirmed,true);
+        assert.equal(state.rec.v10Lore.find(x=>x.role==='Base book').confirmed,true);
         assert.equal(state.rec.v10Lore.find(x=>x.role==='Guidelines').confirmed,true);
         assert(state.rec.v10Lore.every(entry=>!Object.hasOwn(entry,'text')));
         assert.equal(state.records.length,2); assert.equal(state.records.find(x=>x.kind==='emotion').axes.angry,5);
@@ -291,28 +292,24 @@ const chatRequests = () => L.requests().filter(request=>!/You keep the records o
         // by B5's menu shell (tests/t_menu_shell.js) and B12's Presets page (tests/t_preset_switch.js); those
         // navigation and scope assertions are retired. The books page is opened through the shell.
         const navigation = page.locator('#ri_root');
-        await story(page,async({B})=>{const {app}=await import(`${B}/src/ui/panel.js`); await app.openPage('books',{focusPage:true});});
-        const uploaded = `Uploaded harbor ${Date.now()}`;
-        const bookFile = { name:`${uploaded}.json`, mimeType:'application/json', buffer:Buffer.from(JSON.stringify({
-            entries:{4:{uid:4,key:['harbor'],content:'The harbor closes after sundown.',constant:false,disable:false}}
-        })) };
-        const assign = async () => {
-            await navigation.getByLabel('Base World JSON file').setInputFiles(bookFile);
-            await navigation.locator('button').filter({hasText:'Upload and assign Base World'}).evaluate(el=>el.click());
-        };
-        const savedBase = name => page.waitForFunction(name=>SillyTavern.getContext().chatMetadata.roleplay_instructions.v10.base?.name===name,name)
-            .catch(async error=>{ console.error('base is',await page.evaluate(()=>SillyTavern.getContext().chatMetadata.roleplay_instructions.v10.base?.name),
-                await navigation.locator('#ri_panel_page').innerText().then(t=>t.slice(0,600)).catch(()=>'')); throw error; });
-        await assign();
-        await savedBase(uploaded);
-        const stored = await story(page,async({B,value})=>{
-            const {loadBook}=await import(`${B}/src/st.js`);
-            return loadBook(value);
-        },uploaded);
-        assert.deepEqual(stored.entries[4].key,['harbor']);
-        await page.waitForTimeout(1500); // the page redraws after the first upload; pick the file on the redrawn form
-        await assign();
-        await savedBase(`${uploaded} (2)`);
+        const uploaded = `Harbor fixture ${Date.now()}`;
+        await story(page,async ({ B, value }) => {
+            const st = await import(`${B}/src/st.js`);
+            for (const name of [value, value + ' rivers']) {
+                await st.ctx().saveWorldInfo(name, { entries: { 4: { uid: 4, key: ['harbor'], content: name, constant: false, disable: false } } }, true);
+            }
+            await st.refreshWorldList();
+            const { app } = await import(`${B}/src/ui/panel.js`);
+            await app.openPage('books-memory', { focusPage: true });
+        }, uploaded);
+        const choose = navigation.getByLabel('Base book to add');
+        for (const name of [uploaded, uploaded + ' rivers']) {
+            await choose.selectOption(name);
+            await navigation.getByRole('button', { name: 'Add Base book', exact: true }).click();
+            await navigation.getByText(name, { exact: true }).waitFor();
+        }
+        const bases = await story(page,async ({ B }) => (await import(`${B}/src/v10.js`)).baseWorld().map(book => book.name));
+        assert.deepEqual(bases.slice(-2), [uploaded, uploaded + ' rivers']);
         assert.equal(chatRequests().length,6);
         await page.evaluate(()=>globalThis.jQuery('#stream_toggle').prop('checked',true).trigger('change'));
         L.mode({chunkMs:350,reply:block('She counts the lights in the harbor.',{

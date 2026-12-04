@@ -11,7 +11,7 @@ A record, kept with each reply, of what its request left out and why. Turn it on
 
 Each reply keeps at most 40 rows, and a longer log says how many rows were left out. The log belongs to the version of the reply it came with; a Swipe keeps its own log, a branch copies it, a delete removes it, and a Continue adds to it.
 
-Read a reply's log on its receipt in [Review, Replies](page:sent), in the fold Diagnostics log, what was not sent; that fold has **Save as a text file**. **Save this chat's logs as a text file** on this page saves every reply's log in the open chat as one file.
+Read a reply's log on its receipt in [Review, Reply guidance history](page:sent), in the fold Diagnostics log, what was not sent; that fold has **Save as a text file**. **Save this chat's logs as a text file** on this page saves every reply's log in the open chat as one file.
 
 ## Model calls and cost
 

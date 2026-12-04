@@ -30,7 +30,7 @@ export function statusText(state, count) {
 export function renderStoryOutlinePage(body, app) {
     const redraw = () => { if (app?.render) app.render(); else { body.replaceChildren(); renderStoryOutlinePage(body, app); } };
     const on = outlineOn();
-    const head = h('p', { class: 'ri-help' }, [`Every ${EVERY} replies, one call on a free route writes a short outline of possible next chapters. With no free route the call waits and spends nothing.`, howItWorks('Free routes are the desktop over Tailscale, a free tier or your NanoGPT plan. The outline comes from this chat’s records, its open threads and their "ends when" lines, and the writer reads it only inside the Director’s desk entry of the Tracker book.')]);
+    const head = h('p', { class: 'ri-help' }, [`Every ${EVERY} replies, one call on a free route writes a short outline of possible next chapters. With no free route the call waits and spends nothing.`, howItWorks('Free routes are the desktop over Tailscale, a free tier or your NanoGPT plan. The outline comes from this chat’s records, its open threads and their "ends when" lines, and the writer reads it only inside the Director’s desk entry of the Tracker World Info book.')]);
     const onSwitch = field('Story outline', 'Off stops the runs and takes the outline out of the Director\'s desk. The text stays on file.',
         toggle(on, async value => { await setOutlineOn(value); redraw(); }, 'Story outline on'));
     if (!on) { body.append(onSwitch); return; }
@@ -65,7 +65,7 @@ export function installStoryOutlineUi() {
     if (installed || !globalThis.SillyTavern?.getContext) return;
     installed = true;
     registerPage({ id: PAGE_ID, group: 'direction', tab: 'goal', label: 'Story outline',
-        help: 'A private outline of possible next chapters, written every 40 replies on a free route, that the writer reads in the Director\'s desk.',
+        help: 'Read or edit possible future chapters that the model can use to plan later replies.',
         aliases: 'story outline long range future chapters plan director desk tale fairy next chapters', render: renderStoryOutlinePage });
     let timer = null;
     onOutlineChange(() => {

@@ -6,9 +6,9 @@ The extension adds work around SillyTavern's own reply. Some of it rides inside 
 
 ### The three kinds of work
 
-- **1 model call, extra request.** A request the extension adds on top of SillyTavern's own. A button that starts one carries a small amber dot in its top right corner, and a screen reader announces "1 model call, extra request" with its name. Examples are Options on the Quick action bar, Generate again in the Options sheet, Write a chapter now in [Setup, Memory](page:memory) and a question to the help assistant.
-- **SillyTavern's reply request.** Swipe, Continue and Impersonate run SillyTavern's own reply request; the saved Direction and any words typed in the Generate sheet ride inside it, so they add no call and carry no dot.
-- **Runs in code.** The extension does the work itself with no model; the Action check, Review and Direction quick actions, search, the reply tray and the checks of a reply's writing all run this way.
+- **1 model call, extra request.** A request the extension adds on top of SillyTavern's own. A button that starts one carries a small amber dot in its top right corner, and a screen reader announces "1 model call, extra request" with its name. Examples are Reply suggestions on the Quick action bar, Generate again in the Reply suggestions sheet, Write a chapter now in [Setup, Memory](page:memory) and a question to the help assistant.
+- **SillyTavern's reply request.** Swipe, Continue and Impersonate run SillyTavern's own reply request; the saved next-reply guidance and any words typed in the Generate sheet ride inside it, so they add no call and carry no dot.
+- **Runs in code.** The extension does the work itself with no model; the Action check, Review and Next-reply guidance quick actions, search, the reply tray and the checks of a reply's writing all run this way.
 
 Calls no tap starts, such as keeping the story's records after each reply, writing chapters on their own and the Follow-through check (checking that a reply did what it was told), carry no mark on the bar. Each one shows in the Sent card of the reply tray and in [Connections and models › Spend](page:spend).
 

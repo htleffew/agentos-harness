@@ -16,6 +16,7 @@
 // of the entry is in the reply, or the reply and what capture filed from it share most of the event's words), the
 // extension disables that entry, logged in chat data with Undo. When the reply leaves the chat (a delete, a swipe away, a
 // branch cut before it) the entry is enabled again. Your own entries keep the switches you set.
+import { entrySig } from './book-writer.js';
 import { entryIsBehavior } from '../book-triggers.js';
 import { chatMemory, proseOf, storedMark, swipeOf } from './fold.js';
 import { contentWords, overlapCoefficient } from './similarity.js';
@@ -173,12 +174,14 @@ export function actedOn(entry, { prose = '', filed = [] } = {}) {
  * The one-shot entries a reply played: those in its fired list that are registered as one-shot, are still enabled in their
  * book, and that the reply acted on. books: Map of name to book data; oneShot: { "book#uid": true }.
  */
-export function oneShotsPlayed(message, { books, oneShot = {}, filed = [] } = {}) {
+export function oneShotsPlayed(message, { books, oneShot = {}, filed = [], identities } = {}) {
     const out = [];
     for (const item of firedOf(message)) {
-        if (!oneShot[`${item.book}#${item.uid}`]) continue;
+        const saved = oneShot[`${item.book}#${item.uid}`];
+        if (!saved) continue;
         const entry = books?.get(item.book)?.entries?.[item.uid];
         if (!entry || entry.disable) continue;
+        if (identities && (!identities.get(item.book) || saved.book !== identities.get(item.book).id || saved.sig !== entrySig(entry))) continue;
         if (actedOn(entry, { prose: proseOf(message), filed })) out.push(item);
     }
     return out;
@@ -210,7 +213,11 @@ async function host() {
     return H;
 }
 
-const bookIo = st => ({ load: name => st.loadBook(name), save: (name, data) => st.saveBook(name, data) });
+const bookIo = st => ({
+    load: name => st.loadBook(name),
+    identity: (name, data) => st.bookIdentity(name, data),
+    save: (name, data, id) => st.saveBook(name, data, { purpose: 'instruction', id }),
+});
 
 /**
  * Disable the one-shot entries the reply at `index` played. filed: texts capture filed from it. Returns the log rows made.
@@ -224,10 +231,14 @@ export async function settleOneShots(index, { context, filed = [], io, now = Dat
     const { oneShot } = await B.behaviorSettings();
     const fired = firedOf(message).filter(item => oneShot[`${item.book}#${item.uid}`]);
     if (!fired.length) return [];
-    const { load, save } = io || bookIo(st);
-    const loaded = new Map();
-    for (const name of new Set(fired.map(item => item.book))) loaded.set(name, await load(name).catch(() => null));
-    const played = oneShotsPlayed(message, { books: loaded, oneShot, filed });
+    const { load, save, identity } = io || bookIo(st);
+    const loaded = new Map(), identities = new Map();
+    for (const name of new Set(fired.map(item => item.book))) {
+        const data = await load(name).catch(() => null);
+        const match = identity(name, data);
+        if (match?.purpose === 'instruction') { loaded.set(name, data); identities.set(name, match); }
+    }
+    const played = oneShotsPlayed(message, { books: loaded, oneShot, filed, identities });
     if (!played.length) return [];
     const log = disabledLog(c.chatMetadata);
     const rows = [];
@@ -235,10 +246,10 @@ export async function settleOneShots(index, { context, filed = [], io, now = Dat
         const data = structuredClone(loaded.get(name));
         for (const item of played.filter(p => p.book === name)) {
             data.entries[item.uid].disable = true;
-            const row = { id: `d${log.length + rows.length + 1}`, book: name, uid: item.uid, title: item.title, source: { mark, swipe: swipeOf(message) }, at: now(), state: 'live' };
+            const row = { id: `d${log.length + rows.length + 1}`, book: name, uid: item.uid, title: item.title, bookId: identities.get(name).id, sig: entrySig(data.entries[item.uid]), source: { mark, swipe: swipeOf(message) }, at: now(), state: 'live' };
             rows.push(row);
         }
-        await save(name, data);
+        await save(name, data, identities.get(name).id);
     }
     log.push(...rows);
     await (c.saveMetadata?.() ?? c.saveChat?.());
@@ -255,26 +266,28 @@ export async function reconcileOneShots({ context, undo = [], io, now = Date.now
     const log = c.chatMetadata?.ri_memory?.behavior?.disabled || [];
     const due = log.filter(row => row.state === 'live' && (undo.includes(row.id) || !rowSourcePresent(row, c.chat)));
     if (!due.length) return { enabled: [], kept: [] };
-    const { load, save } = io || bookIo(st);
+    const { load, save, identity } = io || bookIo(st);
     const enabled = [], kept = [];
     for (const name of new Set(due.map(row => row.book))) {
-        const data = await load(name).catch(() => null);
-        let changed = false;
+        const data = structuredClone(await load(name).catch(() => null));
+        const match = identity(name, data);
+        const changes = [];
         for (const row of due.filter(r => r.book === name)) {
             const entry = data?.entries?.[row.uid];
             if (!entry) { row.state = 'gone'; kept.push(row); }
-            else if (entry.disable === true) { entry.disable = false; changed = true; enabled.push(row); row.state = undo.includes(row.id) ? 'undone' : 'enabled'; }
+            else if (match?.purpose !== 'instruction' || row.bookId !== match.id || row.sig !== entrySig(entry)) { row.state = 'yours'; kept.push(row); }
+            else if (entry.disable === true) { entry.disable = false; changes.push(row); }
             else { row.state = 'yours'; row.note = 'you enabled this entry again by hand'; kept.push(row); }
             row.ended = now();
         }
-        if (changed) await save(name, data);
+        if (changes.length) {
+            await save(name, data, match.id);
+            for (const row of changes) { enabled.push(row); row.state = undo.includes(row.id) ? 'undone' : 'enabled'; }
+        }
     }
     await (c.saveMetadata?.() ?? c.saveChat?.());
     return { enabled, kept };
 }
-
-/** Undo one disable from History: the entry is enabled again. */
-export const undoOneShot = (id, options = {}) => reconcileOneShots({ ...options, undo: [id] });
 
 /** History rows for the one-shot log, in the shape of upkeep.historyRows. */
 export function oneShotRows(chat, meta) {

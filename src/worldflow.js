@@ -3,7 +3,7 @@ import { projectStoryJournal, replayStoryPatch, reserveStoryUids, revisionMatche
 import { recallPolicy } from './recall.js';
 import { memoryComponents } from './components.js';
 import { separateReply } from './reply-format.js';
-import { extractUpdate, normalizeRecord, readRecord, recordMap, effectiveModules, ensureWorld, enabledV10, baselineFor, effectivePortrayal, PLOT_KINDS, baseWorld, prefs } from './v10.js';
+import { extractUpdate, normalizeRecord, readRecord, recordMap, effectiveModules, ensureWorld, addBaseBook, enabledV10, baselineFor, effectivePortrayal, PLOT_KINDS, readBaseBooks, prefs } from './v10.js';
 import { promptText } from './prompts.js';
 import { trimBranchOverrides, correctionAnchor, sceneAt, sceneFromReplyHeader, stripSceneTracker } from './state.js';
 import { currentWorldData, memoryActive } from './memory/import.js';
@@ -14,7 +14,7 @@ import { currentWorldData, memoryActive } from './memory/import.js';
 //  2. Open threads build by themselves, and now and then something that is ready is ordered into the scene.
 //  3. Every automatic change is stored with the reply that caused it, and is undone when that reply is swiped
 //     away or deleted.
-import { ctx, KEY, LOG, names, isReply, toast } from './st.js';
+import { ownedBook, requireOwnedBook, currentBookChat, storedBook, ctx, KEY, LOG, names, isReply, toast } from './st.js';
 import { settings, chatState, saveChatState } from './store.js';
 import { addLog } from './log.js';
 import { rollInt, pickWeighted, setInfo, entriesOf, createSet, freeUid, knownSets } from './books.js';
@@ -449,7 +449,7 @@ export async function prepareWorld(type, replyNo, { quiet = false, scale = 100, 
         rememberStory(carried);
         return { id: '', notes: { text, tokens: Math.round(text.length / 4), ids: [], extra: [], present: [], missing: [], place: '', location: '', how: '' }, order: null, ...(offers ? { offers } : {}) };
     }
-    // A chat's records come from chat data, the same fold the Story World page reads (MB2, MB3). Only a chat whose first
+    // A chat's records come from chat data, the same fold the Story World page reads. Only a chat whose first
     // open has not moved it over yet (the settings backup failed) still reads its book.
     const data = inData ? await currentWorldData(id,{before:worldBeforeGeneration(type)}) : await loadEffectiveWorld(id,{before:worldBeforeGeneration(type)}).catch(() => null);
     if (!data) return null;
@@ -459,7 +459,7 @@ export async function prepareWorld(type, replyNo, { quiet = false, scale = 100, 
     const policy = recallPolicy(id,type);
     const eligible = list.filter(row=>policy(row).on);
     const meta = { chat: String(ctx().getCurrentChatId() || ''), n: replyNo };
-    // Who is present comes from the notes when they go out, and from the scene itself when memory has retired them (MB5).
+    // Who is present comes from the notes when they go out, and from the scene itself when memory has retired them.
     const present = notes?.present || scenePresence(list, type);
     // What a story event item may ask for: an open thread, a kept secret or a plan of someone in the scene. A chat whose
     // memory lives in chat data reads capture's records from the same fold recall just read.
@@ -485,23 +485,16 @@ export const worldIdle = () => queue;
 
 /** SillyTavern updates its World Info cache before the server accepts a write. */
 export async function loadDurableWorld(wid) {
-    const host = ctx();
-    if (typeof globalThis.window === 'undefined' || typeof host.getRequestHeaders !== 'function') return loadWorld(wid);
-    const response = await fetch('/api/worldinfo/get',{
-        method:'POST',headers:host.getRequestHeaders(),cache:'no-store',
-        body:JSON.stringify({name:setInfo(wid).book}),
-    });
-    if (!response.ok) throw new Error('SillyTavern could not verify the saved Story World.');
-    const data = await response.json();
-    if (!data?.entries) throw new Error('SillyTavern returned no saved Story World.');
-    return data;
+    return storedBook(setInfo(wid).book);
 }
 
 export async function saveVerifiedWorld(wid,data) {
-    await saveWorld(wid,data);
+    const next = await saveWorld(wid,data);
     const saved = await loadDurableWorld(wid);
-    if (JSON.stringify(saved)!==JSON.stringify(data)) throw new Error('SillyTavern did not confirm the Story World write.');
+    if (JSON.stringify(saved)!==JSON.stringify(next)) throw new Error('SillyTavern did not confirm the World Info book write.');
 }
+
+const ownedWorld = (wid, chat = currentBookChat()) => wid && ownedBook(setInfo(wid).book, 'memory', chat);
 
 function worldLog(cs) {
     const chat = String(ctx().getCurrentChatId() || '');
@@ -697,10 +690,12 @@ export function afterReply(id, rec, parsed, replyNo, onDone, options = {}) {
     if (rec && originChat?.[id]?.extra?.[KEY]===rec) rec.memoryTurn = accepted.turn;
     return enqueue(async () => {
         const cs = chatState();
-        const wid = chatWorld();
+        let wid = chatWorld();
         const isCurrent = () => ctx().chat === originChat && chatState() === originRoot && ctx().chat?.[id]?.extra?.[KEY] === rec &&
             revisionMatches(originChat?.[id],id,accepted);
         if (!cs || !rec || !isCurrent()) return;
+        if (wid && !await ownedWorld(wid)) wid = memoryActive() ? '' : await ensureWorld();
+        if (!isCurrent()) return;
         const continuing = rec.type === 'continue' ? rec.time : undefined;
         if (options.historical && options.prior && wid && !continuing) {
             await reconcileHistoricalFile(originChat,cs,wid,id,options.prior);
@@ -710,9 +705,9 @@ export function afterReply(id, rec, parsed, replyNo, onDone, options = {}) {
         await syncNow({continuing});
         if (!isCurrent()) return;
         rec.memoryRevision = accepted;
-        if (!wid) return;
         // Capture files this reply into chat data (src/memory/capture.js); a memory chat's book is not written per reply.
         if (memoryActive()) { onDone?.(); return; }
+        if (!wid) return;
         const o = settings().world;
         const data = await loadEffectiveWorld(wid,{before:options.historical ? id+Number(!!continuing) : Infinity,continuing});
         if (!data) { if (options.propagate) throw new Error('The story world could not be read.'); return; }
@@ -787,7 +782,7 @@ export function applyEffect(rec, effect, onDone) {
         const wid = chatWorld();
         const index = originChat?.findIndex(message=>message.extra?.[KEY] === rec);
         const isCurrent = () => ctx().chat === originChat && chatState() === originRoot && originChat[index]?.extra?.[KEY] === rec;
-        if (!cs || !wid || !rec || !effect?.to || index < 0 || !isCurrent()) return;
+        if (!cs || !wid || !rec || !effect?.to || index < 0 || !isCurrent() || !await ownedWorld(wid)) return;
         const data = await loadEffectiveWorld(wid,{before:index+1});
         if (!isCurrent()) return;
         const w = data ? listWorld(data, wid).find(x => x.uid === effect.uid && x.kind === effect.kind) : null;
@@ -836,7 +831,7 @@ export function attachChanges(time, wid, changes, { persist = true } = {}) {
 }
 
 async function revertItem(item, current = () => true) {
-    if (!item?.changes?.length || !item.world) return 0;
+    if (!item?.changes?.length || !item.world || !await ownedWorld(item.world)) return 0;
     const data = await loadWorld(item.world).catch(() => null);
     if (!data || !current()) return 0;
     const n = revertChanges(data, item.world, item.changes);
@@ -917,6 +912,7 @@ async function syncNow({continuing} = {}) {
     const cs = chatState();
     if (!cs || !settings().enabled || cs.branchPendingWorld || cs.worldDetached) return;
     const chat = ctx().chat || [], wid = chatWorld();
+    if (wid && !await ownedWorld(wid)) return;
     const isCurrent = () => chat === ctx().chat && cs === chatState() && wid === chatWorld();
     const log = worldLog(cs);
     const current = new Map();
@@ -1059,9 +1055,17 @@ async function ownWorld() {
     if (cs.worldDetached) { cs.worldOwner = mark; saveChatState(); return; }
     if (!(ctx().chat || []).some(m => m?.extra?.[KEY]?.stateStale)) { cs.historyNeedsReview = false; delete cs.historyInvalidFrom; }
     const from = cs.branchPendingWorld || cs.world;
-    // A branch gets its own world by default, even when its parent had none.
-    // Sharing an existing world remains an explicit user setting.
-    if (from && !enabledV10() && settings().world.copyOnBranch === false) { cs.world = from; delete cs.branchPendingWorld; cs.worldOwner = mark; saveChatState(); return; }
+    if (from && !await ownedBook(setInfo(from).book, 'memory')) {
+        if (chatState() !== cs || chatMark() !== mark) return;
+        const book = setInfo(from).book;
+        if (ctx().getWorldInfoNames?.().includes(book)) await addBaseBook(book);
+        await ensureWorld();
+        cs.worldFrom = from;
+        cs.worldOwner = mark;
+        delete cs.branchPendingWorld;
+        saveChatState();
+        return;
+    }
     const info = from ? setInfo(from) : { name: 'Story world', shared: false };
     const source = from ? await loadWorld(from).catch(() => null) : { entries: {} };
     if (!source) throw new Error('The parent story world could not be read; the branch was not linked to a copy.');
@@ -1219,6 +1223,7 @@ export function prepareGuidedSwipe(id, {keepManualEdits = false, correction} = {
             return tx;
         }
         if (item.world !== chatWorld()) throw new Error('The reply changed a different story world. Select that world and review its changes before retrying.');
+        await requireOwnedBook(setInfo(item.world).book, 'memory', currentBookChat());
         const data = await loadWorld(item.world);
         if (!data) throw new Error('The story world could not be read.');
         const before = structuredClone(data), after = structuredClone(data);
@@ -1232,7 +1237,7 @@ export function prepareGuidedSwipe(id, {keepManualEdits = false, correction} = {
             (change.type==='create' || change.field==='data' || change.field===source.field));
         for (const source of reviewed) corrections.delete(source.uid);
         const reversible = item.changes.filter(x=>x.type!=='hide' && !corrections.has(x.uid) && !preserve(x));
-        if (revertChanges(after, item.world, reversible) !== reversible.length) throw new Error('Some world facts were changed since this reply. Review them in Story World before guiding a swipe; nothing was changed.');
+        if (revertChanges(after, item.world, reversible) !== reversible.length) throw new Error('Some world facts were changed since this reply. Review them in the Memory book before guiding a swipe; nothing was changed.');
         await saveWorld(item.world, after);
         const hides = new Set(item.changes.filter(change=>change.type==='hide').flatMap(change=>change.dates || []));
         const hidden = (c.chat || []).flatMap((message,index)=>message.is_system && hides.has(messageMark(message,index)) ? [messageMark(message,index)] : []);
@@ -1259,7 +1264,7 @@ export function restoreGuidedSwipe(tx) {
         if (tx.world) {
             const current = await loadWorld(tx.world);
             if (!current || JSON.stringify(current) !== JSON.stringify(tx.after)) {
-                toast('warning', 'The swipe stopped, but the world changed meanwhile. Review the Story World; it was not overwritten.');
+                toast('warning', 'The swipe stopped, but the world changed meanwhile. Review Memory book for the latest version.');
                 return false;
             }
             await saveWorld(tx.world, tx.before);
@@ -1301,7 +1306,7 @@ export function undoContinuationEffects(index,beforeRecord,expectedFingerprint) 
         const prefix = beforeRecord?.update?.changes || [];
         const whole = rec?.update?.changes || [];
         if (JSON.stringify(whole.slice(0,prefix.length))!==JSON.stringify(prefix)) {
-            throw new Error('The filed prefix changed. Review Story World before undoing the continuation.');
+            throw new Error('The filed prefix changed. Review Memory book before undoing the continuation.');
         }
         const added = whole.slice(prefix.length);
         if (added.length) {
@@ -1344,7 +1349,7 @@ export async function saveV10Record(input, {create = false} = {}) {
                 input = {...input,id};
             }
         }
-        const record = normalizeRecord(input,{ modules:effectiveModules(), rows:records, sceneId:(ctx().chat || []).map(message=>message.extra?.[KEY]?.v10SceneId).filter(Boolean).at(-1), base:baseWorld(), manual:true });
+        const record = normalizeRecord(input,{ modules:effectiveModules(), rows:records, sceneId:(ctx().chat || []).map(message=>message.extra?.[KEY]?.v10SceneId).filter(Boolean).at(-1), base:await readBaseBooks(), manual:true });
         if (!record) throw new Error('The record has missing or invalid fields.');
         const kind = record.kind === 'seed' ? 'payoff' : record.kind;
         const selected = rows.find(row=>readRecord(row)?.id===record.id);

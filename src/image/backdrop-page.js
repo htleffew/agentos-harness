@@ -1,4 +1,4 @@
-// IG9 on the page: the layer behind the chat, the tap that draws a backdrop, and the loop that sends a waiting request
+// The layer behind the chat, the tap that draws a backdrop, and the loop that sends a waiting request
 // when the image desk answers. The rules themselves are in backdrop.js and run in node.
 import { ctx, on, toast } from '../st.js';
 import { settings } from '../store.js';

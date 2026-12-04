@@ -69,7 +69,7 @@ async function storyChangesCard(page, name) {
         await L.setSettings(page, { check: { mode: 'off' } });
         await L.openChat(page);
         await page.waitForFunction(() => !!SillyTavern.getContext().chatMetadata?.ri_memory?.imported, null, { timeout: 30000 });
-        const answer = op => ({ decisions: { durable_change: !!op, scene_ended: false, out_of_character: false }, ops: op ? [op] : [], state: { scene: { place: 'Elerian Keep gatehouse', time: 'Day 1, dawn', present: ['Hale'] } } });
+        const answer = op => ({ decisions: { durable_change: !!op, scene_ended: false, out_of_character: false }, ops: op ? [op] : [], state: { scene: { place: 'Elerian Keep gatehouse', time: 'Day 1, dawn', present: ['Vesk'] } } });
         L.mode({ capture: answer({ op: 'add', id: 'gate-bar', target: [], kind: 'fact', subject: 'Elerian Keep gate', attribute: 'bar', text: 'The gate of Elerian Keep is barred with an iron beam.', quote: 'Reply' }) });
         await L.send(page, 'I check the gate.');
         await page.waitForFunction(() => !document.querySelector('#chat .ri-tray-loading'), null, { timeout: 30000 });
@@ -126,13 +126,13 @@ async function storyChangesCard(page, name) {
         console.log('PASS Story changes card: Undo and Restore survive a reload');
 
         // A book with additions in SillyTavern's World Info screen, and its export.
-        // The Hale of Verath book when docs/ is present (a release ships tests/ without it), else three entries in its shape.
-        const loreFile = path.join(__dirname, '..', 'docs', 'roleplay-cards', 'hale-of-verath', 'Hale of Verath - World Info.json');
+        // The Vesk of Belmere book when docs/ is present (a release ships tests/ without it), else three entries in its shape.
+        const loreFile = path.join(__dirname, '..', 'docs', 'roleplay-cards', 'vesk-of-belmere', 'Vesk of Belmere - World Info.json');
         const entry = (uid, comment, key, content) => ({ uid, displayIndex: uid, comment, key, keysecondary: [], content, constant: false, selective: true, disable: false, order: 100, position: 0 });
         const lore = fs.existsSync(loreFile) ? JSON.parse(fs.readFileSync(loreFile, 'utf8')) : { entries: {
-            0: entry(0, 'Night', ['Night', "Hale's horse"], "Night is Hale's black destrier."),
-            1: entry(1, 'Ser Marten Drey', ['Marten', 'Drey'], 'Ser Marten Drey is a knight of the Vanguard.'),
-            2: entry(2, 'Saltmar', ['Saltmar'], 'Saltmar is a fort on a tidal marsh.') } };
+            0: entry(0, 'Flint', ['Flint', "Vesk's horse"], "Flint is Vesk's black destrier."),
+            1: entry(1, 'Ser Corven Fenwick', ['Corven', 'Fenwick'], 'Ser Corven Fenwick is a knight of the Vanguard.'),
+            2: entry(2, 'Fenbury', ['Fenbury'], 'Fenbury is a fort on a tidal marsh.') } };
         const wi = await page.evaluate(async ({ B, lore }) => {
             const A = await import(`${B}/src/memory/additions.js`);
             const st = await import(`${B}/src/st.js`);
@@ -141,12 +141,12 @@ async function storyChangesCard(page, name) {
             await c.saveWorldInfo(name, lore, true);
             await c.updateWorldInfoList?.();
             const records = [
-                { id: 'night-shoe', kind: 'fact', subject: 'Night', text: "Hobb fitted Night with a new iron shoe on the left fore.", status: 'current', importance: 7, versions: [{ entry: 'x', anchor: { mark: 'm-test' } }] },
-                { id: 'pip', kind: 'person', subject: 'Pip', text: 'Pip is a fishing boy at the Saltmar causeway.', aliases: ['the fishing boy'], status: 'current', importance: 6, versions: [{ entry: 'y', anchor: { mark: 'm-test' } }] },
-                { id: 'marten-name', kind: 'fact', subject: 'Marten', text: 'The riders call Marten the rear knight.', aliases: ['the rear knight'], status: 'current', importance: 4, versions: [{ entry: 'z', anchor: { mark: 'm-test' } }] },
+                { id: 'flint-shoe', kind: 'fact', subject: 'Flint', text: "Cobb fitted Flint with a new iron shoe on the left fore.", status: 'current', importance: 7, versions: [{ entry: 'x', anchor: { mark: 'm-test' } }] },
+                { id: 'perrin', kind: 'person', subject: 'Perrin', text: 'Perrin is a fishing boy at the Fenbury causeway.', aliases: ['the fishing boy'], status: 'current', importance: 6, versions: [{ entry: 'y', anchor: { mark: 'm-test' } }] },
+                { id: 'corven-name', kind: 'fact', subject: 'Corven', text: 'The riders call Corven the rear knight.', aliases: ['the rear knight'], status: 'current', importance: 4, versions: [{ entry: 'z', anchor: { mark: 'm-test' } }] },
             ];
             const meta = {};
-            const run = await A.runAdditions({ books: [{ name, roles: ['Host chat attachment'] }], io: { loadBook: st.loadBook, saveBook: st.saveBook, now: () => Date.now() }, meta, records, atClose: true });
+            const run = await A.runAdditions({ books: [{ name, roles: ['Host chat attachment'] }], io: { loadBook: st.loadBook, saveBook: st.saveBook, allowed: (name, data) => st.bookIdentity(name, data)?.purpose === 'memory', now: () => Date.now() }, meta, records, atClose: true });
             const saved = await st.loadBook(name);
             const exported = A.exportBook(saved);
             await c.saveWorldInfo(`${name} export`, exported, true);
@@ -154,7 +154,7 @@ async function storyChangesCard(page, name) {
             return { made: run.made.map(r => ({ kind: r.kind, uid: r.uid, value: r.value })), entries: Object.keys(saved.entries).length, foreign: A.foreignFields(saved), exportedSame: JSON.stringify(exported) === JSON.stringify(saved) };
         }, { B: L.BASE, lore });
         out.checks.worldInfo = wi;
-        assert.deepEqual(wi.made.map(r => r.kind).sort(), ['entry', 'key', 'line']);
+        assert.deepEqual(wi.made, []);
         assert.deepEqual(wi.foreign, []);
         assert.ok(wi.exportedSame, 'the export is the book itself: nothing of ours to strip');
         // SillyTavern's editor shows 25 entries a page by default; one page of 50 lists the whole book.
@@ -168,7 +168,7 @@ async function storyChangesCard(page, name) {
                 titles: [...document.querySelectorAll('#world_popup_entries_list .world_entry textarea[name="comment"]')].map(t => t.value),
             }));
             assert.equal(shown.entries, wi.entries, `${name}: every entry is listed`);
-            assert.ok(shown.titles.includes('Pip'), `${name}: the added entry is listed by its title`);
+            assert.ok(!shown.titles.includes('Perrin'), `${name}: the Base book has no added entry`);
             await page.screenshot({ path: path.join(dir, `world-info-${name.endsWith('export') ? 'export' : 'book'}.png`) });
             out.checks[`editor:${name}`] = shown.entries;
         }

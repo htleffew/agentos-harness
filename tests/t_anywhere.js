@@ -2,7 +2,7 @@
 // out of event lists, the line in the event order, the stakes list, the rewrite, and the works-anywhere mark.
 const L = require('./lib.js');
 const assert = (c, msg) => { console.log((c ? 'PASS ' : 'FAIL ') + msg); if (!c) process.exitCode = 1; };
-const PROSE = 'Hale stood by the stall. "You look wonderful tonight," he said.';
+const PROSE = 'Vesk stood by the stall. "You look wonderful tonight," he said.';
 const ask = async (page, cat, extra = {}) => { L.resetLog(); await page.evaluate(async ([B, cat, extra]) => { const W = await import(`${B}/src/writer.js`); const E = await import(`${B}/src/events.js`); const c = E.newCategory(cat.name); if (cat.driver) c.driver = true; await W.writeItems({ category: c, theme: 'a fantasy march', count: 4, context: { card: true, recent: true, summary: true, recentCount: 5 }, existing: [], others: [], ...extra }); }, [L.BASE, cat, extra]); return L.text(L.requests()[0]); };
 
 (async () => {

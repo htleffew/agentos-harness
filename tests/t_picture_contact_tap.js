@@ -49,15 +49,19 @@ test('Picture on a tracked reply posts the chosen hug workflow and saves the res
         posts.push(body);
         return Response.json({ state: 'done', id: 'job-' + posts.length, receipt: { graphHash: 'fixture', promptAsSent: body.request.prompt } });
     });
-    for (const [letter, pov, model] of [['B', 'third', 'krea2_turbo'], ['A', 'third', 'flux3'], ['B', 'first', 'zimage_base']]) {
+    for (const [letter, pov, model, comparisons] of [['B', 'third', 'krea2_turbo', false], ['A', 'third', 'flux3', true], ['B', 'first', 'zimage_base', false]]) {
+        st.imagePicture.everyVariation = comparisons;
         linkSheet(sheets, { kind: 'persona', avatar: 'rowan.png', name: 'Rowan', letter });
         const record = await tapPicture(0, { pov, panel: false });
         assert.equal(record?.state, 'done', pictureOf(message)?.error);
-        const { request, recipe, variations } = posts.at(-1);
+        const { request, recipe, variations, comparisonRequested } = posts.at(-1);
         assert.match(shots.at(-1).prompt[0].content, /P2,[^\n]*Holding: a paper ticket/);
         assert.equal(request.scene.people.at(-1).holding, 'a paper ticket');
         assert.match(request.prompt, /holding a paper ticket/i);
-        assert.equal(variations, undefined);
+        assert.equal(request.scene.camera, 'shot at eye level');
+        assert.equal(request.prompt.match(/shot at eye level/gi)?.length, 1, request.prompt);
+        assert.equal(variations, comparisons ? 'all' : undefined);
+        assert.equal(comparisonRequested, comparisons ? true : undefined);
         assert.equal(request.model, model);
         if (pov === 'third') {
             assert.deepEqual(request.scene.people.map(p => [p.expression, p.gaze]), [['smiling', 'looking toward the woman'], ['smiling', 'looking toward the man']]);

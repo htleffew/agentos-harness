@@ -15,17 +15,17 @@ import { readRecord, emotionReplyAge, prefs, replyDiagnostics } from './v10.js';
 //    replies, or by hand.
 //  - New chapter: a detailed summary and a new first message, then a brand new chat that carries everything over.
 //  - Starter world: one AI request reads the character card, its lorebook and the greeting, and proposes entries.
-import { ctx, KEY, LOG, names, on, parseJson, isReply, isStory, isGenerating, worldNames } from './st.js';
+import { ctx, KEY, LOG, names, on, parseJson, isReply, isStory, isGenerating, worldNames, ownedBook } from './st.js';
 import { request } from './ai.js';
 import { settings, chatState, saveChatState } from './store.js';
 import { addLog } from './log.js';
 import { chatWorld, setChatWorld, loadWorld, saveWorld, listWorld, newWorldEntry, writeWorldEntry, renderEntry, HUD_BLOCKS, WORLD_KINDS, DONE, chatTimes, chapterIsMine, readWorldEntry, isWorldEntry } from './world.js';
 import { enqueue, worldIdle, loadDurableWorld, loadEffectiveWorld, saveVerifiedWorld, attachChange, attachChanges, parseUpdate, applyOps, creationFingerprint, stripUpdateBlock, shownChanges, describeChange } from './worldflow.js';
-import { createSet, entriesOf, freeUid, setName, cleanSetName } from './books.js';
+import { createSet, entriesOf, freeUid, setName, setInfo, cleanSetName } from './books.js';
 import { goals, goalProgress, stepDone } from './goals.js';
 import { writerRules } from './pacing.js';
 import { hideCovered, restoreChapterHistory, installAssemblyHiding, hidingMode, syncStoredHiding, clearStoredHiding } from './hide.js';
-import { memoryActive } from './memory/import.js';
+import { memoryActive, currentWorldData, fileBookEdits } from './memory/import.js';
 import { memoryStore as chatMemoryStore } from './memory/store.js';
 import { MEMORY, fold, forgetFold, revisionOf, storedMark } from './memory/fold.js';
 import * as SF from './memory/story-so-far.js';
@@ -99,7 +99,7 @@ async function hideChapterRanges(ranges,wid) {
 export async function applyHistoryWindow() {
     const id=chatId(), wid=chatWorld();
     if (memoryActive()) throw new Error('This chat leaves the messages its chapters cover out of each request as it is sent, so there is no history window to apply.');
-    if (!wid || !memoryComponents().hide) throw new Error('Assign a Story World and turn on hiding before applying the history window.');
+    if (!wid || !memoryComponents().hide) throw new Error('Choose a World Info book for this chat and turn on hiding before applying the history window.');
     return enqueue(async()=>{
         const data=await loadWorld(wid);
         if (chatId()!==id || chatWorld()!==wid || !memoryComponents().hide || chapterBusy() || isGenerating()) {
@@ -170,15 +170,15 @@ const asList = v => (Array.isArray(v) ? v.filter(x => typeof x === 'string').map
  */
 export async function writeChapter(from, to, why, {automatic=false} = {}) {
     if (busy) throw new Error('A chapter is already being written.');
-    const wid = chatWorld();
+    const { ensureWorld } = await import('./v10.js');
+    const wid = await ensureWorld();
     const chat = chatId(), scope = executionScope(), root = chatState();
-    if (!wid) throw new Error('This chat has no story world to keep chapters in.');
     busy = true;
     let res;
     try {
         await worldIdle();
         const before = await loadWorld(wid);
-        if (scope !== executionScope() || wid !== chatWorld()) throw new Error('The chat or Story World changed before the chapter started.');
+        if (scope !== executionScope() || wid !== chatWorld()) throw new Error('The chat or its World Info book changed before the chapter started.');
         if (to > filedThrough()) throw new Error('That range includes editable replies. Wait until they are filed, or change the editing window in Context & Memory.');
         const text = storyText(from, to, 0);
         const anchor = replies().find(r=>r.n===to);
@@ -227,7 +227,7 @@ export async function writeChapter(from, to, why, {automatic=false} = {}) {
             writeWorldEntry(data, w, wid);
             for (const x of retired) { x.on = false; writeWorldEntry(data, x, wid); }
             await saveVerifiedWorld(wid,data);
-            if (executionScope()!==scope || chatWorld()!==wid) throw new Error('The chapter was saved to its original Story World. Reopen that chat to review it.');
+            if (executionScope()!==scope || chatWorld()!==wid) throw new Error('The chapter was saved to its original World Info book. Reopen that chat to review it.');
             name = w.name;
             moved = retired.length;
             // The chapter belongs to the last reply it covers: delete or swipe away that reply and the chapter goes too,
@@ -252,7 +252,7 @@ export async function writeChapter(from, to, why, {automatic=false} = {}) {
 
 /** After a reply: is a chapter due? Runs by itself in the background. replyNo: the number of the reply just written. */
 export function chapterAfterReply(time, replyNo, onDone) {
-    // A chat whose memory lives in chat data closes its chapters there (MB6); the Story World chapter path below is for
+    // A chat whose memory lives in chat data closes its chapters there; the Story World chapter path below is for
     // a chat that has not moved over yet.
     if (memoryActive()) return queueChapterWork({ onDone });
     const o = settings().summary;
@@ -288,8 +288,8 @@ export function chapterAfterReply(time, replyNo, onDone) {
 export async function writeChapterNow() {
     if (chatState()?.components?.chapters===false) throw new Error('Turn on Chapter summaries for this chat first.');
     if (memoryActive()) return closeChapterHere();
-    const wid = chatWorld();
-    if (!wid) throw new Error('This chat has no story world to keep chapters in.');
+    const { ensureWorld } = await import('./v10.js');
+    const wid = await ensureWorld();
     const data = await loadWorld(wid);
     const to = filedThrough();
     const from = coveredUpTo(listWorld(data, wid)) + 1;
@@ -304,7 +304,7 @@ async function rollUpIfNeeded() {
     const keep = Math.max(1, Math.round(Number(o.keep) || 2));
     const wid = chatWorld();
     const chat = chatId();
-    if (!wid || !automaticAllowed('chapterCombine')) return;
+    if (!wid || !automaticAllowed('chapterCombine') || !await ownedBook(setInfo(wid).book, 'memory', chat)) return;
     const data = await loadWorld(wid);
     const all = chaptersOf(listWorld(data, wid));
     const times = chatTimes();
@@ -331,7 +331,7 @@ async function rollUpIfNeeded() {
         if (chatId()!==chat || chatWorld()!==wid) throw new Error('The chat changed before the combined chapter could be saved.');
         const d = await loadWorld(wid);
         if (chatId()!==chat || chatWorld()!==wid || JSON.stringify(d)!==JSON.stringify(data)) {
-            throw new Error('The Story World changed before the combined chapter could be saved.');
+            throw new Error('The chat’s World Info book changed before the combined chapter could be saved.');
         }
         const now = listWorld(d, wid);
         const roll = now.find(w => w.kind === 'chapter' && w.rollup && w.on) ||
@@ -432,7 +432,6 @@ export async function startNewChapter(draft, burnedSoFar) {
     const oldChat = chatId();
     if (chatState()!==cs) throw new Error('The chat changed before the continuation could start.');
     const stableReplyCount = filedThrough();
-    const attachedHostBook = c.chatMetadata?.world_info;
     // 1. What travels with the story.
     const g = goals();
     const p = goalProgress('normal');
@@ -462,11 +461,12 @@ export async function startNewChapter(draft, burnedSoFar) {
         chapterOf: oldChat, reusableBookHistory:cs.reusableBookHistory ? [...cs.reusableBookHistory] : undefined,
         previousStoryWorlds: [...new Set([wid,...(cs.previousStoryWorlds || [])].filter(Boolean))],
     };
-    // Save the continuation in its own physical book before switching chats.
+    // Prepare the continuation from the source chat before switching.
     const name = 'The story before this chat';
-    const nextWorld = await enqueue(async () => {
-        const source = wid ? await loadWorld(wid) : null;
-        if (wid && !source) throw new Error('The current Story World could not be read.');
+    const prepared = await enqueue(async () => {
+        const owned = wid && await ownedBook(setInfo(wid).book, 'memory', oldChat);
+        const source = owned ? await loadWorld(wid) : null;
+        if (owned && !source) throw new Error('The chat’s World Info book could not be read.');
         if (chatState()!==cs) throw new Error('The chat changed before the continuation could start.');
         const data = { entries:{} };
         const transferRecord = record => {
@@ -501,11 +501,6 @@ export async function startNewChapter(draft, burnedSoFar) {
             keys:[openingScene.where,...String(openingScene.present || '').split(/,|;/)].filter(value=>value?.trim()),
             ...draft.activation,after:0});
         writeWorldEntry(data,roll,title);
-        const id = await createSet(title,'world',data,'');
-        const saved = await loadDurableWorld(id);
-        if (saved?.entries?.[roll.uid]?.extensions?.ri?.fields?.summary!==summary) {
-            throw new Error('SillyTavern did not confirm saving the carry-over summary. The source chat is still open.');
-        }
         if (source) carry.storyJournalCarry = carryStoryJournal(source,wid,c.chat || [],cs).map(item=>{
             const changes = item.changes.map(change=>{
                 if (change.type==='set' && change.field==='data') return {...change,before:transferField(change.before),after:transferField(change.after)};
@@ -515,21 +510,25 @@ export async function startNewChapter(draft, burnedSoFar) {
                 }
                 return change;
             });
-            return {...item,world:id,changes};
+            return {...item,changes};
         });
-        return id;
+        return { title, data, uid: roll.uid };
     },{propagate:true});
-    if (chatState()!==cs) throw new Error('The continuation book was saved. Reopen the source chat to start the new chat.');
+    if (chatState()!==cs) throw new Error('The chat changed before the continuation could start.');
     // 3. The new chat.
     await c.executeSlashCommandsWithOptions('/newchat');
     for (let i = 0; i < 100 && (chatId() === oldChat || !chatId()); i++) await new Promise(r => setTimeout(r, 100));
-    if (!chatId() || chatId() === oldChat) throw new Error(`The new chat did not open. The prepared World Info book was saved as “${nextWorld}”.`);
+    if (!chatId() || chatId() === oldChat) throw new Error('The new chat did not open.');
     const ncs = chatState();
+    const nextWorld = await createSet(prepared.title, 'world', prepared.data, '');
+    const saved = await loadDurableWorld(nextWorld);
+    if (saved?.entries?.[prepared.uid]?.extensions?.ri?.fields?.summary !== summary) throw new Error('SillyTavern could not confirm the Memory book.');
+    if (chatState() !== ncs) throw new Error('The open chat changed.');
+    if (carry.storyJournalCarry) for (const item of carry.storyJournalCarry) item.world = nextWorld;
     for (const [k, v] of Object.entries(carry)) if (v !== undefined) ncs[k] = v;
     // Corrections inherited from the prior chapter are the baseline for every branch of this new chat.
     ncs.correctionHistory = [...Object.entries(ncs.stateOverrides || {}).map(([key, entry]) => ({ kind: 'state', key, entry: structuredClone(entry), anchor: 'seed' })), ...Object.entries(ncs.sceneOverrides || {}).map(([key, entry]) => ({ kind: 'scene', key, entry: structuredClone(entry), anchor: 'seed' }))];
     setChatWorld(nextWorld);
-    if (typeof attachedHostBook==='string' && attachedHostBook) ctx().chatMetadata.world_info = attachedHostBook;
     delete ncs.worldFrom;
     delete ncs.carried;
     saveChatState();
@@ -551,7 +550,7 @@ export async function startNewChapter(draft, burnedSoFar) {
     }
     try { await c.saveChat?.(); } catch { /* saved with the next change */ }
     try { await c.reloadCurrentChat?.(); } catch { /* the chat is redrawn the next time it is opened */ }
-    addLog({ what: 'New chapter', ok: true, result: `A new chat was started. It carries ${carry.activeSets.length} ${carry.activeSets.length === 1 ? 'set' : 'sets'} that were on, a separate Story World book${g?.on ? ', the goal' : ''}, the pronouns, what has already happened for good, the summary and the first message. The chat you were in is unchanged.`, details: [], got: '' });
+    addLog({ what: 'New chapter', ok: true, result: `A new chat was started. It carries ${carry.activeSets.length} ${carry.activeSets.length === 1 ? 'set' : 'sets'} that were on, a separate World Info book${g?.on ? ', the goal' : ''}, the pronouns, what has already happened for good, the summary and the first message. The chat you were in is unchanged.`, details: [], got: '' });
     return name;
 }
 
@@ -621,20 +620,30 @@ export async function draftStarterWorld() {
 
 /** Add reviewed starter lines to this chat's world. Returns what was added, in plain words. */
 export function addStarterWorld(ops) {
-    const scope = executionScope(), wid = chatWorld();
+    const root = chatState();
     return enqueue(async () => {
-        if (!wid) throw new Error('This chat has no story world.');
+        if (chatState() !== root) throw new Error('The open chat changed.');
+        const { ensureWorld } = await import('./v10.js');
+        const wid = await ensureWorld();
+        const scope = executionScope();
         const data = await loadDurableWorld(wid);
-        if (executionScope()!==scope || chatWorld()!==wid || !data) throw new Error('The Story World changed before adding the reviewed entries.');
+        if (executionScope()!==scope || chatWorld()!==wid || !data) throw new Error('The chat’s World Info book changed before adding the reviewed entries.');
+        if (memoryActive()) {
+            const current = await currentWorldData(wid);
+            data.extensions = { ...data.extensions, riNextUid: Math.max(freeUid(data), freeUid(current)) };
+        }
         const changes = applyOps(reserveStoryUids(data,wid), wid, ops, { chat: chatId(), n: 0 }, 'all', 60);
-        if (changes.length) await saveVerifiedWorld(wid,data);
+        if (changes.length) {
+            await saveVerifiedWorld(wid,data);
+            if (memoryActive()) await fileBookEdits({ origin: 'you' });
+        }
         const out = shownChanges(changes).map(describeChange);
         addLog({ what: 'Story world update', ok: true, result: `${out.length} ${out.length === 1 ? 'change was' : 'changes were'} made from the character card.`, details: out, got: '' });
         return out;
     },{propagate:true});
 }
 
-// ---------- chapters in chat data (memory DESIGN 6, MB6) ----------
+// ---------- chapters in chat data (memory DESIGN 6) ----------
 // A chat whose memory lives in chat data keeps its chapters as range records in the chat log (src/memory/store.js).
 // After each reply code decides whether the open chapter closes (6.1) and queues a chapter job; the job runs on the
 // Writer chain (routing.js, desktop first), quotes its evidence first, is checked by code with one repair retry, and on
@@ -642,22 +651,22 @@ export function addStarterWorld(ops) {
 // rebuilds the condensed account from the stored chapter records, so the chapter, the condensed account and the
 // messages they replace reach the request at the same close (6.4, 6.5). Messages leave a request only at assembly, in
 // the generate interceptor, while a valid chapter covers them (6.3). A stale chapter (an edit, a swipe or a delete inside
-// it) sends its messages raw and is rebuilt when the Writer route is free: MB2 queues its job, and this file runs it.
+// it) sends its messages raw. The queue rebuilds the chapter when the Writer route is free.
 
-// The generated Story World book (MB13) rewrites after each chapter close. Tests hand in their own book.
+// The generated Story World book rewrites after each chapter close. Tests hand in their own book.
 let storyWorldBook = storyWorld;
 export const useStoryWorldBook = fn => { storyWorldBook = typeof fn === 'function' ? fn : storyWorld; };
 
 const WRITER_INPUT_TOKENS = 12000;   // a 16K desktop context less the answer and the instructions (DESIGN 10, context size)
 const FAILURES_KEPT = 5;
 
-/** Is a chapter job of this chat allowed to run without a tap? On by default (MB6 scope); off when you turned it off. */
+/** Chapter jobs run automatically unless you turn them off. */
 function autoChapters() {
     const saved = settings().execution?.functions?.chapterSummary;
     return saved && Object.hasOwn(saved, 'automatic') ? saved.automatic !== false : true;
 }
 
-/** The close rules: the defaults of memory DESIGN 6.1 as MB11 measured them, or your own values in Setup. */
+/** Use these default chapter closing rules when the chat has no saved rules. */
 function closeRules() {
     const o = settings().summary || {};
     const num = (value, fallback) => (Number.isFinite(Number(value)) && Number(value) > 0 ? Math.round(Number(value)) : fallback);
@@ -747,7 +756,7 @@ function closeJob(chat, from, to, why, payload = {}) {
 /**
  * After a reply, a swipe, an edit or a delete: queue what the chapters of this chat need. A close when a rule says so,
  * a chapter for each span a removed chapter left uncovered, and the condensed account when it no longer matches the
- * chapters it stands for. Stale chapters are queued by the memory store (MB2) and run here.
+ * chapters it stands for. Stale chapters are queued by the memory store and run here.
  */
 export async function queueChapterWork({ onDone } = {}) {
     try {
@@ -851,7 +860,7 @@ async function writeChapterJob(span, { why = '', manual = false, signal } = {}) 
     const sources = spanSources(chat, span.from, span.to);
     const base = { chat, from: span.from, to: span.to, cast, textOf: chapterText };
     // Replies still uncaptured inside the chapter ride in this call, so they are filed before their messages leave the
-    // request (memory DESIGN 7.2, MB3): their exchanges follow the chapter input and the answer carries them in "capture".
+    // request (memory DESIGN 7.2): their exchanges follow the chapter input and the answer carries them in "capture".
     const remainder = span.rebuild ? null : await remainderForChapter(span.to, { from: span.from }).catch(() => null);
     const withRemainder = remainder ? chapterWithCapture(remainder) : null;
     const call = await writerCall('chapter', { system: withRemainder ? `${SF.CHAPTER_SYSTEM}\n\n${withRemainder.system}` : SF.CHAPTER_SYSTEM,
@@ -956,7 +965,7 @@ export async function closeChapterHere(index = -1) {
     const span = SF.manualSpan(state.chat, state.chapters, index);
     if (!span) throw new Error('No reply is open after the last chapter.');
     busy = true;
-    // B66: the bar shows the chapter while it is written and says when it is filed. Every tap path (Story World, the
+    // The bar shows the chapter while it is written and says when it is filed. Every tap path (Story World, the
     // message menu, Write a chapter now in a memory chat) comes through here.
     const write = async () => {
         const res = await writeChapterJob(span, { why: 'you asked for it', manual: true });
@@ -1021,8 +1030,8 @@ const storySoFarHandler = {
 
 const DIVIDER = 'ri-chapter-divider';
 const DIVIDER_STYLE = 'display:flex;align-items:center;gap:var(--ri-gap,4px);margin:6px 0;padding:2px var(--ri-pad,8px);border-top:1px solid var(--ri-story-line);'
-    + 'color:var(--ri-story);font:var(--ri-label-base,12px) var(--ri-font);letter-spacing:var(--ri-track-label);cursor:pointer;background:transparent;';
-const REPAIR_STYLE = 'margin-left:auto;color:var(--ri-problem);border:1px solid var(--ri-problem-line);background:var(--ri-problem-tint);padding:0 6px;cursor:pointer;font:inherit;';
+    + 'color:var(--ri-story);font:var(--ri-label-base,12px) var(--ri-font-heading);letter-spacing:var(--ri-track-label);cursor:pointer;background:transparent;';
+const REPAIR_STYLE = 'margin-left:auto;color:var(--ri-problem);border:1px solid var(--ri-problem-line);background:var(--ri-problem-tint);padding:0 6px;cursor:pointer;font:inherit;font-family:var(--ri-font-read);letter-spacing:normal;';
 
 function popup(content, type, value = '') {
     const c = ctx();

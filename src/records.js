@@ -1,6 +1,6 @@
 // The record adapter (DESIGN.md section 9): the one layer every story-record screen uses to list, read,
 // write, trace and source a record. It sits over today's Story World book and changes no behavior. The
-// memory design (MB2) replaces what sits behind it and the screens stay as they are.
+// memory design replaces what sits behind it and the screens stay as they are.
 //
 // Two groups of records, one storage today:
 //   Chat records (RECORD_KINDS): fact, profile, knowledge, emotion, relationship, arc, seed, agenda, event.
@@ -28,14 +28,14 @@
 
 import { WORLD_KINDS, KIND_ORDER, isStructuredWorldKind, MAX_ACTIVITIES, chatWorld, loadWorld, saveWorld, listWorld, newWorldEntry, writeWorldEntry, entryFlags, renderEntry, storyRecall, writeWorldEntryWithAI } from './world.js';
 import { loadEffectiveWorld, recordManualWorldChange, saveV10Record, syncWorld } from './worldflow.js';
-import { readRecord, rowsForWorld, portrayalSources, baselineFor, effectivePortrayal, PLOT_KINDS, KIND_MODULE, baseWorld, normalizeRecord, recordMap, effectiveModules, enabledV10 } from './v10.js';
+import { readRecord, rowsForWorld, portrayalSources, baselineFor, effectivePortrayal, PLOT_KINDS, KIND_MODULE, readBaseBooks, normalizeRecord, recordMap, effectiveModules, enabledV10 } from './v10.js';
 import { reserveStoryUids, storyJournalStatus, editableReplySlots } from './memory-journal.js';
 import { chatState } from './store.js';
-import { ctx, KEY } from './st.js';
+import { ctx, KEY, requireOwnedBook, currentBookChat } from './st.js';
 import { fold } from './memory/fold.js';
 import { memoryStore } from './memory/store.js';
 import { fileBookEdits, currentWorldData, memoryActive, staleChapters, recordFromView, viewsFromFold, viewOfRecord } from './memory/import.js';
-import { freeUid } from './books.js';
+import { freeUid, setInfo } from './books.js';
 
 /** Every chat record kind, the screen that shows it and the feature that switches it on. */
 export const RECORD_KINDS = {
@@ -61,7 +61,7 @@ export async function listRecords(kinds) {
     const rows = memoryActive() && !chatWorld() ? [...viewsFromFold(folded()).values()] : await rowsForWorld();
     let records = rows.map(readRecord).filter(Boolean);
     if (kinds.includes('profile')) {
-        const sources = portrayalSources(rows);
+        const sources = portrayalSources(rows, await readBaseBooks());
         for (const [index, record] of records.entries()) if (record.kind === 'profile') {
             records[index] = effectivePortrayal(record, baselineFor(sources, record.subject, record.aliases));
         }
@@ -123,7 +123,7 @@ export async function writeYourRecord(input, { create = false } = {}) {
         }
     }
     const sceneId = chat.map(message => message.extra?.[KEY]?.v10SceneId).filter(Boolean).at(-1);
-    const record = normalizeRecord(input, { modules: effectiveModules(), rows: records, sceneId, base: baseWorld(), manual: true });
+    const record = normalizeRecord(input, { modules: effectiveModules(), rows: records, sceneId, base: await readBaseBooks(), manual: true });
     if (!record) throw new Error('The record has missing or invalid fields.');
     record.atIndex = chat.length - 1;
     record.source = 'user';
@@ -146,7 +146,7 @@ export async function writeYourRecord(input, { create = false } = {}) {
     return record;
 }
 
-// ---------------------------------------------------------------- memory in chat data (MB2)
+// ---------------------------------------------------------------- memory in chat data
 
 export { memoryActive };
 const folded = () => { const c = ctx(); return fold(c.chat || [], c.chatMetadata || {}); };
@@ -233,8 +233,9 @@ async function loadForScreen(id) {
 async function saveFromScreen(id, data) {
     const base = loadedFromFold.get(data);
     if (!base) return saveWorld(id, data);
-    const book = await loadWorld(id);
-    if (!book) throw new Error('The Story World book could not be read.');
+    await requireOwnedBook(setInfo(id).book, 'memory', currentBookChat());
+    const book = structuredClone(await loadWorld(id));
+    if (!book) throw new Error('The chat’s World Info book could not be read.');
     for (const uid of new Set([...Object.keys(base), ...Object.keys(data.entries || {})])) {
         if (sameEntry(base[uid], data.entries?.[uid])) continue;
         if (data.entries?.[uid]) book.entries[uid] = structuredClone(data.entries[uid]);
@@ -261,4 +262,4 @@ export const entries = {
     draftWithAI:options => writeWorldEntryWithAI(options),
 };
 /** The pinned Base World is read-only reference material and is not a Story World record. */
-export const baseEntries = () => Object.values(baseWorld()?.entries || {});
+export const baseEntries = async () => (await readBaseBooks()).flatMap(book => Object.values(book.entries).map(entry => ({ ...entry, book: book.name })));

@@ -8,14 +8,14 @@
 // selector, `match` the start of a section title or field label.
 export const SILLYTAVERN_TERMS = [
     { words:['author’s note','author\'s note','authors note','author note'], label:'Author’s Note',
-        targets:[{ page:'writing' }, { page:'sets' }],
-        help:'Ongoing guidance sent with each reply lives in Direction, Writing; one-off orders roll from Random sets.' },
+        targets:[{ page:'writing' }, { page:'instructions' }],
+        help:'Ongoing guidance sent with each reply lives in Story controls, Writing guidance. For occasional directions, open Story controls, Random instructions.' },
     { words:['impersonate','impersonation','write my next message'], label:'Impersonate',
         targets:[{ page:'quick-bar' }, { page:'bridge-bar' }, { page:'v10', match:'Advanced prompts' }],
         help:'Impersonate is a quick action on the bar; its prompt is with the advanced prompts.' },
     { words:['summarize','summary','summaries','story so far'], label:'Summarize',
         targets:[{ page:'world' }, { page:'context' }],
-        help:'Chapters and the story so far are written in Story World and reviewed in Context.' },
+        help:'Chapters and the story so far are written in the Memory book and reviewed in Context.' },
     { words:['world info','lorebook','lorebooks','lore'], label:'World Info',
         targets:[{ page:'books' }] },
     { words:['pronouns','pronoun'], label:'Pronouns',
@@ -71,8 +71,9 @@ export function pageEntries(tree) {
     return tree.flatMap(top => top.nested.flatMap(nested => nested.pages.filter(page => !page.sub).map((page, index) => ({
         kind:'page', page:page.id, label:index === 0 ? nested.label : page.label,
         path:index === 0 ? `${top.label} › ${nested.label}` : `${top.label} › ${nested.label} › ${page.label}`,
-        help:page.help || nested.help || '',
-        terms:fold([page.label, nested.label, top.label, page.help, nested.help, page.aliases].join(' ')),
+        help:page.help || nested.help || '', legacyLabel:page.legacyLabel,
+        terms:fold([page.label, nested.label, top.label, page.help, nested.help, page.legacyLabel, page.aliases,
+            page.explain?.caption, ...(page.explain?.steps.flatMap(({ label, description }) => [label, description]) || [])].join(' ')),
     }))));
 }
 
@@ -108,7 +109,9 @@ export function harvest(body, page) {
     // Review pages list replies and requests by their content, which is data and stays out of the index.
     if (!DATA_PAGES.has(page)) for (const node of body.querySelectorAll('.ri-section-title, :scope details > summary, h3')) {
         if (node.closest('[data-ri-shell], .ri-prompt-editor')) continue;
-        const text = [...node.childNodes].filter(kid => !kid.classList?.contains('ri-prompt-badge')).map(kid => kid.textContent).join(' ');
+        const text = [...node.childNodes]
+            .filter(kid => !kid.classList?.contains('ri-prompt-badge') && !kid.classList?.contains('ri-prompt-advanced'))
+            .map(kid => kid.textContent).join(' ');
         push('section', text);
     }
     for (const node of body.querySelectorAll('.ri-field')) {
@@ -165,7 +168,7 @@ export function searchMenu(entries, query, pathOf = id => id) {
     for (const plain of [words, all]) if (plain.length) for (const item of entries) {
         if (!plain.every(word => hasWord(item.terms, word))) continue;
         const name = fold(item.label);
-        const score = (name.startsWith(whole) ? 200 : 0) + plain.filter(word => hasWord(name, word)).length * 3
+        const score = (item.legacyLabel && fold(item.legacyLabel) === whole ? 250 : name.startsWith(whole) ? 200 : 0) + plain.filter(word => hasWord(name, word)).length * 3
             + (item.kind === 'page' ? 2 : item.kind === 'section' ? 1 : 0);
         add({ ...item, path:item.path || pathOf(item.page) }, score);
     }

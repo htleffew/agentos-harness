@@ -5,7 +5,7 @@
 // minutes, or the end of the session) and runs with every other such job as one group, after which the resident
 // model loads again. Judgment calls take the desktop ahead of any waiting job and give up at their own deadline.
 // Every swap of the desktop model is counted, so a play session can show it caused none.
-import { askFull, on, toast } from '../st.js';
+import { askFull, on, onPhone, toast } from '../st.js';
 import { settings } from '../store.js';
 import { chainFor, desktopHost, detectLocalOllama, resolveRoute, withJobCycle } from '../routing.js';
 import { RANK, acquireConnection, busyText, connectionKey, jobBusyChoice, watchChatReplies } from '../connection-queue.js';
@@ -18,7 +18,7 @@ export const PRIORITY = Object.freeze({
 });
 export const RESIDENT = Object.freeze(['gemma4:12b', 'nomic-embed-text']);
 export const IDLE_MS = 10 * 60 * 1000;
-// B70: a failed job tries again after 30 s, 60 s, 2 min and 5 min; after that it is held until the next reply or a tap
+// A failed job tries again after 30 s, 60 s, 2 min and 5 min; after that it is held until the next reply or a tap
 // (Retry), so a route that keeps failing sends nothing while nothing new happens in the chat.
 export const BACKOFF_MS = Object.freeze([30 * 1000, 60 * 1000, 2 * 60 * 1000, 5 * 60 * 1000]);
 const WAIT_MS = 10 * 60 * 1000;
@@ -39,7 +39,7 @@ export const jobKey = ({ chatId = '', kind = '', subject = '' }) => `${chatId}|$
 const bare = model => String(model || '').replace(/:latest$/, '');
 
 /**
- * The few facts of a finished job the bar's finished-job note reads (B66): Tidy's counts, a chapter's title, a catch-up
+ * The few facts of a finished job the bar's finished-job note reads: Tidy's counts, a chapter's title, a catch-up
  * part's filed exchanges and records. Nothing else of the result leaves the queue.
  */
 export function detailOf(result) {
@@ -107,7 +107,7 @@ export function deviceStore({ name = 'roleplay_instructions_memory', idb = globa
  * warm: a function that loads the resident model with one tiny call; it returns true when the desktop answered.
  * clock: test hook for time. onEvent: hears { type, ... } for receipts and tests. desktopHere: whether this device has a
  * desktop route; a job for a desktop model other than the resident ones waits for the idle window only when it does.
- * connection: the desktop's connection key in the per-connection queues (B67), or '' when this device has none; with
+ * connection: the desktop's connection key in the per-connection queues, or '' when this device has none; with
  * one, a judgment call takes its slot there instead of waiting for whatever job this queue runs.
  */
 export function createQueue({ store = memoryStore(), handlers = {}, warm = null, clock = Date.now, resident = RESIDENT, idleMs = IDLE_MS, onEvent = null, timers = true, paused = () => false, desktopHere = () => true, connection = null } = {}) {
@@ -129,8 +129,8 @@ export function createQueue({ store = memoryStore(), handlers = {}, warm = null,
         loaded = together ? new Set([...loaded, name]) : new Set([name]);
     }
 
-    // B71: the idle window spares the desktop a model swap during play. On a device with no desktop route the job's model
-    // loads nowhere, so the job runs at once and walks its chain (a catch-up part on her desktop app waited there).
+    // The idle window spares the desktop a model swap during play. On a device with no desktop route the job's model
+    // loads nowhere, so the job runs at once and tries its routes in order.
     const here = () => { try { return !!desktopHere(); } catch { return true; } };
     const isResident = job => !job.model || residentSet.has(bare(job.model)) || !here();
     const idle = () => sessionEnded || clock() - lastActivity >= idleMs;
@@ -168,7 +168,7 @@ export function createQueue({ store = memoryStore(), handlers = {}, warm = null,
         const existing = jobs.get(key);
         if (existing && existing.rev === rev) {
             existing.payload = { ...existing.payload, ...(input.payload || {}) };
-            // B71: a job queued again names the model it runs with now (a saved job may carry an older one).
+            // A job queued again names the model it runs with now (a saved job may carry an older one).
             if (input.model !== undefined) existing.model = input.model ? String(input.model) : '';
             await store.put(existing);
             log({ type: 'merge', key });
@@ -237,7 +237,7 @@ export function createQueue({ store = memoryStore(), handlers = {}, warm = null,
         log({ type: 'start', key: job.key, kind: job.kind, chatId: job.chatId, model: job.model });
         let result = null;
         try {
-            // B70: the chain this run sends writes into the job's one log entry for this cycle of retries.
+            // The chain this run sends writes into the job's one log entry for this cycle of retries.
             result = await withJobCycle({ key: job.key, kind: job.kind, tries: job.tries || 0 }, () => handler.run(job, { signal: controller.signal }));
         } catch (error) {
             result = { ok: false, reason: String(error?.message || error) };
@@ -273,7 +273,7 @@ export function createQueue({ store = memoryStore(), handlers = {}, warm = null,
         log({ type: already ? 'already-saved' : 'done', key: job.key, kind: job.kind, chatId: job.chatId, route: result.route || '', detail: detailOf(result) });
     }
 
-    /** Run a waiting job now instead of at its retry time (B66: Retry on a failed job's note). False when it is not waiting. */
+    /** Run a waiting job immediately when the user taps Retry. Return false for other jobs. */
     function retry(key) {
         const job = jobs.get(key);
         if (!job || job.state !== 'queued' && job.state !== 'held') return false;
@@ -284,7 +284,7 @@ export function createQueue({ store = memoryStore(), handlers = {}, warm = null,
         return true;
     }
 
-    /** B70: a new reply wakes every held job for one more cycle of retries. */
+    /** A new reply wakes every held job for one more cycle of retries. */
     function wakeHeld() {
         let woke = 0;
         for (const job of jobs.values()) {
@@ -352,7 +352,7 @@ export function createQueue({ store = memoryStore(), handlers = {}, warm = null,
         if (withinMs) deadline = clock() + withinMs;
         judgmentsWaiting += 1;
         try {
-            // B67: with the desktop's connection known, the judgment call takes its slot there, in line ahead of every job
+            // With the desktop's connection known, the judgment call takes its slot there, in line ahead of every job
             // but a tap, and with its choice for a busy connection: by default it moves on at once (it has a deadline); set
             // to wait, it waits until its deadline. A job running on another route no longer holds it back.
             const key = connection?.() || '';
@@ -404,7 +404,7 @@ export function createQueue({ store = memoryStore(), handlers = {}, warm = null,
         return ok;
     }
 
-    /** Register the runner and filer for one kind of job. MB3, MB6, MB7 and MB9 add theirs. */
+    /** Register the runner and filer for one kind of job. */
     function handle(kind, handler) {
         handlers[kind] = handler;
     }
@@ -420,7 +420,7 @@ export function createQueue({ store = memoryStore(), handlers = {}, warm = null,
 
 /**
  * Capture jobs for every reply past the capture watermark, oldest first. captured(message, index) tells whether a
- * reply's capture is already filed (MB3 keeps that mark); a reply's revision is the text of its shown swipe.
+ * reply's capture is already filed; a reply's revision is the text of its shown swipe.
  */
 export function captureCandidates(chat, { chatId, captured = () => false, model = RESIDENT[0] } = {}) {
     const out = [];
@@ -438,7 +438,7 @@ let shared = null;
 const rebuilders = [];
 const WARM_TIMEOUT_MS = 15000;
 
-/** B67: the desktop's connection in the per-connection queues, or '' when this device has no desktop route. */
+/** The desktop's connection in the per-connection queues, or '' when this device has no desktop route. */
 export function desktopConnection() {
     try {
         const target = resolveRoute({ route: 'desktop' });
@@ -450,7 +450,7 @@ export function desktopConnection() {
 export async function warmDesktop(model = RESIDENT[0]) {
     const target = resolveRoute({ route: 'desktop' });
     if (!target || target.kind !== 'profile' && !target.local) return false;
-    // B67: a desktop busy with a request has a model loaded already; the warm-up never waits in line for it.
+    // A desktop busy with a request has a model loaded already; the warm-up never waits in line for it.
     const slot = await acquireConnection(connectionKey({ route: 'desktop' }, target), { waitMs: 0, job: 'warmUp', label: 'the warm-up' });
     if (!slot) return false;
     try { return await warmCall(target, model); } finally { slot.release(); }
@@ -461,14 +461,14 @@ async function warmCall(target, model) {
     const timer = setTimeout(() => controller.abort(new Error('The warm-up ran past its time limit.')), WARM_TIMEOUT_MS);
     let res = null;
     try {
-        // B70: the Ollama found on this computer is warmed through SillyTavern's Custom source at its loopback address.
+        // The Ollama found on this computer is warmed through SillyTavern's Custom source at its loopback address.
         const via = target.local ? { source: 'custom', customUrl: target.url } : { profileId: target.profileId };
         res = await askFull({ user: 'Reply with OK.', tokens: 4, ...via, model, effort: 'none', signal: controller.signal });
         return !!String(res?.text || '').trim();
     } catch { return false; }
     finally {
         clearTimeout(timer);
-        // B62: the warm-up is one entry in the request stats, answered or not.
+        // The warm-up is one entry in the request stats, answered or not.
         recordRequest({ job: 'warmUp', route: 'desktop', model, usage: res?.usage || null, inChars: 14, outChars: String(res?.raw ?? '').length, ok: !!res });
     }
 }
@@ -483,7 +483,7 @@ export function desktopModelFor(kind) {
     try { return chainFor(kind).find(entry => entry.route === 'desktop')?.model || ''; } catch { return ''; }
 }
 
-// B66: listeners hear the shared queue's events, so the bar can show a longer job while it runs and when it ends.
+// Listeners hear the shared queue's events, so the bar can show a longer job while it runs and when it ends.
 const queueListeners = new Set();
 /** Hear every event of the queue on this device ({ type, key, kind, chatId, ... }). Returns a function that stops listening. */
 export function onQueueEvent(fn) {
@@ -505,10 +505,6 @@ export function resumeDesktopQueue() {
     return reopenQueue ? reopenQueue() : null;
 }
 
-function onPhone(nav = globalThis.navigator) {
-    return !!nav?.userAgentData?.mobile || /Android|iPhone|iPad|Mobile/i.test(String(nav?.userAgent || ''));
-}
-
 /** Start the queue and listen to the host. Called once when the extension loads. */
 export function startDesktopQueue({ doc = globalThis.document } = {}) {
     const queue = desktopQueue();
@@ -527,7 +523,7 @@ export function startDesktopQueue({ doc = globalThis.document } = {}) {
     };
     reopenQueue = reopen;
     on('CHAT_CHANGED', reopen);
-    // B67: the chat reply holds the Main API's connection while it generates, so no request of the extension's goes alongside it.
+    // The chat reply holds the Main API's connection while it generates, so no request of the extension's goes alongside it.
     watchChatReplies();
     on('MESSAGE_SENT', () => queue.activity());
     on('MESSAGE_RECEIVED', () => { queue.activity(); queue.wakeHeld(); queue.pump(); });
@@ -536,9 +532,9 @@ export function startDesktopQueue({ doc = globalThis.document } = {}) {
         else if (Date.now() - lastWarm > IDLE_MS - 60 * 1000) warm();
     });
     queue.open().then(() => queue.pump());
-    // B71: the desktop app looks for its own Ollama as it loads, so the routes and the Background jobs rows know it early.
+    // The desktop app looks for its own Ollama as it loads, so the routes and the Background jobs rows know it early.
     if (desktopHost() && !extensionOff()) detectLocalOllama().catch(() => {});
-    // The 2.0 GB on-phone model is for phones (DECISIONS, routing row): a desktop browser or the desktop app never
+    // The 2.0 GB on-phone model is for phones: a desktop browser or the desktop app never
     // starts it by itself, and Download in Background jobs stays available there.
     if (onPhone() && !extensionOff()) autoDownloadPhoneModel({ note: text => toast('info', text) }).catch(() => {});
     return queue;

@@ -48,16 +48,16 @@ function worldEditor(person, done) {
     const select = h('select', { class: 'ri-input' }, WORLD_KINDS.character.fields.map(f => h('option', { value: f.key }, f.label)));
     select.value = 'boundary';
     return h('div', { class: 'ri-state-editor' },
-        h('div', { class: 'ri-help' }, 'Save an enduring fact to this character’s existing Story World entry. The selected field is replaced; review the value first.'),
+        h('div', { class: 'ri-help' }, 'Save an enduring fact to this character’s existing record. The selected field is replaced; review the value first.'),
         select, area,
-        button('Save to Story World', async () => {
+        button('Save to the Memory book', async () => {
             try {
                 const id = chatWorld();
-                if (!id) throw new Error('Choose a Story World first.');
+                if (!id) throw new Error('Choose a World Info book for this chat first.');
                 const data = await entries.load(id);
-                if (!data) throw new Error('The Story World could not be read.');
+                if (!data) throw new Error('The chat’s World Info book could not be read.');
                 const matches = entries.list(data, id).filter(w => w.kind === 'character' && w.name.trim().toLocaleLowerCase() === person.name.trim().toLocaleLowerCase());
-                if (matches.length !== 1) throw new Error(matches.length ? 'More than one character has this name; edit the correct entry in Story World.' : 'No matching character entry exists; add one in Story World first.');
+                if (matches.length !== 1) throw new Error(matches.length ? 'More than one character has this name; edit the correct entry in the Memory book.' : 'No matching character entry exists; add one in the Memory book first.');
                 const value = area.value.trim();
                 if (!value) throw new Error('Enter the fact to save.');
                 const entry = matches[0];
@@ -66,7 +66,7 @@ function worldEditor(person, done) {
                 entry.fields[select.value] = value; entry.auto = false;
                 entries.put(data, entry, id); await entries.save(id, data);
                 entries.changed(id, entry.uid, before, data.entries[entry.uid]);
-                toast('success', 'Saved to the Story World.'); done();
+                toast('success', 'Saved to the Memory book.'); done();
             } catch (e) { toast('error', `Could not save: ${e.message}`); }
         }), button('Cancel', done, { kind: 'ghost' }));
 }
@@ -84,7 +84,7 @@ export function characterStateCard(person, id, refresh, { historical = false, re
         const foundation = Object.entries(person.foundation || {}).filter(([, value]) => value);
         if (foundation.length) content.append(h('details', { class: 'ri-profile-who' }, h('summary', {}, 'Who they are'), foundation.map(([key, value]) => h('div', { class: 'ri-state-field' }, h('span', { class: 'ri-state-label' }, key), h('div', {}, value)))));
         if (id >= 0 || !historical) content.append(button(historical ? 'Edit this state' : 'Edit state', () => { content.replaceChildren(stateEditor(id, person, refresh, { historical })); }, { kind: 'ghost' }));
-        if (!historical) content.append(button('Save a lasting fact to Story World', () => { content.replaceChildren(worldEditor(person, show)); }, { kind: 'ghost' }));
+        if (!historical) content.append(button('Save a lasting fact to the Memory book', () => { content.replaceChildren(worldEditor(person, show)); }, { kind: 'ghost' }));
     };
     show(); card.append(content); return card;
 }
@@ -128,17 +128,17 @@ export function renderCurrentState(body, refresh) {
     body.appendChild(slot(['timingUpdate'], 'Customize the scene timing prompt'));
     const id = lastReply(), scene = sceneAt();
     const needsReview = !!ctx().chatMetadata?.[KEY]?.historyNeedsReview;
-    body.append(h('div', { class: 'ri-h2' }, 'Current story state'), h('div', { class: 'ri-help' }, 'These details guide future replies, and your edits are protected until you allow automatic changes. Lasting facts can be saved to Story World.'));
-    if (ctx().chatMetadata?.[KEY]?.branchHistoryNotice) body.append(h('div', { class: 'ri-note' }, 'This branch has its own story world. Review it for older edits or changes made outside this extension; those may not have a history to rewind.'), button('Dismiss branch note', () => { ctx().chatMetadata[KEY].branchHistoryNotice = false; try { ctx().saveMetadataDebounced?.(); } catch {} refresh(); }, { kind: 'ghost' }));
+    body.append(h('div', { class: 'ri-h2' }, 'Current story state'), h('div', { class: 'ri-help' }, 'These details guide future replies, and your edits are protected until you allow automatic changes. Lasting facts can be saved to the Memory book.'));
+    if (ctx().chatMetadata?.[KEY]?.branchHistoryNotice) body.append(h('div', { class: 'ri-note' }, 'This branch has its own World Info book. Review it for older edits or changes made outside this extension; those may not have a history to rewind.'), button('Dismiss branch note', () => { ctx().chatMetadata[KEY].branchHistoryNotice = false; try { ctx().saveMetadataDebounced?.(); } catch {} refresh(); }, { kind: 'ghost' }));
     if (needsReview) {
         const recovery = homeLink(null, 'catch-up', 'Rebuild from all chat history is in {page}, This chat.');
-        body.append(h('div', { class: 'ri-note ri-note-warn' }, ['A previous reply was edited, so its generated state and later automatic world changes were withdrawn. Review this state, Story World and any hand-edited summaries.', howItWorks('Overlapping chapter summaries are withheld until you mark the story reviewed.')]), recovery, button('I have reviewed the story', () => { ctx().chatMetadata[KEY].historyNeedsReview = false; delete ctx().chatMetadata[KEY].historyInvalidFrom; try { ctx().saveMetadataDebounced?.(); } catch {} refresh(); }, { kind: 'ghost' }));
+        body.append(h('div', { class: 'ri-note ri-note-warn' }, ['A previous reply was edited, so its generated state and later automatic world changes were withdrawn. Review this state, Memory book and any hand-edited summaries.', howItWorks('Overlapping chapter summaries are withheld until you mark the story reviewed.')]), recovery, button('I have reviewed the story', () => { ctx().chatMetadata[KEY].historyNeedsReview = false; delete ctx().chatMetadata[KEY].historyInvalidFrom; try { ctx().saveMetadataDebounced?.(); } catch {} refresh(); }, { kind: 'ghost' }));
     }
     const sceneCard = h('details', { class: 'ri-profile', id: 'ri-scene-card' }, h('summary', { class: 'ri-profile-name' }, 'Scene'));
     const content = h('div', { class: 'ri-state-body' });
     for (const [key, label] of SCENE_FIELDS) if (scene[key]) content.append(h('div', { class: 'ri-state-field' }, h('span', { class: 'ri-state-label' }, label, sceneProtected(key) ? ' · protected' : ''), h('div', {}, scene[key])));
     content.append(button('Edit scene', () => content.replaceChildren(sceneEditor(scene, refresh)), { kind: 'ghost' }));
-    // IG9: one tap draws this place with nobody in it on the image desk and sets it behind the chat for this scene.
+    // One tap draws this place with nobody in it on the image desk and sets it behind the chat for this scene.
     content.append(button('Draw backdrop', async () => { const { tapBackdrop } = await import('../image/backdrop-page.js'); await tapBackdrop(); },
         { kind: 'ghost', title: 'Draw this place, with nobody in it, on the image desk and show it behind the chat' }));
     sceneCard.append(content); body.append(sceneCard);

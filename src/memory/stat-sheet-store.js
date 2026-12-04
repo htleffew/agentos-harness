@@ -1,6 +1,6 @@
-// Stat sheets as memory records (memory DESIGN 3.3 and 7.7, MB14). Each actor's sheet is one Stat sheet record in the chat
+// Stat sheets as memory records (memory DESIGN 3.3 and 7.7). Each actor's sheet is one Stat sheet record in the chat
 // metadata log, kind 'stat sheet', id 'sheet:<subject>' (subject 'user', 'char' or 'npc:<folded name>'), holding
-// { subject, who, actor, stats, reasons, locks, source, book, plain, text }. B22's src/stat-sheets.js keeps the inference
+// { subject, who, actor, stats, reasons, locks, source, book, plain, text }. src/stat-sheets.js keeps the inference
 // call and the World Info entry; once this store is installed it reads every sheet from here and sends every write here.
 //
 // Anchors decide what survives what (DESIGN 3.4):
@@ -44,7 +44,7 @@ export function statsFromText(text, known = statNames()) {
 const statsOfRecord = record => record?.stats && typeof record.stats === 'object' ? { ...record.stats } : statsFromText(record?.text);
 
 /**
- * The store over a host: { chat(), meta(), save(), now(), names() { user, char }, legacy() (B22's per-chat sheets, for the
+ * The store over a host: { chat(), meta(), save(), now(), names() { user, char }, legacy() (saved per-chat sheets, for the
  * move), bookLevel(name) ('off' | 'keywords' | 'full' | '') }.
  */
 export function createSheetStore(host) {
@@ -235,24 +235,6 @@ export function createSheetStore(host) {
         return inferred(who, { name: existing.name, stats, source: existing.source, route, model }, { origin: 'capture', reason, anchor });
     }
 
-    /** Whether the NPC's base sheet may be added to a book: at any "Story may add to this book" level except Off. */
-    const mayAddToBook = book => (host.bookLevel?.(book) || '') !== 'off';
-
-    /** Log the added "Stats: <name>" entry in the chat's additions log, so History lists it with Undo (MB7). */
-    function addedToBook(book, uid, entry) {
-        const mem = chatMemory(meta());
-        if (!Array.isArray(mem.additions)) mem.additions = [];
-        if (mem.additions.some(row => row.book === book && String(row.uid) === String(uid) && row.kind === 'entry' && row.state === 'live')) return null;
-        const id = `a${mem.additions.reduce((n, row) => Math.max(n, Number(String(row.id).slice(1)) || 0), 0) + 1}`;
-        const mark = firstMark();
-        // A row with no source would read as gone and be taken back at the next reconcile.
-        if (!mark) return null;
-        const row = { id, book, uid, kind: 'entry', value: String(entry?.content ?? ''), keys: [].concat(entry?.key || []), source: { mark }, at: host.now(), state: 'live', what: 'stat sheet' };
-        mem.additions.push(row);
-        host.save();
-        return row;
-    }
-
     // ------------------------------------------------------------ the move from B22's per-chat sheets
 
     /** B22 kept sheets in chat state before this store. They become records once: inferred values as inference, hers as hers. */
@@ -279,7 +261,7 @@ export function createSheetStore(host) {
         return inputs.length;
     }
 
-    return { sheets, sheet, inferred, byHand, release, plain, levelUp, mayAddToBook, addedToBook, appearedAt, moveLegacy };
+    return { sheets, sheet, inferred, byHand, release, plain, levelUp, appearedAt, moveLegacy };
 }
 
 // ---------------------------------------------------------------- the host
@@ -287,7 +269,6 @@ export function createSheetStore(host) {
 /** The store wired to SillyTavern's open chat. */
 export async function hostSheetStore() {
     const st = await import('../st.js');
-    const store = await import('../store.js');
     const ctx = () => st.ctx();
     return createSheetStore({
         chat: () => (st.isChatOpen() ? ctx().chat : []) || [],
@@ -296,14 +277,13 @@ export async function hostSheetStore() {
         saveChat: () => { try { (ctx().saveChatDebounced || ctx().saveChatConditional)?.(); } catch { /* not fatal */ } },
         now: () => Date.now(),
         legacy: () => { try { return ctx().chatMetadata?.[st.KEY]?.statSheets || {}; } catch { return {}; } },
-        bookLevel: name => String(store.settings().memory?.bookAdditions?.[name] || ''),
     });
 }
 
 let installed = null;
 
 /**
- * Put the store under B22's stat sheets (src/stat-sheets.js reads and writes through it) and give NPCs met in capture
+ * Use this store for stat sheets (src/stat-sheets.js reads and writes through it) and give NPCs met in capture
  * their sheets at first appearance. Called once from the dice wiring.
  */
 export async function installSheetStore() {
@@ -311,11 +291,11 @@ export async function installSheetStore() {
     const sheetsMod = await import('../stat-sheets.js');
     const store = await hostSheetStore();
     const st = await import('../st.js');
-    // Reads and writes need an open chat; with none, B22's own path answers (it stores nothing either).
+    // Reads and writes need an open chat; without one, the legacy path supplies defaults (it stores nothing either).
     const guarded = Object.fromEntries(Object.entries(store).map(([name, fn]) => [name, (...args) => (st.isChatOpen() ? fn(...args) : name === 'sheets' ? {} : null)]));
     sheetsMod.setSheetRecords(guarded);
     installed = guarded;
-    // B22's per-chat sheets move into records when a chat opens, before anything infers or edits.
+    // Legacy per-chat sheets move into records when a chat opens, before anything infers or edits.
     guarded.moveLegacy();
     st.on('CHAT_CHANGED', () => { try { guarded.moveLegacy(); } catch (error) { console.warn(st.LOG, 'stat sheet move', error); } });
     try {

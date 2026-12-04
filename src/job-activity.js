@@ -1,4 +1,4 @@
-// B66 part 1: the longer background jobs in the composer bar. A job shows a small indicator with its short name while it
+// Part 1: the longer background jobs in the composer bar. A job shows a small indicator with its short name while it
 // runs, a brief done mark when it finishes and a failed mark when it fails; a tap opens the running and recently finished
 // jobs with their route and time. A finished job leaves one note that says what is ready, with a tap to the page that
 // holds the result, and its last successful run is kept per chat for the pages that own each result.
@@ -22,10 +22,10 @@ export const WATCHED = Object.freeze({
     chapter: { short: 'Chapter', name: 'Chapter close', page: 'world', anchor: '#ri-story-so-far', last: 'Last chapter filed' },
     storySoFar: { short: 'So far', name: 'Story so far', page: 'world', anchor: '#ri-story-so-far', last: 'Story so far last written' },
     catchUp: { short: 'Catch-up', name: 'Catch-up', page: 'world', anchor: '', last: 'Last caught up' },
-    rebuild: { short: 'Rebuild', name: 'Story World rebuild', page: 'world', anchor: '', last: 'Story World last rebuilt' },
+    rebuild: { short: 'Rebuild', name: 'Memory book rebuild', page: 'world', anchor: '', last: 'Memory book last rebuilt' },
     tidy: { short: 'Tidy', name: 'Tidy', page: 'memory', anchor: '#ri-memory-upkeep-switch', last: 'Last tidied' },
     carryOver: { short: 'Carry-over', name: 'Continue in a new chat', page: 'world', anchor: '', last: 'Last carry-over written' },
-    behaviorDrafts: { short: 'Drafts', name: 'Behavior book drafts', page: 'books-memory', anchor: '', last: 'Last drafts written' },
+    behaviorDrafts: { short: 'Drafts', name: 'Instruction book drafts', page: 'books-memory', anchor: '', last: 'Last drafts written' },
     backdrop: { short: 'Backdrop', name: 'Backdrop', page: 'state', anchor: '#ri-scene-card', last: 'Backdrop last drawn' },
     sheet: { short: 'Sheet', name: 'Character sheet', page: 'person', anchor: '', last: 'Character sheet last drawn' },
     picture: { short: 'Picture', name: 'Scene picture', page: '', anchor: '', last: 'Picture last drawn' },
@@ -112,7 +112,7 @@ export function doneText(job, detail = {}) {
         return parts.length ? `Tidied: ${parts.join(', ')}` : 'Tidied: nothing needed a change';
     }
     if (job === 'catchUp' || job === 'rebuild') {
-        const verb = job === 'rebuild' ? 'Story World rebuilt' : 'Caught up';
+        const verb = job === 'rebuild' ? 'Memory book rebuilt' : 'Caught up';
         if (detail.text) return detail.text;
         return Number.isFinite(detail.filed) ? `${verb}: ${plural(detail.filed, 'exchange', 'exchanges')} read, ${plural(detail.records || 0, 'record', 'records')} filed` : verb;
     }
@@ -182,7 +182,7 @@ export async function trackJob(job, fn, { chatId = currentChat(), text = null, r
     }
 }
 
-/** A shown job waits on something outside the queue (IG9: the image desk); the words show in the bar until it runs. */
+/** A shown job waits on something outside the queue (the image desk); the words show in the bar until it runs. */
 export function setJobWaiting(id, text = '') {
     const entry = state.running.get(id);
     if (!entry) return;
@@ -209,7 +209,7 @@ export async function queueEvent(event, { queue = desktopQueue(), plan = catchUp
     const family = watchedJob(event?.kind);
     if (!family) return;
     const isCatchUp = family === 'catchUp';
-    // B70: a catch-up shows from the moment its part is queued, so a part that waits behind other jobs still has its chip.
+    // A catch-up shows from the moment its part is queued, so a part that waits behind other jobs still has its chip.
     if (isCatchUp && (event.type === 'add' || event.type === 'replace') && plan()?.state === 'running') {
         const running = [...state.running.values()].find(entry => entry.chatId === event.chatId && (entry.job === 'catchUp' || entry.job === 'rebuild'));
         if (running) { running.key = event.key; return; }
@@ -239,7 +239,7 @@ export async function queueEvent(event, { queue = desktopQueue(), plan = catchUp
             if (saved?.state === 'done') {
                 let words = '';
                 try { words = (describe || (await import('./memory/catchup.js')).describe)(saved).text || ''; } catch { /* counted words stand */ }
-                jobFinished(entry.id, { ok: true, text: entry.job === 'rebuild' && words ? words.replace(/^Rebuilt/, 'Story World rebuilt') : words });
+                jobFinished(entry.id, { ok: true, text: entry.job === 'rebuild' && words ? words.replace(/^Rebuilt/, 'Memory book rebuilt') : words });
             } else if (saved?.state === 'paused') jobFinished(entry.id, { ok: false, reason: saved.note || 'the route did not answer' });
             else jobFinished(entry.id, { quiet: true });
             return;
@@ -308,7 +308,7 @@ async function syncBar() {
 }
 
 /**
- * B67: a shown job that waits for its connection says so, with its place in line ("Waiting for the model server at
+ * a shown job that waits for its connection says so, with its place in line ("Waiting for the model server at
  * 100.64.0.1:11434, 2nd in line"); the words clear once it is sent. Returns true when a shown job changed.
  */
 export function connectionWaits(queues) {

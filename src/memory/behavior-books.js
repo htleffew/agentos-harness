@@ -1,23 +1,18 @@
-// Behavior books (memory DESIGN 7.6). A behavior book is an ordinary World Info book whose entries shape how the story
+// An Instruction book is a World Info book whose entries shape how the story
 // runs: random story events, writing styles and instructions that fire by chance or exclude one another. Every behavior
 // uses fields SillyTavern 1.19 reads itself (useProbability and probability; group, groupOverride, groupWeight and
 // useGroupScoring; secondary keys with NOT ANY or NOT ALL logic; sticky, cooldown and delay; position, depth and role), so
 // SillyTavern's own scan decides what fires, with the extension on or off.
 //
-// Nothing of the extension's own is stored inside a book. Which books count as behavior books, which books the extension
-// made and which of its entries play once live in extension settings (settings.memory.behavior); the book that receives
-// story events and the log of additions live in chat data (chat_metadata.ri_memory).
+// The receiving book and the log of additions live with the chat.
 //
 // Entries the extension creates sit at depth 1 with the system role (position 4 is "at depth"), so a fired entry changes
 // only the end of the request (5.2). Your own entries keep the positions you gave them.
 //
 // The first half is pure (kinds, entry fields, drafts, export); the second half reads and saves books through the host.
-import { ENTRY_DEFAULTS, ST_FIELDS } from './book-writer.js';
-import { bookTraits } from '../book-triggers.js';
+import { ENTRY_DEFAULTS, ST_FIELDS, entrySig } from './book-writer.js';
 import { chatMemory } from './fold.js';
 
-export const KINDS = Object.freeze(['behavior', 'reference']);
-export const KIND_LABELS = Object.freeze({ behavior: 'Behavior book', reference: 'Reference book' });
 export const DRAFT_KINDS = Object.freeze(['event', 'style', 'chance']);
 export const DRAFT_LABELS = Object.freeze({ event: 'Random story event', style: 'Writing style', chance: 'Chance instruction' });
 export const EVENT_GROUP = 'Story events';
@@ -32,17 +27,6 @@ export const BOOK_FIELDS = Object.freeze(['entries', 'originalData']);
 
 const clean = text => String(text ?? '').replace(/\s+/g, ' ').trim();
 const list = value => [...new Set([].concat(value ?? []).map(clean).filter(Boolean))];
-
-// ---------------------------------------------------------------- kinds (pure)
-
-/** True when any entry of the book uses chance, an inclusion group or a timing field. */
-export const usesBehavior = data => bookTraits(Object.values(data?.entries || {})).behavior > 0;
-
-/** The kind a book has: the kind you set on Story, World Info, else what its entries use. */
-export function bookKind(name, data, kinds = {}) {
-    if (KINDS.includes(kinds?.[name])) return kinds[name];
-    return usesBehavior(data) ? 'behavior' : 'reference';
-}
 
 // ---------------------------------------------------------------- entries the extension creates (pure)
 
@@ -210,8 +194,6 @@ export async function behaviorSettings() {
     const { store } = await host();
     const memory = (store.settings().memory ||= {});
     const b = (memory.behavior ||= {});
-    b.kinds ||= {};
-    b.made ||= {};
     b.oneShot ||= {};
     return b;
 }
@@ -227,31 +209,6 @@ export function chatBehavior(meta) {
     return b;
 }
 
-/** Every World Info book with its kind, as Story, World Info lists it. names and load default to the host's. */
-export async function listBooks({ names, load } = {}) {
-    const { st } = await host();
-    const b = await behaviorSettings();
-    const all = names || st.worldNames();
-    const out = [];
-    for (const name of all) {
-        const data = await (load || st.loadBook)(name).catch(() => null);
-        if (!data?.entries) continue;
-        const traits = bookTraits(Object.values(data.entries));
-        out.push({ name, kind: bookKind(name, data, b.kinds), detected: usesBehavior(data) ? 'behavior' : 'reference', set: KINDS.includes(b.kinds[name]), made: !!b.made[name], traits });
-    }
-    return out;
-}
-
-/** Change the kind of a book. A behavior book is never managed by recall (4.1), so its switch turns off. */
-export async function setBookKind(name, kind) {
-    if (!KINDS.includes(kind) && kind !== '') throw new Error(`Unknown book kind: ${kind}`);
-    const b = await behaviorSettings();
-    if (kind) b.kinds[name] = kind; else delete b.kinds[name];
-    if (kind === 'behavior') (await import('../book-triggers.js')).setRecallManages(name, false);
-    await save();
-    return kind;
-}
-
 /** The book that receives story events in this chat, or '' when none is chosen. */
 export const receiveBookOf = meta => (meta?.ri_memory?.behavior?.receive || '');
 
@@ -259,37 +216,19 @@ export const receiveBookOf = meta => (meta?.ri_memory?.behavior?.receive || '');
 export async function setReceiveBook(name, { context } = {}) {
     const { st } = await host();
     const c = context || st.ctx();
+    if (name) await st.requireOwnedBook(name, 'instruction');
     chatBehavior(c.chatMetadata).receive = String(name || '');
     await (c.saveMetadata?.() ?? c.saveChat?.());
     return chatBehavior(c.chatMetadata).receive;
 }
 
-/**
- * New behavior book: an empty World Info book the extension made. It becomes the book that receives story events in the
- * open chat when none is chosen yet. "Story may add to this book" starts at Off for it: story events reach it directly,
- * and alias keywords or lines from the alias table would change when its events fire.
- */
+/** Make an Instruction book and offer it for story events in this chat. */
 export async function createBehaviorBook(name, { context, receive = true } = {}) {
     const { st } = await host();
-    const title = String(name || '').trim();
-    if (!title) throw new Error('A behavior book needs a name.');
-    if (st.worldNames().includes(title)) throw new Error(`A World Info book named "${title}" already exists.`);
-    await st.saveBook(title, newBookData());
-    await st.refreshWorldList();
-    const b = await behaviorSettings();
-    b.made[title] = true;
-    b.kinds[title] = 'behavior';
-    const { setBookLevel } = await import('./upkeep.js');
-    await setBookLevel(title, 'off');
-    await save();
+    const title = await st.createBook(name, newBookData(), 'instruction');
     const c = context || st.ctx();
     if (receive && c.chatMetadata && !chatBehavior(c.chatMetadata).receive) await setReceiveBook(title, { context: c });
     return title;
-}
-
-/** True when the extension made this book. */
-export async function isMadeBook(name) {
-    return !!(await behaviorSettings()).made[name];
 }
 
 /** The names the story already uses, for a draft to key on: the cast and the people and places in the records. */
@@ -331,12 +270,15 @@ export async function draftEntries(description, { kind = '', signal, runChainFn,
  */
 export async function saveDrafts(name, items) {
     const { st } = await host();
+    const identity = await st.requireOwnedBook(name, 'instruction');
     const data = await st.loadBook(name);
-    if (!data?.entries) throw new Error(`The World Info book "${name}" was not found.`);
     const added = addEntries(data, items);
-    await st.saveBook(name, added.data);
+    await st.saveBook(name, added.data, { purpose: 'instruction', id: identity.id });
     const b = await behaviorSettings();
-    items.forEach((item, i) => { if (item.once) b.oneShot[`${name}#${added.uids[i]}`] = true; });
+    items.forEach((item, i) => {
+        const uid = added.uids[i];
+        if (item.once) b.oneShot[`${name}#${uid}`] = { book: identity.id, sig: entrySig(added.data.entries[uid]) };
+    });
     await save();
     return added.uids;
 }

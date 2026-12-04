@@ -1,6 +1,4 @@
-// The Tracker book on two pages (UI DESIGN 6.7): the section on Story, World Info that lists what the book holds and opens
-// it in SillyTavern's World Info editor, and the size line on Review, Context. Both read the chat data the book's writer
-// keeps (ri_memory.trackerBook), so they never load the book to show a size.
+// The open and refresh controls share saved tracker data with the token use page.
 import { h, button, section, howItWorks } from './dom.js';
 import { registerPage } from './page-registry.js';
 import { ctx, toast, isChatOpen } from '../st.js';
@@ -27,51 +25,50 @@ const droppedNote = info => (info.dropped?.length
 export function renderTrackerBookPage(body, app) {
     const info = infoOf();
     const root = h('div', { class: 'ri-tracker', id: 'ri-tracker-book' });
-    root.append(h('p', { class: 'ri-help' }, ['The current tracker values of this chat, kept as a World Info book the model reads every turn. Correct a value with Correct a story fact.', howItWorks('The Recall block leaves this book alone. It is rewritten after each reply is captured and after a swipe, an edit or a delete, so edits made in the World Info editor are replaced at the next rewrite.')]));
-    if (!isChatOpen()) root.append(h('p', { class: 'ri-help' }, 'Open a chat to see its Tracker book.'));
-    else if (!info) root.append(h('p', { class: 'ri-help', id: 'ri-tracker-none' }, 'This chat has no Tracker book yet. It is written once a reply has tracker values.'));
+    root.append(h('p', { class: 'ri-help' }, ['SillyTavern includes the saved tracker entries in reply requests. Change a value in Story now, Correct story facts.', howItWorks('Recall leaves these values to the book. The extension refreshes it after capture, swipe, edit, or delete. Presets can also read these values through variables such as {{getvar::ri_scene_place}}, {{getvar::ri_rel_<pair>_level}}, {{getvar::ri_character_<name>_doing}}, {{getvar::ri_emo_<name>_<field>}}, and {{getvar::ri_plan}}. A card that is off sets none.')]));
+    if (!isChatOpen()) root.append(h('p', { class: 'ri-help' }, 'Open a chat to see its tracker values.'));
+    else if (!info) root.append(h('p', { class: 'ri-help', id: 'ri-tracker-none' }, 'This chat has no Tracker World Info book yet. It is written once a reply has tracker values.'));
     else if (info.refused) root.append(h('p', { class: 'ri-note ri-note-warn' }, `${info.name} was not written. ${info.refused}`));
     else {
         root.append(
             h('p', { class: 'ri-tracker-head' }, h('strong', {}, info.name)),
-            h('p', { class: 'ri-help', id: 'ri-tracker-state' }, `Reflects reply ${info.reply}. Holds ${tokens(info.tokens)} of ${tokens(info.cap)}, sent with every request.`),
-            entryList(info) || '', droppedNote(info) || '',
-            h('div', { class: 'ri-row' },
+            h('p', { class: 'ri-help', id: 'ri-tracker-state' }, `Reflects reply ${info.reply}.`),
+                h('div', { class: 'ri-row' },
                 button('Open in World Info', async () => {
                     const { openHostBook } = await import('../chat-books.js');
                     if (!openHostBook(info.name)) toast('info', 'Open the World Info screen and pick this book from its list.');
                 }, { kind: 'ghost' }),
-                button('Rewrite now', async () => {
+                button('Refresh from saved replies', async () => {
                     try {
                         const { trackerBook } = await import('../tracker-book.js');
                         const out = await trackerBook().write();
-                        toast(out?.refused ? 'error' : 'success', out?.refused ? out.reason : 'The Tracker book now matches the replies shown.');
+                        toast(out?.refused ? 'error' : 'success', out?.refused ? out.reason : 'The Tracker World Info book now matches the saved replies.');
                         app?.render?.();
                     } catch (error) { toast('error', error.message); }
                 }, { kind: 'ghost' })),
             h('p', { class: 'ri-help' }, 'Export it from the World Info screen with SillyTavern’s Export.'));
     }
-    body.append(section('Tracker book', root));
+    body.append(section('Book in World Info', root));
 }
 
 /** Review, Context, Tracker book size. */
 export function renderTrackerSizePage(body) {
     const info = infoOf();
-    const text = !isChatOpen() ? 'Open a chat to see its Tracker book.'
-        : !info ? 'This chat has no Tracker book yet.'
+    const text = !isChatOpen() ? 'Open a chat to see its tracker values.'
+        : !info ? 'This chat has no Tracker World Info book yet.'
         : info.refused ? `${info.name} was not written. ${info.refused}`
-        : `The Tracker book holds ${tokens(info.tokens)} of ${tokens(info.cap)}. It goes out with every request at depth 1, after the recall block.`;
-    body.append(section('Tracker book', h('p', { class: 'ri-help', id: 'ri-tracker-size' }, text), info && !info.refused && entryList(info), info && droppedNote(info)));
+        : `The tracker uses ${tokens(info.tokens)} of ${tokens(info.cap)}. SillyTavern sends the book at depth 1, after the recall block.`;
+    body.append(section('Tokens by entry', h('p', { class: 'ri-help', id: 'ri-tracker-size' }, text), info && !info.refused && entryList(info), info && droppedNote(info)));
 }
 
 let mounted = false;
 export function mountTrackerBook() {
     if (mounted || !globalThis.SillyTavern?.getContext) return;
     mounted = true;
-    registerPage({ id: STORY_PAGE, group: 'story', tab: 'world-info', subgroup: 'World Info', label: 'Tracker book', order: 1,
-        help: ['The current tracker values as a World Info book the model reads, with its size and a link to the World Info editor. The same values are also set as chat variables a preset block can read.', howItWorks('Variables: {{getvar::ri_scene_place}} for the Scene card, {{getvar::ri_rel_<pair>_level}} for a relationship, {{getvar::ri_character_<name>_doing}} for a character, {{getvar::ri_emo_<name>_<field>}} for an emotion and {{getvar::ri_plan}} for the plan. A card that is off sets none.')],
+    registerPage({ id: STORY_PAGE, group: 'story', label: 'Tracker World Info book', legacyLabel: 'Tracker book',
+        help: 'Open the book that gives the model current tracker values, or refresh it from saved replies.',
         aliases: 'tracker values world info book constant scene characters emotions relationships export', render: renderTrackerBookPage });
-    registerPage({ id: CONTEXT_PAGE, group: 'review', tab: 'context', subgroup: 'Context', label: 'Tracker book', order: 1,
-        help: 'How many tokens the Tracker book adds to each request.', aliases: 'tracker book size tokens request', render: renderTrackerSizePage });
+    registerPage({ id: CONTEXT_PAGE, group: 'review', label: 'Tracker token use',
+        help: 'See how much room the current tracker values take in each request and which entries use it.', aliases: 'tracker book size tokens request', render: renderTrackerSizePage });
 }
 try { mountTrackerBook(); } catch (error) { console.warn('Roleplay Instructions could not add the Tracker book section.', error); }

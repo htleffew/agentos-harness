@@ -1,15 +1,19 @@
 // V1: which words of a reply are spoken, by whom, in what pieces and with what pauses. All of it runs in code.
 //
 // Spoken dialogue is the text in double quotes. Each quote goes to the nearest named character (Le Paire's split,
-// A19 section 2.3): a name the attribution in dialogue.js reads from a speech verb, else the cast name closest to the
+// Section 2.3): a name the attribution in dialogue.js reads from a speech verb, else the cast name closest to the
 // quote in its paragraph (a line of the reply), else the main character. Narration and thoughts are not
 // read in V1. A quote is cut into lines of one sentence, or one clause of a long sentence, under about 230
 // characters, with numbers and abbreviations spelled out, and each line gets a fixed seed so a replay or a redo of one
-// line repeats it (her King County settings, references/voice-chatterbox.md).
+// line repeats it.
 import { dialogueAttributions } from '../dialogue.js';
+import { stripThinking } from '../st.js';
 
 export const MAX_LINE = 230;
-/** Pauses after a line, in seconds: her King County values. */
+// Use shorter passages when playback has to wait for the complete audio.
+export const WHOLE_MAX_CHARS = 1500;
+const wholeMaxChars = streaming => streaming ? WHOLE_MAX_CHARS : 600;
+/** Pauses after a line in seconds. */
 export const PAUSE = Object.freeze({ clause: 0.2, sentence: 0.38, paragraph: 0.7 });
 
 const ONES = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve',
@@ -207,4 +211,69 @@ export function replyLines(reply, options = {}) {
         });
     });
     return lines.filter(line => /[\p{L}\p{N}]/u.test(line.text));
+}
+
+const sentenceSegmenter = typeof Intl.Segmenter === 'function' ? new Intl.Segmenter('en', { granularity: 'sentence' }) : null;
+const CODE_FENCE = /^ {0,3}((\x60|~)\2{2,})[^\x60\r\n]*(?:\r?\n|$)[\s\S]*?(?:^ {0,3}\1\2*[ \t]*(?=\r?$)|(?![\s\S]))/gm;
+const STAR_EMPHASIS = /(?<![\\*])(\*{1,3})(?![*\s])([^\r\n]*?[^*\s])\1(?!\*)/g;
+const UNDERSCORE_EMPHASIS = /(?<![\\\p{L}\p{M}\p{N}_])(_{1,3})(?![_\s])([^\r\n]*?[^_\s])\1(?![\p{L}\p{M}\p{N}_])/gu;
+
+function sentenceEnds(paragraph) {
+    if (sentenceSegmenter) return [...sentenceSegmenter.segment(paragraph)].map(({ index, segment }) => index + segment.trimEnd().length);
+    const ends = Array.from(paragraph.matchAll(/[.!?\u2026]+["'\u201d\u2019)\]]*(?=\s|$)/g), match => match.index + match[0].length);
+    if (ends.at(-1) !== paragraph.length) ends.push(paragraph.length);
+    return ends;
+}
+
+/** Keep the prose and its breaks. Only split within a paragraph when it will not fit by itself. */
+export function replyPassages(reply, streaming = false) {
+    const maxChars = wholeMaxChars(streaming);
+    let prose = stripThinking(String(reply ?? '').replace(CODE_FENCE, ''));
+    // Another pass catches emphasis inside a marked phrase.
+    while (true) {
+        const plain = prose.replace(STAR_EMPHASIS, '$2').replace(UNDERSCORE_EMPHASIS, '$2');
+        if (plain === prose) break;
+        prose = plain;
+    }
+    const text = spellOut(prose).trim();
+    if (!/[\p{L}\p{N}]/u.test(text)) return [];
+    if (text.length <= maxChars) return [text];
+
+    const passages = [];
+    let start = 0, end = 0;
+    const pack = (from, to) => {
+        if (text.slice(start, to).trim().length > maxChars) {
+            passages.push(text.slice(start, end).trim());
+            start = from;
+        }
+        end = to;
+    };
+    const paragraphs = text.split(/(\r?\n(?:[ \t]*\r?\n)+)/);
+    let offset = 0;
+    for (let i = 0; i < paragraphs.length; i += 2) {
+        const paragraph = paragraphs[i];
+        if (paragraph.trim().length <= maxChars) {
+            pack(offset, offset + paragraph.length);
+        } else {
+            let from = 0;
+            for (const to of sentenceEnds(paragraph)) {
+                const sentence = paragraph.slice(from, to);
+                from += sentence.length - sentence.trimStart().length;
+                // A sentence over the limit needs a word break, or a cut if it is one long word.
+                while (to - from > maxChars) {
+                    const limit = from + maxChars;
+                    const space = paragraph.slice(from, limit + 1).search(/\s+\S*$/);
+                    let next = space > 0 ? from + space : limit;
+                    if (/[\ud800-\udbff]/.test(paragraph[next - 1])) next--;
+                    pack(offset + from, offset + next);
+                    from = next + (paragraph.slice(next, to).match(/^\s+/)?.[0].length || 0);
+                }
+                if (from < to) pack(offset + from, offset + to);
+                from = to;
+            }
+        }
+        offset += paragraph.length + (paragraphs[i + 1]?.length || 0);
+    }
+    passages.push(text.slice(start, end).trim());
+    return passages;
 }

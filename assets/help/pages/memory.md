@@ -14,7 +14,7 @@ One line per route (a route is one place a model call can go, such as your deskt
 
 ### Recall
 
-Recall is the set of records and World Info entries chosen for one reply ([Words this guide uses](help:glossary)). The section switch is **World Info recall for this chat**, On to start; turning it off stops Recall from sending World Info entries and Story World records in this chat.
+Recall is the set of records and World Info entries chosen for one reply ([Words this guide uses](help:glossary)). The section switch is **World Info recall for this chat**, On to start; turning it off stops Recall from sending World Info entries and Memory book in this chat.
 
 - **Books Recall manages** lists the World Info books switched to Recall on [Story, World Info](page:books).
 - The search model line names the small model that finds related records and whether it has downloaded.
@@ -81,13 +81,13 @@ The last four apply only to older chats still on the earlier memory, where Setti
 
 ### Review list
 
-The review list shows each item that waits for you: a clash between the story and your own entry, an edit typed into a generated book, a story event waiting for a book, or a change near a locked record. Each item has its buttons, such as Keep mine, Edit my entry, The story changed, File as my edit, Add to book and Dismiss.
+The review list shows each item that waits for you: a clash between the story and your own entry, an edit typed into a Memory book, a story event waiting for a book, or a change near a locked record. Each item has its buttons, such as Keep mine, Edit my entry, The story changed, File as my edit, Add to book and Dismiss.
 
-Only entries you wrote are checked against the story. Entries the extension wrote are left out: the Story World, Tracker and carry-over books, a Story World export, and the entries and lines it added to your books under Story may add to this book. Its own entries and lines follow the story in code instead: when the record they copy changes, they take the new text, and when it is retired they come out. An entry of its own that you edited counts as yours. Clashes found on its entries before this change are under **Taken off your list**, each with the reason and **Put it back**; one you put back reads "The extension wrote", with Edit the entry and Keep the entry.
+Only entries you wrote are checked against the story. Entries the extension wrote are left out: entries in the Memory books the extension writes or carries to a new chat, and the Tracker World Info book. Its own entries and lines follow the story in code instead: when the record they copy changes, they take the new text, and when it is retired they come out. An entry of its own that you edited counts as yours. Clashes found on its entries before this change are under **Taken off your list**, each with the reason and **Put it back**; one you put back reads "The extension wrote", with Edit the entry and Keep the entry.
 
 ## Model calls and cost
 
-- Filing after each reply, Tidy, chapters that close on their own and catch-up run as background jobs on the routes set in [Connections and models › Background jobs](page:background-jobs). They are metered: a paid route's cost counts toward the monthly ceiling in [Connections and models › Spend](page:spend).
+- Filing after each reply, Tidy, chapters that close on their own and catch-up run as background jobs on the routes set in [Setup, Background jobs](page:background-jobs). They are metered: a paid route's cost counts toward the monthly ceiling in [Connections and models › Spend](page:spend).
 - **Tidy now**, **Catch up this chat**, **Rebuild from all chat history** and **Write the synopsis and start** carry an amber dot and a cost chip, and open the Generate sheet before the call. Tidy now and Write the synopsis and start are 1 model call each; catch-up and rebuild show their count once the route is checked.
 - Tidy now, catch-up and rebuild are metered like the background jobs. Write the synopsis and start uses the Continue in a new chat routes and is metered the same way.
 - Recall, the budgets and the review list run in code.

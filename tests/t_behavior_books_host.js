@@ -31,10 +31,10 @@ const replyRows = () => L.requests('all').filter(r => r.kind === 'reply');
 // The words of the turns cycle through the book's keys, so keyed entries, the NOT ANY filter and the AND ALL filter all
 // get turns that can fire them.
 const LINES = [
-    'I ask Hale whether the courier from Valen has come.', 'We ride to the ford and wait for the toll.', 'I watch Night graze in the paddock.',
-    'Heather looks at Hale across the fire.', 'Marten checks the girths before we leave.', 'The wind smells of brine from Saltmar.',
-    'Rain starts as Night shakes her mane.', 'I ask about the dispatch from Valen.', 'Heather and Hale share the last of the bread.',
-    'A storm darkens the sky over the ford.', 'I tell Marten to take the rear.', 'We camp on the road and count the wagons.',
+    'I ask Vesk whether the courier from Willowport has come.', 'We ride to the ford and wait for the toll.', 'I watch Flint graze in the paddock.',
+    'Selka looks at Vesk across the fire.', 'Corven checks the girths before we leave.', 'The wind smells of brine from Fenbury.',
+    'Rain starts as Flint shakes her mane.', 'I ask about the dispatch from Willowport.', 'Selka and Vesk share the last of the bread.',
+    'A storm darkens the sky over the ford.', 'I tell Corven to take the rear.', 'We camp on the road and count the wagons.',
 ];
 const lineOf = i => `${LINES[i % LINES.length]} (turn ${i + 1})`;
 
@@ -187,16 +187,17 @@ async function importFile(page, file) {
         const imported = await page.evaluate(async ({ B, name }) => {
             const BB = await import(`${B}/src/memory/behavior-books.js`);
             const data = await SillyTavern.getContext().loadWorldInfo(name);
-            return { listed: (await BB.listBooks({ names: [name] }))[0], stText: JSON.stringify(data), foreign: BB.foreignParts(data) };
+            const st = await import(`${B}/src/st.js`);
+            return { owned: await st.ownedBook(name), stText: JSON.stringify(data), foreign: BB.foreignParts(data) };
         }, { B, name: NAME });
-        assert.equal(imported.listed.kind, 'behavior');
+        assert.equal(imported.owned, null);
         assert.equal(imported.stText, JSON.stringify(JSON.parse(fs.readFileSync(FIXTURE, 'utf8'))), 'SillyTavern stored the file as given');
         let shown = await openBookInEditor(page, NAME);
         assert.equal(shown.entries, 12);
         await page.screenshot({ path: path.join(dir, 'import-world-info.png') });
         await closeEditor(page);
-        out.checks.import = { kind: imported.listed.kind, traits: imported.listed.traits, editorEntries: shown.entries };
-        pass('an imported third-party book with chance, groups and cooldowns is listed as a behavior book and opens in the World Info screen', JSON.stringify(imported.listed.traits));
+        out.checks.import = { owned: imported.owned, editorEntries: shown.entries };
+        pass('an imported book with chance, groups and cooldowns remains a Base book and opens in World Info');
 
         // ------------------------------------------------------------ 2. the same entries fire with the extension on and off
         const on = await seededRun(page, 'extension on');
@@ -224,7 +225,7 @@ async function importFile(page, file) {
         await L.setSettings(page, { summary: { on: true, hide: true, minExchanges: 3, maxExchanges: 4 } });
         await L.openChat(page);
         await page.waitForFunction(async B => (await import(`${B}/src/memory/import.js`)).memoryActive(), B, { timeout: 30000 });
-        L.mode({ behaviorDraft: { entries: [{ kind: 'event', title: 'Rival courier', content: 'A rival courier from Valen rides in asking for Hale.', people: [], places: ['Valen'], once: true }] } });
+        L.mode({ behaviorDraft: { entries: [{ kind: 'event', title: 'Rival courier', content: 'A rival courier from Willowport rides in asking for Vesk.', people: [], places: ['Willowport'], once: true }] } });
         const made = await page.evaluate(async B => {
             const BB = await import(`${B}/src/memory/behavior-books.js`);
             const c = SillyTavern.getContext();
@@ -235,7 +236,7 @@ async function importFile(page, file) {
             c.chatMetadata.world_info = name;
             await c.saveMetadata();
             const data = await c.loadWorldInfo(name);
-            return { name, uids, preview: draft.preview, entry: data.entries[uids[0]], foreign: BB.foreignParts(data), receive: BB.receiveBookOf(c.chatMetadata) };
+            return { name, uids, preview: draft.preview, entry: data.entries[uids[0]], foreign: BB.foreignParts(JSON.parse(await BB.exportBook(name, { download: false }))), receive: BB.receiveBookOf(c.chatMetadata) };
         }, B);
         assert.equal(L.requests('behavior').length, 1, 'Draft entries is one Writer call');
         assert.deepEqual([made.entry.depth, made.entry.role, made.entry.position, made.entry.probability, made.entry.group, made.entry.cooldown], [1, 0, 4, 10, 'Story events', 10]);
@@ -248,17 +249,17 @@ async function importFile(page, file) {
         pass('New behavior book and Draft entries: one Writer call, the entry at depth 1 with the system role, nothing of ours in the book');
 
         // capture files the place and the knight, so seeds can name them
-        const answer = ops => ({ decisions: { durable_change: !!ops.length, scene_ended: false, out_of_character: false }, ops, state: { scene: { place: 'Elerian Keep gate', time: 'Day 1, dusk', present: ['Hale'] } } });
-        L.mode({ capture: answer([]), reply: 'Reply. Hale waits at the gate of Elerian Keep while the wind turns cold.' });
+        const answer = ops => ({ decisions: { durable_change: !!ops.length, scene_ended: false, out_of_character: false }, ops, state: { scene: { place: 'Elerian Keep gate', time: 'Day 1, dusk', present: ['Vesk'] } } });
+        L.mode({ capture: answer([]), reply: 'Reply. Vesk waits at the gate of Elerian Keep while the wind turns cold.' });
         // turn 1: the event does not fire (rolls high); two swipes, the second with the roll forced low so it fires
         await page.evaluate(() => { globalThis.__mb12Force = 0.99; const r = globalThis.__mb12Real ||= Math.random; const c = SillyTavern.getContext(); if (!globalThis.__mb12ForceWired) { globalThis.__mb12ForceWired = true; c.eventSource.on(c.eventTypes.WORLDINFO_ENTRIES_LOADED, () => { if (globalThis.__mb12Force != null) Math.random = () => globalThis.__mb12Force; }); c.eventSource.on(c.eventTypes.GENERATION_ENDED, () => { Math.random = r; }); } });
-        await L.send(page, 'I wait at the gate with Hale and watch the road east for riders from Valen.');
+        await L.send(page, 'I wait at the gate with Vesk and watch the road east for riders from Willowport.');
         await settle(page);
         await L.swipe(page);
         await settle(page);
         const quiet = replyRows().at(-1);
-        L.mode({ capture: answer([{ op: 'add', id: 'courier-valen', target: [], kind: 'thread', thread_type: 'Open', subject: 'Courier from Valen', text: 'A rival courier from Valen rode in and asked for Hale at the gate.', quote: 'A rival courier from Valen rode in' }]),
-            reply: 'A rival courier from Valen rode in at dusk and asked for Hale by name. Hale met him at the gate.' });
+        L.mode({ capture: answer([{ op: 'add', id: 'courier-willowport', target: [], kind: 'thread', thread_type: 'Open', subject: 'Courier from Willowport', text: 'A rival courier from Willowport rode in and asked for Vesk at the gate.', quote: 'A rival courier from Willowport rode in' }]),
+            reply: 'A rival courier from Willowport rode in at dusk and asked for Vesk by name. Vesk met him at the gate.' });
         await page.evaluate(() => { globalThis.__mb12Force = 0; });
         await L.swipe(page);
         await settle(page);
@@ -267,7 +268,7 @@ async function importFile(page, file) {
         const prev = quiet.messages, next = fired.messages;
         const at = (() => { const n = Math.min(prev.length, next.length); for (let i = 0; i < n; i++) if (prev[i].role !== next[i].role || textOf(prev[i]) !== textOf(next[i])) return i; return n; })();
         const after = next.slice(at + 1).map(textOf);
-        const eventAt = next.findIndex(m => textOf(m).includes('A rival courier from Valen rides in asking for Hale.'));
+        const eventAt = next.findIndex(m => textOf(m).includes('A rival courier from Willowport rides in asking for Vesk.'));
         const lastUser = next.map(m => m.role).lastIndexOf('user');
         const dump = list => list.map((m, i) => `${i} ${m.role} ${textOf(m).slice(0, 70).replace(/\n/g, ' ')}`);
         out.checks.depth = { messages: next.length, firstChanged: at, eventAt, lastUser, after: after.map(t => t.slice(0, 80)), dumpQuiet: dump(prev), dumpFired: dump(next) };
@@ -281,29 +282,29 @@ async function importFile(page, file) {
             const F = await import(`${B}/src/memory/fold.js`);
             const c = SillyTavern.getContext();
             const m = c.chat.at(-1);
-            const rec = F.fold(c.chat, c.chatMetadata, { cache: false }).byId.get('courier-valen');
+            const rec = F.fold(c.chat, c.chatMetadata, { cache: false }).byId.get('courier-willowport');
             const data = await c.loadWorldInfo('RI Story events');
             return { swipe: m.swipe_id, perSwipe: (m.swipe_info || []).map(s => s.extra?.ri_fired ? s.extra.ri_fired.entries.filter(e => e.book === 'RI Story events').map(e => `${e.book}#${e.uid}`) : null), shown: (m.extra?.ri_fired?.entries || []).map(e => `${e.book}#${e.uid}`), thread: rec ? { kind: rec.kind, type: rec.threadType, text: rec.text } : null, disabled: data.entries[0].disable, log: c.chatMetadata.ri_memory?.behavior?.disabled || [] };
         }, B);
-        const captureRow = L.requests('capture').filter(r => textOf(r.messages.at(-1)).includes('A rival courier from Valen rode in')).at(-1);
+        const captureRow = L.requests('capture').filter(r => textOf(r.messages.at(-1)).includes('A rival courier from Willowport rode in')).at(-1);
         out.checks.capture = { stored, captureLine: (captureRow ? captureRow.messages.map(textOf).join('\n').match(/Behavior entries that fired: [^\n]*/) || [''] : [''])[0] };
         assert.deepEqual(stored.perSwipe.slice(0, 3), [[], [], ['RI Story events#0']], 'each swipe stores its own list; the event is stored with the swipe it fired on, and only there');
         assert.match(out.checks.capture.captureLine, /Rival courier/, 'the fired event reaches capture');
-        assert.deepEqual(stored.thread, { kind: 'thread', type: 'Open', text: 'A rival courier from Valen rode in and asked for Hale at the gate.' }, 'the reply that acts on it files it as a Thread');
+        assert.deepEqual(stored.thread, { kind: 'thread', type: 'Open', text: 'A rival courier from Willowport rode in and asked for Vesk at the gate.' }, 'the reply that acts on it files it as a Thread');
         assert.equal(stored.disabled, true, 'the one-shot event is disabled after it played');
         pass('the fired id is stored per swipe, reaches capture, the reply files a Thread, and the one-shot event is disabled');
-        await page.evaluate(async B => { const FE = await import(`${B}/src/memory/fired-entries.js`); const c = SillyTavern.getContext(); await FE.undoOneShot(c.chatMetadata.ri_memory.behavior.disabled.at(-1).id); }, B);
+        await page.evaluate(async B => { const FE = await import(`${B}/src/memory/fired-entries.js`); const c = SillyTavern.getContext(); await FE.reconcileOneShots({ undo: [c.chatMetadata.ri_memory.behavior.disabled.at(-1).id] }); }, B);
         assert.equal(await page.evaluate(async () => (await SillyTavern.getContext().loadWorldInfo('RI Story events')).entries[0].disable), false, 'Undo enables it again');
         pass('Undo of the one-shot disable enables the entry again');
 
         // ------------------------------------------------------------ 4. event seeds from a chapter close
         L.mode({ capture: answer([
-            { op: 'add', id: 'valen', target: [], kind: 'place', subject: 'Valen', text: 'Valen is the port the couriers ride from.', quote: 'Hale waits at the gate' },
-            { op: 'add', id: 'marten', target: [], kind: 'person', subject: 'Ser Marten Drey', text: 'Ser Marten Drey rides at the rear of the column.', quote: 'Hale waits at the gate' },
-        ]), reply: 'Reply. Hale waits at the gate of Elerian Keep while the wind turns cold.', chapterSeeds: ['Ser Marten Drey brings word from Valen that the toll has doubled.', 'A rider named Corvane Ashgrove arrives from Quillhaven.'] });
+            { op: 'add', id: 'willowport', target: [], kind: 'place', subject: 'Willowport', text: 'Willowport is the port the couriers ride from.', quote: 'Vesk waits at the gate' },
+            { op: 'add', id: 'corven', target: [], kind: 'person', subject: 'Ser Corven Fenwick', text: 'Ser Corven Fenwick rides at the rear of the column.', quote: 'Vesk waits at the gate' },
+        ]), reply: 'Reply. Vesk waits at the gate of Elerian Keep while the wind turns cold.', chapterSeeds: ['Ser Corven Fenwick brings word from Willowport that the toll has doubled.', 'A rider named Corvane Ashgrove arrives from Quillhaven.'] });
         for (let i = 0; i < 5; i++) { await L.send(page, `I keep watch at the gate, hour ${i + 1}.`); await settle(page); }
         await page.waitForFunction(async B => { const F = await import(`${B}/src/memory/fold.js`); const c = SillyTavern.getContext(); return F.fold(c.chat, c.chatMetadata, { cache: false }).current.some(r => r.kind === 'chapter' && r.seeds?.length); }, B, { timeout: 60000 });
-        await L.send(page, 'I ask Hale who rides in.');
+        await L.send(page, 'I ask Vesk who rides in.');
         await settle(page);
         await page.waitForFunction(async () => Object.keys((await SillyTavern.getContext().loadWorldInfo('RI Story events')).entries).length >= 2, null, { timeout: 30000 });
         const seeded = await page.evaluate(async B => {
@@ -313,14 +314,14 @@ async function importFile(page, file) {
             return { entries: Object.values(data.entries).map(e => ({ uid: e.uid, comment: e.comment, content: e.content, key: e.key, probability: e.probability, group: e.group, cooldown: e.cooldown, depth: e.depth, role: e.role })),
                 rows: U.historyRows(c.chat, c.chatMetadata, { jobs: ['additions'] }).map(r => ({ label: r.label, undo: !!r.undo, text: r.text })), log: c.chatMetadata.ri_memory.additions.filter(r => r.event) };
         }, B);
-        const seedEntry = seeded.entries.find(e => /Ser Marten Drey brings word/.test(e.content));
+        const seedEntry = seeded.entries.find(e => /Ser Corven Fenwick brings word/.test(e.content));
         assert.ok(seedEntry, 'the grounded seed is an entry in the book the extension made');
         assert.ok(!seeded.entries.some(e => /Corvane/.test(e.content)), 'the seed naming no one in the records is dropped');
         assert.deepEqual([seedEntry.probability, seedEntry.group, seedEntry.cooldown, seedEntry.depth, seedEntry.role], [10, 'Story events', 10, 1, 0]);
-        assert.deepEqual(seedEntry.key, ['Ser Marten Drey', 'Valen']);
+        assert.deepEqual(seedEntry.key, ['Ser Corven Fenwick', 'Willowport']);
         assert.ok(seeded.rows.some(r => r.label === 'Entry added: RI Story events' && r.undo), 'listed in History with Undo');
         shown = await openBookInEditor(page, 'RI Story events');
-        assert.ok(shown.titles.some(t => /^Story event: Ser Marten Drey/.test(t)));
+        assert.ok(shown.titles.some(t => /^Story event: Ser Corven Fenwick/.test(t)));
         await page.screenshot({ path: path.join(dir, 'seed-world-info.png') });
         await closeEditor(page);
         out.checks.seeds = seeded;
@@ -333,7 +334,7 @@ async function importFile(page, file) {
             const i = c.chat.findIndex(m => F.storedMark(m) === mark);
             await c.executeSlashCommandsWithOptions(`/cut ${i}`);
         }, { B, mark: lastMark });
-        await page.waitForFunction(async () => !Object.values((await SillyTavern.getContext().loadWorldInfo('RI Story events')).entries).some(e => /Ser Marten Drey brings word/.test(e.content)), null, { timeout: 30000 });
+        await page.waitForFunction(async () => !Object.values((await SillyTavern.getContext().loadWorldInfo('RI Story events')).entries).some(e => /Ser Corven Fenwick brings word/.test(e.content)), null, { timeout: 30000 });
         pass('deleting the chapter\'s message removes the event entry it created');
 
         // ------------------------------------------------------------ 5. export and round trip
@@ -341,12 +342,9 @@ async function importFile(page, file) {
             const BB = await import(`${B}/src/memory/behavior-books.js`);
             const ES = await import(`${B}/src/memory/event-seeds.js`);
             const A = await import(`${B}/src/memory/additions.js`);
-            const U = await import(`${B}/src/memory/upkeep.js`);
             const c = SillyTavern.getContext();
             const before = JSON.stringify(await c.loadWorldInfo(name));
-            // the imported book receives this chat's story events at Keywords, lines and entries
-            await U.setBookLevel(name, 'full');
-            await BB.setReceiveBook(name);
+            c.chatMetadata.ri_memory.behavior.receive = name;
             c.chatMetadata.ri_memory.behavior.seeded = [];
             const r = await ES.seedChapters();
             const text = await BB.exportBook(name, { download: false });
@@ -355,8 +353,8 @@ async function importFile(page, file) {
             return { before, added: r.added.length, route: r.route, text, foreign: BB.foreignParts(exported), entries: Object.keys(exported.entries).length, back: JSON.stringify(A.withoutAdditions(exported, rows)) };
         }, { B, name: NAME });
         out.checks.export = { added: exp.added, route: exp.route, foreign: exp.foreign, entries: exp.entries, roundTrip: exp.back === exp.before };
-        assert.equal(exp.route, 'entry');
-        assert.ok(exp.added >= 1, 'the seed reached the imported book as a logged addition');
+        assert.equal(exp.route, 'review');
+        assert.equal(exp.added, 0, 'the Base book receives no events');
         assert.deepEqual(exp.foreign, [], 'the export holds only SillyTavern\'s own fields');
         assert.equal(exp.back, exp.before, 'the export, with the logged additions taken back, is byte-identical to the book as imported');
         // SillyTavern's own Export writes the same bytes

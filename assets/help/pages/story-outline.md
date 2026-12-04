@@ -20,10 +20,10 @@ The call uses free routes only; the desktop over Tailscale, a free tier, or your
 
 ## Model calls and cost
 
-Each run is 1 model call ([how model calls work](help:model-calls)), marked with the amber dot on **Write the outline now**. The free routes it may use, and their order, are in [Connections and models › Background jobs](page:background-jobs) under Story outline; paid routes are left out, so it never spends and never counts toward the ceiling in [Connections and models › Spend](page:spend). The automatic run comes every 40 replies, after a reply is read into memory.
+Each run is 1 model call ([how model calls work](help:model-calls)), marked with the amber dot on **Write the outline now**. The free routes it may use, and their order, are in [Setup, Background jobs](page:background-jobs) under Story outline; paid routes are left out, so it never spends and never counts toward the ceiling in [Connections and models › Spend](page:spend). The automatic run comes every 40 replies, after a reply is read into memory.
 
 ## Why it works this way
 
 - An outline every 40 replies, on free routes only, gives the writer a direction for the story at no cost.
-- Keeping the outline inside the Tracker book's Director's desk entry places it where the model already reads story state, with no extra block in the request.
+- Keeping the outline inside the Tracker World Info book's Director's desk entry places it where the model already reads story state, with no extra block in the request.
 - Your edit wins by default, so an outline you shaped stays as you left it.

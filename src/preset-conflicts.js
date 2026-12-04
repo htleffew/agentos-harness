@@ -1,7 +1,7 @@
 // B34: the block bank conflict call (A11 c.7). One model call, run only when she taps Check conflicts. It reads the blocks
 // that will be sent, in send order with her customized text, and lists contradictions, duplications and overlaps that could
 // cause a problem in the reply. It reports and applies nothing: no function here includes, excludes, moves or edits a card,
-// and the validator keeps only the listed fields. B33's code notes ride along as context and are not repeated as findings.
+// and the validator keeps only the listed fields. The code notes supply context for the findings.
 //
 // Finding: { a, b, kind, reason, problem, a_span, b_span }. a and b are card keys of two different cards that are on.
 // A finding is dropped, and counted in the receipt, when a key is unknown or the two keys are equal, the kind is unknown,
@@ -234,7 +234,7 @@ export function keepBoth(key, plan, a, b) {
 }
 
 /**
- * The stored findings as check list items (the shape B33's notes have, plus reason, problem and spans on each card), with
+ * The stored findings as check list items (including reason, problem and spans on each card), with
  * stale set when the stack is not the one that was checked and seen set on a pair she kept whose texts are unchanged.
  */
 export function conflictItems(key, plan) {

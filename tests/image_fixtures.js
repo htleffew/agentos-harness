@@ -36,6 +36,7 @@ const PRIVATE_FIXTURE = {
         zimage_base: { 'character-a': adapter('a'), 'character-b': adapter('b'), 'character-c': adapter('c') },
         zimage_turbo: { 'character-c': adapter('c') },
         juggernaut_z: { 'character-c': adapter('c') },
+        krea2_turbo: { 'character-a': adapter('a'), 'character-b': adapter('b'), 'character-c': adapter('c') },
     },
 };
 
@@ -61,7 +62,7 @@ export const PIN = new URL('./fixtures/image-prompts.pinned.json', import.meta.u
 export const ref = (who, ...views) => views.map(view => ({ view, file: `invented/${who}_${view}.png` }));
 export const MIRA = { name: 'Mira Vance', aliases: ['Mira'], noun: 'the woman', sex: 'female', heightCm: 165, refs: ref('mira', 'face', 'three_quarter', 'body'),
     look: 'a woman in her late twenties with an oval face, dark brown eyes, straight black hair to the shoulders, a slim build', outfit: 'a dark green wool coat over a cream sweater and black trousers' };
-export const OREN = { name: 'Oren Hale', aliases: ['Captain Hale', 'Oren'], noun: 'the man', sex: 'male', heightCm: 188, refs: ref('oren', 'face', 'body'),
+export const OREN = { name: 'Oren Vesk', aliases: ['Captain Vesk', 'Oren'], noun: 'the man', sex: 'male', heightCm: 188, refs: ref('oren', 'face', 'body'),
     look: 'a man in his early forties with a square jaw, grey-blue eyes, short dark brown hair, a close-trimmed beard, a broad build', outfit: 'a navy canvas work jacket over a grey t-shirt and dark jeans' };
 export const TOBIAS = { name: 'Tobias Wren', aliases: ['Tobias'], noun: 'the older man', sex: 'male',
     look: 'a thin man in his late sixties, light grey eyes, a bald head, round wire-rimmed glasses', outfit: 'a brown cardigan over a white collared shirt' };
@@ -118,7 +119,7 @@ export const FIXTURES = [
     { id: 'F20_messy_capture_text', jobs: ['group'], scene: { place: 'the Copper Kettle tavern in Valmora', time: 'evening, day 3', weather: 'rain', indoors: true, properNouns: ['Valmora', 'Copper Kettle', 'Harrowgate'] },
         people: [at(MIRA, { doing: 'leaning on the bar, thinking about Harrowgate', holding: 'Oren\u2019s letter' }), at(OREN, { doing: 'laughing at Mira\u2019s joke, \u201ccome here,\u201d he says' })],
         shot: { framing: 'medium', action: 'sitting close at the bar while rain sounds on the roof', camera: 'seen from a low angle' } },
-    // Her ruling of 27 November: a LoRA trigger opens the person's block. The FLUX models carry the test LoRA entry; the
+    // A LoRA trigger opens the person?s block. The FLUX models carry the test LoRA entry; the
     // others send the trigger with a note that they have no LoRA file for her.
     { id: 'F21_lora_trigger', jobs: ['one_known', 'interaction'], scene: { place: 'a Victorian conservatory full of ferns', time: 'afternoon', indoors: true },
         people: [at(MIRA, { lora: 'invented-mira', doing: 'watering a fern' }), at(OREN, { loraTrigger: 'ohwxo' })],

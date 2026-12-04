@@ -31,21 +31,26 @@ const L = require('./lib.js');
         };
         const names = await page.evaluate(async base => {
             const V = await import(`${base}/src/v10.js`);
+            const S = await import(`${base}/src/st.js`);
             const B = await import(`${base}/src/books.js`);
             const { app } = await import(`${base}/src/ui/panel.js`);
             V.prefs().enabled = true;
             const tag = Date.now();
-            const add = (name, entries, role) => {
+            const add = async (name, entries, role) => {
                 const data = { entries: Object.fromEntries(entries.map((entry, uid) => [uid, {
-                    ...B.blankEntry(uid), ...entry, useProbability: false, position: 0,
+                    ...B.blankEntry(uid), useProbability: false, position: 0, ...entry,
                 }])) };
-                return V.uploadReusableBook(new File([JSON.stringify(data)], `${name} ${tag}.json`), role);
+                const title = `${name} ${tag}`;
+                await S.ctx().saveWorldInfo(title, data, true);
+                await S.refreshWorldList();
+                V.assignReusableBook(title, role);
+                return title;
             };
             const user = await add('User nudge', [
-                { comment: 'User entry', content: 'USER_NUDGE_MARK', constant: false, key: ['Playerkey'] },
+                { comment: 'User entry', content: 'USER_NUDGE_MARK', constant: false, key: ['Playerkey'], extensions: { riTriggerSource: 'user' } },
                 { comment: 'Sticky nudge', content: 'STICKY_NUDGE_MARK', constant: false, key: ['Playerkey'],
                     sticky: 5, extensions: { riTriggerSource: 'user' } },
-                { comment: 'Random reminder', content: 'RANDOM_ZERO_MARK', constant: true },
+                { comment: 'Random reminder', content: 'RANDOM_ZERO_MARK', constant: true, probability: 0, useProbability: true },
             ], 'guidelines');
             const assistant = await add('Model nudge', [
                 { comment: 'Model entry', content: 'MODEL_NUDGE_MARK', constant: false, key: ['Modelkey'],
@@ -59,12 +64,15 @@ const L = require('./lib.js');
 
         const sampleFiles = JSON.parse(process.env.RI_SAMPLE_BOOKS || '[]');
         if (sampleFiles.length) {
-            await root.getByLabel('Reusable book JSON files').setInputFiles(sampleFiles);
-            await root.getByRole('button', { name: 'Upload and assign books' }).click();
-            await page.waitForFunction(async base => {
-                const { reusableAssignments } = await import(`${base}/src/v10.js`);
-                return reusableAssignments().length === 6;
-            }, L.BASE);
+            for (const file of sampleFiles) {
+                await page.evaluate(async ([base, name, data]) => {
+                    const st = await import(`${base}/src/st.js`);
+                    await st.ctx().saveWorldInfo(name, data, true);
+                    await st.refreshWorldList();
+                    (await import(`${base}/src/v10.js`)).assignReusableBook(name, 'guidelines');
+                    (await import(`${base}/src/ui/panel.js`)).app.render();
+                }, [L.BASE, basename(file, '.json'), JSON.parse(readFileSync(file, 'utf8'))]);
+            }
             for (const file of sampleFiles) {
                 const row = root.locator(`[data-book-name^="${basename(file, '.json')}"]`);
                 await row.waitFor();
@@ -83,22 +91,13 @@ const L = require('./lib.js');
         const row = root.locator('[data-book-name]').filter({ has: page.getByText(names.user, { exact: true }) });
         assert.ok(await row.evaluate(card => card.classList.contains('ri-assigned-book')));
         await row.getByRole('button', { name:'Pause in this chat' }).waitFor();
-        await row.getByText('Edit or delete entries', { exact: true }).click();
-        const userEntry = row.locator('.ri-book-entry').filter({ hasText:'User entry' });
-        await userEntry.getByText('View full entry', { exact:true }).click();
-        assert.equal(await userEntry.locator('pre').innerText(), 'USER_NUDGE_MARK');
-        assert.match(await userEntry.innerText(), /Normal.*Sticky 0.*Cooldown 0 messages/s);
-        await userEntry.getByText('Chat-specific conditions', { exact:true }).click();
-        await userEntry.getByText('Use this entry in this chat', { exact:true }).waitFor();
-        const edit = comment => row.locator('li').filter({ hasText: comment }).getByRole('button', { name: 'Edit', exact: true });
-        await edit('User entry').click();
-        await row.getByLabel('Keyword source', { exact: true }).selectOption('user');
-        await row.getByRole('button', { name: 'Save entry' }).click();
-        await row.locator('li').filter({ hasText: 'User entry' }).getByText(/Latest user message · 100% chance/).waitFor();
-        await edit('Random reminder').click();
-        await row.getByLabel('Trigger %', { exact: true }).fill('0');
-        await row.getByRole('button', { name: 'Save entry' }).click();
-        await row.getByText(/Constant · 0% chance/).waitFor();
+        await row.getByText('View entries', { exact: true }).click();
+        const userEntry = row.getByText('User entry', { exact: true });
+        await userEntry.click();
+        await row.getByText('USER_NUDGE_MARK', { exact: true }).waitFor();
+        await row.getByText('Chat-specific conditions', { exact: true }).click();
+        await row.getByText('Use this entry in this chat', { exact: true }).waitFor();
+        assert.equal(await row.getByRole('button', { name: 'Save entry', exact: true }).count(), 0);
 
         L.mode({ reply: 'The guide mentioned Modelkey.' });
         L.resetLog();
@@ -135,13 +134,15 @@ const L = require('./lib.js');
         assert.match(prompt, /MODEL_NUDGE_MARK/);
         assert.match(prompt, /STICKY_NUDGE_MARK/);
         assert.doesNotMatch(prompt, /USER_NUDGE_MARK|RANDOM_ZERO_MARK/);
-        await root.getByLabel('Reusable book role').selectOption('reference');
-        await root.getByText('Create an empty book', { exact: true }).click();
         const plainName = `New locations ${Date.now()}`;
-        await root.getByLabel('New book name').fill(plainName);
-        await root.getByRole('button', { name: 'Create and assign' }).click();
+        await page.evaluate(async ([base, title]) => {
+            const st = await import(`${base}/src/st.js`);
+            const name = await st.createBook(title, { entries: {} }, 'instruction');
+            (await import(`${base}/src/v10.js`)).assignReusableBook(name, 'reference');
+            (await import(`${base}/src/ui/panel.js`)).app.render();
+        }, [L.BASE, plainName]);
         const newRow = root.locator('[data-book-name]').filter({ has: page.getByText(plainName, { exact: true }) });
-        await newRow.getByText('Edit or delete entries', { exact: true }).click();
+        await newRow.getByText('View entries', { exact: true }).click();
         await newRow.getByRole('button', { name: 'Add entry' }).click();
         await newRow.getByLabel('Entry title').fill('Old bridge');
         await newRow.getByLabel('Entry content').fill('BRIDGE_REFERENCE_MARK');
@@ -181,7 +182,7 @@ const L = require('./lib.js');
         await dialog.locator('.popup-button-ok').click();
         await newRow.getByText('This book has no entries.').waitFor();
         const guideline = root.locator('.ri-assigned-book').filter({has:page.getByText(names.assistant,{exact:true})});
-        await guideline.getByRole('button',{name:'Copy to Random Instructions'}).click();
+        await guideline.getByRole('button',{name:'Copy to Random instructions'}).click();
         await root.getByRole('button',{name:'Add instruction',exact:true}).waitFor();
         const draft = await page.evaluate(async base => {
             const { app } = await import(`${base}/src/ui/panel.js`);

@@ -22,7 +22,7 @@ fs.mkdirSync(dir, { recursive: true });
 const out = { suite: 'tests/t_message_select_page.js', run: new Date().toISOString(), checks: [] };
 const check = (name, pass, detail = '') => { out.checks.push({ name, pass: !!pass, detail: String(detail).slice(0, 400) }); console.log(pass ? 'PASS' : 'FAIL', name, detail ? `| ${String(detail).slice(0, 300)}` : ''); if (!pass) process.exitCode = 1; };
 
-const LINES = ['I open the blue door of the boathouse.', 'I count the oars on the wall.', 'I ask Hale about the lantern.'];
+const LINES = ['I open the blue door of the boathouse.', 'I count the oars on the wall.', 'I ask Vesk about the lantern.'];
 const BAR = '#ri_select_bar';
 
 // Every control in the bar and every box: size, overlap with any other control and with the composer, sideways scroll.

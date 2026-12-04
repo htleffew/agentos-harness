@@ -22,9 +22,9 @@ const MOVES = {
     state: { has: ['Current story state'], gone: ['Save event limits'] },
     portrayal: { has: ['Pronouns', 'Portrayal & Knowledge'], gone: ['New NPC names to avoid'] },
     // MB10: a chat whose memory lives in chat data shows the record browser
-    world: { has: ['The story so far', 'Write a chapter now', 'Start a new chapter in a new chat', 'Story World book'],
-        gone: ['Jump to section', 'How story notes are sent', 'Keeping the world up to date', 'What would be sent with the next reply', 'Make a new story world'] },
-    books: { has: ['Story World', 'World Info books for this chat'], gone: ['Create this chat’s Story World'] },
+    world: { has: ['The story so far', 'Write a chapter now', 'Start a new chapter in a new chat', 'Generated World Info book'],
+        gone: ['Jump to section', 'How story notes are sent', 'Keeping the world up to date', 'What would be sent with the next reply', 'Make a new World Info book for this chat'] },
+    books: { has: ['World Info books', 'Lore books for guidance and reference'], gone: ['Create this chat’s World Info book'] },
     facts: { has: ['Chat Facts'], gone: [] },
     plots: { has: ['Plot Records'], gone: [] },
     'set-rules': { has: ['New things in one reply', 'Where your sets are kept', 'Pacing', 'Follow-through checks', 'World orders', 'Tags to skip'], gone: [] },
@@ -82,18 +82,19 @@ async function run(browser, tag, viewport) {
         if (!known.has(id)) out.missing.push(id);
     }
     assert.deepEqual(out.missing, [], `${tag}: pages missing from the tree`);
-    // MB10: Facts and Plot are filters of Story World (UI design 3.5), so the menu lists 19 pages.
     const nestedOf = id => ids.find(item => item.id === id)?.nested;
     assert.equal(nestedOf('facts'), 'story-world');
     assert.equal(nestedOf('plots'), 'story-world');
-    assert.equal(new Set(ids.map(item => item.nested)).size, 19); // B58 added Setup, Help
+    assert.equal(new Set(['instructions', 'events', 'style'].map(nestedOf)).size, 3);
+    assert.notEqual(nestedOf('sent'), nestedOf('what-was-sent'));
+    assert.notEqual(nestedOf('tracker-book'), nestedOf('tracker-book-size'));
     assert.equal(nestedOf('memory'), 'memory');
     assert.equal(nestedOf('set-rules'), 'random-sets');
 
     await page.evaluate(async BASE => { const P = await import(`${BASE}/src/ui/panel.js`); await P.app.setExpanded(true); }, BASE);
     const controls = {}, links = {}, slots = [];
     for (const { id, bridge, sub } of ids) {
-        // A set editor opens from the list of sets; B27 below visits it in its editor states.
+        // The random choice tabs are visited in their editor states below.
         if (bridge || sub) continue;
         await page.evaluate(async ({ BASE, id }) => { const P = await import(`${BASE}/src/ui/panel.js`); await P.app.openPage(id, { via: 'tab' }); }, { BASE, id });
         await page.waitForTimeout(700);
@@ -148,7 +149,7 @@ async function run(browser, tag, viewport) {
     }
     assert.deepEqual(unlinked, [], `${tag}: links missing`);
 
-    // B27: one list of sets, the set editors opened from it, and one home for the wording, impersonation and Roast editors.
+    // Check each random choice tab, its editor and its wording control.
     const snapshot = () => page.evaluate(() => {
         const root = document.querySelector('#ri_root'), body = root.querySelector('#ri_panel_page');
         return {
@@ -193,34 +194,51 @@ async function run(browser, tag, viewport) {
         return { instructionId, eventId, styleId };
     }, { BASE, stamp });
 
-    await open('sets');
-    const list = await snapshot();
-    out.setList = { sections: list.sections, titles: list.titles, cards: list.cards };
-    assert.equal(list.page, 'sets');
-    assert.equal(list.buttons.filter(text => text === 'Add set').length, 1, `${tag}: one Add set button`);
-    assert.deepEqual(list.buttons.filter(text => /^Add (instruction|story event|writing style) set$/.test(text)), [], `${tag}: no per-kind add buttons`);
-    for (const title of ['Instruction sets', 'Story event sets', 'Writing style sets']) assert.ok(list.titles.includes(title), `${tag}: the list has the group "${title}"`);
-    assert.deepEqual(list.sections, ['All sets','Sets and pacing','Story rules','Stats','Character goals','Story outline','Writing guidance','Notes inside your message'],
-        `${tag}: Direction offers one page for each destination, including Story rules`);
-    for (const name of ['B27 orders', 'B27 happenings', 'B27 voice']) assert.ok(list.cards.some(card => card.startsWith(name)), `${tag}: the list shows ${name}`);
-    for (const key of ['instruction-wording', 'event-wording', 'style-wording']) assert.equal(list.controls.filter(item => item === key).length, 1, `${tag}: ${key} has one home on the list`);
-    keep('sets', list);
-    await page.screenshot({ path: path.join(OUT, `${tag}-random-sets-list.png`) });
-
-    // Each kind opens from its card into its own editor page, and Back returns to the list.
     const names = { instructions: 'orders', events: 'happenings', style: 'voice' };
+    const addButtons = { instructions: 'Add instruction list', events: 'Add event list', style: 'Add style list' };
+    const titles = { instructions: 'Your instruction lists', events: 'Event lists', style: 'Style lists' };
+    const keys = { instructions: 'instruction-wording', events: 'event-wording', style: 'style-wording' };
     const pageOf = { instructions: 'instructions', events: 'events', style: 'style' };
+    await open('sets');
+    assert.equal((await snapshot()).page, 'instructions', `${tag}: the old link opens Random instructions`);
+    out.setList = {};
+    for (const kind of Object.keys(names)) {
+        await open(kind);
+        const list = await snapshot();
+        out.setList[kind] = { sections: list.sections, titles: list.titles, cards: list.cards };
+        assert.equal(list.page, kind);
+        assert.deepEqual(list.buttons.filter(text => Object.values(addButtons).includes(text)), [addButtons[kind]]);
+        assert.ok(list.titles.includes(titles[kind]));
+        if (kind === 'instructions') {
+            assert.ok(list.titles.includes('Wording sent to the model'));
+            const explanation = page.locator('[data-page="instructions"] > .ri-shell-page > .ri-shell-band + .ri-explainer[role="img"]');
+            assert.equal(await explanation.count(), 1);
+            assert.equal(await explanation.locator('li').count(), 4);
+            assert.equal(await page.locator('[data-control="instruction-wording"] > summary .ri-prompt-advanced').textContent(), 'Advanced');
+        }
+        assert.deepEqual(list.sections, ['Random instructions','Random story events','Random writing style','Story pacing','Story rules','Stats','Character goals','Story outline','Writing guidance','Notes inside your message']);
+        for (const [id, name] of Object.entries(names)) {
+            assert.equal(list.cards.some(card => card.startsWith(`B27 ${name}`)), id === kind);
+        }
+        assert.deepEqual(list.controls.filter(item => item.endsWith('-wording')), [keys[kind]]);
+        keep(kind, list);
+        await page.screenshot({ path: path.join(OUT, `${tag}-${kind}-list.png`) });
+    }
+
+    // Each editor returns to the list in its own tab.
     for (const kind of ['instructions', 'events', 'style']) {
+        await open(kind);
         await page.locator('.ri-setcard', { hasText: `B27 ${names[kind]}` }).first().locator('button', { hasText: /^Open$/ }).tap();
         await page.waitForTimeout(800);
         const at = await routes();
         assert.equal(at.tab, pageOf[kind], `${tag}: ${kind} opens in its own page`);
         assert.equal(at.history, 1, `${tag}: ${kind} keeps the way back`);
         await press('[data-ri-back]');
-        assert.equal((await routes()).tab, 'sets', `${tag}: Back from ${kind} returns to the list`);
+        assert.equal((await routes()).tab, kind, `${tag}: Back from ${kind} returns to the list`);
     }
 
     // The editor states: the wording editors are links, the other prompts are slots, and no editor is bare.
+    await open('instructions');
     await page.locator('.ri-setcard', { hasText: 'B27 orders' }).first().locator('button', { hasText: /^Open$/ }).tap();
     await page.waitForTimeout(700);
     await press('button', 'Add instruction');
@@ -231,6 +249,7 @@ async function run(browser, tag, viewport) {
     await page.screenshot({ path: path.join(OUT, `${tag}-instruction-editor.png`) });
     await press('[data-ri-back]');
     for (const kind of ['events', 'style']) {
+        await open(kind);
         await page.locator('.ri-setcard', { hasText: `B27 ${names[kind]}` }).first().locator('button', { hasText: /^Open$/ }).tap();
         await page.waitForTimeout(800);
         const editor = await snapshot();
@@ -242,7 +261,7 @@ async function run(browser, tag, viewport) {
             const before = await routes();
             await press('[data-home-link="event-wording"] button');
             const landed = await page.evaluate(() => ({ page: document.querySelector('#ri_panel_page').dataset.page, focus: document.activeElement?.closest('[data-control]')?.dataset.control }));
-            assert.deepEqual(landed, { page: 'sets', focus: 'event-wording' }, `${tag}: the link lands on the wording home`);
+            assert.deepEqual(landed, { page: 'events', focus: 'event-wording' }, `${tag}: the link lands on the wording home`);
             await press('[data-ri-back]');
             const after = await routes();
             assert.deepEqual([after.tab, after.eroute, after.ename], ['events', 'edit', before.ename], `${tag}: Back restores the open event set`);
@@ -250,15 +269,14 @@ async function run(browser, tag, viewport) {
         await press('[data-ri-back]');
     }
 
-    // One Add set button creates every kind.
+    // Create a list from each tab and confirm it opens in that tab's editor.
     for (const kind of ['instructions', 'events', 'style']) {
-        await open('sets');
-        await press('button', 'Add set');
-        await page.locator('[data-add-set] select').first().selectOption(kind);
+        await open(kind);
+        await press('button', addButtons[kind]);
         await page.locator('[data-add-set] input[type="text"]').first().fill(`B27 added ${kind} ${stamp}`);
         await press('[data-add-set] button', 'Create');
         const at = await routes();
-        assert.equal(at.tab, pageOf[kind], `${tag}: Add set makes ${kind} and opens its editor`);
+        assert.equal(at.tab, pageOf[kind], `${tag}: the create form makes ${kind} and opens its editor`);
         await press('[data-ri-back]');
     }
 
@@ -279,14 +297,14 @@ async function run(browser, tag, viewport) {
     assert.deepEqual(inspector, { editors: 0, link: true, fullEditors: 3 }, `${tag}: impersonation editors live in the home only`);
 
     // A chat change returns the menu to the list with every set route at its root.
-    await open('sets');
+    await open('events');
     await page.locator('.ri-setcard', { hasText: 'B27 happenings' }).first().locator('button', { hasText: /^Open$/ }).tap();
     await page.waitForTimeout(800);
     assert.equal((await routes()).eroute, 'edit');
     await page.evaluate(async () => { await SillyTavern.getContext().executeSlashCommandsWithOptions('/newchat'); });
     await page.waitForTimeout(2500);
     const afterChat = await routes();
-    assert.deepEqual([afterChat.tab, afterChat.route, afterChat.eroute, afterChat.sroute], ['sets', 'sets', 'list', 'list'], `${tag}: a chat change resets the set routes and lands on the list`);
+    assert.deepEqual([afterChat.tab, afterChat.route, afterChat.eroute, afterChat.sroute], ['events', 'sets', 'list', 'list'], `${tag}: a chat change resets the set routes and lands on the list`);
 
 
     // B31: the extension's cards are in the stack on Setup, Presets; editing one in the bank page (B36 retired the block editor's

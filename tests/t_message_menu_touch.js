@@ -106,7 +106,7 @@ async function run(browser, tag, viewport) {
     out.checks.olderReply = await page.evaluate(selector => { const node = document.querySelector(selector), hint = node?.querySelector('.extraMesButtonsHint');
         return { display: node && getComputedStyle(node).display, hint: hint && JSON.stringify(hint.getBoundingClientRect()), count: document.querySelectorAll(selector).length }; }, mes);
     await shot('1b-before-menu');
-    for (const [entry, label, wantPage] of [['sent', 'What was sent', 'sent'], ['correct', 'Correct a story fact', 'corrections'], ...(chatMemory ? [['memory-reply', 'Memory from this reply', 'world']] : [])]) {
+    for (const [entry, label, wantPage] of [['sent', 'Reply guidance history', 'sent'], ['correct', 'Correct a story fact', 'corrections'], ...(chatMemory ? [['memory-reply', 'Memory from this reply', 'world']] : [])]) {
         // SillyTavern leaves the menu open after the panel closes, so only a closed menu needs its hint tapped.
         if (!await page.locator(`${mes} .ri-mes-button[data-ri-entry="${entry}"]`).isVisible()) await tap(page, `${mes} .extraMesButtonsHint`);
         const button = page.locator(`${mes} .ri-mes-button[data-ri-entry="${entry}"]`);

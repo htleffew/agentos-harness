@@ -64,7 +64,7 @@ export function guidedPreview(family, { target, freshStart = false, mode = 'draf
     const nativeStory = story && nativeStoryAvailable(family, target);
     const operation = draft ? modelFunctions[mode] : nativeStory ? family : family === 'continue' ? 'historicalContinue' : 'historicalSwipe';
     const route = nativeDraft ? 'Native impersonation' : nativeStory ? family === 'swipe' ? 'SillyTavern swipe' : 'SillyTavern continuation' :
-        suggestions ? 'Options' : draft ? 'Impersonate helper' : 'Bounded reply helper';
+        suggestions ? 'Reply suggestions' : draft ? 'Impersonate helper' : 'Bounded reply helper';
     const history = freshStart ? (nativeStory ? freshHistoryCapability() : 'substituted') : (nativeStory ? 'ordinary' : 'bounded');
     const targetPreview = target && { chatId: target.chatId, index: target.index, swipe: target.swipe,
         fingerprint: target.fingerprint, label: `${target.name} · swipe ${target.swipe + 1}` };
@@ -465,7 +465,7 @@ async function runHistorical(family, preview, context, { target, direction, fres
         if (!ownsChat(owner)) throw new DOMException('The chat changed during generation.', 'AbortError');
         const before = await applyHistorical(family, target, result.text, context, modules,
             { owner, roll, direction, history: preview.history, additionalSources });
-        // B69: a kept replacement of an earlier reply removes the version it replaced, with Undo in the bar.
+        // A kept replacement of an earlier reply removes the version it replaced, with Undo in the bar.
         const rec = family === 'swipe' && ownsChat(owner) ? replaceOlderVersion(target.index, before) : null;
         amendExecutionReceipt(result.receipt, { route: preview.route, history: { mode: preview.history, observed: true },
             additionalSources, result: withRemovedNote('Saved on the selected reply.', rec) }, onReceipt);

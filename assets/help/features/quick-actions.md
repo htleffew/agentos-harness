@@ -6,10 +6,10 @@ A quick action is a saved tap. The quick action bar above the message box holds 
 
 ### Kinds
 
-- **Options** writes a set of options for your next move and shows them in a sheet; it is 1 model call, extra request, and its icon carries the amber dot ([how model calls work](help:model-calls)).
-- **Swipe**, **Continue** and **Impersonate** run SillyTavern's reply request with the saved Direction inside it. A tap opens the Generate sheet first, where you can add words for this one run.
-- When a **Swipe** run from the Generate sheet saves its new version, the version it replaced is removed from the reply, so it stays out of the chat file and cannot be swiped back to by accident. **Old version removed** shows in the bar for about a minute; its **Undo** puts the old version back as an earlier swipe. The reply's receipt in [Review, What was sent](page:sent) says when the old version was removed. **Continue** adds to the reply and removes nothing.
-- **Direction** adds its saved words to the next reply and runs in code.
+- **Reply suggestions** writes a set of options for your next move and shows them in a sheet; it is 1 model call, extra request, and its icon carries the amber dot ([how model calls work](help:model-calls)).
+- **Swipe**, **Continue** and **Impersonate** run SillyTavern's reply request with the saved next-reply guidance inside it. A tap opens the Generate sheet first, where you can add words for this one run.
+- When a **Swipe** run from the Generate sheet saves its new version, the version it replaced is removed from the reply, so it stays out of the chat file and cannot be swiped back to by accident. **Old version removed** shows in the bar for about a minute; its **Undo** puts the old version back as an earlier swipe. The reply's receipt in [Review, Reply guidance history](page:sent) says when the old version was removed. **Continue** adds to the reply and removes nothing.
+- **Next-reply guidance** adds its saved words to the next reply and runs in code.
 - **Action check** rolls a die for an attempt and runs in code. It leaves the bar while the Dice feature is off in [Setup, Features](page:v10).
 - **Review** opens what was sent with the newest reply and runs in code.
 - **Picture** draws the newest reply's moment on your image desk ([Scene pictures](page:scene-pictures)); it is 1 model call, extra request (the Picture shot), and its icon carries the amber dot.
@@ -32,16 +32,16 @@ A message you hide stays hidden when a chapter is undone. While a chapter covers
 
 ### Built-in quick actions
 
-- Dress me, a Direction that describes the outfit you wear for the scene.
+- Dress me, saved guidance that describes the outfit you wear for the scene.
 - For Swipe and for Continue: More emotional, More romantic, Bring in conflict, Add a plot twist, Back to character and Fix world facts. Fix world facts also repairs the facts a reply got wrong.
 - For Impersonate: Respond naturally as me, Do something bold, Introduce an NPC, Initiate an intimate moment, Continue an intimate moment, Introduce a plot twist and Make it more dramatic.
-- NPC options, an Options quick action that offers four new people who could enter the scene.
+- NPC options, a Reply suggestions quick action that offers four new people who could enter the scene.
 
 A built-in can be edited; Restore default prompt puts its shipped wording back, and hiding one keeps it out of the lists until you show it again.
 
 ### Editing a prompt from the bar
 
-The Generate sheet that opens from a bar icon shows the prompt that action sends, under **The prompt this action sends**, above the box for this run's words. It starts folded to three lines; **Show all** opens the whole prompt and **Fold** closes it again. For Options it is the action's Prompt; for Swipe and Continue it is the Direction text; for Impersonate it is the Prompt, or the Direction text when only that holds wording. A plain Swipe or Continue has an empty prompt, so it runs SillyTavern's own swipe or continue until you write one.
+The Generate sheet that opens from a bar icon shows the prompt that action sends, under **The prompt this action sends**, above the box for this run's words. It starts folded to three lines; **Show all** opens the whole prompt and **Fold** closes it again. For Reply suggestions it is the action's Prompt; for Swipe and Continue it is the Next-reply guidance; for Impersonate it is the Prompt, or the Next-reply guidance when only that holds wording. A plain Swipe or Continue has an empty prompt, so it runs SillyTavern's own swipe or continue until you write one.
 
 1. Tap the icon on the bar, then tap into the prompt and change it.
 2. **Use for this run only** keeps your edit for the next Generate and saves nothing; the action keeps its saved prompt. Closing the sheet keeps the edit as a draft until a run uses it.
@@ -53,11 +53,11 @@ Generate sends the prompt in the box with your words for this run in the same re
 
 ### Press and hold
 
-Press and hold on a bar icon shows what it runs, its cost words and its connection, with Edit. A tap opens the Generate sheet ([Words this guide uses](help:glossary)) for Options, Swipe, Continue and Impersonate, and runs Action check, Review and Direction at once.
+Press and hold on a bar icon shows what it runs, its cost words and its connection, with Edit. A tap opens the Generate sheet ([Words this guide uses](help:glossary)) for Reply suggestions, Swipe, Continue and Impersonate, and runs Action check, Review and Next-reply guidance at once.
 
 ## Model calls and cost
 
-Only Options makes an extra request. Swipe, Continue and Impersonate ride SillyTavern's reply request. The Action check, Review and Direction kinds run in code. When an Options sheet already holds results for the same reply and settings, it reopens them and makes no call.
+Only Reply suggestions makes an extra request. Swipe, Continue and Impersonate ride SillyTavern's reply request. The Action check, Review and Next-reply guidance kinds run in code. When a Reply suggestions sheet already holds results for the same reply and settings, it reopens them and makes no call.
 
 ## Why it works this way
 

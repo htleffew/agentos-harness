@@ -66,10 +66,11 @@ test('every start-up path that sends by itself reads the switch', () => {
     assert.match(read('src/recall.js'), /if \(settings\(\)\.enabled === false \|\| !c\.chatMetadata/);
     assert.match(read('index.js'), /address: \(\) => \(settings\(\)\.enabled === false \? '' :/);
     assert.match(read('src/ui/panel.js'), /if \(v\) resumeDesktopQueue\(\);/);
-    // Picture and backdrop retries, the desk hold during a reply, the desktop's Ollama probe and a waiting phone-model download.
+    // Picture and backdrop retries, the desktop's Ollama probe and a waiting phone-model download. The desk hold during a
+    // reply is gone: the desktop's GPU manager orders the card, so the extension sends nothing to the desk when a reply starts.
     assert.match(read('src/image/scene-picture-page.js'), /export async function retryWaiting\(\) \{\s+if \(settings\(\)\.enabled === false\) return;/);
     assert.match(read('src/image/backdrop-page.js'), /export async function retryWaiting\(\) \{\s+if \(settings\(\)\.enabled === false\) return;/);
-    assert.match(read('src/image/scene-picture-page.js'), /if \(settings\(\)\.enabled === false \|\| !address\(\) \|\| !String\(key\)/);
+    assert.doesNotMatch(read('src/image/scene-picture-page.js') + read('src/image/desk-client.js'), /deskHold|api\/desk\/hold/);
     assert.match(read('src/memory/queue.js'), /if \(desktopHost\(\) && !extensionOff\(\)\) detectLocalOllama/);
     assert.match(read('src/memory/phone-model.js'), /state\.status === 'downloading' \|\| settings\(\)\.enabled === false/);
 });

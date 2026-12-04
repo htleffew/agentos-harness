@@ -17,6 +17,7 @@ const host = {
     chat: structuredClone(fixture.messages),
     characters: [{ name: CHARACTER, avatar: 'synthetic-surveyor.png' }], characterId: 0, name1: USER, name2: CHARACTER,
     getCurrentChatId: () => fixture.chatId,
+    getWorldInfoNames: () => [...new Set([fixture.bookName, ...Object.keys(saved.books)])],
     loadWorldInfo: async name => structuredClone(saved.books[name] ?? (name === fixture.bookName ? fixture.book : null)),
     saveWorldInfo: async (name, data) => { saved.books[name] = structuredClone(data); },
     saveChat: async () => { saved.chatSaves += 1; },
@@ -95,7 +96,7 @@ test('after the import, a swipe of the newest staged reply takes back only its o
     const own = F.swipeEntries(m).map(e => e.record?.id || e.target?.[0]);
     // SillyTavern: the shown extra goes to its slot, the new swipe starts from a clone, the text changes.
     m.swipe_info[0].extra = structuredClone(m.extra);
-    m.swipes.push('Hale said nothing and rode on.');
+    m.swipes.push('Vesk said nothing and rode on.');
     m.swipe_info.push({ send_date: new Date().toISOString(), extra: structuredClone(m.extra) });
     m.swipe_id = 1; m.mes = m.swipes[1];
     const after = R.entries.list(I.foldWorldData(), fixture.bookName);
@@ -110,6 +111,9 @@ test('after the import, a swipe of the newest staged reply takes back only its o
 
 test('a record screen edit is saved to the book and filed as your edit, locked, with history after a reload', async () => {
     const id = fixture.bookName;
+    // This older Memory book predates ownership records. The user confirms ownership once
+    // on the permissions page. Before confirmation the extension treats it as a read-only Base book.
+    await (await import('../src/st.js')).adoptBook(id, 'memory');
     const data = await R.entries.load(id);
     const list = R.entries.list(data, id);
     const target = list.find(row => row.kind === 'character') || list.find(row => !W.isStructuredWorldKind(row.kind));
@@ -169,13 +173,13 @@ test('legacy entries convert by kind: open thread, planted detail and going on e
     const id = fixture.bookName;
     const book = structuredClone(fixture.book);
     const legacy = [
-        ['character', 'Brannic', { role: 'farrier of the column', who: 'Brannic reset Night\'s shoe at the ford.' }, '', 12],
-        ['place', 'Valen ford', { what: 'A shallow ford on the Valen road.' }, '', 8],
-        ['faction', 'Northwood riders', { what: 'Riders seen on the north road.', wants: 'Unknown.' }, '', 10],
-        ['secret', 'Hale and the dispatch', { secret: 'Hale read the sealed dispatch before delivering it.', holder: 'Hale', known: 'Heather' }, 'kept', 20],
-        ['thread', 'The missing iron', { open: 'Who took the iron from the ore carts.', people: 'Hale, Marten' }, 'stirring', 22],
+        ['character', 'Selwyn', { role: 'farrier of the column', who: 'Selwyn reset Night\'s shoe at the ford.' }, '', 12],
+        ['place', 'Willowport ford', { what: 'A shallow ford on the Willowport road.' }, '', 8],
+        ['faction', 'Pinewood riders', { what: 'Riders seen on the north road.', wants: 'Unknown.' }, '', 10],
+        ['secret', 'Vesk and the dispatch', { secret: 'Vesk read the sealed dispatch before delivering it.', holder: 'Vesk', known: 'Selka' }, 'kept', 20],
+        ['thread', 'The missing iron', { open: 'Who took the iron from the ore carts.', people: 'Vesk, Corven' }, 'stirring', 22],
         ['seed', 'The salt mark', { detail: 'A salt mark on the first post.', payoff: 'It marks a hidden road.' }, 'planted', 24],
-        ['activity', 'Darius rides south', { who: 'Darius', what: 'Darius rides south to the coast.', step: 'Two days out.' }, 'going', 26],
+        ['activity', 'Marlo rides south', { who: 'Marlo', what: 'Marlo rides south to the coast.', step: 'Two days out.' }, 'going', 26],
     ];
     const reserved = R.entries.reserve(book, id);
     for (const [kind, name, fields, status, n] of legacy) {
@@ -187,9 +191,9 @@ test('legacy entries convert by kind: open thread, planted detail and going on e
     // Reply 64 also has a second swipe, not showing, with a staged change of its own.
     const m64 = host.chat[64];
     const alt = R.entries.blank(R.entries.reserve(structuredClone(reserved), id), 'fact');
-    Object.assign(alt, { name: 'alt-fact', fields: { data: JSON.stringify({ id: 'alt-fact', kind: 'fact', text: 'Hale sent Jory back to the keep.', subject: 'Hale' }) }, auto: true });
+    Object.assign(alt, { name: 'alt-fact', fields: { data: JSON.stringify({ id: 'alt-fact', kind: 'fact', text: 'Vesk sent Tavin back to the keep.', subject: 'Vesk' }) }, auto: true });
     const altRec = { ...structuredClone(m64.extra[KEY]), update: { world: id, ops: [], changes: [], pending: { chat: fixture.chatId, revision: { turn: m64.send_date, swipe: 1, fingerprint: 'x' }, changes: [{ uid: alt.uid, name: 'alt-fact', kind: 'fact', type: 'create', entry: alt }] } } };
-    m64.swipes.push('Hale sent Jory back to the keep and rode on alone.');
+    m64.swipes.push('Vesk sent Tavin back to the keep and rode on alone.');
     m64.swipe_info.push({ send_date: m64.send_date, extra: { [KEY]: altRec } });
     const pageBefore = R.entries.list(await R.entries.effective(id), id);
     const notesBefore = (await WF.prepareWorld('normal', 33, { memory: true })).notes?.text;
@@ -199,11 +203,11 @@ test('legacy entries convert by kind: open thread, planted detail and going on e
     const of = name => records.find(r => r.view?.name === name);
     assert.deepEqual([of('The missing iron').kind, of('The missing iron').threadType], ['thread', 'Open']);
     assert.deepEqual([of('The salt mark').kind, of('The salt mark').threadType], ['thread', 'Detail']);
-    assert.deepEqual([of('Darius rides south').kind, of('Darius rides south').threadType], ['thread', 'Elsewhere']);
-    assert.equal(of('Hale and the dispatch').kind, 'secret');
-    assert.deepEqual(of('Hale and the dispatch').holders, ['Hale', 'Heather']);
-    assert.equal(of('Brannic').kind, 'person');
-    assert.equal(of('Valen ford').kind, 'place');
+    assert.deepEqual([of('Marlo rides south').kind, of('Marlo rides south').threadType], ['thread', 'Elsewhere']);
+    assert.equal(of('Vesk and the dispatch').kind, 'secret');
+    assert.deepEqual(of('Vesk and the dispatch').holders, ['Vesk', 'Selka']);
+    assert.equal(of('Selwyn').kind, 'person');
+    assert.equal(of('Willowport ford').kind, 'place');
     // Each legacy entry is anchored to the reply it was made at.
     const replyIndex = n => host.chat.findIndex((m, i) => i > 0 && !m.is_user && host.chat.slice(1, i + 1).filter(x => !x.is_user).length === n);
     for (const [, name, , , n] of legacy) assert.equal(of(name).versions[0].index, replyIndex(n), `${name} anchored at reply ${n}`);

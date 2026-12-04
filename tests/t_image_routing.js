@@ -1,5 +1,5 @@
 // IG8 item 11: LoRA routing from the scene. Run with: node --test tests/t_image_routing.js
-// Her 29 November example with invented cards and made-up file names (tests/ ships with the code): A, a woman, and B,
+// This fixture uses invented cards and file names. A, a woman, and B,
 // a man, each with a character LoRA; cinematic and photoreal LoRAs on the whole picture; hair-texture LoRAs by sex; a
 // makeup LoRA only when a look says makeup. Then one person, a missing card, a family mismatch, a person LoRA asked for
 // the whole picture, and a variation override.
@@ -31,7 +31,7 @@ const HUG = { people: [A, B], shot: 'full_body', action: 'hugging', style: { cin
 
 const cardsOn = (plan, id) => plan.people.find(p => p.id === id).loras.map(l => l.card);
 
-test('her 29 November example: style on the whole picture, character and hair LoRAs per person, makeup left out', () => {
+test('a two-person scene uses style on the whole picture, character and hair LoRAs per person, makeup left out', () => {
     const plan = routeLoras({ scene: HUG, cards: CARDS, rules: RULES, model: MODEL });
     assert.equal(plan.ok, true);
     assert.deepEqual(plan.global.map(g => [g.card, g.strength]), [['cine', 0.6], ['photo', 1.5]]);

@@ -1,4 +1,4 @@
-// Catch-up, rebuild and the route tests that decide whether catch-up runs by itself (memory DESIGN 8.1 and 8.2, MB9).
+// Catch-up, rebuild and the route tests that decide whether catch-up runs by itself (memory DESIGN 8.1 and 8.2).
 //
 // A chat that opens with 20 or more exchanges past its capture watermark is read in order, a stretch at a time:
 //   1. Code lists the untracked exchanges, cuts them at scene boundaries into chunks sized for the route, and picks the route
@@ -34,7 +34,7 @@ export const BAR = Object.freeze({ context: 12000, minutes: 30, share: 0.05, wee
 /** The free routes, in the order catch-up tries them. */
 export const FREE_ORDER = Object.freeze(['desktop', 'nanogpt', 'phone']);
 export const CLASS_OF = Object.freeze({ desktop: 'local', phone: 'local', nanogpt: 'mid', openrouterFree: 'mid', googleFree: 'mid', openrouter: 'frontier', main: 'frontier' });
-/** Tokens of new exchanges one map call reads: 8,000 to 10,000 local, 16,000 mid, 32,000 frontier (M1f 6.4). */
+/** Tokens of new exchanges one map call reads: 8,000 to 10,000 local, 16,000 mid, 32,000 frontier. */
 export const CHUNK = Object.freeze({ local: 9000, mid: 16000, frontier: 32000 });
 const EXCLUDE_CHARS = Object.freeze({ local: 4000, mid: 12000, frontier: 24000 });
 export const OUT_TOKENS = 1600;
@@ -49,7 +49,7 @@ const SPEED = Object.freeze({
     googleFree: { prefill: 3000, gen: 60 }, openrouterFree: { prefill: 3000, gen: 60 }, openrouter: { prefill: 6000, gen: 100 }, main: { prefill: 6000, gen: 100 },
 });
 const CONTEXT = Object.freeze({ desktop: 32768, nanogpt: 128000, phone: 4096, googleFree: 131072, openrouterFree: 65536, openrouter: 128000, main: 128000 });
-/** The models that count as proven until MB9 measures each route (8.1, test 2). */
+/** These models start on the list of supported catch-up routes. */
 export const PROVEN = Object.freeze(['gemma4:12b', 'deepseek/deepseek-v4.1-flash']);
 const PAID = new Set(['openrouter', 'main']);
 const WORDS = Object.freeze({ desktop: 'the desktop', nanogpt: 'NanoGPT', phone: 'the phone', googleFree: 'Google AI Studio', openrouterFree: 'OpenRouter', openrouter: 'OpenRouter', main: 'the Main API' });
@@ -87,7 +87,7 @@ export function plainReason(attempt = {}, limitMs = 0) {
             if (/thinking|reasoning/i.test(reason)) return 'the model spent its budget reasoning and returned no answer';
             return `the provider withheld the answer${reason && !/withheld/i.test(reason) ? ` (${lower})` : ''}`;
         case 'invalid':
-            // B66: runChain puts the provider's finish reason on the attempt; 'length' is an answer cut off at the token limit.
+            // RunChain puts the provider's finish reason on the attempt; 'length' is an answer cut off at the token limit.
             if (attempt.finish === 'length' || /cut off at the token limit/i.test(reason)) return 'the answer was cut off at the token limit';
             if (/held no JSON/i.test(reason)) return 'the answer held no complete JSON (cut off, or not JSON)';
             if (/does not match the schema/i.test(reason)) return `the answer did not match the schema (${reason.replace(/^.*does not match the schema:\s*/i, '')})`;
@@ -490,8 +490,8 @@ export function createCatchUp(deps) {
     const jobFor = (plan, stage, cursorMark = '') => ({
         chatId: plan.chatId, kind: 'catchUp', subject: `${plan.id}:${plan.epoch || 0}:${stage}:${cursorMark}`, order: 0,
         sources: { plan: plan.id, stage, cursor: cursorMark, epoch: String(plan.epoch || 0) },
-        // B71: the queue reads a job's model as a desktop model; a part on another route names none, so it never waits for
-        // the desktop's idle window (NanoGPT's deepseek model held a part there over a minute on her desktop app).
+        // The queue reads a job's model as a desktop model; a part on another route names none, so it never waits for
+        // the desktop's idle window.
         model: plan.route === 'desktop' ? plan.model || '' : '', payload: { plan: plan.id, stage },
     });
 
@@ -670,7 +670,7 @@ export function createCatchUp(deps) {
         return [first, ...chain.filter(e => e.route !== plan.route)].map(e => ({ ...e, timeoutMs: mapLimitMs(e) }));
     };
     const classOf = entry => CLASS_OF[entry.route] || 'mid';
-    // B71: a route this device has no connection for counts as down here, so the part is sized for a route it can use.
+    // A route this device has no connection for counts as down here, so the part is sized for a route it can use.
     const isDown = route => { try { return !!d.isDown?.(route) || (d.isHere ? !d.isHere(route) : false); } catch { return false; } };
     const ATTEMPTS_KEPT = 24;
 
@@ -687,14 +687,14 @@ export function createCatchUp(deps) {
         const names = d.names();
         const cast = castOf(result, names);
         const remaining = items.filter(ex => ex.status === 'new').reduce((sum, ex) => sum + ex.tokens, 0);
-        // B68: the part walks the job's chain, the plan's route first. The chunk is sized for the first route that is not down;
+        // The part walks the job's chain, the plan's route first. The chunk is sized for the first route that is not down;
         // the routes after it that take a chunk that size share one runChain call (so a fallback there is one chain, with its
         // bar note), and a route that takes a smaller chunk gets the part picked again from the cursor at its own size.
         const order = routeOrder(plan);
         const failed = [];
         let waiting = false, i = 0, res = null, chunk = null, routeClass = plan.class, started = d.now();
         // A part whose answer ran out of room (cut off, or the budget spent reasoning) goes again at half the size on the
-        // same routes, down to a quarter, before the part fails (her failed rebuilds of 1 December).
+        // same routes, down to a quarter, before the part fails.
         let shrink = 1;
         while (i < order.length) {
             if (signal?.aborted) return { ok: false, reason: 'Cancelled.' };
@@ -888,7 +888,7 @@ export function createCatchUp(deps) {
 // ---------------------------------------------------------------- the status line
 
 /**
- * B70: the route the next part runs on: the plan's route, else the first route after it in the job's chain that is not
+ * the route the next part runs on: the plan's route, else the first route after it in the job's chain that is not
  * down, as the part itself walks them. chainFor(job) and isDown(route) come from routing.
  */
 export function nextPartRoute(plan, chainFor, isDown, isHere = () => true) {
@@ -896,7 +896,7 @@ export function nextPartRoute(plan, chainFor, isDown, isHere = () => true) {
     let chain = [];
     try { chain = chainFor(plan.mode === 'now' ? 'catchUpNow' : 'catchUp') || []; } catch { /* the plan's route stands */ }
     const order = [plan.route, ...chain.map(entry => entry.route).filter(route => route !== plan.route)];
-    // B71: a route this device has no connection for is skipped too, as runChain skips it.
+    // A route this device has no connection for is skipped too, as runChain skips it.
     const usable = route => { try { return !isDown(route) && !!isHere(route); } catch { return true; } };
     return order.find(usable) || plan.route;
 }
@@ -904,7 +904,7 @@ export function nextPartRoute(plan, chainFor, isDown, isHere = () => true) {
 /** The words of the status line and the ask card for a saved plan. */
 export function describe(plan, now = Date.now(), { nextRoute = '' } = {}) {
     const current = plan.state === 'running' && plan.stage === 'map' ? plan.current : null;
-    // B70: a part that waits in the job queue names the route it will run on (the first of its chain that is not down).
+    // A part that waits in the job queue names the route it will run on (the first of its chain that is not down).
     const queued = plan.state === 'running' && plan.stage === 'map' && !current;
     const where = routeWord(current?.route || (queued && nextRoute) || plan.route);
     const verb = plan.kind === 'rebuild' ? 'Rebuilding' : 'Catching up';
@@ -917,7 +917,7 @@ export function describe(plan, now = Date.now(), { nextRoute = '' } = {}) {
     if (plan.state === 'running') {
         const part = { map: `part ${Math.min(plan.done + 1, plan.total)} of ${plan.total}`, cleanup: 'tidying records', condensed: 'writing the condensed account', index: 'updating the search index' }[plan.stage] || '';
         // clock: the time on the part in hand against the route's limit, so a long part reads as running and a stall shows.
-        // B70: a part that waits in the queue counts its wait the same way, so a part that has not started never reads as running.
+        // A part that waits in the queue counts its wait the same way, so a part that has not started never reads as running.
         const since = plan.queuedAt || plan.updated || plan.started;
         const clock = current?.started ? `${spanWords(now - current.started)} on this part, limit ${spanWords(current.limitMs)}`
             : queued && since ? `${spanWords(Math.max(0, now - since))} waiting for its turn in the job queue` : '';

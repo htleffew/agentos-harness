@@ -154,7 +154,7 @@ const SEARCH_KEYWORD_FILES = ['src/ui/menu-search.js'];
 const isAlias = item => SEARCH_KEYWORD_FILES.includes(item.file) || item.aliasLine;
 function markAliases(file) {
     const lines = fs.readFileSync(file, 'utf8').split('\n');
-    for (const item of textsOf(file)) item.aliasLine = [...(lines[item.line - 1] || '').matchAll(/\baliases\s*:\s*(['"`])(.*?)\1/g)].some(match => match[2] === item.text);
+    for (const item of textsOf(file)) item.aliasLine = [...(lines[item.line - 1] || '').matchAll(/\b(?:aliases|legacyLabel)\s*:\s*(['"`])(.*?)\1/g)].some(match => match[2] === item.text);
 }
 for (const file of files) markAliases(file);
 
@@ -166,34 +166,41 @@ const RETIRED = [
     [/guided swipe|historical swipe|guided regeneration|write a new reply right away|pick again and write/i, 'Swipe, Regenerate'],
     [/continue this reply/i, 'Continue'],
     [/draft my reply|generate my draft|player draft|player choices|player message|\bthe player\b|\bby player\b|player helpers|player request|player-only/i, 'Impersonate, Persona, your message'],
-    [/lore ?books?/i, 'World Info book'],
+    // The menu uses "Lore book" as two words for a base World Info book.
+    [/lorebooks?/i, 'Lore book or World Info book'],
+    [/\bBehavior books?\b|^behavior books?$/, 'Instruction book'],
+    [/\breference books?\b/i, 'Lore book'],
+    [/\b(?:instruction|story event|writing style) sets?\b/i, 'Instruction book or the corresponding list'],
+    [/\bBase World\b/, 'Base book'],
+    [/^RI Option banks$/, 'Instruction book'],
     [/secondary triggers?|trigger phrases?|\bkeyword[- ]triggered\b|\balways eligible\b|^Triggers$|^Trigger$|\bclear triggers\b|\bthe triggers\b|\bon triggers\b|choosing triggers|\btriggers? (match|scan)|when a trigger/i, 'Primary Keywords, Optional Filter, Constant, Normal'],
     [/chance \(%\)|keep active for replies/i, 'Trigger %, Sticky'],
     [/starting rules/i, 'Restore default prompt'],
     [/hidden from ai|auto-hide/i, 'Exclude from prompts'],
     [/\bhost\b/i, 'SillyTavern'],
     [/queue shortcut|this shortcut|saved actions?\b|composer quick actions?/i, 'Quick action, Quick action bar'],
-    [/\bcyoa\b|\bsuggestions?\b/i, 'Options'],
-    [/\bsteer(s|ing)?\b|\bnudges?\b|\bcues?\b|private system note/i, 'Direction'],
-    [/model requests?|\bai requests?\b|\bai calls?\b/i, 'Model call'],
-    [/story record storage|\bstory notes?\b|foundation at this reply|\bsnapshots?\b/i, 'Story World, Recall, Story state, Who they are'],
+    [/\bcyoa\b|(?<!reply )\bsuggestions?\b/i, 'Reply suggestions'],
+    [/\bsteer(s|ing)?\b|\bnudges?\b|\bcues?\b|private system note/i, 'Next-reply guidance'],
+    [/(?<!paid )model requests?|\bai requests?\b|\bai calls?\b/i, 'Model call'],
+    [/story record storage|\bstory notes?\b|foundation at this reply|\bsnapshots?\b/i, 'Memory book, Recall, Story state, Who they are'],
     [/legacy dice|scene and character checks|checks for this chat|check that it happened|local prose screening/i, 'Action check, Continuity guidance, Follow-through check, Reply screening'],
     [/autonomous world events?|plot opportunit|reader reaction/i, 'Plot offer, Roast'],
     [/\bglance\b|story state stack/i, 'Reply tray'],
     [/\bmodules?\b/i, 'Feature'],
     [/extension-owned|preset-owned/i, 'Ours, Theirs'],
-    [/ask first|run sheet|card style|card theme|time header|mobile header|saved combination|preset copy|tracker lorebook|state book/i, 'Generate sheet, Story style, Scene header, Loadout, Tracker World Info book'],
+    [/ask first|run sheet|card style|card theme|time header|mobile header|saved combination|preset copy|tracker lorebook|state book/i, 'Generate sheet, Reply panel theme, Scene header, Loadout, Tracker World Info book'],
     [/^Opening$|opening \(page\)|\bmain greeting\b/i, 'First message'],
 ];
 
 // Strings that must keep a retired word, with the reason. Match on file and text.
 const KEEP = [
-    { file: 'src/v10.js', match: /player|^Scene and character checks:/, why: 'default prompt text and a request heading the model reads' },
+    { file: 'src/v10.js', match: /player|^Scene and character checks:|Base World(?: ·| entry)/, why: 'default prompt text and a request heading the model reads' },
     { file: 'src/engine.js', match: /plot opportunity/, why: 'request text the model reads' },
     { file: 'src/prose-diagnostics.js', match: /player/, why: 'review prompt the model reads' },
     { file: 'src/chapters.js', match: /story notes|lorebook/, why: 'prompts and record text the model reads' },
     { file: 'src/world.js', match: /[Ss]tory notes/, why: 'name of the notes book and the entry text the model reads; renaming would orphan her books' },
     { file: 'src/context-budget.js', match: /Story notes block/, why: 'matches receipts saved before the rename' },
+    { file: 'src/ui/sent.js', match: /^Base World$/, why: 'maps the role saved on old receipts to Base book for display' },
     { file: 'src/chat-books.js', any: true, why: 'role keys that src/memory/additions.js reads; the Story page shows them with SillyTavern in place of Host' },
     { file: 'src/ui/cards/choices.js', why: 'model prompt for the Options call, not shown as help', any: true },
     { file: 'src/ui/card-templates.js', why: 'names of cards and template text of SillyTavern presets she may have installed', match: /CYOA/ },
@@ -217,13 +224,13 @@ test('the retired-name patterns match what they should', () => {
         assert.ok(hits(bad) > 0, `${bad} is caught`);
     }
     for (const good of ['Swipe', 'Continue', 'Impersonate', 'World Info book', 'Constant', 'Trigger %', 'SillyTavern', 'Direction',
-        '1 model call', 'Recall', 'Alternate Greetings', 'First message', 'Reply screening', 'Roast']) {
+        '1 model call', 'Recall', 'Reply suggestions', 'Next-reply guidance', 'Lore book', 'Base book', 'Memory book', 'Instruction book', 'SillyTavern can read a behavior book', 'Alternate Greetings', 'First message', 'Reply screening', 'Roast']) {
         assert.equal(hits(good), 0, `${good} is allowed`);
     }
 });
 
-test('World Info book replaces every lorebook wording', () => {
-    const found = allTexts().filter(item => !isAlias(item) && /lore ?books?/i.test(item.text)).map(show);
+test('the one-word lorebook is not used; Lore book and World Info book are', () => {
+    const found = allTexts().filter(item => !isAlias(item) && /lorebooks?/i.test(item.text)).map(show);
     none(found);
 });
 
@@ -236,7 +243,7 @@ const NOT_HELP = [
     { file: 'src/guided-turns.js', match: /^Use the active player/, why: 'model prompt for Impersonate' },
     { file: 'src/worldflow.js', match: /^\[The story before this chat/, why: 'model prompt for the carry-over chat' },
     { file: 'src/ui/quick-action-fields.js', match: /^[a-z-]+:[\w ]+,/, why: 'icon search words' },
-    { file: 'src/routing.js', match: /^The desktop did not answer\. Tailscale may be off/, why: 'her own words for the Tailscale diagnosis (B64, 28 November)' },
+    { file: 'src/routing.js', match: /^The desktop did not answer\. Tailscale may be off/, why: 'the desktop connection diagnosis' },
 ];
 test('help text is one or two sentences, with the mechanism under a How it works disclosure', () => {
     const found = [];
@@ -300,7 +307,7 @@ async function navigation(destinations) {
 }
 
 // "Setup, Prompts", "Story, Story World, The story so far", "Setup → Reply display"
-const REFERENCE = /\b(Story|Direction|Quick actions|Review|Setup)(?:,| →| ›) ([A-Z][\w&-]*(?: [\w&-]+){0,3})/g;
+const REFERENCE = /\b(Story controls|Story|Direction|Quick actions|Review|Setup)(?:,| →| ›) ([A-Z][\w&-]*(?: [\w&-]+){0,3})/g;
 // The words after the tab name hold a page name when some leading run of them is one.
 const namesPage = (nav, entry, words) => {
     const parts = words.split(' ');
@@ -310,8 +317,8 @@ const namesPage = (nav, entry, words) => {
 const DEAD = [
     [/\bin Settings\b|\bSettings tab\b|\bSettings page\b/, 'Setup, Connections or the page that holds the control'],
     [/\bthe Log tab\b|\bLog tab\b/, 'Review, Request log'],
-    [/\bWhat Was Sent\b/, 'What was sent'],
-    [/\bRandom Story Events tab\b|\bRandom story events tab\b/, 'Direction, Random sets'],
+    [/\bWhat Was Sent\b/, 'Reply guidance history or Request memory'],
+    [/\bAll sets\b/, 'Random instructions, Random story events or Random writing style'],
     [/Reusable Lorebooks|Keeping the story so far/i, 'Story, World Info'],
     [/\bthe (Prompts|Features|Memory|Connections|Presets|Context|Replies|Library|Bar|Look|Writing|Goal|Scene|Characters) (page|tab)\b/, 'a full reference: "Setup, Prompts"'],
 ];

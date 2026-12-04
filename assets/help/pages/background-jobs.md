@@ -16,17 +16,17 @@ Each card names its tier: Quick jobs need a short answer fast, Writer jobs write
 
 - **Judgment call** (Quick), short judgment questions such as whether an attempt needs a dice roll: the desktop, then the on-phone model.
 - **Capture** (Quick), filing each reply's changes into memory: the desktop, the NanoGPT plan, an OpenRouter free model, OpenRouter (paid), then the Main API.
-- **Stat sheets** (Quick), filling each character's stats, and **Choices** (Quick), the Options that fill the Choices card in the reply tray after each reply: both use Capture's routes.
+- **Stat sheets** (Quick), filling each character's stats, and **Choices** (Quick), the moves that fill the Choices card in the reply tray after each reply: both use Capture's routes.
 - **Chapter close** (Writer), writing a chapter: the desktop, the NanoGPT plan, the Google AI Studio free tier, OpenRouter (paid), then the Main API.
 - **Story so far** (Writer), the condensed account of older chapters: Chapter close's routes.
 - **Tidy** (Cleanup), checking for near-duplicate records: the desktop, the NanoGPT plan, then OpenRouter (paid).
 - **Catch-up map** (Writer), filing older replies that are not in memory yet when catch-up starts by itself: the desktop, the NanoGPT plan, then the on-phone model, which it uses only while the phone is charging.
 - **Catch-up map, run now** (Writer), the same work when you tap Run now: the desktop, the NanoGPT plan, the Google AI Studio free tier, then OpenRouter (paid).
 - **Continue in a new chat** (Writer), the synopsis for a new chat: the desktop when it has answered recently, the NanoGPT plan, OpenRouter (paid), then the Main API.
-- **Behavior book drafts** (Writer), drafting World Info book entries and other writing helpers: Continue in a new chat's routes.
+- **Instruction book drafts** (Writer), drafting World Info book entries and other writing helpers: Continue in a new chat's routes.
 - **Story outline** (Writer), a long-range outline of possible next chapters: Chapter close's routes with every paid route dropped.
 
-Under its name each card shows the job's last successful run on this device, for example "Last answered 14:02 today on a local model, chat Example scene", or "No successful run on this device yet." The line updates while the page is open. Every attempt, failures included, is in the route log on [Connections and models › Spend](page:spend), where Fallback notices also sets how a fallback reaches you.
+Under its name each card shows the job's last successful run on this device, for example "Last answered 14:02 today on NanoGPT plan (deepseek/deepseek-v4.1-flash), chat The Harbor", or "No successful run on this device yet." The line updates while the page is open. Every attempt, failures included, is in the route log on [Connections and models › Spend](page:spend), where Fallback notices also sets how a fallback reaches you.
 
 Each card lists its routes numbered in the order they are tried. Each route shows its kind (Local, Plan, Free or Paid), the model it asks for, and Skipped until a time while it rests, with the likely reason when the desktop did not answer.
 

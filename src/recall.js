@@ -107,7 +107,7 @@ function desktopBooster(resolve) {
     return {
         id: 'nomic-embed-text',
         available() {
-            // off unless switched on: on the MB11 story the booster list lowered memory recall from 92.5 to 90, and it uses the desktop
+            // The booster uses the desktop and runs only when enabled.
             if (Date.now() < downUntil || settings().recall?.booster !== true) return false;
             const now = find();
             if (now !== base) { base = now; inner = base ? ollamaBooster({ base }) : null; }

@@ -31,7 +31,7 @@ test('every field of the 4.3 table is offered for the kinds that carry it, and n
 
 test('defaults match the table: 4 Medium options, insert at cursor, Private, Optional, Fresh start off', () => {
     const options = kindDefaults('options');
-    assert.equal(options.title, 'Options');
+    assert.equal(options.title, 'Reply suggestions');
     assert.equal(options.count, 4);
     assert.equal(options.length, 'medium');
     assert.equal(options.insertMode, 'insert');

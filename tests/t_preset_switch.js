@@ -406,7 +406,7 @@ test('the companion gets a preflight owner only for a card taken out', () => {
     const key = bank.stackFor(b, 'Roleplay Instructions V10').key;
     request();
     const owners = () => chats.A.roleplay_instructions.v10.moduleOwners?.['Roleplay Instructions V10'] || {};
-    // Every feature sends both (DECISIONS 2026-11-24, B24): only preflight is left without an owner on the
+    // Every feature sends both: only preflight is left without an owner on the
     // companion, because hostSceneChecks reads an explicit 'both' there as unpaired.
     assert.equal(owners().preflight, undefined, 'the companion got a preflight owner for a card that is on');
     assert.equal(owners().relationships, 'both');

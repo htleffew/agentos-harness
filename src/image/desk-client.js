@@ -1,12 +1,16 @@
 // Send picture jobs to Image Desk, which keeps the picture and receipt. The extension fetches each finished picture to show it in chat.
+//
+// The logic here runs in node as well as in the browser (tests/t_desk_client.js); the Setup page section is registered
+// only when a page is present.
 
 import { profileFor, referenceLimit, variationContent } from './template-resolve.js';
 import { importPrivatePictureProfile, privatePictureProfile, withPrivatePictureProfile } from './private-profile.js';
+import { onPhone } from '../st.js';
 
 export const DESK_PORT = 8295;
 export const DESK_PAGE = 'image-desk';
 
-/** Normalize the desk address and supply its default port. */
+/** Normalize the user-entered desk address to a base URL. */
 export function deskAddress(text) {
     const raw = String(text ?? '').trim().replace(/\/+$/, '');
     if (!raw) return null;
@@ -17,7 +21,7 @@ export function deskAddress(text) {
     return `${url.protocol}//${url.host}`;
 }
 
-// The same canonical FNV-1a the image prompt builder (IG8) stamps on each request, so a request can be checked against its profile.
+// The same canonical FNV-1a the image prompt builder stamps on each request, so a request can be checked against its profile.
 export function profileHash(value) {
     const canon = v => Array.isArray(v) ? `[${v.map(canon).join(',')}]` : v && typeof v === 'object'
         ? `{${Object.keys(v).sort().map(k => `${JSON.stringify(k)}:${canon(v[k])}`).join(',')}}` : JSON.stringify(v);
@@ -48,16 +52,9 @@ export function profileMismatches(built, profiles) {
 }
 
 /**
- * The body RI sends: the extension function, the built request as it is, and the seed. The function is the one the
- * builder was asked for (built.functionId) unless the caller names another; the desk maps the extension's function names
- * onto its own and applies the variation chosen there (IG3, the lead's decision of 29 November: one variation store,
- * the desk's), so her per-prompt edits travel in the prompt and everything else comes from the desk.
- *
- * request.names carries the story's names (everyone present, their aliases and the scene's proper nouns), which the
- * builder keeps off the JSON form; the desk's final check warns when the prompt as sent still names one (her answer of
- * 28 November, "Strip names; LoRA trigger in"). request.scene is the structured scene LoRA routing reads
- * (lora-routing.js routeLoras: people with character, LoRA, sex, look, outfit and region; shot, action, style), so the
- * desk can apply her routing rules and list each rule that fired on the receipt. A caller may pass either one in.
+ * Send the builder request and seed under the requested function. The desk maps that function to its recipe and variation.
+ * Names and aliases let the desk warn about story names in the final prompt. The structured scene supplies the cast,
+ * clothing, regions, shot, action and style for LoRA routing.
  */
 export function deskJob(built, { fn = built?.functionId, seed, profiles, names = built?.names, scene = built?.loraScene } = {}) {
     if (!fn) throw new Error('A desk job names the extension function it is for.');
@@ -66,7 +63,7 @@ export function deskJob(built, { fn = built?.functionId, seed, profiles, names =
         if (bad.length) throw new Error(`The picture request does not match its model profile. ${bad.join(' ')}`);
     }
     const { model, job, prompt, negative, settings, width, height, refs, slots, upsample, boxes, layout, loras, summary, profileHash: hash } = built;
-    // IG11: the point of view travels with every job (third where the builder set none), and with first person the facts
+    // The point of view travels with every job (third where the builder set none), and with first person the facts
     // a prompt-writing step needs (built.view: the view, whose eyes, which parts of the viewer may show).
     const request = { model, job, prompt, negative, settings, width, height, refs: refs || [], slots, upsample, boxes, layout, loras, summary, profileHash: hash,
         names: [...new Set((names || []).filter(Boolean))], scene: scene || null, pov: built.pov === 'first' ? 'first' : 'third' };
@@ -132,7 +129,7 @@ export async function testDesk(address, { fetchImpl, timeoutMs = 8000 } = {}) {
  */
 export async function drawOnDesk(address, body, { fetchImpl, onNote, pollMs = 2000, timeoutMs = 45 * 60000, signal } = {}) {
     const base = deskAddress(address);
-    if (!base) throw new Error('Set the image desk\'s address in Pictures › Image desk.');
+    if (!base) throw new Error('Set the image desk\'s address in Setup, Connections, Image desk.');
     const view = await call(base, '/api/desk/jobs', { fetchImpl, method: 'POST', body, signal });
     // The desk's answer to the post names the test arms it queued beside this job (extras); later polls do not repeat them.
     const extras = Array.isArray(view.extras) ? view.extras : [];
@@ -140,12 +137,12 @@ export async function drawOnDesk(address, body, { fetchImpl, onNote, pollMs = 20
 }
 
 /**
- * Follow a job the desk already has to its picture, by its id (IG9: a backdrop sent before the chat reloaded picks up
+ * Follow a job the desk already has to its picture, by its id (a backdrop sent before the chat reloaded picks up
  * the same job, so the desk draws it once). Same result and errors as drawOnDesk.
  */
 export async function followOnDesk(address, id, { fetchImpl, onNote, pollMs = 2000, timeoutMs = 45 * 60000, signal, view = null } = {}) {
     const base = deskAddress(address);
-    if (!base) throw new Error('Set the image desk\'s address in Pictures › Image desk.');
+    if (!base) throw new Error('Set the image desk\'s address in Setup, Connections, Image desk.');
     view ||= await call(base, `/api/desk/jobs/${encodeURIComponent(id)}`, { fetchImpl, signal });
     let last;
     const tell = v => { const w = waitingNote(v); if (w !== last) { last = w; try { onNote?.(w, v); } catch { /* a listener must not stop the job */ } } };
@@ -184,16 +181,16 @@ export function phoneVariations(state, profiles, { done = [] } = {}) {
 /** Copy them to the desk once. Returns the desk's answer: { imported: [{ id, words }], skipped: [{ id, words }] }. */
 export async function copyVariationsToDesk(address, list, opts = {}) {
     const base = deskAddress(address);
-    if (!base) throw new Error('Set the image desk\'s address in Pictures › Image desk.');
+    if (!base) throw new Error('Set the image desk\'s address in Setup, Connections, Image desk.');
     return call(base, '/api/desk/variations/import', { ...opts, method: 'POST', body: { variations: list }, timeoutMs: opts.timeoutMs ?? 30000 });
 }
 
-// ---------- photos on the desk (IG4: Use a picture, the face pick, Keep face) ----------
+// ---------- photos on the desk (Use a picture, the face pick, Keep face) ----------
 
 /** Send one photo from the phone to the desk's photo folder. Resolves { photo } (its path in ComfyUI's input folder). */
 export async function uploadDeskPhoto(address, name, blob, { fetchImpl = globalThis.fetch, timeoutMs = 120000 } = {}) {
     const base = deskAddress(address);
-    if (!base) throw new Error('Set the image desk\'s address in Pictures › Image desk.');
+    if (!base) throw new Error('Set the image desk\'s address in Setup, Connections, Image desk.');
     let res;
     try {
         res = await fetchImpl(`${base}/api/desk/photos?name=${encodeURIComponent(name)}`, { method: 'POST', body: blob, headers: { 'content-type': blob?.type || 'application/octet-stream' }, signal: AbortSignal.timeout(timeoutMs) });
@@ -212,32 +209,30 @@ export const deskHeads = (address, photo, opts = {}) => call(deskAddress(address
 /** The address of a photo in the desk's photo folder, for the phone to show it. */
 export const deskPhotoUrl = (address, photo) => `${deskAddress(address)}/api/desk/photo?p=${encodeURIComponent(photo)}`;
 
-/** Put a picture the desk drew on its character's training list on the rating page, or take it off. Resolves { img, on }. */
+/** Add or remove a picture from the character's training list on the desk. Resolves { img, on }. */
 export const trainOnDesk = (address, id, { file = 0, on = true } = {}, opts = {}) => call(deskAddress(address), `/api/desk/jobs/${encodeURIComponent(id)}/train`, { ...opts, method: 'POST', body: { file, on } });
 
 /** Whether the desk holds the graphics card now (drawing: a picture is drawing or more wait). Resolves { held, drawing, holders }. */
 export const deskCard = (address, opts = {}) => call(deskAddress(address), '/api/desk/card', { ...opts, timeoutMs: opts.timeoutMs ?? 3000 });
 
-/** Reserve the graphics card for a desktop reply or release it. */
-export const deskHold = (address, on, opts = {}) => call(deskAddress(address), '/api/desk/hold', { ...opts, method: 'POST', body: { on, minutes: 5 }, timeoutMs: opts.timeoutMs ?? 3000 });
-
 /** Cancel a job that has not started drawing. */
 export const cancelDeskJob = (address, id, opts = {}) => call(deskAddress(address), `/api/desk/jobs/${encodeURIComponent(id)}/cancel`, { ...opts, method: 'POST', body: {} });
 export const getDeskJob = (address, id, opts = {}) => call(deskAddress(address), `/api/desk/jobs/${encodeURIComponent(id)}`, opts);
 
-// ---------- Pictures › Image desk ----------
+// ---------- Setup, Connections, Image desk ----------
 
 /**
  * The desk's address field with Test. store is { get: () => address, set: address => void }; phone, when given, is
  * { list: () => phoneVariations(...), markDone: ids => void } and adds the one-time copy of the phone's variations.
  */
-export function renderDeskSetup(body, store, { fetchImpl, phone = null, privateConfig = null } = {}) {
+export function renderDeskSetup(body, store, { fetchImpl, phone = null, privateConfig = null, mobile = onPhone() } = {}) {
     const doc = body.ownerDocument;
     const el = (tag, attrs = {}, ...kids) => { const e = doc.createElement(tag); for (const [k, v] of Object.entries(attrs)) { if (k === 'text') e.textContent = v; else e.setAttribute(k, v); } e.append(...kids); return e; };
-    const input = el('input', { id: 'ri-desk-address', type: 'url', inputmode: 'url', autocomplete: 'off', spellcheck: 'false', placeholder: 'http://your-desktop:8295', class: 'ri-input' });
+    const input = el('input', { id: 'ri-desk-address', type: 'url', inputmode: 'url', autocomplete: 'off', spellcheck: 'false',
+        placeholder: mobile ? '100.64.0.1:8295' : 'http://127.0.0.1:8295', class: 'text_pole', 'aria-describedby': 'ri-desk-address-help' });
     input.value = store.get() || '';
     const status = el('div', { class: 'ri-hint', role: 'status', 'aria-live': 'polite' });
-    const test = el('button', { type: 'button', class: 'ri-btn' }, 'Test');
+    const test = el('button', { type: 'button', class: 'menu_button' }, 'Test');
     const save = () => {
         try { const a = deskAddress(input.value); store.set(a || ''); if (a) input.value = a; return a; } catch (err) { status.textContent = err.message; return null; }
     };
@@ -252,12 +247,14 @@ export function renderDeskSetup(body, store, { fetchImpl, phone = null, privateC
         test.disabled = false;
     });
     body.append(
-        el('label', { for: 'ri-desk-address', text: 'Image desk address' }),
-        el('div', { class: 'ri-hint', text: 'Pictures are drawn on the PC by the image desk and kept there. Type its tailnet address; the first time, TauriTavern asks whether to trust it.' }),
-        el('div', { class: 'ri-desk-address-row' }, input, test), status);
+        el('label', { class: 'ri-label', for: 'ri-desk-address', text: 'Image desk address' }),
+        el('div', { class: 'ri-hint', id: 'ri-desk-address-help', text: mobile
+            ? 'The image desk draws and saves pictures on your PC. Enter its Tailscale address. TauriTavern may ask you to trust it the first time.'
+            : 'The image desk draws and saves pictures on the PC. Enter its address. If it runs on this computer, use http://127.0.0.1:8295.' }),
+        el('div', { class: 'ri-row' }, input, test), status);
     if (privateConfig) {
         const file = el('input', { type: 'file', accept: 'application/json,.json', hidden: '', 'aria-label': 'Private picture profile file' });
-        const chooseFile = el('button', { type: 'button', class: 'ri-btn' }, 'Import a private picture profile');
+        const chooseFile = el('button', { type: 'button', class: 'menu_button' }, 'Import a private picture profile');
         chooseFile.addEventListener('click', () => file.click());
         const note = el('div', { class: 'ri-hint', role: 'status', 'aria-live': 'polite',
             text: privateConfig.loaded() ? 'A private profile is saved. Picture jobs use it on your configured Image Desk.' : 'Optional. Choose a version 1 JSON file with your own character settings.' });
@@ -280,7 +277,7 @@ export function renderDeskSetup(body, store, { fetchImpl, phone = null, privateC
     let copy = null;
     if (pending.length) {
         const said = el('div', { class: 'ri-hint', role: 'status', 'aria-live': 'polite' });
-        copy = el('button', { type: 'button', class: 'ri-btn' }, pending.length === 1 ? 'Copy it to the desk' : `Copy all ${pending.length} to the desk`);
+        copy = el('button', { type: 'button', class: 'menu_button' }, pending.length === 1 ? 'Copy it to the desk' : `Copy all ${pending.length} to the desk`);
         copy.addEventListener('click', async () => {
             const a = save();
             if (!a) { said.textContent = 'Type the desk\'s address first.'; return; }
@@ -297,8 +294,8 @@ export function renderDeskSetup(body, store, { fetchImpl, phone = null, privateC
             }
         });
         body.append(
-            el('label', { text: 'Variations saved on this phone' }),
-            el('div', { class: 'ri-hint', text: `${pending.map(v => v.name).join(', ')}. The desk now keeps every variation, and the extension applies the one the desk chooses for each function. Your edits to a single prompt stay on this phone.` }),
+            el('label', { class: 'ri-label', text: mobile ? 'Variations saved on this phone' : 'Variations saved on this computer' }),
+            el('div', { class: 'ri-hint', text: `${pending.map(v => v.name).join(', ')}. The desk keeps the copied variations and chooses which one to use for each function. Your edits to a single prompt stay on this device.` }),
             el('div', { class: 'ri-row' }, copy), said);
     }
     return { input, test, status, copy };
@@ -315,7 +312,7 @@ if (typeof document !== 'undefined') {
             markDone: ids => { settings().imageDesk = { ...desk(), copiedVariations: [...new Set([...(desk().copiedVariations || []), ...ids])] }; saveSettings(); },
         };
         registerPage({ id: DESK_PAGE, group: 'setup', tab: 'connections', subgroup: 'Connections', label: 'Image desk', withoutChat: true, order: 3,
-            help: 'The address of the image desk on the PC, with Test, and the one-time copy of this phone\'s saved variations to the desk.',
+            help: 'Connect to the desktop service that draws images and copy saved image variations to it.',
             aliases: 'image desk pictures comfyui tailscale address desktop picture variations copy',
             render: b => renderDeskSetup(b, store, { phone, privateConfig: {
                 loaded: () => privatePictureProfile(settings()).version === 1,

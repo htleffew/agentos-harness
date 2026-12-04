@@ -65,7 +65,7 @@ function itemText(raw) {
     return stripMacros(raw).trim();
 }
 
-/** How many items had a macro or comment taken out of their text (B46 reports these as approximated). */
+/** How many items had a macro or comment taken out of their text. */
 const strippedCount = (raws, texts) => raws.filter((r, i) => /\{\{/.test(String(r)) && String(r).trim() !== String(texts[i] ?? '').trim()).length;
 
 const shaped = t => t.length <= MAX_ITEM && !/^\s*#/m.test(t) && !/^\s*\d+\.\s/m.test(t) && !/<\/?[a-z_]+>/i.test(t);
@@ -211,7 +211,7 @@ function readPreset(p, file) {
         if (!body.trim() || (used.has(b) && !gate && !wordings && !randomLists(body).length)) continue;
         blocks.push({ name: plainName(b.name || b.identifier), text: content, source: src(b), ...(['system', 'user', 'assistant'].includes(b.role) ? { role: b.role } : {}), ...(gate ? { chance: gate.chance } : dice ? { chance: Math.round(100 / Number(dice[1])) } : {}),
             ...(after ? { notBefore: Number(after[1]) } : {}), ...(wordings ? { wordings } : {}), ...(inOrder.has(b) ? {} : { outside: true }),
-            // Where the preset sends it (B56): the block bank keeps the in-chat position, depth, order and reply types.
+            // Where the preset sends it: the block bank keeps the in-chat position, depth, order and reply types.
             ...Object.fromEntries(PLACEMENT_FIELDS.filter(key => b[key] !== undefined).map(key => [key, b[key]])) });
     }
     return { lists: dedupe(lists), blocks };
@@ -302,7 +302,7 @@ function readWorldBook(book, file) {
 }
 
 /**
- * Read one file she picked. name: its file name; text: its contents as text. Returns
+ * Read the selected file. name: its file name; text: its contents as text. Returns
  * { format, lists, blocks, data } where lists start ticked unless adult or nested.
  */
 export function readImportFile(name, text) {
@@ -336,7 +336,7 @@ export function listItems(list, group) {
 }
 
 /**
- * The block side of an import goes to the block bank (A11, ticket B29). Until that intake is merged this seam reports
+ * The block side of an import goes to the block bank. Until that intake is merged this seam reports
  * that the block bank is not there, and nothing is written. intake: the block bank's intake function, when known.
  */
 export async function sendBlocksToBlockBank(blocks, intake = null) {

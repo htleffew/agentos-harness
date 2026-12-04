@@ -1,4 +1,4 @@
-// The check list at the end of the stack: code notes, no model call (A11 c.8, ticket B33; DECISIONS.md, 24 November 2026).
+// The check list at the end of the stack: code notes, no model call.
 //
 // checkList(plan) reads the plan stackPlan() returns and lists what it finds: the same text in two cards, near copies,
 // P1 compatibility verdicts against an RI card that is also on, pick-one groups with two or more on, the ordered setvar and
@@ -33,7 +33,7 @@ const isRi = card => card.source === 'ri' || card.origin === 'ri';
 export function cardRef(card) {
     return { key: card.key, name: blockName(card), source: sentSource(card), sourceKey: card.source || '', on: !!card.on, link: cardLink(card.key) };
 }
-/** The link a note carries for a card; B32 turns it into a tap that scrolls to and opens the card. */
+/** A link from a note scrolls to its card and opens it. */
 export const cardLink = key => `#bank-card=${encodeURIComponent(String(key))}`;
 
 const label = card => `${blockName(card)} (${sentSource(card)})`;
@@ -277,7 +277,7 @@ export function checkList(plan, { rules = null, extra = [] } = {}) {
     const started = performance.now();
     const all = Array.isArray(plan) ? plan : [];
     const sent = all.filter(card => card.on && !card.marker);
-    // extra holds notes another module read from the host (a loadout's blocks left out, B35); they are listed after the plan's own.
+    // extra holds notes another module read from the host (a loadout's blocks left out); they are listed after the plan's own.
     const notes = [...sameAndNear(sent), ...verdictNotes(sent, all, rules), ...pickNotes(all), ...variableNotes(sent), ...guardNotes(all), ...landmarkNotes(all),
         ...(Array.isArray(extra) ? extra.map(item => ({ ...item })) : [])];
     const seenIds = new Map();

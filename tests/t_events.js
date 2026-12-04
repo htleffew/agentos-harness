@@ -83,7 +83,7 @@ async function makeEvents(page, name, opts = {}) {
         assert(/an event must happen in the story, built from these parts: Alpha: /.test(example) && !/\{\{/.test(example), 'D: "Roll an example event" shows the exact text');
         await page.evaluate(() => document.querySelector('#ri_root .ri-body').scrollTo(0, 0));
         await page.screenshot({ path: '/tmp/e2_edit.png' });
-        await page.evaluate(() => [...document.querySelectorAll('#ri_root button')].find(b => b.textContent === 'Save story event set').click());
+        await page.evaluate(() => [...document.querySelectorAll('#ri_root button')].find(b => b.textContent === 'Save event list').click());
         await page.waitForTimeout(1200);
         await page.screenshot({ path: '/tmp/e3_list.png' });
         const wreq = L.requests().find(r => /story ingredients/.test(L.text(r)));

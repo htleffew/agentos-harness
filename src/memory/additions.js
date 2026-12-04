@@ -1,43 +1,15 @@
-// Additions to your World Info books (memory DESIGN 7.4, decision 4). Background jobs only append to and enrich your
-// entries: alias keywords, one appended line, new entries. Your own text, keys and settings stay as you wrote them.
-//
-//   "Story may add to this book" per book: Off, Keywords only, or Keywords, lines and entries. Books shared by many chats
-//   (global, character and persona books) start at Keywords only; books bound to one chat start at all three.
-//   A log in chat metadata (chat_metadata.ri_memory.additions) records each addition: the book, the entry, the exact key or
-//   text added and the reply it came from. When that reply leaves the chat (a delete, a swipe away, a branch cut before it),
-//   code removes exactly that addition. An addition you edited since counts as your text and stays, with a note in History.
-//   Additions to a Constant entry wait for a chapter close, when the history is reprocessed anyway (6.5).
-//
-// The first half is pure (plan, apply, reconcile, export); the second half reads and saves books through the host.
+// Additions to Memory books and the logs of earlier book changes.
+// Each addition records the entry and reply so it can be taken back when that reply leaves the chat.
 import { chatMemory, storedMark, swipeOf } from './fold.js';
 import { ENTRY_DEFAULTS, ST_FIELDS } from './book-writer.js';
 import { moodWord, restates } from './validate.js';
 import { bare, canonicalSubject } from './similarity.js';
 import { withoutLines } from './authorship.js';
 
-export const LEVELS = Object.freeze(['off', 'keywords', 'full']);
-export const LEVEL_LABELS = Object.freeze({ off: 'Off', keywords: 'Keywords only', full: 'Keywords, lines and entries' });
 export const LINES_PER_ENTRY = 2;            // lines one run may append to one entry
 export const LINE_IMPORTANCE = 6;            // a record must be at least this important to become a line in your book
 const ENTRY_KINDS = new Set(['person', 'place']);
 const LINE_KINDS = new Set(['fact', 'trait', 'item', 'person', 'place']);
-const SHARED_ROLE = /^Host (character|persona|global)/;
-const BOUND_ROLE = /^Host chat attachment|^Pinned Base World|^Story World|Reusable|Knowledge & Reference|Behavior & Guidelines/;
-
-/**
- * The level a book starts at. roles: the roles chat-books.js lists for it. A book shared by many chats starts at
- * Keywords only; a book bound to this chat or made by the extension starts at Keywords, lines and entries.
- */
-export function defaultLevel(roles = []) {
-    const list = [].concat(roles || []).map(String);
-    if (list.some(role => SHARED_ROLE.test(role))) return 'keywords';
-    if (list.some(role => BOUND_ROLE.test(role))) return 'full';
-    return 'keywords';
-}
-
-/** The level of one book: your saved choice, else its default. */
-export const levelOf = (name, { saved = {}, roles = [] } = {}) => (LEVELS.includes(saved?.[name]) ? saved[name] : defaultLevel(roles));
-
 // ---------------------------------------------------------------- the log
 
 /** The additions log of a chat, created when absent. */
@@ -85,7 +57,7 @@ export const lineValue = (sentence, chapter) => ` Since chapter ${chapter}: ${/[
  * Returns [{ kind: 'key'|'line'|'entry', uid, value, keys?, source, chapter? }]; a new entry has uid null.
  */
 export function planAdditions({ book, level, records = [], chapters = [], atClose = false, log = [] }) {
-    if (!book?.data?.entries || !LEVELS.includes(level) || level === 'off') return [];
+    if (!book?.data?.entries || !['keywords', 'full'].includes(level)) return [];
     const entries = Object.values(book.data.entries).filter(entry => entry && typeof entry === 'object');
     const live = records.filter(r => !['retired', 'replaced', 'merged', 'suspect'].includes(r.status) && !['chapter', 'condensed', 'arc', 'scene', 'secret'].includes(r.kind) && !r.overrides);
     const done = new Set(log.filter(row => row.book === book.name && row.state !== 'undone').map(row => `${row.kind}|${row.uid ?? ''}|${bare(row.value)}`));
@@ -250,7 +222,7 @@ export const foreignFields = data => Object.entries(data?.entries || {}).flatMap
 /** A book with every live addition of `rows` taken back: what you wrote, byte for byte when nothing of yours changed. */
 export const withoutAdditions = (data, rows) => takeBack(data, rows, () => true).data;
 
-// ---------------------------------------------------------------- keeping the extension's own copies current (B78, pure)
+// ---------------------------------------------------------------- keeping the extension's own copies current
 
 /**
  * Where a record stands now: { record, status } for the record that holds in its place. A replaced or merged record leads
@@ -265,7 +237,7 @@ export function holderOf(id, byId) {
 }
 
 /**
- * The extension's own copies of records in one book, brought in line with the records (B78). An entry or a line the
+ * The extension's own copies of records in one book, brought in line with the records. An entry or a line the
  * extension added copies one record. When that record was revised, replaced or merged, the copy takes the text of the
  * record that holds now; when it was retired, the copy is taken back the way a deleted reply takes it back. Only a copy
  * still exactly as the extension wrote it changes: one you edited is yours and stays. Story events are not copies of a
@@ -311,18 +283,16 @@ export function refreshBook(data, rows, byId) {
 
 /**
  * One additions pass over the books a chat uses. books: [{ name, roles }]; io: { loadBook, saveBook, now }.
- * meta, records and chapters are the chat's; saved is the per-book level setting. Saves each book it changed.
+ * The host verifies that a Memory book belongs to the current chat before it can take additions.
  * Returns { made: rows, books: [{ name, level, made }] }.
  */
-export async function runAdditions({ books = [], io, meta, records = [], chapters = [], saved = {}, atClose = false, skip = () => false }) {
+export async function runAdditions({ books = [], io, meta, records = [], chapters = [], atClose = false }) {
     const log = additionsLog(meta);
     const made = [], report = [];
     for (const book of books) {
-        if (skip(book.name)) continue;
-        const level = levelOf(book.name, { saved, roles: book.roles });
-        if (level === 'off') { report.push({ name: book.name, level, made: 0 }); continue; }
         const data = await io.loadBook(book.name);
-        if (!data?.entries) continue;
+        if (!data?.entries || !io.allowed(book.name, data, 'memory')) continue;
+        const level = 'full';
         const plan = planAdditions({ book: { name: book.name, data }, level, records, chapters, atClose, log });
         if (!plan.length) { report.push({ name: book.name, level, made: 0 }); continue; }
         const applied = applyAdditions(book.name, data, plan, { log, at: io.now() });
@@ -348,6 +318,10 @@ export async function reconcileAdditions({ io, meta, chat, undo = [] }) {
     for (const [name] of byBook) {
         const data = await io.loadBook(name);
         if (!data?.entries) { removed.push(...byBook.get(name).map(row => ({ ...row, note: 'the book is gone' }))); continue; }
+        if (!io.allowed(name, data)) {
+            kept.push(...byBook.get(name).map(row => ({ ...row, note: 'the base book stays as it is' })));
+            continue;
+        }
         const result = takeBack(data, live.filter(row => row.book === name), gone);
         if (result.removed.length) await io.saveBook(name, result.data);
         removed.push(...result.removed);
@@ -358,7 +332,7 @@ export async function reconcileAdditions({ io, meta, chat, undo = [] }) {
 }
 
 /**
- * Keep the extension's own copies of records current in every book the log names (B78, refreshBook). Saves each book it
+ * Keep the extension's own copies of records current in every book the log names. Saves each book it
  * changed and updates the log: a refreshed row takes the new text (so Undo and take-back still find it) and the id of the
  * record that holds now; a row taken back because its record was retired leaves with that note. Returns
  * { refreshed, removed, kept }.
@@ -369,7 +343,7 @@ export async function refreshAdditions({ io, meta, byId }) {
     const refreshed = [], removed = [], kept = [];
     for (const name of names) {
         const data = await io.loadBook(name).catch(() => null);
-        if (!data?.entries) continue;
+        if (!data?.entries || !io.allowed(name, data, 'memory')) continue;
         const out = refreshBook(data, log.filter(row => row.book === name), byId);
         if (!out.refreshed.length && !out.removed.length) { kept.push(...out.kept); continue; }
         await io.saveBook(name, out.data);

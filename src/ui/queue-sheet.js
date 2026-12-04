@@ -17,7 +17,7 @@ export function queueItems(state) {
     return (state?.pending || []).map((entry, index) => ({
         id: entry.id,
         kind: entry.rows?.length ? 'direction' : entry.roll ? 'check' : 'fresh',
-        title: entry.rows?.map(row => row.title).filter(Boolean).join(' · ') || (entry.rows?.length ? `Direction ${index + 1}` : entry.roll ? 'Action check' : 'Fresh start'),
+        title: entry.rows?.map(row => row.title).filter(Boolean).join(' · ') || (entry.rows?.length ? `Guidance ${index + 1}` : entry.roll ? 'Action check' : 'Fresh start'),
         rows: (entry.rows || []).map(row => ({ text: String(row.text || ''), visible: row.visibility === 'visible', required: row.required === true })),
         roll: entry.roll?.text || '',
         fresh: entry.freshStart === 'five' ? 'Fresh start for five story replies' : entry.freshStart ? 'Fresh start for this action' : '',

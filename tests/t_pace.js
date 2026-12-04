@@ -3,7 +3,7 @@
 // pick, the word list, and the rules given to the AI writer.
 const L = require('./lib.js');
 const assert = (c, msg) => { console.log((c ? 'PASS ' : 'FAIL ') + msg); if (!c) process.exitCode = 1; };
-const PROSE = 'Hale stood by the stall. "You look wonderful tonight," he said.';
+const PROSE = 'Vesk stood by the stall. "You look wonderful tonight," he said.';
 const hud = (who) => `${PROSE}\n\n<scene_cast>\nLocation: Fruit market\nActive Speakers: ${who}\n</scene_cast>`;
 const idle = async (page) => { await page.evaluate(async (B) => { await (await import(`${B}/src/worldflow.js`)).worldIdle(); }, L.BASE); await page.waitForTimeout(250); };
 const send = async (page, text) => { L.resetLog(); await L.send(page, text); await L.waitChecks(page); await idle(page); const all = L.requests(); const chat = all.filter(r => r.messages.length > 2); return { n: all.length, all, text: L.text(chat[chat.length - 1] || all[0]) }; };
@@ -52,42 +52,42 @@ async function world(page, name, entries) {
             Object.assign(cat.items[0], { need: 'thread' }); Object.assign(cat.items[1], { need: 'secret' }); Object.assign(cat.items[2], { min: 3 }); Object.assign(cat.items[3], { need: 'plan' });
             const ri = { type: 'event', categories: [cat] };
             const none = { count: 1, threads: [], secrets: [], plans: [] };
-            const full = { count: 3, threads: [{ uid: 1, name: 'Old', text: 'the open matter "Old" (who took the crate)' }, { uid: 2, name: 'New', text: 'the open matter "New"' }], secrets: [{ uid: 3, name: 'S', text: "Hale's secret (he wrote the letter)" }], plans: [{ uid: 4, name: 'Hale', text: "Hale's plan (to sail at dawn)" }] };
+            const full = { count: 3, threads: [{ uid: 1, name: 'Old', text: 'the open matter "Old" (who took the crate)' }, { uid: 2, name: 'New', text: 'the open matter "New"' }], secrets: [{ uid: 3, name: 'S', text: "Vesk's secret (he wrote the letter)" }], plans: [{ uid: 4, name: 'Vesk', text: "Vesk's plan (to sail at dawn)" }] };
             const texts = new Set(); let st = null;
             for (let i = 0; i < 40; i++) { const r = E.rollEvent(ri, st, { scene: full }); st = r.state; texts.add(r.parts[0].items[0]); }
             return { none: E.rollEvent(ri, null, { scene: none }), texts: [...texts].sort(), preview: E.rollEvent(ri, null).parts[0].items[0], kept: E.normalItem({ text: 'x', need: 'plan', min: 2, dEvent: ' a  b ', junk: 1 }) };
         }, L.BASE);
         console.log('dice:', JSON.stringify(unit.texts));
         assert(unit.none === null, 'dice: when every item of a list waits for something the scene does not have, no event is rolled');
-        assert(unit.texts.join('|') === ['a quarrel breaks out', "someone nearly finds out Hale's secret (he wrote the letter)", 'the open matter "Old" (who took the crate) comes up again', "what was planned begins, about Hale's plan (to sail at dawn)"].sort().join('|'), 'dice: with everything on offer every item is used, the oldest open thread and the secret are written in, and a plan is added to an item that has no mark for it');
+        assert(unit.texts.join('|') === ['a quarrel breaks out', "someone nearly finds out Vesk's secret (he wrote the letter)", 'the open matter "Old" (who took the crate) comes up again', "what was planned begins, about Vesk's plan (to sail at dawn)"].sort().join('|'), 'dice: with everything on offer every item is used, the oldest open thread and the secret are written in, and a plan is added to an item that has no mark for it');
         assert(/\[(thread|secret)\]|quarrel|planned/.test(unit.preview) && unit.kept.need === 'plan' && unit.kept.min === 2 && unit.kept.dEvent === 'a b' && !('junk' in unit.kept), 'dice: the example roll in the editor ignores the conditions, and an item keeps its condition when it is saved');
 
         // ----- B. in a chat: an item waits for the story world and for people in the scene
         await L.openChat(page);
         const EV = 'Pace events ' + t;
         await eventSet(page, EV, [{ text: '[thread] comes up again NEEDMARK', need: 'thread' }]);
-        L.mode({ reply: hud('Hale') });
+        L.mode({ reply: hud('Vesk') });
         const b0 = await send(page, 'one');
         assert(!/NEEDMARK/.test(b0.text), 'needs: with no story world, an item that waits for an open thread is left out and no event is sent');
         await world(page, 'Pace world ' + t, [
-            ['character', 'Hale', { role: 'captain', plans: 'To sail at dawn PLANMARK' }], ['character', 'Mira', { role: 'fruit seller' }],
-            ['thread', 'The missing crate', { open: 'A crate went missing OLDMARK' }], ['thread', 'The invitation', { open: 'Hale was invited NEWMARK' }, { at: 1 }],
-            ['secret', 'The letter', { holder: 'Hale', secret: 'Hale wrote the letter himself SECRETMARK' }],
+            ['character', 'Vesk', { role: 'captain', plans: 'To sail at dawn PLANMARK' }], ['character', 'Mira', { role: 'fruit seller' }],
+            ['thread', 'The missing crate', { open: 'A crate went missing OLDMARK' }], ['thread', 'The invitation', { open: 'Vesk was invited NEWMARK' }, { at: 1 }],
+            ['secret', 'The letter', { holder: 'Vesk', secret: 'Vesk wrote the letter himself SECRETMARK' }],
         ]);
         const b1 = await send(page, 'two');
         assert(/Situation: the open matter "The missing crate" \(A crate went missing OLDMARK\) comes up again NEEDMARK/.test(b1.text) && !/NEWMARK\) comes up/.test(b1.text), 'needs: with a story world, the item is used and the thread that has gone longest without moving is written into it');
         await eventSet(page, EV, [{ text: 'someone nearly finds out [secret]', need: 'secret' }]);
         const b2 = await send(page, 'three');
-        assert(/Situation: someone nearly finds out Hale's secret \(Hale wrote the letter himself SECRETMARK\)/.test(b2.text), 'needs: an item that waits for a secret gets a kept secret of someone in the scene, and the AI is told what it is');
+        assert(/Situation: someone nearly finds out Vesk's secret \(Vesk wrote the letter himself SECRETMARK\)/.test(b2.text), 'needs: an item that waits for a secret gets a kept secret of someone in the scene, and the AI is told what it is');
         await eventSet(page, EV, [{ text: '[plan] begins', need: 'plan' }]);
         const b3 = await send(page, 'four');
-        assert(/Situation: Hale's plan \(To sail at dawn PLANMARK\) begins/.test(b3.text), 'needs: an item that waits for a plan gets the plan of someone in the scene');
+        assert(/Situation: Vesk's plan \(To sail at dawn PLANMARK\) begins/.test(b3.text), 'needs: an item that waits for a plan gets the plan of someone in the scene');
         await eventSet(page, EV, [{ text: 'everyone talks at once CROWDMARK', min: 2 }]);
         const b4 = await send(page, 'five');
         // Capture reads the same HUD, and its scene state comes first when the next reply is rolled, so the mock's capture
         // answer names the same two people.
-        L.mode({ reply: hud('Hale, Mira'), capture: { decisions: { durable_change: false, scene_ended: false, out_of_character: false }, ops: [],
-            state: { scene: { place: 'Fruit market', time: 'Day 1, evening', present: ['Hale', 'Mira'] } } } });
+        L.mode({ reply: hud('Vesk, Mira'), capture: { decisions: { durable_change: false, scene_ended: false, out_of_character: false }, ops: [],
+            state: { scene: { place: 'Fruit market', time: 'Day 1, evening', present: ['Vesk', 'Mira'] } } } });
         await send(page, 'six');     // this reply's HUD names two people; the next reply is rolled with two in the scene
         const b5 = await send(page, 'seven');
         assert(!/CROWDMARK/.test(b4.text) && /CROWDMARK/.test(b5.text), 'present: an item set to "at least 2 characters in the scene" waits until the HUD names two');
@@ -131,14 +131,14 @@ async function world(page, name, entries) {
         // ----- E. a character of the world who has gone quiet
         await L.openChat(page);
         await setsOn(page, []);
-        await world(page, 'Quiet world ' + t, [['character', 'Hale', { role: 'captain' }], ['character', 'Mira', { role: 'fruit seller', wants: 'To be asked along' }]]);
+        await world(page, 'Quiet world ' + t, [['character', 'Vesk', { role: 'captain' }], ['character', 'Mira', { role: 'fruit seller', wants: 'To be asked along' }]]);
         await L.setSettings(page, { pace: { silent: 2 } });
-        L.mode({ reply: hud('Hale, Mira'), capture: { decisions: { durable_change: false, scene_ended: false, out_of_character: false }, ops: [], state: { scene: { place: 'The camp', time: 'Day 1, evening', present: ['Hale', 'Mira'] } } } });
+        L.mode({ reply: hud('Vesk, Mira'), capture: { decisions: { durable_change: false, scene_ended: false, out_of_character: false }, ops: [], state: { scene: { place: 'The camp', time: 'Day 1, evening', present: ['Vesk', 'Mira'] } } } });
         const sl = [];
         for (let i = 0; i < 4; i++) { const r = await send(page, 's' + i); sl.push(/Mira must speak or act in this reply, in a way that fits who Mira is and what Mira wants \(To be asked along\)\./.test(r.text) ? 'O' : '-'); }
         const slRec = await lastRec(page);
         console.log('silent:', sl.join(' '), JSON.stringify(slRec.items.map(i => i.name)));
-        assert(sl.join(' ') === '- - - O' && !/Hale must speak/.test((await send(page, 's4')).text), 'silent: a character who was in the scene for 2 replies and is named in the story text of neither is ordered to speak or act; one who is named gets no order');
+        assert(sl.join(' ') === '- - - O' && !/Vesk must speak/.test((await send(page, 's4')).text), 'silent: a character who was in the scene for 2 replies and is named in the story text of neither is ordered to speak or act; one who is named gets no order');
         assert(slRec.items.some(i => /In the scene and unnamed for 2 replies: Mira/.test(i.name)), 'silent: What Was Sent names the order and why it was made');
         await L.setSettings(page, { pace: { silent: 0 } });
         assert(!/must speak or act/.test((await send(page, 's5')).text), 'silent: with the setting at 0, no such order is made');
@@ -180,14 +180,14 @@ async function world(page, name, entries) {
             const out = {};
             out.version = V.validateVersion('{{char}} must hand the ledgers to {{user}} and name the debt.').warns.filter(w => /word list/.test(w));
             out.clean = V.validateVersion('{{char}} must invite {{user}} to the harbour.').warns.filter(w => /word list/.test(w));
-            const d = { entries: {} }; const w = W.newWorldEntry(d, 'character'); w.name = 'Hale'; w.fields.who = 'A clerk who keeps every permit.';
+            const d = { entries: {} }; const w = W.newWorldEntry(d, 'character'); w.name = 'Vesk'; w.fields.who = 'A clerk who keeps every permit.';
             out.entry = W.entryFlags(w).warns.filter(x => /word list/.test(x));
             out.hits = P.wordHits('The mask cracked and the Tapestry shifted. Costume, landlord.');
             S.settings().words.on = false;
             out.off = V.validateVersion('{{char}} must name the debt.').warns.filter(x => /word list/.test(x)).length;
             S.settings().words.on = true;
             // B37: the starting style categories link option banks, whose items ship as their authors wrote them
-            // (DECISIONS 2026-11-24), so the dice read each category's bank items through liveCategory.
+            // so the dice read each category's bank items through liveCategory.
             const cats = E.newStyle('x').categories;
             const live = cats.map(E.liveCategory);
             const style = live.flatMap(c => c.items.map(i => i.text)).join(' | ');

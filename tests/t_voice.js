@@ -64,7 +64,7 @@ const CLIPS = {
 };
 
 /** A stub fetch with the real server's headers, logging every request it answers. */
-function stubFetch({ down = false, key = 'k' } = {}) {
+function stubFetch({ down = false, key = 'k', engine, streaming, beforeSpeech } = {}) {
     const log = [];
     const fetcher = async (url, init = {}) => {
         log.push({ url: String(url), method: init.method || 'GET', body: typeof init.body === 'string' ? JSON.parse(init.body) : null, auth: init.headers?.Authorization });
@@ -73,10 +73,11 @@ function stubFetch({ down = false, key = 'k' } = {}) {
         const answer = (status, body, extra = {}) => ({ ok: status < 300, status, headers: { get: name => extra[name] ?? null },
             json: async () => body, arrayBuffer: async () => body });
         if (init.headers?.Authorization !== `Bearer ${key}` && !String(url).endsWith('/status')) return answer(401, { error: 'Invalid key' });
-        if (String(url).endsWith('/status')) return answer(200, { ok: true, defaults: { exaggeration: 0.65, cfg_weight: 0.5, temperature: 0.8, steps: 24 }, eq: 'x', speed: false, check: true });
+        if (String(url).endsWith('/status')) return answer(200, { ok: true, ...(engine && { engine }), ...(streaming && { streaming }), defaults: { exaggeration: 0.65, cfg_weight: 0.5, temperature: 0.8, steps: 24 }, eq: 'x', speed: false, check: true });
         if (String(url).endsWith('/v1/models')) return answer(200, { data: [] });
         if (String(url).endsWith('/v1/audio/speech')) {
             const body = JSON.parse(init.body);
+            await beforeSpeech?.(body);
             const pcm = new Int16Array(Math.round(RATE * 0.4));
             for (let i = 0; i < pcm.length; i++) pcm[i] = Math.round(Math.sin(i / 8) * 6000);
             return answer(200, pcm.buffer, { 'X-Chatterbox-Seed': String(body.seed), 'X-Chatterbox-Check': body.verify ? 'passed' : 'off',
@@ -106,10 +107,10 @@ async function unit() {
     const LOG = await import(src('log.js'));
 
     // Attribution: named by a speech verb, the nearest name in the paragraph, and the main character.
-    const cast = [{ name: 'Seraphina', key: 'char:s', kind: 'character' }, { name: 'Sam Reyes', key: 'persona:Sam', kind: 'persona' }, { name: 'Hale', key: 'char:h', kind: 'character' }];
-    const reply = '"Stay close," Seraphina whispered.\n\nSam looked back. "Who is there?" "Answer me." He waited.\n\n"Run." The word hung in the dark.\n\nHale stepped out. "I owe Mr. Vance $17 million by 3:30."';
+    const cast = [{ name: 'Seraphina', key: 'char:s', kind: 'character' }, { name: 'Sam Reyes', key: 'persona:Sam', kind: 'persona' }, { name: 'Vesk', key: 'char:h', kind: 'character' }];
+    const reply = '"Stay close," Seraphina whispered.\n\nSam looked back. "Who is there?" "Answer me." He waited.\n\n"Run." The word hung in the dark.\n\nVesk stepped out. "I owe Mr. Vance $17 million by 3:30."';
     const quotes = T.quoteSpeakers(reply, { cast, main: cast[0] });
-    check(quotes.map(q => `${q.speaker?.name}/${q.how}`).join('|') === 'Seraphina/named|Sam Reyes/nearest name|Sam Reyes/nearest name|Seraphina/main character|Hale/nearest name',
+    check(quotes.map(q => `${q.speaker?.name}/${q.how}`).join('|') === 'Seraphina/named|Sam Reyes/nearest name|Sam Reyes/nearest name|Seraphina/main character|Vesk/nearest name',
         `each quote goes to its speaker, an unattributed one to the main character: ${quotes.map(q => `${q.speaker?.name}/${q.how}`).join('|')}`);
     const lines = T.replyLines(reply, { cast, main: cast[0] });
     check(lines.at(-1).text === 'I owe Mister Vance seventeen million dollars by three thirty.', `numbers and abbreviations are spelled out: ${lines.at(-1).text}`);
@@ -148,15 +149,15 @@ async function unit() {
     const wav = A.wavBytes(new Float32Array([0, 0.5, -0.5]));
     check(String.fromCharCode(...wav.slice(0, 4)) === 'RIFF' && wav.length === 50 && A.pcm16ToFloat(wav.slice(44))[1] > 0.49, 'clips are sent as 16-bit WAV');
 
-    // The voice route stays on her devices.
-    const refused = ['https://desk.tailnet-example.ts.net', 'https://desk.tailnet-example.ts.net:8443', 'https://desk.tailnet-example.ts.net:10000', 'http://192.168.1.20:8125', 'https://voice.example.com', 'http://100.128.0.1:8125', 'ftp://100.64.0.1'];
+    // The voice route accepts local and tailnet addresses.
+    const refused = ['https://desk.tailnet-example.ts.net', 'https://desk.tailnet-example.ts.net:8443', 'https://desk.tailnet-example.ts.net:10000', 'http://192.168.1.2:8125', 'https://voice.example.com', 'http://100.128.0.1:8125', 'ftp://100.64.0.1'];
     check(refused.every(url => R.voiceUrlProblem(url)), 'Funnel ports, LAN addresses and public hosts are refused as the voice address');
     const allowed = ['http://100.64.0.1:8125', 'http://[fd7a:115c:a1e0::1]:8125', 'http://desk.tailnet-example.ts.net:8125', 'http://127.0.0.1:9000'];
     check(allowed.every(url => !R.voiceUrlProblem(url)), 'tailnet addresses, a ts.net name on its own port and this machine are allowed');
     check(/Funnel/.test(R.voiceUrlProblem('https://x.ts.net:8443')), 'the refusal names Funnel');
     check(R.ROUTES.voice?.kind === 'voice' && !('voice' in R.detectRoutes()), 'the voice route is its own route and joins no text chain');
 
-    // The client sends only what she changed and reads the server's answer.
+    // The client sends changed settings and reads the server response.
     settingsStore.roleplay_instructions.voice = { url: 'http://100.64.0.1:8125', key: 'k', voices: {} };
     const ok = stubFetch();
     const probed = await C.probe({ fetcher: ok.fetcher });
@@ -210,6 +211,321 @@ async function unit() {
     settingsStore.roleplay_instructions.voice.url = 'https://x.ts.net:8443';
     const funnel = await P.readReply(0, { host, fetcher: reading.fetcher });
     check(funnel.status === 'failed' && /Funnel/.test(funnel.reason), 'a Funnel address is never called');
+
+    await streamedReply({ host, C, P, T, LOG });
+    await wholeReply({ host, C, P, T, LOG });
+}
+
+async function streamedReply({ host, C, P, T, LOG }) {
+    const tick = () => new Promise(resolve => setImmediate(resolve));
+    const starts = [], stops = [], states = [];
+    const removeListener = P.onVoiceState(state => states.push(state.status));
+    let audio, playToEnd = false, end = 0;
+    globalThis.AudioContext = class {
+        constructor() { audio = this; }
+        get currentTime() { return playToEnd ? end : 0; }
+        createBuffer(_, length, rate) {
+            return { duration: length / rate, copyToChannel(samples) { this.samples = samples; } };
+        }
+        createBufferSource() {
+            return { connect() {}, stop() { stops.push(this); }, start(at) {
+                starts.push({ at, ...this.buffer });
+                end = at + this.buffer.duration;
+            } };
+        }
+    };
+
+    const probe = stubFetch({ engine: 'voxcpm2', streaming: true });
+    const requests = [];
+    let cancellations = 0;
+    const asked = [];
+    // Anything that goes around the voice route is counted: the page's own fetch and the host's ways of calling a text model.
+    let stray = 0;
+    const pageFetch = globalThis.fetch;
+    globalThis.fetch = (...args) => { stray++; return pageFetch(...args); };
+    for (const name of ['generateRaw', 'generateQuietPrompt', 'generate']) host[name] = async () => { stray++; return ''; };
+    const fetcher = async (url, init) => {
+        asked.push(new URL(url).pathname);
+        if (!url.endsWith('/speech')) return probe.fetcher(url, init);
+        const request = { body: JSON.parse(init.body), signal: init.signal, clock: audio.currentTime };
+        requests.push(request);
+        return new Response(new ReadableStream({
+            start(controller) { request.controller = controller; },
+            cancel() { cancellations++; },
+        }));
+    };
+    const reset = () => {
+        P.dropReply();
+        requests.length = starts.length = stops.length = states.length = 0;
+        playToEnd = false;
+        end = 0;
+    };
+
+    C.forgetReach();
+    C.saveVoiceSettings({ url: 'http://127.0.0.1:9000', readingMode: undefined });
+    const paragraph = 'Vela opened the door. ' + 'The rain fell across the road. '.repeat(30).trimEnd();
+    const second = 'Eris walked to the gate. ' + 'The wind swept through the trees. '.repeat(30).trimEnd();
+    const full = 'A'.repeat(T.WHOLE_MAX_CHARS);
+    check(T.WHOLE_MAX_CHARS === 1500 && T.replyPassages(full, true)[0] === full
+        && T.replyPassages(full + 'A', true).length === 2, 'the streamed splitter reads up to 1500 characters as one passage');
+    check(T.replyPassages(paragraph).length > 1 && T.replyPassages(paragraph).every(piece => piece.length <= 600),
+        'the buffered splitter keeps the 600 character limit');
+    reset();
+    host.chat[0].mes = paragraph + '\n\n' + second;
+    // More than the player's two second head start, so the first piece plays while the rest is still coming.
+    const data = Buffer.alloc((RATE * 3 + 1800) * 2);
+    for (let i = 0; i < data.length / 2; i++) data.writeInt16LE(i < RATE ? 8192 : 4096, i * 2);
+    const cut = RATE * 5 + 701;
+
+    try {
+        const read = P.readReply(0, { host, fetcher });
+        await tick();
+        check(requests.length === 1 && requests[0].body.stream === true && requests[0].body.input === paragraph,
+            'the first request uses the status capability and sends one whole passage');
+        requests[0].controller.enqueue(data.subarray(0, RATE * 2));
+        await tick();
+        check(starts.length === 0, 'one second of audio is held back: the player waits for a two second head start');
+        requests[0].controller.enqueue(data.subarray(RATE * 2, cut));
+        await tick();
+        check(starts.length === 1 && states.includes('playing') && P.cachedReplies().length === 0,
+            'the first piece is scheduled while the next piece is still on the desktop');
+        requests[0].controller.enqueue(data.subarray(cut));
+        await tick();
+        check(starts.length === 2 && starts[1].at === starts[0].at + starts[0].duration,
+            'streamed pieces start at the preceding sample boundary');
+        requests[0].controller.close();
+        await tick();
+        check(requests.length === 2 && requests[1].body.input === second && requests[1].clock === 0,
+            'the second passage is requested while the first is still queued to play');
+        playToEnd = true;
+        requests[1].controller.enqueue(data);
+        requests[1].controller.close();
+        const result = await read;
+        const samples = result.lines[0].samples;
+        check(result.status === 'done' && samples.length === data.length / 2 && starts[2].at === starts[1].at + starts[1].duration,
+            'splitting a PCM sample across packets keeps every sample and the final fade starts on time');
+        check(samples[0] === 0 && samples.at(-1) === 0 && Math.abs(samples[RATE - 1] - 0.112) < 0.00001
+            && Math.abs(samples[RATE + 500] - 0.056) < 0.00001,
+            'a stream fades only its ends and keeps one gain across the passage');
+        const receipt = () => LOG.logEntries().find(entry => entry.what === 'Read aloud').details.join('\n');
+        check(/Passage 1 of 2.*Streamed\. First audio scheduled \d+\.\d{2} seconds after the request\./.test(receipt())
+            && /Passage 2 of 2.*Streamed\. First audio scheduled \d+\.\d{2} seconds after the request\./.test(receipt()),
+            'the receipt names streaming and reports each passage time to first sound');
+        const replay = await P.readReply(0, { host, fetcher });
+        check(replay.status === 'done' && requests.length === 2 && probe.log.length === 2
+            && replay.lines.every(line => line.cached) && replay.lines[0].samples === samples
+            && receipt().includes('Originally streamed. No request on replay.'),
+            'a complete streamed reply replays the prepared audio with zero requests');
+        // Reading a reply aloud asks the voice server and nothing else: no text model writes tags or splits the reply.
+        check(asked.length === 4 && asked.every(path => ['/status', '/v1/models', '/v1/audio/speech'].includes(path)) && stray === 0,
+            `reading a whole reply makes the voice requests and no other request: ${asked.join(' ')}`);
+
+        // The idle timeout resets when a piece of audio arrives. A fake clock advances the wait.
+        const clocks = { set: globalThis.setTimeout, clear: globalThis.clearTimeout };
+        let waiting = [], passed = 0;
+        globalThis.setTimeout = (run, ms) => { const timer = { run, due: passed + ms }; waiting.push(timer); return timer; };
+        globalThis.clearTimeout = timer => { waiting = waiting.filter(other => other !== timer); };
+        const advance = ms => { passed += ms; for (const timer of waiting.filter(timer => timer.due <= passed)) { globalThis.clearTimeout(timer); timer.run(); } };
+        try {
+            let stream;
+            const slow = async () => new Response(new ReadableStream({ start(controller) { stream = controller; } }));
+            const pieces = [];
+            const spoken = C.speak({ text: paragraph, whole: true, fetcher: slow, onSamples: samples => pieces.push(samples.length) });
+            await tick();
+            for (let i = 0; i < 3; i++) { advance(100000); stream.enqueue(data.subarray(0, 4800)); await tick(); }
+            stream.close();
+            check(await spoken.then(() => true, () => false) && pieces.length === 3,
+                'a streamed passage that takes 300 seconds to arrive is read in full while audio keeps coming');
+            const stalled = C.speak({ text: paragraph, whole: true, fetcher: slow, onSamples() {} });
+            await tick();
+            stream.enqueue(data.subarray(0, 4800));
+            await tick();
+            advance(181000);
+            check(/did not answer in time/.test(await stalled.then(() => '', error => error.message)),
+                'a stream that goes quiet for three minutes fails and says the desktop voice did not answer');
+        } finally { globalThis.setTimeout = clocks.set; globalThis.clearTimeout = clocks.clear; }
+
+        for (const cancel of ['stop', 'edit', 'swipe']) {
+            reset();
+            const pending = P.readReply(0, { host, fetcher });
+            await tick();
+            requests[0].controller.enqueue(data.subarray(0, cut));
+            await tick();
+            if (cancel === 'stop') P.stopReading();
+            else {
+                if (cancel === 'edit') host.chat[0].mes = host.chat[0].mes.replace('rain', 'snow');
+                else host.chat[0].swipe_id++;
+                P.dropReply(0);
+            }
+            const stopped = await pending;
+            check(stopped.status === 'stopped' && requests[0].signal.aborted && stops.length === 1 && states.at(-1) === 'stopped'
+                && starts.length === 1 && P.cachedReplies().length === 0, `${cancel} silences and cancels a stream without caching part of it`);
+        }
+        check(cancellations === 3, 'cancelling a stream closes each body reader');
+
+        reset();
+        const pending = P.readReply(0, { host, fetcher });
+        await tick();
+        requests[0].controller.enqueue(data.subarray(0, cut));
+        await tick();
+        requests[0].controller.error(new Error('The connection closed.'));
+        const failed = await pending;
+        check(failed.status === 'failed' && failed.reason.startsWith('Passage 1 of 2')
+            && states.filter(state => state === 'failed').length === 1 && stops.length === 1
+            && P.cachedReplies().length === 0 && requests.length === 1,
+            'a midstream error names the passage once, stops the audio and leaves the cache empty');
+
+        reset();
+        const buffered = stubFetch({ engine: 'voxcpm2', streaming: true });
+        await C.probe({ fetcher: buffered.fetcher });
+        host.chat[0].mes = paragraph;
+        playToEnd = true;
+        const Readable = globalThis.ReadableStream;
+        try {
+            globalThis.ReadableStream = undefined;
+            const result = await P.readReply(0, { host, fetcher: buffered.fetcher });
+            const speech = buffered.log.filter(entry => entry.method === 'POST');
+            check(result.status === 'done' && speech.length > 1 && speech.every(entry => !('stream' in entry.body) && entry.body.input.length <= 600)
+                && receipt().includes('Buffered until the full passage arrived. First audio scheduled'),
+                'a browser without stream reading uses the buffered request and receipt');
+        } finally {
+            globalThis.ReadableStream = Readable;
+        }
+    } finally {
+        removeListener();
+        P.dropReply();
+        if (audio) audio.state = 'closed';
+        delete globalThis.AudioContext;
+    }
+}
+
+async function wholeReply({ host, C, P, T, LOG }) {
+    P.dropReply();
+    C.forgetReach();
+    C.saveVoiceSettings({ url: 'http://127.0.0.1:9000', verify: true, lift: true, voices: {
+        'char:seraphina.png': { id: 'ri-char-seraphina', knobs: { exaggeration: 0.9, steps: 40 } },
+        'persona:Sam': { id: 'ri-persona-sam' },
+    } });
+    check(C.readingMode() === 'lines', 'line by line is the default before the connection reports an engine');
+    for (const engine of [undefined, 'higgs', 'voxcpm2']) {
+        const device = stubFetch({ engine });
+        const out = await C.probe({ fetcher: device.fetcher });
+        check(out.ok && C.readingMode() === (engine === 'voxcpm2' ? 'whole' : 'lines'), `${engine || 'a server without an engine field'} selects the expected default`);
+    }
+    const shortText = 'Seraphina watched the rain. "Stay close."\n\n*We have 2 minutes,* she thought.\n\nSam said, "Dr. Vance is here!"';
+    const clean = 'Seraphina watched the rain. "Stay close."\n\nWe have two minutes, she thought.\n\nSam said, "Doctor Vance is here!"';
+    host.chat[0] = { name: 'Seraphina', is_user: false, mes: shortText, swipe_id: 0 };
+    const speechOnly = entry => entry.method === 'POST' && entry.url.endsWith('/v1/audio/speech');
+    const short = stubFetch({ engine: 'voxcpm2' });
+    const readShort = options => P.readReply(0, { host, fetcher: short.fetcher, ...options });
+    C.saveVoiceSettings({ readingMode: 'lines' });
+    await readShort();
+    check(C.voiceSettings().readingMode === 'lines' && short.log.length === 2 && short.log.every(speechOnly) && short.log[1].body.voice === 'ri-persona-sam',
+        'a saved line by line choice wins on VoxCPM2');
+    C.saveVoiceSettings({ readingMode: 'whole' });
+    const other = stubFetch({ engine: 'higgs' });
+    await C.probe({ fetcher: other.fetcher });
+    check(C.voiceSettings().readingMode === 'whole' && C.readingMode() === 'whole', 'a saved whole reply choice wins on Higgs');
+    C.saveVoiceSettings({ readingMode: undefined });
+    await C.probe({ fetcher: short.fetcher });
+    short.log.length = 0;
+
+    const expectedBody = (input, voice = 'ri-char-seraphina') => ({ input, voice, response_format: 'pcm', seed: T.seedFor(input, voice) });
+    const first = await readShort({ moment: { feeling: 'feeling', pace: 'faster' } });
+    check(first.status === 'done' && short.log.length === 1 && short.log.every(speechOnly), 'reading the whole short reply makes exactly one fetch for speech');
+    check(JSON.stringify(short.log[0]?.body) === JSON.stringify(expectedBody(clean)), 'the request keeps narration, thought, quotes and order in one voice, with only the four speech fields');
+    console.log('REQUEST short ' + JSON.stringify(short.log[0]?.body));
+    const receipt = () => LOG.logEntries().find(entry => entry.what === 'Read aloud').details.join('\n');
+    const passage = `Passage 1 of 1, ${clean.length} characters, 0.40 seconds of audio, seed ${T.seedFor(clean, 'ri-char-seraphina')}`;
+    check(receipt().includes('One voice (Seraphina) across 1 passage.') && receipt().includes(`${passage}, rendered on the desktop.`), 'the whole reply receipt has one voice, passage count, character count, seconds and seed');
+    const replay = await readShort();
+    check(replay.status === 'done' && short.log.length === 1 && receipt().includes(`${passage}, from the cache.`), 'a replay makes zero fetches and the receipt keeps the seed and length');
+
+    host.chat[0].mes = shortText.replace('rain', 'door');
+    P.dropReply(0);
+    check(P.cachedReplies().length === 0, 'editing drops both modes from the reply cache');
+    await readShort();
+    host.chat[0].mes = shortText;
+    host.chat[0].swipe_id = 1;
+    P.dropReply(0);
+    await readShort();
+    check(short.log.length === 3 && short.log[1].body.input.includes('door') && short.log[2].body.input === clean && short.log.every(speechOnly), 'the edit and the swipe each render their own text');
+    C.forgetReach();
+    host.chat[0].mes = 'Seraphina closed the door.';
+    short.log.length = 0;
+    await readShort();
+    check(short.log.map(entry => entry.url.split('/').at(-1)).join(',') === 'status,models,speech' && short.log.at(-1)?.body.input === host.chat[0].mes,
+        'on a fresh connection, the existing setup checks let VoxCPM2 read a reply with no dialogue');
+
+    const markedUp = 'A *word* and **two more**, _a thought_ and __some emphasis__. Keep a * b and snake_case.\r\n\r\n' +
+        '\x60\x60\x60js\r\n"Skip this."\r\n\x60\x60\x60\r\n\r\n<reasoning>Skip this too.</reasoning>\r\n\r\nThe end.';
+    const cleaned = T.replyPassages(markedUp)[0];
+    check(cleaned === 'A word and two more, a thought and some emphasis. Keep a * b and snake_case.\r\n\r\n\r\n\r\n\r\n\r\nThe end.',
+        'whole text removes emphasis, fenced code and hidden reasoning, keeping literal marks and original breaks');
+    check(T.replyPassages('*This is **very** important.*')[0] === 'This is very important.', 'nested emphasis loses its markers');
+    // The fixtures below were written for a 1,500-character passage; they keep their shape at any limit.
+    const bufferedLimit = 600;
+    const sized = count => Math.max(2, Math.floor(count * 0.95 * bufferedLimit / 1500));
+    const full = 'A'.repeat(bufferedLimit);
+    check(T.replyPassages(full).join() === full, 'a reply at the character limit stays whole');
+    const sentenceA = `"${'The road ran past the mill and over the hill, '.repeat(sized(23))}and home."`;
+    const sentenceB = `"${'The river swept past the old bridge, '.repeat(sized(22))}as the mist lifted."`;
+    check(T.replyPassages(`${sentenceA} ${sentenceB}`).join('|') === `${sentenceA}|${sentenceB}`, 'an oversized paragraph is split at sentence ends with its quotes intact');
+    const longWord = 'A'.repeat(bufferedLimit + 1);
+    const splitWord = T.replyPassages(longWord);
+    check(splitWord.join('') === longWord && splitWord.every(piece => piece.length <= bufferedLimit), 'a single sentence or word over the limit still fits without losing text');
+
+    const paragraphs = [
+        `Seraphina reached the road. ${'The trees hid the road. '.repeat(sized(29)).trimEnd()}`,
+        `She turned toward the mill. ${'Light fell across the fields. '.repeat(sized(23)).trimEnd()}`,
+        `Sam watched from the gate. ${'The wind rattled the gate. '.repeat(sized(26)).trimEnd()}`,
+        `"Wait here," she called. ${'The rain fell against the roof. '.repeat(sized(21)).trimEnd()}`,
+    ];
+    host.chat[0].mes = paragraphs.join('\n\n');
+    const expected = [paragraphs.slice(0, 2).join('\n\n'), paragraphs.slice(2).join('\n\n')];
+    const starts = [];
+    let stops = 0;
+    globalThis.AudioContext = class {
+        currentTime = 0;
+        createBuffer(_, length, rate) { return { duration: length / rate, copyToChannel() {} }; }
+        createBufferSource() {
+            const context = this;
+            return { connect() {}, stop() { stops++; }, start(at) {
+                starts.push(at);
+                context.currentTime = at + this.buffer.duration;
+            } };
+        }
+    };
+    const long = stubFetch({ beforeSpeech: () => {
+        if (long.log.length === 2) check(starts.length === 1, 'playback of the first passage starts before the second speech request');
+    } });
+    const result = await P.readReply(0, { host, fetcher: long.fetcher });
+    check(result.status === 'done' && long.log.length === 2 && long.log.every(speechOnly), 'the long reply takes the fewest paragraph-bounded speech requests');
+    check(expected.every((input, index) => input.length <= bufferedLimit && JSON.stringify(long.log[index]?.body) === JSON.stringify(expectedBody(input))),
+        'the long requests preserve paragraph order and use the same four speech fields');
+    check(starts.length === 2 && Math.abs(starts[1] - starts[0] - result.lines[0].samples.length / RATE - T.PAUSE.paragraph) < 0.000001,
+        'the passages play in order with the existing paragraph pause');
+    console.log('REQUEST long ' + JSON.stringify(long.log.map(({ body }) => body && { ...body, input: `${body.input.slice(0, 55)}...`, characters: body.input.length })));
+
+    P.dropReply(0);
+    const busy = stubFetch({ beforeSpeech: body => {
+        if (body.input === expected[1]) throw new Error('The desktop voice server is busy.');
+    } });
+    const partial = await P.readReply(0, { host, fetcher: busy.fetcher });
+    check(partial.status === 'failed' && partial.reason.startsWith('Passage 2 of 2') && busy.log.length === 2 && busy.log.every(speechOnly),
+        'a failed passage is named and reading makes no extra request');
+    check(stops === 1, 'a failed second passage stops playback before retry');
+    await C.probe({ fetcher: short.fetcher });
+    short.log.length = 0;
+    const retry = await readShort();
+    check(retry.status === 'done' && short.log.length === 1 && short.log.every(speechOnly) && short.log[0].body.input === expected[1] && retry.lines[0].cached,
+        'after reconnecting, retry renders only the missing passage');
+    P.dropReply(0);
+    const editedWhileReading = stubFetch({ beforeSpeech: () => P.dropReply(0) });
+    const stopped = await P.readReply(0, { host, fetcher: editedWhileReading.fetcher });
+    delete globalThis.AudioContext;
+    check(stopped.status === 'stopped' && P.cachedReplies().length === 0 && editedWhileReading.log.length === 1 && editedWhileReading.log.every(speechOnly),
+        'an edit during the first request stops the reading and leaves no stale passage in the cache');
 }
 
 // The browser half.
@@ -347,7 +663,7 @@ async function browserHalf() {
             await tap(page.getByRole('button', { name: 'Test the connection' }));
             await page.waitForFunction(() => /Connected|unavailable|refused/.test(document.querySelector('.ri-voice-probe')?.textContent || ''), null, { timeout: 10000 });
             const probeText = await page.locator('.ri-voice-probe').textContent();
-            check(/Connected directly\. Defaults: expressiveness 0\.65, closeness 0\.5, variety 0\.8, 24 vocoder steps, tone-match EQ/.test(probeText), `${tag}: the test names the King County defaults: ${probeText}`);
+            check(/Connected directly\. Defaults: expressiveness 0\.65, closeness 0\.5, variety 0\.8, 24 vocoder steps, tone-match EQ/.test(probeText), `${tag}: the test shows the server defaults: ${probeText}`);
             const charCard = page.locator(`.ri-voice-card[data-ri-voice-member^="char:"]`).first();
             const personaCard = page.locator(`.ri-voice-card[data-ri-voice-member^="persona:"]`).first();
             check(await charCard.count() === 1 && await personaCard.count() === 1, `${tag}: one card for the character and one for the persona`);
@@ -373,6 +689,8 @@ async function browserHalf() {
             const before = mock.log.length;
             const savedLine = await result(charSel, () => charCard.locator('input[type="file"]').setInputFiles(files.good));
             check(/^Saved: a 1\d(\.\d)? s clip/.test(await savedLine.textContent()), `${tag}: a good clip is saved: ${(await savedLine.textContent()).slice(0, 120)}`);
+            const voiceExplainer = page.locator('[data-page="voices"] > .ri-shell-page > .ri-shell-band + .ri-explainer');
+            check(await voiceExplainer.count() === 1, `${tag}: saving a voice keeps the menu band and explanation`);
             const uploads = mock.log.slice(before).filter(e => e.voice);
             check(uploads.length === 1 && uploads[0].voice.riff && uploads[0].voice.id.startsWith('ri-char-'), `${tag}: the good clip goes to the desktop as a WAV (${uploads[0]?.voice.bytes} bytes)`);
             check(mock.log.slice(before).some(e => e.speech && /rain had stopped/.test(e.speech.input)), `${tag}: the test line plays in the new voice`);

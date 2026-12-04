@@ -1,4 +1,4 @@
-// The import report sheet (B46): what an import approximated or left out, grouped, one row per block or value.
+// The import report sheet: what an import approximated or left out, grouped, one row per block or value.
 // It opens only when the import lost something. It reuses the pool sheet's bottom-sheet frame.
 import { h, button } from './dom.js';
 import { fitBottom } from './generate-sheet.js';

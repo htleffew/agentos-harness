@@ -3,7 +3,8 @@ import { KEY } from '../st.js';
 export const PICTURE_LETTERS = Object.freeze(['A', 'B', 'C']);
 const EMPTY = Object.freeze({ held: Object.freeze({}), body: Object.freeze({}), adapters: Object.freeze({}) });
 const validId = /^[a-z0-9_-]+$/i;
-const validFile = value => /^[^/\\:]+(?:\/[^/\\:]+)*$/.test(value) && !value.split('/').some(part => part === '..' || part === '.');
+// A file may sit in subfolders, written with either slash (ComfyUI on Windows lists a LoRA as "folder\\file").
+const validFile = value => /^[^/\\:]+(?:[/\\][^/\\:]+)*$/.test(value) && !value.split(/[/\\]/).some(part => part === '..' || part === '.');
 
 const localSettings = () => globalThis.SillyTavern?.getContext?.()?.extensionSettings?.[KEY];
 export function privatePictureProfile(settings = localSettings()) {

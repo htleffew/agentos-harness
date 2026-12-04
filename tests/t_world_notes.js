@@ -26,7 +26,7 @@ const chatRoles = ['user', 'assistant'];
 
 let turn = 0;
 // Each reply has its own wording, so no two replies share a capture mark (identical prose in the same minute does).
-const HUD = present => `Hale stood by the stall on turn ${++turn}. "You are late," he said.
+const HUD = present => `Vesk stood by the stall on turn ${++turn}. "You are late," he said.
 
 <sola_hud digest="Day 3 · 9:10 in the morning">
 <scene_cast>
@@ -39,7 +39,7 @@ Active Speakers: ${present}
     L.sync(); L.mode({});
     const { browser, page, errors } = await L.open({ width: 1100, height: 1500 });
     const send = async text => {
-        L.mode({ reply: HUD('Hale, Mira') });
+        L.mode({ reply: HUD('Vesk, Mira') });
         L.resetLog();
         await L.send(page, text);
         await L.waitChecks(page);
@@ -61,10 +61,10 @@ Active Speakers: ${present}
             W.setChatWorld(id);
             const data = await W.loadWorld(id);
             const items = [
-                { kind: 'character', name: 'Hale', aliases: ['the captain'], fields: { role: 'captain of the Gull', who: 'Proud. Grew up poor and built his own crew.', flaw: 'Takes lateness as an insult', voice: 'Short, dry sentences', wants: 'A crew he can trust', plans: 'Sail tomorrow' } },
-                { kind: 'character', name: 'Mira', fields: { role: 'fruit seller', who: 'Blunt and warm.', wants: 'To see Hale happy' } },
+                { kind: 'character', name: 'Vesk', aliases: ['the captain'], fields: { role: 'captain of the Gull', who: 'Proud. Grew up poor and built his own crew.', flaw: 'Takes lateness as an insult', voice: 'Short, dry sentences', wants: 'A crew he can trust', plans: 'Sail tomorrow' } },
+                { kind: 'character', name: 'Mira', fields: { role: 'fruit seller', who: 'Blunt and warm.', wants: 'To see Vesk happy' } },
                 { kind: 'place', name: 'Fruit market', fields: { what: 'A market on the east square', layout: 'Two rows of stalls' } },
-                { kind: 'thread', name: 'The invitation', status: 'stirring', fields: { open: 'Hale asked you to sail and has no answer yet', people: 'Hale' } },
+                { kind: 'thread', name: 'The invitation', status: 'stirring', fields: { open: 'Vesk asked you to sail and has no answer yet', people: 'Vesk' } },
                 { kind: 'seed', name: 'The locked drawer', fields: { detail: 'A drawer in the chart room is locked', payoff: 'The key turns up' } },
             ];
             for (const x of items) {
@@ -100,14 +100,14 @@ Active Speakers: ${present}
         const afterClamped = clamped.request.messages.slice(clamped.block.at + 1).filter(m => chatRoles.includes(m.role)).length;
         assert(afterClamped === 1, `depth: a stored depth of 4 is sent at depth 1 (${afterClamped})`);
         await world({ depth: 1 });
-        assert(/- Hale \(captain of the Gull\)\. Who they are: Proud\./.test(deep.block.entries), 'depth: with room to spare, the person in the scene is sent in full');
+        assert(/- Vesk \(captain of the Gull\)\. Who they are: Proud\./.test(deep.block.entries), 'depth: with room to spare, the person in the scene is sent in full');
 
         // ----- The smallest room, 100 tokens: the block still goes out, with the person in short form.
         await world({ budget: 100 });
         const tight = await send('I listen.');
         console.log('--- room 100 ---\n' + tight.block.text);
         assert(tight.block.count === 1, 'room 100: the story notes block is in the request');
-        assert(/- Hale \(captain of the Gull\)\. What they want: A crew he can trust\./.test(tight.block.entries) && !/Who they are: Proud/.test(tight.block.entries), 'room 100: the person in the scene is sent in short form');
+        assert(/- Vesk \(captain of the Gull\)\. What they want: A crew he can trust\./.test(tight.block.entries) && !/Who they are: Proud/.test(tight.block.entries), 'room 100: the person in the scene is sent in short form');
         assert(!/The locked drawer/.test(tight.block.entries), 'room 100: a planted detail nobody named stays out');
         assert(tight.block.entries.length <= 400, `room 100: the entries fit the room of about 400 characters (${tight.block.entries.length})`);
         await world({ budget: 600 });
@@ -119,7 +119,7 @@ Active Speakers: ${present}
             const r = await send(`I nod, placement ${place}.`);
             const firstChat = r.request.messages.findIndex(m => chatRoles.includes(m.role));
             placed[place] = { at: r.block.at, card: cardAt(r.request), firstChat, count: r.block.count, of: r.request.messages.length };
-            assert(r.block.count === 1 && /- Hale \(captain of the Gull\)/.test(r.block.entries), `placement ${place}: one story notes block with the scene's person (${r.block.count})`);
+            assert(r.block.count === 1 && /- Vesk \(captain of the Gull\)/.test(r.block.entries), `placement ${place}: one story notes block with the scene's person (${r.block.count})`);
         }
         console.log('placements', JSON.stringify(placed));
         assert(placed.after.card >= 0 && placed.after.at > placed.after.card && placed.after.at < placed.after.firstChat, 'placement after: the block sits after the card and above the chat history');

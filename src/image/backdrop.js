@@ -1,4 +1,4 @@
-// IG9: the scene backdrop on tap (her rulings of 25 and 26 November, DECISIONS). A Backdrop button draws the current place
+// The Backdrop button draws the current place
 // from the scene fields (place, environment, time, light, weather), with nobody in it, on her desktop's image desk, and
 // sets the picture behind the chat for that scene. Nothing draws by itself, and there is no cloud route: with the desk
 // off, the request waits on the phone and goes when the desk answers, with a note in the bar.
@@ -21,7 +21,7 @@ import { swipeOf } from '../memory/fold.js';
 export const BACKDROP_KEY = 'ri_backdrop';
 export const BACKDROP_FUNCTION = 'backdrop';
 export const RETRY_MS = 60 * 1000;
-// The bake-off's style line (the desk's Backdrop recipe opens with the same words).
+// The Image Desk backdrop recipe opens with this style line.
 export const STYLE = 'Photograph, natural light, realistic proportions.';
 export const EMPTY = 'The place is empty, with nobody in view.';
 
@@ -44,7 +44,7 @@ export function shapeFor(width, height) {
     return r < 0.8 ? 'portrait' : r > 1.25 ? 'landscape' : 'square';
 }
 
-/** The model the backdrop draws with: her ratings' choice for a place with nobody in it (profiles.backdrop). */
+/** The backdrop model from profiles.backdrop. */
 export function backdropModel(profiles) {
     const model = profiles?.backdrop?.model;
     if (!model || !profiles?.models?.[model]) throw new BackdropError('model-profiles.json names no model for the backdrop.');
@@ -62,7 +62,7 @@ export function backdropScene(scene = {}, names = []) {
     const time = timePhrase(pictureTime(plainWords(text(scene.time) || text(scene.when), names)));
     const indoors = scene.indoors ?? indoorsOf(place, environment);
     const light = text(scene.light) ? plainWords(text(scene.light), names) : deriveLight(time, weather, indoors);
-    // Indoors, the weather is what the windows show (the first redraw on 30 November drew "cottage, kitchen" from outside in sun).
+    // In an interior, a window can show the weather outside.
     return { place, environment, weather: indoors && weather ? `${weather} outside the windows` : weather, time, light, indoors };
 }
 

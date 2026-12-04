@@ -1,6 +1,6 @@
 // B39, reworked in B36b: who places the relationships module's rule, read from the real requests in the mock log.
 //
-// The Ours or Theirs switch retired (DECISIONS 2026-11-24, Presets compose freely), so a stored Ours or Theirs has no effect.
+// The Ours or Theirs switch retired, so a stored Ours or Theirs has no effect.
 // With either stored, or none, the preset's block stays in the reply and the extension's Relationships fields reach capture.
 // The reply carries no update block (MB3); the module reaches the capture request after each reply through the Relationships
 // card's fields (memory DESIGN 5.4 and 7.2). The module switched off removes the fields from capture and leaves the preset's block.
@@ -36,7 +36,7 @@ const count = (text, phrase) => text.split(phrase).length - 1;
     let turn = 0;
     // One reply and the capture that follows it. Each reply has its own wording, so no two share a capture mark.
     const exchange = async label => {
-        const prose = `Mira waits at the door and Hale nods to her (${label}, turn ${++turn}).`;
+        const prose = `Mira waits at the door and Vesk nods to her (${label}, turn ${++turn}).`;
         L.mode({ reply: prose });
         L.resetLog();
         await L.send(page, `I knock on the door (${label}).`);

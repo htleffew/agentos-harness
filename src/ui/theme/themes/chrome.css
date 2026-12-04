@@ -43,18 +43,17 @@
 .ri-style-sample[aria-pressed="true"] { outline: 2px solid var(--ri-select-line); outline-offset: 1px; }
 .ri-style-sample:focus-visible { outline: 2px solid var(--ri-focus); outline-offset: 2px; }
 
-/* Tray: the style row in the Expanded header and the picker under it. These are controls, so they keep the terminal look.
-   B80 moved the suggestion chip out of the Strip into its own row (reply-tray.css, .ri-tray-suggest). */
-.ri-tray-style-chip span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* The Story style button and picker in the Expanded tray. */
 .ri-tray-style-open:focus-visible { outline: 2px solid var(--ri-focus); outline-offset: -2px; }
 .ri-tray-style-bar { display: flex; align-items: center; gap: var(--ri-gap); padding: 2px var(--ri-pad); border: 1px solid var(--ri-line-faint); border-top: 0; background: var(--ri-surface); }
 .ri-tray-style-open { min-height: var(--ri-hit-size); padding: 0 8px; margin: 0; border: 1px solid var(--ri-line-faint); background: transparent; color: var(--ri-text);
     font: inherit; font-size: var(--ri-card-label); cursor: pointer; }
 .ri-tray-style-open[aria-expanded="true"] { border-color: var(--ri-select-line); }
-.ri-tray-style-picker { padding: 6px var(--ri-pad); border: 1px solid var(--ri-line-faint); border-top: 0; background: var(--ri-surface); font-family: var(--ri-font); }
+.ri-tray-style-picker { padding: 6px var(--ri-pad); border: 1px solid var(--ri-line-faint); border-top: 0; background: var(--ri-surface); font-family: var(--ri-font-read); }
+.ri-tray-style-picker > .ri-help { margin: 0 0 var(--ri-gap); color: var(--ri-text-muted); font-size: var(--ri-type-help); }
 .ri-tray-style-picker .ri-style-grid { margin: 0; }
 /* B61: the model suggestion row sits under the style list; at 360 px the buttons wrap among themselves and the note takes its own line. */
 .ri-style-model { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ri-gap); margin: 6px 0 0; }
 .ri-style-model .ri-bar-btn { flex: 0 1 auto; min-width: 0; }
 .ri-style-model .ri-style-model-note { flex: 1 1 100%; margin: 0; }
-.ri-tray-style-picker .ri-tray-link { margin-top: 4px; }
+.ri-tray-style-reset { margin-top: var(--ri-gap); }

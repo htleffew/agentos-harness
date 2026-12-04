@@ -42,7 +42,7 @@ const PAGE_PROMPTS = {
 // Families follow the five colors of DESIGN.md 1.2; Reply holds what writes the reply now.
 export const FAMILIES = [
     { id: 'story', label: 'Story', pages: ['state', 'opening', 'corrections', 'portrayal', 'emotion', 'speakers', 'facts', 'plots', 'world', 'books', 'context'] },
-    { id: 'direction', label: 'Direction', pages: ['sets', 'goals', 'writing'] },
+    { id: 'direction', label: 'Story controls', pages: ['sets', 'goals', 'writing'] },
     { id: 'reply', label: 'Reply', pages: ['v10', 'display'] },
     { id: 'setup', label: 'Setup', pages: ['settings'] },
 ];

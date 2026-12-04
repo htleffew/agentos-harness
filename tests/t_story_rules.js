@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-const host = { chat: [], chatMetadata: {}, extensionSettings: {}, name1: 'Heather', name2: 'Hale', characters: [], characterId: 0, getCurrentChatId: () => 'b41', eventSource: { on() {} }, eventTypes: {}, saveSettingsDebounced() {}, saveMetadataDebounced() {}, setExtensionPrompt() {} };
+const host = { chat: [], chatMetadata: {}, extensionSettings: {}, name1: 'Selka', name2: 'Vesk', characters: [], characterId: 0, getCurrentChatId: () => 'b41', eventSource: { on() {} }, eventTypes: {}, saveSettingsDebounced() {}, saveMetadataDebounced() {}, setExtensionPrompt() {} };
 globalThis.SillyTavern = { getContext: () => host };
 globalThis.toastr = { warning() {}, info() {}, error() {}, success() {} };
 
@@ -11,8 +11,8 @@ const R = await import('../src/story-rules.js');
 const P = await import('../src/pacing.js');
 
 const KEY = 'roleplay_instructions';
-const user = (mes = 'hi') => ({ is_user: true, mes, name: 'Heather' });
-const reply = (tracker = null, extra = {}) => ({ is_user: false, name: 'Hale', mes: 'x', swipe_id: 0, swipes: ['x'], swipe_info: [{ extra: {} }], extra: { [KEY]: { ...(tracker ? { tracker } : {}), ...extra } } });
+const user = (mes = 'hi') => ({ is_user: true, mes, name: 'Selka' });
+const reply = (tracker = null, extra = {}) => ({ is_user: false, name: 'Vesk', mes: 'x', swipe_id: 0, swipes: ['x'], swipe_info: [{ extra: {} }], extra: { [KEY]: { ...(tracker ? { tracker } : {}), ...extra } } });
 const angry = (value, step = 0) => ({ emotions: [{ name: 'Marla', axes: { happy: 5, angry: value, sad: 5, scared: 5 }, axes_steps: { angry: { step, reason: 'r' } } }] });
 // a reply captured before B76: the four old axes
 const oldFury = (value, step = 0) => ({ emotions: [{ name: 'Marla', axes: { tenderness: 9, fury: value, dread: 5, yearning: 9 }, axes_steps: { fury: { step, reason: 'r' } } }] });
@@ -55,7 +55,7 @@ test('conditions: a card field against a number, a B40 step, a Pending thread du
     assert.equal(R.checkCondition(up, { tracker: angry(8, 3) }).met, true);
     assert.equal(R.checkCondition(up, { tracker: angry(8, 2) }).met, false);
     assert.equal(R.checkCondition({ when: { ...up.when, value: -2 } }, { tracker: angry(3, -4) }).met, true);
-    assert.equal(R.checkCondition({ when: { ...up.when, subject: 'Hale' } }, { tracker: angry(8, 5) }).met, false, 'another subject does not count');
+    assert.equal(R.checkCondition({ when: { ...up.when, subject: 'Vesk' } }, { tracker: angry(8, 5) }).met, false, 'another subject does not count');
     const due = { when: { kind: 'due', amount: 2, unit: 'hours' } };
     assert.equal(R.checkCondition(due, { minute: 600, threads: [{ text: 'The ransom', due: 700 }] }).met, true);
     assert.equal(R.checkCondition(due, { minute: 600, threads: [{ text: 'The ransom', due: 800 }] }).met, false);
@@ -183,7 +183,7 @@ test('B76: old rules carry over; fury and dread are rewritten on load, retired v
     assert.equal(R.checkCondition(rules[2], { tracker: oldFury(9) }).met, false);
     assert.deepEqual([...R.heldIds(rules)], [], 'a stale rule holds no item out of rolls');
     // an old chat's reply: fury reads as Angry; tenderness and yearning feed nothing
-    const view = { reply: 3, tracker: { ...oldFury(8, 3), relationships: [{ name: 'Hale and Heather', level: 9 }], characters: [{ name: 'Marla', ego: 20 }] } };
+    const view = { reply: 3, tracker: { ...oldFury(8, 3), relationships: [{ name: 'Vesk and Selka', level: 9 }], characters: [{ name: 'Marla', ego: 20 }] } };
     const { fired, states } = R.decide(rules, view, [reply()], 1);
     assert.deepEqual(fired.map(f => f.id), ['f']);
     assert.match(fired[0].why, /Marla's Angry meter is 8/);

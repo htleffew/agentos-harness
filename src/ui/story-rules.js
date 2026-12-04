@@ -58,7 +58,7 @@ async function setItems(id) {
 
 // ---------------------------------------------------------------- one rule's pickers
 
-/** The value list: the eight meters as "Happy (0 to 10)", grouped under Feelings and Body (B76). */
+/** The value list: the eight meters as "Happy (0 to 10)", grouped under Feelings and Body. */
 function meterSelect(value, onChange) {
     const el = h('select', { class: 'ri-input', 'aria-label': 'Card value', onchange: () => onChange(el.value) },
         METER_GROUPS.map(group => h('optgroup', { label: group }, NUMBERS.filter(n => n.group === group)
@@ -108,23 +108,23 @@ function effectFields(rule, change) {
     const t = rule.then;
     const out = [field('Then', 'No rule switches a preset block or a World Info entry.', select(opts(EFFECTS), t.kind, v => change(r => { r.then = { kind: v }; }), { 'aria-label': 'Effect' }))];
     if (t.kind === 'direction') {
-        out.push(field('Direction', 'Sent privately with the reply the rule fires on.',
-            textArea(t.text, v => change(r => { r.then.text = v; }, false), { 'aria-label': 'Direction wording', maxLength: 600, rows: 2 })));
+        out.push(field('Next-reply guidance', 'Sent privately with the reply the rule fires on.',
+            textArea(t.text, v => change(r => { r.then.text = v; }, false), { 'aria-label': 'Next-reply guidance wording', maxLength: 600, rows: 2 })));
         return out;
     }
     const sets = knownSets('events');
-    if (!sets.length) { out.push(h('p', { class: 'ri-help' }, 'Add a story event set first; its items are listed here.')); return out; }
-    out.push(field('Story event set', '', select([{ value: '', label: 'Pick a set' }, ...sets.map(id => ({ value: id, label: setName(id) }))], t.set,
-        v => change(r => { r.then = { kind: r.then.kind, set: v }; }), { 'aria-label': 'Story event set' })));
+    if (!sets.length) { out.push(h('p', { class: 'ri-help' }, 'Add an event list first; its items are listed here.')); return out; }
+    out.push(field('Event list', '', select([{ value: '', label: 'Pick a list' }, ...sets.map(id => ({ value: id, label: setName(id) }))], t.set,
+        v => change(r => { r.then = { kind: r.then.kind, set: v }; }), { 'aria-label': 'Event list' })));
     if (t.set) {
-        const holder = h('div', { class: 'ri-control' }, h('p', { class: 'ri-help' }, 'Reading the set...'));
+        const holder = h('div', { class: 'ri-control' }, h('p', { class: 'ri-help' }, 'Reading the list...'));
         setItems(t.set).then(items => {
             holder.replaceChildren(items.length ? select([{ value: '', label: 'Pick an item' }, ...items], t.item ? `${t.cat}|${t.item}` : '', v => {
                 const it = items.find(x => x.value === v);
                 change(r => { Object.assign(r.then, it ? { cat: it.cat, item: it.item, label: it.text } : { cat: '', item: '', label: '' }); });
-            }, { 'aria-label': 'Event item' }) : h('p', { class: 'ri-help' }, 'This set has no items yet.'));
+            }, { 'aria-label': 'Event item' }) : h('p', { class: 'ri-help' }, 'This list has no items yet.'));
         });
-        out.push(field('Event item', t.kind === 'add' ? 'The item stays out of rolls until the rule fires; then it joins the pool of the set\'s next roll.' : 'The item stays out of rolls until the rule fires; from then on it is in the pool.', holder));
+        out.push(field('Event item', t.kind === 'add' ? 'The item stays out of rolls until the rule fires; then it joins the pool of the list\'s next roll.' : 'The item stays out of rolls until the rule fires; from then on it is in the pool.', holder));
     }
     return out;
 }
@@ -175,20 +175,20 @@ export function renderStoryRulesPage(body, app) {
     const ready = next?.fired?.length ? h('div', { class: 'ri-note', 'data-story-rules-next': '' }, h('strong', {}, 'With the next reply'),
         h('ul', { class: 'ri-changes' }, firedLines(next.fired).map(line => h('li', {}, line)))) : null;
     body.append(section('Story rules',
-        h('p', { class: 'ri-help' }, ['Each rule is one sentence: when a card value, a Pending thread or the reply count meets a condition, the next reply carries a private direction or an event item. No rule asks the model anything.', howItWorks('Code checks the rules after each capture and before each reply. A rule that fired is stored with its reply, so a swipe or delete takes it back.')]),
-        field('Kept with', 'Rules kept with a story event set work in every chat where that set is on.',
+        h('p', { class: 'ri-help' }, ['Each rule is one sentence: when a card value, a Pending thread or the reply count meets a condition, the next reply carries private next-reply guidance or an event item. No rule asks the model anything.', howItWorks('Code checks the rules after each capture and before each reply. A rule that fired is stored with its reply, so a swipe or delete takes it back.')]),
+        field('Kept with', 'Rules saved with an event list work in every chat where that list is on.',
             select([{ value: '', label: 'This chat' }, ...sets.map(id => ({ value: id, label: `Set: ${setName(id)}${active.has(id) ? '' : ' (off in this chat)'}` }))], scope,
                 v => { view.scope = v; redraw(); }, { 'aria-label': 'Rules kept with' })),
         ready,
-        cards.length ? cards : h('p', { class: 'ri-help' }, scope ? 'This set has no story rules.' : 'This chat has no story rules.'),
+        cards.length ? cards : h('p', { class: 'ri-help' }, scope ? 'This list has no story rules.' : 'This chat has no story rules.'),
         h('div', { class: 'ri-row' }, button('Add rule', () => { save([...listFor(scope), blankRule()]); redraw(); }, { kind: 'primary' }))));
 }
 
 /** The link row on Story, Characters. */
 export function renderStoryRulesLink(body, app) {
     body.append(h('div', { class: 'ri-note ri-home-link', 'data-home-link': PAGE_ID },
-        h('span', {}, 'Story rules that act on the characters\' feeling and body meters are set in Direction, Random sets.'),
-        button('Open Direction, Random sets', async () => {
+        h('span', {}, 'Use Story rules to send guidance or allow an event based on character values.'),
+        button('Open Story rules', async () => {
             try {
                 const panel = app || (await import('./panel.js')).app;
                 await panel.openPage(PAGE_ID, { focusPage: true });
@@ -201,10 +201,10 @@ export function installStoryRulesUi() {
     if (installed || !globalThis.SillyTavern?.getContext) return;
     installed = true;
     registerPage({ id: PAGE_ID, group: 'direction', tab: 'random-sets', label: 'Story rules', order: 2,
-        help: 'Rules that send a private direction or let an event item roll when a card value, a Pending thread or the reply count meets a condition.',
+        help: 'Send Next-reply guidance or make an event eligible when a tracker value, due time, or reply count meets your rule.',
         aliases: 'story rules tracker values meter step emotion feelings body happy angry sad scared energy pain arousal intoxication pending thread due reply count condition trigger', render: renderStoryRulesPage });
     registerPage({ id: LINK_PAGE_ID, group: 'story', tab: 'characters', label: 'Story rules', order: 99,
-        help: 'Where the story rules on character meters are set.', aliases: 'story rules', render: renderStoryRulesLink });
+        help: 'Open the rule editor to use a character’s tracked values as conditions for guidance or events.', aliases: 'story rules', render: renderStoryRulesLink });
     let timer = null;
     onRulesChange(() => {
         clearTimeout(timer);

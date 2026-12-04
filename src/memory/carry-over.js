@@ -1,4 +1,4 @@
-// Continue in a new chat (memory DESIGN 8.3, MB9). The story's canon and its current state move into a carry-over book bound to
+// Continue in a new chat (memory DESIGN 8.3). The story's canon and its current state move into a carry-over book bound to
 // the fresh chat; the old chat's habits stay behind.
 //
 //   1. Code collects what the story holds now: the current-state set, open threads, the chapter view, stat sheets and the alias
@@ -8,7 +8,7 @@
 //   3. Code drops every sentence of the synopsis, the opening and the book that shares a run of eight words with the parent's
 //      last 50 replies, then writes the book "RI Carry-over, <new chat name>" through the shared book writer (book-writer.js):
 //      a Constant synopsis; one entry per main character; keyword entries for facts, places, items and open threads, keyed by
-//      subject and aliases; secrets with their holders in a fixed last line ("Known to: Hale, Brannic."); stat sheets as
+// subject and aliases; secrets with their holders in a fixed last line ("Known to: Vesk, Selwyn."); stat sheets as
 //      disabled entries with their locks; a disabled first entry that names the parent chat and the message the book reflects.
 //   4. The book is bound to the new chat (SillyTavern's chat book), "Recall manages this book" is on for it, and the stat
 //      sheets start in the new chat's records, locked where they were locked in the parent.
@@ -274,11 +274,12 @@ export function createCarryOver(deps) {
         // The new chat opens; the parent is left as it is.
         await d.newChat();
         const info = d.chatInfo();
-        const name = bookNameFor(info.name);
-        const writer = createBookWriter({ loadBook: d.loadBook, saveBook: d.saveBook, now: d.now });
-        const written = await writer.write({ name, kind: 'carry-over', chat: info, stamp: stampFor({ parentName: parent.name, reply: parent.reply, mark: parent.mark }), entries: bookData.entries, onEdit: 'once' });
+        const preferred = bookNameFor(info.name);
+        const writer = createBookWriter({ loadBook: d.loadBook, saveBook: d.saveBook, create: d.createBook, resolve: d.resolveBook, now: d.now });
+        const written = await writer.write({ name: preferred, kind: 'carry-over', chat: info, stamp: stampFor({ parentName: parent.name, reply: parent.reply, mark: parent.mark }), entries: bookData.entries, onEdit: 'once' });
         if (written.refused) throw new Error(written.reason);
-        d.bindBook(name);
+        const name = written.name || preferred;
+        await d.bindBook(name);
         d.markRecall(name);
         // The new chat's own records start empty, but the stat sheets start from the book's values, locked where they were locked.
         const store = d.childStore();
@@ -305,6 +306,9 @@ export function createCarryOver(deps) {
 export async function hostCarryOver() {
     const [st, store, routing, memStore] = await Promise.all([import('../st.js'), import('../store.js'), import('../routing.js'), import('./store.js')]);
     const { markCarryOverBook } = await import('../book-triggers.js');
+    const { hostGeneratedWriter } = await import('./story-world-book.js');
+    const { assignReusableBook } = await import('../v10.js');
+    const writer = hostGeneratedWriter(st);
     const c = () => st.ctx();
     return createCarryOver({
         chat: () => c().chat || [], meta: () => c().chatMetadata || {}, chatId: () => String(c().getCurrentChatId?.() || ''), chatName: () => String(c().getCurrentChatId?.() || ''),
@@ -318,8 +322,12 @@ export async function hostCarryOver() {
             for (let i = 0; i < 80 && !c().chatMetadata?.[MEMORY]?.imported; i++) await new Promise(resolve => setTimeout(resolve, 100));
         },
         chatInfo: () => { const id = String(c().getCurrentChatId?.() || ''); return { id, name: id, avatar: String(c().characters?.[c().characterId]?.avatar || ''), group: String(c().groupId || '') }; },
-        childStore: () => memStore.memoryStore(), loadBook: name => st.loadBook(name), saveBook: (name, data) => st.saveBook(name, data),
-        bindBook: name => { c().chatMetadata.world_info = name; },
+        childStore: () => memStore.memoryStore(), loadBook: name => st.loadBook(name), saveBook: writer.save, createBook: writer.create, resolveBook: writer.resolve,
+        bindBook: async name => {
+            const prior = c().chatMetadata.world_info;
+            if (prior && !await st.ownedBook(prior)) assignReusableBook(name, 'reference');
+            else await st.setChatBook(name);
+        },
         markRecall: name => markCarryOverBook(name),
         setOpening: text => {
             const chat = c().chat || [];

@@ -5,8 +5,7 @@
 //      suggestion, the chat's style is unchanged until Use is tapped, and Use changes it.
 //   3. The mock answering an unknown id: nothing changes and the note says the model gave no usable answer.
 //   4. The tray picker carries the same button and the same one-request behavior.
-//   5. At the ceiling with only a paid route, the button sends nothing, shows the ceiling line and leaves the word-matching
-//      suggestion (the pending chip) as it was.
+//   5. At the ceiling with only a paid route, the button sends nothing and the chat keeps its style.
 // The paid route is a Connection Profile at the mock's IPv4-mapped IPv6 address, billed as a paid provider. No real model.
 // Run with the host variables of tests/README.md. Evidence goes to RI_EVIDENCE.
 const assert = require('node:assert/strict');
@@ -40,14 +39,9 @@ const paidRows = () => L.requests('all').filter(row => row.model === PAID_MODEL 
         await page.evaluate(async B => {
             const host = SillyTavern.getContext();
             const card = host.characters[host.characterId];
-            card.description = 'Detective Hale works the night shift at the precinct in 1940s Port Alder. Rain-slick streets and a speakeasy.';
+            card.description = 'Detective Vesk works the night shift at the precinct in 1940s Port Alder. Rain-slick streets and a speakeasy.';
             (await import(`${B}/src/v10.js`)).prefs().enabled = true;
             await (await import(`${B}/src/store.js`)).saveChatState();
-        }, B);
-        await page.evaluate(async B => {
-            const cs = (await import(`${B}/src/store.js`)).chatState();
-            cs.storyStyleSuggestion = { style: 'noir', state: 'pending' };
-            (await import(`${B}/src/store.js`)).saveChatState();
         }, B);
         await page.waitForTimeout(1500);
 
@@ -105,17 +99,22 @@ const paidRows = () => L.requests('all').filter(row => row.model === PAID_MODEL 
         out.checks.unusable = unusable;
         await page.screenshot({ path: path.join(dir, `page-unusable-${WIDTH}.png`) });
 
-        // 4. The tray picker. Clear the choice, send a reply, open the picker from the chip or the Expanded header.
-        await page.evaluate(async B => { (await import(`${B}/src/ui/panel.js`)).app.setExpanded(false); const S = await import(`${B}/src/story-style.js`); S.setChatStoryStyle(''); const cs = (await import(`${B}/src/store.js`)).chatState(); cs.storyStyleSuggestion = { style: 'noir', state: 'pending' }; (await import(`${B}/src/store.js`)).saveChatState(); S.clearModelSuggestion(); }, B);
+        // 4. Open the picker from the Expanded tray with the chat following the default.
+        await page.evaluate(async B => {
+            (await import(`${B}/src/ui/panel.js`)).app.setExpanded(false);
+            const S = await import(`${B}/src/story-style.js`);
+            S.setChatStoryStyle('');
+            S.clearModelSuggestion();
+        }, B);
         L.mode({ reply: 'The door is open.' });
         await L.send(page, 'I follow her to the door.');
         const tray = '#chat .last_mes .ri-tray:not(.ri-tray-loading)';
         await page.waitForSelector(tray, { timeout: 30000 });
         await page.waitForTimeout(900);
         L.resetLog();
-        const chip = page.locator(`${tray} .ri-tray-style-chip`);
-        const open = page.locator(`${tray} .ri-tray-style-open`);
-        if (await open.count()) await tap(open); else await tap(chip);
+        const expanded = page.locator(`${tray} .ri-tray-view[aria-label="Expanded"]`);
+        if (await expanded.getAttribute('aria-pressed') !== 'true') await tap(expanded);
+        await tap(page.locator(`${tray} .ri-tray-style-open`));
         await page.waitForSelector(`${tray} #ri-style-ask-model`, { timeout: 8000 });
         assert.equal(styleRows().length, 0, 'opening the tray picker sends nothing');
         L.mode({ reply: 'parchment' });
@@ -139,10 +138,6 @@ const paidRows = () => L.requests('all').filter(row => row.model === PAID_MODEL 
             R.setJobChain('capture', [{ route: 'override', profileId: 'p-paid', price: { in: 2, out: 2 } }]);
             R.resetRouteHealth();
             const S = await import(`${B}/src/story-style.js`);
-            S.setChatStoryStyle('');
-            const cs = (await import(`${B}/src/store.js`)).chatState();
-            cs.storyStyleSuggestion = { style: 'noir', state: 'pending' };
-            (await import(`${B}/src/store.js`)).saveChatState();
             S.clearModelSuggestion();
         }, { B, url: PAID_URL, model: PAID_MODEL });
         const ceiling = await imp('spend.js', 'CEILING_LINE');
@@ -154,8 +149,8 @@ const paidRows = () => L.requests('all').filter(row => row.model === PAID_MODEL 
         assert.equal(line, ceiling, 'the note is the ceiling line');
         assert.equal(paidRows().length, 0, 'no paid request reached the mock');
         assert.equal(L.requests('all').length, rowsBefore, 'no request of any kind left');
-        assert.equal(await imp('story-style.js', 'pendingSuggestion'), 'noir', 'the word-matching suggestion is kept');
-        assert.equal(await chatStyle(), '', 'the style is unchanged');
+        assert.equal(await chatStyle(), 'parchment', 'the chat keeps its choice');
+        assert.equal(await imp('story-style.js', 'effectiveStoryStyle'), 'parchment');
         await page.screenshot({ path: path.join(dir, `page-ceiling-${WIDTH}.png`) });
         out.checks.ceiling = line;
 

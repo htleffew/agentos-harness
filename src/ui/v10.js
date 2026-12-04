@@ -22,7 +22,7 @@ import { settings, chatState, saveSettings, saveChatState } from '../store.js';
 import { acceptV10Opening } from '../engine.js';
 import {
     MODULES, DEFAULT_MODULES, KIND_MODULE, PLOT_KINDS, AXES, defaultWritingGuidance, OPENING, PREFLIGHT, WRITING_PROFILES, writingProfileText, SCENE_CHECKS, sceneCheckId, hostSceneChecks, avoidPhrases,
-    isCompanionPreset, activePreset, activeHostPrompts, presetDefaults, savePresetDefault, moduleOwnership, prefs, enabledV10, effectiveModules, pinBase, reusableAssignments, reusableBookRoles, assignReusableBook, unassignReusableBook, reusableBookNames, uploadBaseBook, uploadReusableBook, createReusableBook,
+    isCompanionPreset, activePreset, activeHostPrompts, presetDefaults, savePresetDefault, moduleOwnership, prefs, enabledV10, effectiveModules, reusableAssignments, reusableBookRoles, assignReusableBook, unassignReusableBook, reusableBookNames,
     greetings, draftOpening, setSpeakerColor, chooseAutomaticSpeakerColor, displayColor, baseWorld,
 } from '../v10.js';
 
@@ -209,97 +209,44 @@ function guidelineScope(local, book, entry) {
 
 function reusableBookControls(local, redraw, app) {
     const assigned = reusableAssignments(local);
-    const available = reusableBookNames().filter(name => name !== local.base?.name && !assigned.some(book => book.name === name));
+    const available = reusableBookNames().filter(name => !baseWorld(local).some(book => book.name === name) && !assigned.some(book => book.name === name));
     const roles = Object.entries(reusableBookRoles);
     const role = select(roles.map(([value,label]) => ({value,label})), 'guidelines', () => {}, {'aria-label':'Reusable book role'});
     const picker = select([{value:'',label:'Choose an existing book'}, ...options(available)], '', () => {}, {'aria-label':'Existing reusable book'});
-    const files = h('input', {type:'file', multiple:true, accept:'.json,application/json', 'aria-label':'Reusable book JSON files'});
-    const name = textInput('', () => {}, { 'aria-label':'New book name', placeholder:'New book name' });
-    const upload = button('Upload and assign books', async () => {
-        const batch = [...files.files];
-        if (!batch.length) { files.click(); return; }
-        upload.disabled = true;
-        const chosenRole = role.value;
-        let imported = 0;
-        for (const file of batch) {
-            if (prefs() !== local) break;
-            try { await uploadReusableBook(file, chosenRole); imported++; }
-            catch (error) { toast('error', `${file.name}: ${error.message}`); }
-        }
-        if (imported) toast('success', `Assigned ${imported} ${imported === 1 ? 'book' : 'books'}.`);
-        redraw();
-    });
-    return section('Guideline and reference books',
-        field('Role for books you add', 'Guidelines supply writing directions. Reference books hold facts about people, places, or anything else.', role),
+    return section('Lore books for guidance and reference',
+        h('p', { class: 'ri-help' }, 'Import Lore books through SillyTavern World Info, then choose them here.'),
+        field('Role for books you add', 'Guidelines supply writing directions. Use a Lore book as a reference for facts about people, places, or anything else.', role),
         assigned.length ? h('p', {class:'ri-help'}, 'Pausing a book stops its use here. Unassigning leaves any World Info selection in effect.') : null,
         h('div', {class:'ri-row'}, picker, button('Assign book', () => {
             if (!picker.value) return;
             try { assignReusableBook(picker.value, role.value); redraw(); } catch (error) { problem(error); }
         })),
-        h('div', {class:'ri-row'}, files, upload),
-        h('details', {}, h('summary', {}, 'Create an empty book'),
-            field('Name', 'The new book uses the selected role. Add entries from the new book’s card.', name),
-            button('Create and assign', async () => {
-                const chosenRole = role.value;
-                try {
-                    const book = await createReusableBook(name.value);
-                    if (prefs() !== local) return;
-                    assignReusableBook(book, chosenRole);
-                    redraw();
-                } catch (error) { problem(error); }
-            })),
         assigned.map(book => h('div', {class:'ri-card ri-tight ri-assigned-book', 'data-book-name':book.name},
             h('strong', {}, book.name),
             h('p', {class:'ri-help'}, reusableBookRoles[book.role]),
             h('div', {class:'ri-row'},
                 button(book.on === false ? 'Enable in this chat' : 'Pause in this chat', () => { assignReusableBook(book.name, book.role, book.on === false); redraw(); }),
                 button('Unassign', () => { unassignReusableBook(book.name); redraw(); }, {kind:'ghost'}),
-                book.role === 'guidelines' ? button('Copy to Random Instructions', async event => {
+                book.role === 'guidelines' ? button('Copy to Random instructions', async event => {
                     const control = event.currentTarget;
                     control.disabled = true;
                     try {
                         const name = await copyGuidelinesToInstructions(book.name);
-                        toast('success','Created an inactive instruction set. Review it before turning it on.');
+                        toast('success','Created an instruction list. Review it before turning it on.');
                         if (prefs() === local) {
                             await app.openPage('instructions',{editor:{view:'set',name},focusPage:true});
                         }
                     } catch (error) { problem(error); }
                     finally { control.disabled = false; }
-                }, {kind:'ghost', title:'Create an inactive set so you can review the guidance and its triggers'}) : null),
+                }, {kind:'ghost', title:'Review the copied guidance before turning it on'}) : null),
             bookEntryEditor(book.name, { reusable:true,
                 entryOptions: book.role === 'guidelines' ? entry => guidelineScope(local, book.name, entry) : null,
             }))));
 }
 
 function renderBooks(local, redraw, app) {
-    const books = [{value:'',label:'None'},...options(reusableBookNames())];
-    const pinned = baseWorld(local);
-    const base = select(books,pinned?.name || '',async name=>{try { await pinBase(name); redraw(); } catch(error) { problem(error); redraw(); }});
-    const file = h('input',{type:'file',accept:'.json,application/json','aria-label':'Base World JSON file'});
-    const upload = button('Upload and assign Base World',async()=>{
-        if (!file.files[0]) { file.click(); return; }
-        upload.disabled = true;
-        try {
-            const imported = await uploadBaseBook(file.files[0]);
-            toast('success',`Assigned "${imported}" as Base World.`);
-            redraw();
-        } catch (error) { problem(error); }
-        finally { upload.disabled = false; }
-    });
-    const pins = pinned ? h('details',{class:'ri-card ri-tight'},h('summary',{},'Pinned facts for opening'),
-        Object.values(pinned.entries || {}).filter(row=>!row.disable).map(row=>h('label',{class:'ri-row'},
-            h('input',{type:'checkbox',checked:pinned.pins?.includes(String(row.uid)),onchange:event=>{
-                const ids = new Set(pinned.pins || []);
-                if (event.currentTarget.checked) ids.add(String(row.uid)); else ids.delete(String(row.uid));
-                pinned.pins = [...ids];
-                saveChatState();
-            }}),row.comment || row.key?.[0] || `Entry ${row.uid}`))) : null;
-    return section('Reusable World Info books',
-        field('Base World','Choose an existing World Info book or upload a native JSON export. The pinned copy keeps its triggers.',base,
-            pinned ? button('Refresh pinned copy',()=>pinBase(pinned.name).then(redraw).catch(problem)) : null,
-            local.base && !pinned && h('p',{class:'ri-help'},'The previously pinned Base World is no longer available. Choose another book to replace it.'),
-            h('div',{class:'ri-row'},file,upload)),
-        pins,
+    return section('World Info books',
+        button('Choose Base books', () => app.openPage('books-memory'), { kind: 'ghost' }),
         reusableBookControls(local, redraw, app),
         h('div',{class:'ri-row'},
             button('Review World Info selections',()=>app.openPage('sent'),{kind:'ghost'}),
@@ -337,16 +284,23 @@ function editRecord(original, save, cancel, kinds) {
         };
         const axes = {};
         const profileLocks = {};
-        root.replaceChildren(h('p',{class:'ri-help'},'This chat · Saves to the current story records.'),
+        root.replaceChildren(h('p',{class:'ri-help'},'This chat · Saves to the current Memory book entries.'),
             scoped('Record type',type),scoped(original ? 'Record ID' : 'Record ID (optional)',id),scoped('Subject',subject),scoped('Record',text),
             h('label',{},lock,' Protect this record from automatic changes'));
         if (k === 'knowledge') root.append(choice('basis','Source type',['observed','reported','rumor','belief'],'observed'),flag('private','Limit to relevant character',true));
         if (k === 'fact') {
-            const pinned = baseEntries();
-            const entries = pinned.map(entry=>({value:String(entry.uid),label:entry.comment || entry.key?.[0] || `Entry ${entry.uid}`}));
-            inputs.baseEntry=select([{value:'',label:'None'},...entries],original?.baseEntry || '',()=>{}, {'aria-label':'Base World entry'});
+            const picker = inputs.baseEntry = select([{ value: '', label: 'None' }], '', () => {}, { 'aria-label': 'Base book entry', disabled: true });
+            baseEntries().then(entries => {
+                for (const entry of entries) picker.append(h('option', { value: JSON.stringify([entry.book, String(entry.uid)]) },
+                    `${entry.book}: ${entry.comment || entry.key?.[0] || `Entry ${entry.uid}`}`));
+                if (original?.baseEntry) {
+                    const match = entries.find(entry => String(entry.uid) === original.baseEntry && (!original.baseBook || original.baseBook === entry.book));
+                    if (match) picker.value = JSON.stringify([match.book, String(match.uid)]);
+                }
+                picker.disabled = false;
+            }).catch(problem);
             root.append(string('aliases','Relevance aliases'),string('link','Related plot record ID'),
-                scoped('Base World entry',inputs.baseEntry),choice('baseRelation','Relationship to Base World',['extends','updates-present','contradicts'],'extends'));
+                scoped('Base book entry', picker),choice('baseRelation','Relationship to Base book',['extends','updates-present','contradicts'],'extends'));
         }
         if (k === 'relationship') root.append(string('other','Other character'),string('perspective','One-sided perspective'));
         if (k === 'profile') {
@@ -402,6 +356,10 @@ function editRecord(original, save, cancel, kinds) {
                         if (!input.value.trim()) continue;
                         const field = key.slice(7);
                         (value.travel||={})[field]=['departed','minutes'].includes(field) ? Number(input.value) : input.value.trim();
+                    } else if (key === 'baseEntry') {
+                        if (input.disabled) continue;
+                        if (input.value) [value.baseBook, value.baseEntry] = JSON.parse(input.value);
+                        else value.baseEntry = '';
                     } else if (input.type === 'checkbox') value[key]=input.checked;
                     else if (['requires','aliases'].includes(key)) value[key]=input.value.split(',').map(x=>x.trim()).filter(Boolean);
                     else if (['due','weight','spacing'].includes(key)) { if (input.value.trim()) value[key]=Number(input.value); }
@@ -472,7 +430,7 @@ function renderRecords(redraw, title, kinds, app) {
             h('summary',{},[entryLabel(record.kind),record.subject || record.id,record.other,record.status,record.protected && 'Protected'].filter(Boolean).join(' · ')),
             h('p',{},record.text),record.voice && h('p',{class:'ri-help'},`Voice · ${record.voice}`),
             record.baseline?.sources?.length && h('p',{class:'ri-help'},`Sources · ${record.baseline.sources.join(' · ')}`),
-            record.baseEntry && record.baseRelation==='contradicts' && h('p',{class:'ri-note'},'Base World conflict. This correction applies in this chat.'),
+            record.baseEntry && record.baseRelation==='contradicts' && h('p',{class:'ri-note'},'Base book conflict. This correction applies in this chat.'),
             h('p',{class:'ri-help'},['This chat',record.id,record.basis,record.source==='user'?'Edited by you':record.quote].filter(Boolean).join(' · ')),
             button('Edit',()=>open(record))))
             : records.length ? [h('p',{class:'ri-help'},'No records match the search.')] : []));
@@ -508,13 +466,13 @@ const MODULE_HELP = {
     style: 'Sends your Writing Guidance with the reply to shape prose, voice and pacing.',
     state: 'Tracks the scene, story clock, character state, and durable story facts.',
     knowledge: 'Tracks what each character has observed, heard, or believes.',
-    emotions: 'Tracks tunable NPC emotion axes and outward behavior.',
+    emotions: 'Track what other characters feel, how strongly they feel it, and what they show in the scene.',
     relationships: 'Keeps brief notes on relationships and meaningful changes.',
     plots: 'Tracks unresolved threads, planted details, payoffs, and off-screen agendas.',
-    worldEvents: 'Uses an automatic chance check to offer an optional development. Random Instructions are controlled separately.',
-    dice: 'Spots an uncertain attempt before each reply, rolls it in code and sends one verdict. Stats are on Story, Characters, Stats.',
+    worldEvents: 'Sometimes suggest a new plot development the model can use when it fits the scene.',
+    dice: 'Roll dice when a character attempts something uncertain and send the result with the reply request.',
     colors: 'Colors dialogue and italic thoughts when the prose identifies the character.',
-    roast: 'Asks for one Roast in the same reply. Edit its voice under Setup → Reply Display.',
+    roast: 'Ask for Reply commentary alongside the story reply.',
     roastFeedback: 'Includes recent Roast commentary as writing feedback in later prompts.',
 };
 function advancedPrompts(preset, app) {
@@ -525,8 +483,8 @@ function advancedPrompts(preset, app) {
 
 function presetLinks(app) {
     return h('div',{class:'ri-note ri-home-link','data-home-link':'preset'},
-        h('span',{},'Open Presets to see the active preset, block bank, stack, feature suppliers and saved loadouts.'),
-        button('Open Prompts and presets, Presets',()=>app.openPage('presets'),{kind:'ghost'}));
+        h('span',{},'Open Preset prompts to see the active preset, block bank, stack, feature suppliers and saved loadouts.'),
+        button('Open Prompts and presets, Preset prompts',()=>app.openPage('presets'),{kind:'ghost'}));
 }
 
 function composerLinks(app) {
@@ -550,13 +508,13 @@ function hostOverlap(key, owner, enabled) {
     } else {
         status=active ? 'The preset has a matching block on. The extension skips this feature.'
             : unknown ? 'The preset is selected and its block status is unavailable, so the extension skips this feature.'
-                : 'All matching preset blocks are off. To use this feature, enable a block in the Prompt Manager or put the extension’s card in the stack in Presets.';
+                : 'All matching preset blocks are off. To use this feature, enable a block in the Prompt Manager or put the extension’s card in the stack in Preset prompts.';
     }
     // The stack on Prompts and presets, Presets decides who supplies a feature; this page shows the supplier and links to the feature there.
     const supplier = supplierChip(key);
     return h('details',{id:`${id}-details`,class:'ri-module-overlap',open:owner.blocked},
         h('summary',{},'Instruction source & diagnostics'),
-        supplier ? h('div',{class:'ri-note ri-home-link','data-home-link':'feature-owner'},h('span',{},`Who supplies ${MODULES[key]} is read from the stack in Presets.`),supplier)
+        supplier ? h('div',{class:'ri-note ri-home-link','data-home-link':'feature-owner'},h('span',{},`Who supplies ${MODULES[key]} is read from the stack in Preset prompts.`),supplier)
             : homeLink(null,'feature-owner',`Who supplies ${MODULES[key]} is set by the stack in {page}.`),
         h('p',{class:'ri-help',id:`${id}-status`},status),
         h('ul',{},owner.blocks.map(block=>h('li',{},`${block.name} · ${block.enabled===null ? 'Status unavailable' : onOff(block.enabled)} in preset`,
@@ -710,7 +668,7 @@ export function renderV10(body, app, page) {
         const owner=moduleOwnership(preset)[module];
         if (owner && !owner.usesExtension) {
             body.append(field(MODULES[module], 'The preset supplies this feature.',
-                button('Open Prompts and presets',()=>app.openPage('presets'),{kind:'ghost'})));
+                button('Open Preset prompts',()=>app.openPage('presets'),{kind:'ghost'})));
         } else {
             body.append(field(MODULES[module], 'Off for this chat.',
                 toggle(false,value=>{ (local.modules ||= {})[module]=value; saveChatState(); redraw(); },MODULES[module])));
@@ -725,7 +683,7 @@ export function renderV10(body, app, page) {
                 chatFlag('showLore','World Info under replies','Show a collapsed card with the selected entries and their source books. This controls visibility only.',true),
                 button('Review World Info selections',()=>app.openPage('sent'),{kind:'ghost'}),
                 chatFlag('showRoast','Show Roast cards','Show the saved Roast beneath its reply. Choose the commentator voice below.',true),
-                chatFlag('keepTurnGuidance','Keep exact story guidance','Save confirmed extension guidance for inspection in What was sent.'),
+                chatFlag('keepTurnGuidance','Keep exact story guidance','Save confirmed extension guidance for inspection in Reply guidance history.'),
                 homeLink(app,'roast-switches','Roast generation and feedback are switched on in {page}.'),
                 homeLink(app,'roast-voice','The Roast commentator voice is edited in {page}.')));
             renderReplyDisplayOptions(body,app);

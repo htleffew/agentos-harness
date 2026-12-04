@@ -43,13 +43,17 @@ function applyEdit(state, edit) {
     if (edit.value) item.fields[edit.field] = edit.value; else delete item.fields[edit.field];
     if (edit.protected) item.protected[edit.field] = true; else delete item.protected[edit.field];
 }
-export function stateAt(before = Infinity, { overrides = before === Infinity, includeTemporary = true } = {}) {
+/**
+ * Replays the saved changes forward through the chat. The function it returns gives the state after the first
+ * `before` messages, and a later call for a higher count carries on from where the last one stopped.
+ */
+function stateWalk() {
     const state = clone(metadata()?.stateSeed || {});
     const temporary = new Map();
-    let turn = 0, previousScene;
-    for (const m of (ctx().chat || []).slice(0, before)) {
+    let turn = 0, previousScene, next = 0;
+    const step = m => {
         const rec = m?.extra?.[KEY];
-        if (!rec || m.is_user) continue;
+        if (!rec || m.is_user) return;
         if (!rec.stateStale) {
             if (rec.time !== previousScene?.time) turn++;
             const boundary = rec.scene?.where && previousScene?.where && norm(rec.scene.where)!==norm(previousScene.where);
@@ -78,7 +82,15 @@ export function stateAt(before = Infinity, { overrides = before === Infinity, in
             if (edit.field==='body') temporary.delete(norm(edit.name));
             applyEdit(state, edit);
         }
-    }
+    };
+    return before => {
+        const chat = ctx().chat || [];
+        for (const end = Math.min(before, chat.length); next < end; next++) step(chat[next]);
+        return { state, temporary };
+    };
+}
+export function stateAt(before = Infinity, { overrides = before === Infinity, includeTemporary = true } = {}) {
+    const { state, temporary } = stateWalk()(before);
     if (!includeTemporary) for (const key of temporary.keys()) if (!state[key]?.protected.body) delete state[key]?.fields.body;
     if (overrides) for (const edit of Object.values(metadata()?.stateOverrides || {})) applyEdit(state, edit);
     return state;
@@ -87,6 +99,20 @@ export function snapshotState(id) {
     const state = stateAt(id + 1);
     for (const edit of ctx().chat?.[id]?.extra?.[KEY]?.snapshotEdits || []) applyEdit(state, edit);
     return state;
+}
+/**
+ * snapshotState for many replies while the chat stays as it is: replies asked for in rising order share one replay
+ * of the chat, so drawing every reply's cards reads each message once.
+ */
+export function snapshotStates() {
+    let walk = null, last = -1;
+    return id => {
+        if (!walk || id < last) walk = stateWalk();
+        last = id;
+        const state = structuredClone(walk(id + 1).state);
+        for (const edit of ctx().chat?.[id]?.extra?.[KEY]?.snapshotEdits || []) applyEdit(state, edit);
+        return state;
+    };
 }
 const calendarDate = /^(?:day\s+\d+\b|month\s+\d+\b|year\s+\d+\b|(?:Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday)\b|\d{4}-\d{2}-\d{2}\b|(?:January|February|March|April|May|June|July|August|September|October|November|December)\s+\d+\b)/i;
 const daypart = /\b(?:morning|afternoon|evening|night|dawn|dusk|noon|midnight)\b/i;
@@ -243,7 +269,7 @@ export function sceneAt(before = Infinity, { overrides = before === Infinity } =
         const tracked = trackedScene(record?.tracker?.scene, complete);
         if (saved.lastKnownDate && !saved.date) delete inline.date;
         const values = {...inline,...saved,...tracked,...sceneUpdate(record?.sceneSnapshotEdits)};
-        // Weather from an earlier story day is not current any more (memory DESIGN 7.1, M1a W11, M1g B4).
+        // Weather from an earlier story day is not current any more (memory DESIGN 7.1, W11).
         if (Object.hasOwn(scene,'date') && values.weather && !Object.hasOwn(scene,'weather') && sameStoryDay(scene.date,values.date ?? dateBefore(chat,i)) === false) delete values.weather;
         collect(values,savedSnapshot);
         savedSnapshot ||= !!record?.scene || !!record?.tracker?.scene;

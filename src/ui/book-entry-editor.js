@@ -1,10 +1,11 @@
 import { BOOK_TRIGGER_SOURCES, bookTriggerSource } from '../book-triggers.js';
 import { add, h, field, button, select, textInput, textArea } from './dom.js';
-import { ctx, isReply, loadBook, saveBook, confirmBox, toast, worldNames, parseJson } from '../st.js';
+import { ctx, isReply, loadBook, saveBook, confirmBox, toast, worldNames, parseJson, bookIdentity, requireOwnedBook } from '../st.js';
 import { sharedId, setInfo, blankEntry, freeUid, removeEntries } from '../books.js';
 import { chatWorld, readWorldEntry, writeWorldEntry, WORLD_KINDS, isWorldEntry } from '../world.js';
 import { recordManualWorldChange, enqueue } from '../worldflow.js';
-import { pinBase, prefs, readRecord, reusableAssignments } from '../v10.js';
+import { prefs, readRecord, reusableAssignments } from '../v10.js';
+import { openHostBook } from '../chat-books.js';
 import { restoreChapterHistory } from '../hide.js';
 import { ACTIVATION_MODES, readActivation, recallTiming, RECALL_SOURCES } from '../recall.js';
 import { suggestEntryKeywords } from '../book-keywords.js';
@@ -23,6 +24,7 @@ async function updateBook(name, entries, action) {
     const local = prefs();
     await enqueue(async()=>{
         if (local!==prefs()) throw new Error('The chat changed.');
+        await requireOwnedBook(name);
         const data = structuredClone(await loadBook(name));
         if (!data?.entries) throw new Error('This World Info book could not be loaded.');
         for (const shown of entries) {
@@ -36,7 +38,6 @@ async function updateBook(name, entries, action) {
         const info = world ? setInfo(world) : null;
         for (const entry of entries) if (info?.book===name && isWorldEntry(entry) &&
             (!info.shared || entry.extensions?.ri?.set===info.group)) recordManualWorldChange(world,entry.uid,entry,data.entries[entry.uid] || null);
-        if (local?.base?.name===name) await pinBase(name);
         if (info?.book===name && entries.some(entry=>{
             if (entry.extensions?.ri?.kind!=='chapter' || (info.shared && entry.extensions.ri.set!==info.group)) return false;
             const saved=data.entries[entry.uid];
@@ -61,7 +62,7 @@ function entryTiming(entry) {
     if (isWorldEntry(entry)) {
         const rule = readWorldEntry(entry).activation;
         if (entry.disable || rule?.mode === 'off') return 'Disabled';
-        if (!rule) return 'Story World recall rules';
+        if (!rule) return 'Recall rules for Memory book';
         return recallTiming(rule);
     }
     const mode = bookMode(entry);
@@ -234,6 +235,20 @@ function editEntry(name, entry, target, refresh, reusable, adding = false, cance
     title.focus();
 }
 
+function readOnlyEntries(name, entries, entryOptions) {
+    return h('div', {},
+        h('p', { class: 'ri-help' }, 'The extension reads this Base book. You can edit it in SillyTavern.'),
+        button('Open in World Info', async () => {
+            const { app } = await import('./panel.js');
+            if (app.root?.classList.contains('ri-expanded') && !await app.setExpanded(false)) return;
+            if (!openHostBook(name)) toast('info', `Select "${name}" in the World Info editor.`);
+        }, { kind: 'ghost' }),
+        entries.map(entry => h('details', { class: 'ri-card ri-tight' },
+            h('summary', {}, titleOf(entry)),
+            h('p', { class: 'ri-help' }, (entry.key || []).join(', ')),
+            h('p', { class: 'ri-world-line' }, entry.content), entryOptions?.(entry))));
+}
+
 export function receiptEntryEditor(receipt, back, entryOptions) {
     const info = setInfo(receipt.book);
     const name = receipt.sourceBook || info.book;
@@ -243,10 +258,10 @@ export function receiptEntryEditor(receipt, back, entryOptions) {
     const target = h('div');
     const scope = h('div');
     const root = h('div',{},controls,h('h3',{},receipt.title),h('p',{class:'ri-help'},name),
-        h('p',{class:'ri-help'},'This reply recorded the selection shown below. Saved edits change how the entry works in future replies wherever the book is used.'),
+        h('p',{class:'ri-help'},'This reply recorded the selection shown below.'),
         h('p',{class:'ri-help'},[receipt.confirmed ? 'Confirmed in prompt' : 'Delivery unconfirmed',receipt.delivery,receipt.timing].filter(Boolean).join(' · ')),
         status,target,scope);
-    controls.append(button(receipt.fromReview ? 'Back to What was sent' : 'Back to World Info books',back,{kind:'ghost'}));
+    controls.append(button(receipt.fromReview ? 'Back to reply guidance history' : 'Back to World Info books',back,{kind:'ghost'}));
     const saved = () => {
         target.replaceChildren();
         status.textContent = 'Entry saved.';
@@ -271,7 +286,8 @@ export function receiptEntryEditor(receipt, back, entryOptions) {
                 return;
             }
             status.textContent = '';
-            const reusable = prefs()?.base?.name===name || reusableAssignments().some(book=>book.name===name);
+            if (!bookIdentity(name, data)) { target.replaceChildren(readOnlyEntries(name, matches, entry => entryOptions?.(name, entry))); return; }
+            const reusable = reusableAssignments().some(book=>book.name===name);
             const options = entryOptions?.(name,matches[0]);
             scope.replaceChildren(...(options ? [options] : []));
             editEntry(name,structuredClone(matches[0]),target,saved,reusable,false,back);
@@ -288,12 +304,9 @@ export function bookEntryEditor(name, { reusable = false, entryOptions = null } 
     const editor = h('div');
     const count = h('span',{class:'ri-help'});
     // The entry count fills in after the book loads, so the summary text cannot name this fold across a panel redraw.
-    const root = h('details',{class:'ri-book-entry-editor','data-ri-view-key':`book-entries:${name}`},h('summary',{},h('strong',{},'Edit or delete entries'),count),
-        h('p',{class:'ri-help'},'This edits the World Info book. Changes apply in every chat that uses it.'),
-        h('div',{class:'ri-row'},
-            reusable && button('Add entry', () => editEntry(name, { ...blankEntry(0), constant:false, probability:100, content:'' }, editor, refresh, true, true)),
-            button('Reload entries', refresh, {kind:'ghost'})),
-        editor,content);
+    const controls = h('div', { class: 'ri-row' });
+    const root = h('details',{class:'ri-book-entry-editor','data-ri-view-key':`book-entries:${name}`},
+        h('summary',{},h('strong',{},'View entries'),count), controls, editor, content);
     async function removeEntriesFromBook(selected, control) {
         if (!selected.length || control.disabled) return;
         const selection = selected.length === 1 ? `“${titleOf(selected[0])}”` : `${selected.length} selected entries`;
@@ -307,12 +320,19 @@ export function bookEntryEditor(name, { reusable = false, entryOptions = null } 
     }
     async function refresh() {
         editor.replaceChildren();
+        controls.replaceChildren();
         content.replaceChildren(h('p',{class:'ri-help'},'Loading entries…'));
         try {
             const data = await loadBook(name);
             if (!data?.entries) throw new Error('This World Info book could not be read.');
             const entries = Object.values(structuredClone(data.entries));
             count.textContent = ` · ${entries.length} ${entries.length === 1 ? 'entry' : 'entries'}`;
+            controls.append(button('Reload entries', refresh, { kind: 'ghost' }));
+            if (!bookIdentity(name, data)) {
+                content.replaceChildren(readOnlyEntries(name, entries, entryOptions));
+                return;
+            }
+            if (reusable) controls.prepend(button('Add entry', () => editEntry(name, { ...blankEntry(0), constant: false, probability: 100, content: '' }, editor, refresh, true, true)));
             const checked = new Set();
             const remove = button('Delete selected entries', () => removeEntriesFromBook(entries.filter(entry=>checked.has(entry.uid)), remove), {disabled:true});
             const batchMode = select([option('','Keep current activation'),option('always','Constant'),option('triggered','Normal'),option('off','Off')],'',()=>{},
@@ -352,7 +372,7 @@ export function bookEntryEditor(name, { reusable = false, entryOptions = null } 
                 }
                 if (!mode && (setKeys || chance!==undefined || sticky!==undefined || managedWait!==undefined || source) &&
                     selected.some(entry=>isWorldEntry(entry) && !readWorldEntry(entry).activation)) {
-                    problem(new Error('Choose an activation for entries using Story World defaults.')); return;
+                    problem(new Error('Choose an activation for entries using the defaults for Memory book.')); return;
                 }
                 batch.disabled=true;
                 try {
@@ -399,9 +419,9 @@ export function bookEntryEditor(name, { reusable = false, entryOptions = null } 
                     field('Activation','',batchMode),field('Primary Keywords','One phrase per line. Leave blank to keep current triggers.',batchKeys),
                     checkbox('Clear Primary Keywords for selected entries',clearKeys),
                     batchSource && field('Keyword source', '', batchSource),
-                    field('Trigger %','Leave blank to keep each entry’s current chance.',batchChance),field('Sticky','Leave blank to keep the current value. Story World entries count replies; other entries count messages.',batchSticky),
+                    field('Trigger %','Leave blank to keep each entry’s current chance.',batchChance),field('Sticky','Leave blank to keep the current value. Memory book count replies; other entries count messages.',batchSticky),
                     batchCooldown && field('Cooldown (messages)','Applies to native entries. Leave blank to keep the current cooldown.',batchCooldown),
-                    managedCooldown && field('Cooldown (replies)','Applies to Story World entries. Leave blank to keep the current cooldown.',managedCooldown),
+                    managedCooldown && field('Cooldown (replies)','Applies to the Memory book. Leave blank to keep the current cooldown.',managedCooldown),
                     batch),
                 h('ul',{class:'ri-chat-books'},entries.map((entry,index)=>{
                     checks[index].addEventListener('change',()=>set(entry,index,checks[index].checked));

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 let savedWorlds = 0;
-const rec = { time: 1, items: [], scene: { present:'Hale' }, stateChanges: [{name:'Hale',fields:{mind:'Wait'}}], update: { world:'Parent', undone:false, ops:[], changes:[{uid:1,type:'set',field:'wants',before:'A',after:'B'}] } };
+const rec = { time: 1, items: [], scene: { present:'Vesk' }, stateChanges: [{name:'Vesk',fields:{mind:'Wait'}}], update: { world:'Parent', undone:false, ops:[], changes:[{uid:1,type:'set',field:'wants',before:'A',after:'B'}] } };
 const c = {
  chat:[{mes:'Story',extra:{roleplay_instructions:rec}}],
  chatMetadata:{main_chat:'parent',integrity:'branch',roleplay_instructions:{world:'Parent',worldOwner:'parent',worldLog:{chat:'parent',items:{'1':{world:'Parent',changes:rec.update.changes}}}}},

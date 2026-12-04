@@ -1,5 +1,5 @@
 // The shared book writer (memory DESIGN 2.2). One writer writes every generated World Info book from chat data: the Story
-// World book (story-world-book.js), the Tracker book (B21) and the carry-over book (MB9). It never reads a generated book
+// World book (story-world-book.js), the Tracker book and the carry-over book. It never reads a generated book
 // back as a source of records. It reads the book it wrote only to find what you changed there, and then only to hand that
 // text to a callback before the rewrite.
 //
@@ -14,6 +14,8 @@
 // story-world-book.js is the one wired to SillyTavern. Writes to one book run one at a time, and a write that is asked for
 // while another waits replaces the waiting one, so a capture that schedules a write never waits on it.
 import { canonical, hashText } from './fold.js';
+import { safeBookName } from '../st.js';
+export { safeBookName };
 
 export const GENERATED = 'ri_generated';
 export const BOOK_KINDS = Object.freeze(['story-world', 'tracker', 'carry-over']);
@@ -47,9 +49,6 @@ export const bookMarkerOf = data => {
     const marker = data?.extensions?.[GENERATED];
     return marker && typeof marker === 'object' && BOOK_KINDS.includes(marker.kind) ? marker : null;
 };
-
-/** A file name SillyTavern keeps as it is: the characters its sanitizer would change become a hyphen. */
-export const safeBookName = name => String(name ?? '').replace(/[\\/:*?"<>|\u0000-\u001f]/g, '-').replace(/\s+/g, ' ').trim().slice(0, 120);
 
 /** One entry in SillyTavern's shape from the writer's input. */
 export function makeBookEntry(uid, input, book) {
@@ -118,26 +117,28 @@ export function createBookWriter(host) {
      */
     async function write(spec) {
         const mode = spec.onEdit || 'replace';
-        const previous = await host.loadBook(spec.name);
+        const owned = host.resolve ? await host.resolve(spec) : spec.name;
+        const previous = owned ? await host.loadBook(owned) : null;
         // SillyTavern answers a book that does not exist with an empty one, so only a book that holds entries counts as authored.
         if (previous && Object.keys(previous.entries || {}).length && !bookMarkerOf(previous)) {
             const item = { kind: 'refused', name: spec.name, reason: 'A book with this name exists and the extension did not write it.' };
             note(item);
             return { refused: true, reason: item.reason };
         }
-        if (previous && mode === 'once' && (Object.keys(previous.entries || {}).length || bookMarkerOf(previous))) return { saved: false, unchanged: true, entries: Object.keys(previous.entries || {}).length, edits: [] };
+        if (previous && mode === 'once' && (Object.keys(previous.entries || {}).length || bookMarkerOf(previous))) return { name: owned, saved: false, unchanged: true, entries: Object.keys(previous.entries || {}).length, edits: [] };
         let edits = [];
         if (previous && mode === 'review') {
             edits = readEdits(previous);
-            if (edits.length) await spec.review?.(edits, previous);
+            if (edits.length) await spec.review?.(edits, owned);
         }
         const next = buildBook(spec, { at: host.now() });
         // A book that would read the same after the write is left alone (the time it was written does not count).
-        const same = data => bookSum({ ...data, extensions: { ...data.extensions, [GENERATED]: { ...(data.extensions?.[GENERATED] || {}), wrote: 0 } } });
-        if (previous && !edits.length && same(previous) === same(next)) return { saved: false, unchanged: true, entries: Object.keys(next.entries).length, edits };
-        await host.saveBook(spec.name, next);
-        note({ kind: 'written', name: spec.name, entries: Object.keys(next.entries).length, edits: edits.length });
-        return { saved: true, unchanged: false, entries: Object.keys(next.entries).length, edits };
+        const same = data => bookSum({ entries: data.entries, marker: { ...data.extensions?.[GENERATED], wrote: 0 } });
+        if (previous && !edits.length && same(previous) === same(next)) return { name: owned, saved: false, unchanged: true, entries: Object.keys(next.entries).length, edits };
+        const name = owned || !host.create ? owned || spec.name : await host.create(spec, next);
+        if (owned || !host.create) await host.saveBook(name, next, spec);
+        note({ kind: 'written', name, entries: Object.keys(next.entries).length, edits: edits.length });
+        return { name, saved: true, unchanged: false, entries: Object.keys(next.entries).length, edits };
     }
 
     /**

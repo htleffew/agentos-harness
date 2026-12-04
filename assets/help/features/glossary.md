@@ -17,10 +17,10 @@ Each term below is the one name for its idea everywhere in the extension, in lab
 ### The extension's own words
 
 - **Quick action** and **Quick action bar**: a saved tap, and the bar above the message box that holds the pinned ones.
-- **Options**: choices for your next move, written by 1 model call.
-- **Direction**: words that shape the next reply.
+- **Reply suggestions**: choices for your next move, written by 1 model call.
+- **Next-reply guidance**: words that shape the next reply.
 - **Model call**: one request to a model.
-- **Story World**: the lasting records of a chat. **Recall**: the records and entries chosen for one reply. **Story state**: where things stand at a reply.
+- **Memory book**: the people, facts, and plot threads saved for this chat. **Recall**: the records and entries chosen for one reply. **Story state**: where things stand at a reply.
 - **Who they are**: a character's portrayal at a reply.
 - **Action check**: a die roll for an attempt.
 - **Continuity guidance**: guidance that keeps scenes and characters consistent.
@@ -31,7 +31,7 @@ Each term below is the one name for its idea everywhere in the extension, in lab
 - **Reply tray**: the cards about the newest reply, above the message box.
 - **Feature**: one part of the extension you can turn on or off. **Ours** and **Theirs** say whether the extension or the selected preset supplies it.
 - **Generate sheet**: the sheet a tap opens before a call.
-- **Story style**: the look of the story cards in a chat.
+- **Reply panel theme**: the look of the story cards in a chat.
 - **Scene header**: the time and place line at the top of a reply.
 - **Loadout**: a preset saved together with its stack, so you can switch back to both at once.
 - **Tracker World Info book**: the book that holds a chat's tracker values.

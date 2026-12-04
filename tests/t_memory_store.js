@@ -10,19 +10,14 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import needsDocs from './needs-docs.cjs';
+const legacySnapshots = ['chat-records-after-turn-32.json', 'chat-metadata-after-turn-32.json', 'story-world-after-turn-32.json'];
+needsDocs('t_memory_store', [...legacySnapshots.map(file => `docs/ux-overhaul/memory/evidence/m1a/${file}`), ...storyPaths]);
 import { MEMORY, fold, historyOf, hashText, proseOf, storedMark, swipeEntries, memoryBytes, makeEntry, entrySum } from '../src/memory/fold.js';
 import { createStore } from '../src/memory/store.js';
+import { Play, fresh, story, clone, storyPaths } from './fixtures/mb2/story-play.mjs';
 import { memoryItems } from '../src/memory/device-db.js';
 import { createSearchIndex, sourcesFromChat } from '../src/memory/index.js';
 import { hashEmbedder } from '../src/memory/embed.js';
-
-const legacySnapshots = ['chat-records-after-turn-32.json', 'chat-metadata-after-turn-32.json', 'story-world-after-turn-32.json'];
-needsDocs('t_memory_store', [
-    ...legacySnapshots.map(file => `docs/ux-overhaul/memory/evidence/m1a/${file}`),
-    'docs/ux-overhaul/memory/evidence/MB11/fixtures/story100.json',
-    'docs/ux-overhaul/memory/evidence/m1g/harness/mb11/ref/engine.js',
-]);
-const { Play, fresh, story, clone } = await import('./fixtures/mb2/story-play.mjs');
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const EVIDENCE = path.join(here, '..', 'docs', 'ux-overhaul', 'memory', 'evidence', 'MB2');
@@ -60,7 +55,7 @@ test('entries have the shape of 3.2, keep their anchors and are never edited aft
     const reloaded = JSON.stringify([p.meta[MEMORY].log, p.chat.map(m => [m.extra?.[MEMORY], m.swipe_info?.map(s => s.extra?.[MEMORY])])]);
     assert.equal(reloaded, before, 'a reload reads back the same entries');
     const oldLog = clone(p.meta[MEMORY].log), oldReply = clone(swipeEntries(p.chat[i]));
-    await p.play(13); await p.store.lock(['night-shoe-new']); await p.store.revert(oldReply[0].id);
+    await p.play(13); await p.store.lock(['flint-shoe-new']); await p.store.revert(oldReply[0].id);
     assert.deepEqual(p.meta[MEMORY].log.slice(0, oldLog.length), oldLog, 'chat log entries are unchanged by later locks and reverts');
     assert.deepEqual(clone(swipeEntries(p.chat[i])), oldReply, 'a reply\'s entries are unchanged by later work');
     // An entry edited in the file is held out and named in History.
@@ -83,18 +78,18 @@ test('swipe of turn 20 (TunnelVision replay): no record from another reply chang
     const foldBefore = foldJson(p);
     const others = Array.from({ length: 9 }, (_, k) => p.replyIndexOfTurn(11 + k));
     const nBefore = others.reduce((s, i) => s + swipeEntries(p.chat[i]).length, 0);
-    const alt = 'At the rear of the column Ser Marten Drey held a wet cloth to his sword arm. "A graze from a thorn," Marten said. "It will keep." He rode on without looking at it.';
+    const alt = 'Corven sat on the dock and wrapped a strip of linen around his wrist. "A rough plank cut my wrist," he said, then went back to work.';
     p.swipe(i20, alt);
     const own = swipeEntries(p.chat[i20]).filter(e => e.anchor.swipe === 1);
     record('a new swipe has no entries until its capture runs', own.length === 0);
     const mid = signature(p, [i20]);
-    await p.capture(i20, { scene: { where: 'the rear of the column', time: 'morning', present: 'Hale, Marten' }, changes: [{ kind: 'fact', id: 'marten-arm-cut', subject: 'Marten', text: 'Ser Marten Drey has a graze on his sword arm that he says came from a thorn.', evidence: 'A graze from a thorn' }] });
+    await p.capture(i20, { scene: { where: 'the dock', time: 'morning', present: 'Vesk, Corven' }, changes: [{ kind: 'fact', id: 'corven-arm-cut', subject: 'Corven', text: 'Ser Corven cut his wrist on a rough plank.', evidence: 'A rough plank cut my wrist' }] });
     const after = signature(p, [i20]);
     const nAfter = others.reduce((s, i) => s + swipeEntries(p.chat[i]).length, 0);
     const noScene = s => JSON.stringify(JSON.parse(s).filter(r => r[0] !== 'scene'));
     record('swipe of turn 20: no record from another reply changes, before or after the new swipe is captured', before === after && noScene(before) === noScene(mid), 'signature of the other replies compared');
     record('swipe of turn 20: the entries of turns 11 to 19 all remain', nBefore > 0 && nBefore === nAfter, `${nBefore} before, ${nAfter} after (TunnelVision lost 10)`);
-    assert.match(p.fold().byId.get('marten-arm-cut').text, /thorn/);
+    assert.match(p.fold().byId.get('corven-arm-cut').text, /thorn/);
     p.select(i20, 0);
     record('swiping back returns the first swipe\'s records exactly', foldJson(p) === foldBefore);
     // A swipe of a reply that a closed chapter covers makes the chapter stale; nothing else moves.
@@ -113,9 +108,9 @@ test('a one-turn branch with upkeep (TunnelVision replay): the main chat\'s fold
     const metaBefore = JSON.stringify(p.meta), chatBefore = JSON.stringify(p.chat);
     const b = p.branch(i20, 'branch-20');
     await b.play(21);
-    await b.store.record([{ op: 'flag', record: { kind: 'upkeep-note', text: 'A branch-only flag.' }, origin: { type: 'upkeep', route: 'code' } }, { op: 'merge', target: ['marten-arm-cut', 'marten-rear-guard'], record: { text: 'Merged in the branch only.' }, origin: { type: 'upkeep', route: 'code' } }]);
+    await b.store.record([{ op: 'flag', record: { kind: 'upkeep-note', text: 'A branch-only flag.' }, origin: { type: 'upkeep', route: 'code' } }, { op: 'merge', target: ['corven-arm-cut', 'corven-rear-guard'], record: { text: 'Merged in the branch only.' }, origin: { type: 'upkeep', route: 'code' } }]);
     record('branch: the main chat\'s fold is identical after the branch and its upkeep', foldJson(p) === mainBefore && JSON.stringify(p.meta) === metaBefore && JSON.stringify(p.chat) === chatBefore, 'fold, metadata and messages compared');
-    record('branch: the branch holds the main story up to the branch point', b.fold().byId.has('marten-arm-cut') && !b.fold().byId.has('night-shoe-new'));
+    record('branch: the branch holds the main story up to the branch point', b.fold().byId.has('corven-arm-cut') && !b.fold().byId.has('flint-shoe-new'));
     const c = p.branch(p.replyIndexOfTurn(16), 'branch-16');
     record('branch: a chapter cut by the branch point loses its coverage', !c.fold().byId.has('chapter-2') && c.fold().byId.has('chapter-1') && p.fold().byId.has('chapter-2'));
 });
@@ -128,7 +123,7 @@ test('edits: a recent reply is held out until captured again; an old covered rep
     p.edit(i38, `${p.chat[i38].mes} A bell rang.`);
     const n1 = counts();
     const held = p.fold().history.filter(h => /held out: its reply was edited/.test(h.note)).length;
-    await p.capture(i38, { scene: { present: 'Hale, Heather' }, changes: [{ kind: 'fact', id: 'bell', subject: 'Hale', text: 'A bell rang at the keep.', evidence: 'A bell rang.' }] });
+    await p.capture(i38, { scene: { present: 'Vesk, Selka' }, changes: [{ kind: 'fact', id: 'bell', subject: 'Vesk', text: 'A bell rang at the keep.', evidence: 'A bell rang.' }] });
     const n2 = counts();
     record('an edited reply\'s entries are held out until it is captured again', n0 > 0 && n1 === 0 && held >= n0 && n2 > 0 && p.fold().byId.has('bell'), `${n0} then ${n1} then ${n2}`);
     const q = await fresh(40);
@@ -150,8 +145,8 @@ test('delete and continue', async () => {
     const q = await fresh(30);
     const i29 = q.replyIndexOfTurn(29);
     const old = swipeEntries(q.chat[i29]).length;
-    q.edit(i29, `${q.chat[i29].mes} Hale added that the road would be quiet.`);
-    await q.capture(i29, { scene: { present: 'Hale' }, changes: [{ kind: 'fact', id: 'quiet-road', subject: 'Hale', text: 'Hale expects a quiet road below the keep.', evidence: 'the road would be quiet' }] });
+    q.edit(i29, `${q.chat[i29].mes} Vesk added that the road would be quiet.`);
+    await q.capture(i29, { scene: { present: 'Vesk' }, changes: [{ kind: 'fact', id: 'quiet-road', subject: 'Vesk', text: 'Vesk expects a quiet road below the keep.', evidence: 'the road would be quiet' }] });
     const counting = swipeEntries(q.chat[i29]).filter(e => q.fold().applied.includes(e.id));
     record('continue: the continued reply is captured again as a whole and its earlier entries are replaced', old > 0 && counting.length > 0 && counting.every(e => e.anchor.hash === hashText(proseOf(q.chat[i29]))) && q.fold().byId.has('quiet-road'));
 });
@@ -160,7 +155,7 @@ test('delete and continue', async () => {
 
 test('depends: reverting an entry drops the entries that depended on it; the cached fold invalidates on a lock, revert or edit', async () => {
     const p = await fresh(14);
-    const shoe = p.fold().byId.get('edren-waterskins');
+    const shoe = p.fold().byId.get('brinton-waterskins');
     assert.ok(shoe, 'a record with more than one version');
     const first = shoe.versions[0].entry, later = shoe.versions.slice(1).map(v => v.entry);
     const k0 = p.fold().key, f0 = p.fold();
@@ -180,13 +175,13 @@ test('depends: reverting an entry drops the entries that depended on it; the cac
     const k3 = p.fold().key;
     record('the cached fold invalidates on a lock, a revert and an edit', new Set([k0, k1, k2, k3]).size === 4);
     // A lock turns a model entry aimed at the record into a review flag; your own edit still applies.
-    await p.store.lock(['heather-mare-ash']);
-    await p.capture(p.replyIndexOfTurn(14), { changes: [{ kind: 'fact', id: 'heather-mare-ash', subject: 'Heather', text: 'A model says Heather has no horse.', evidence: '' }] });
+    await p.store.lock(['selka-mare-ash']);
+    await p.capture(p.replyIndexOfTurn(14), { changes: [{ kind: 'fact', id: 'selka-mare-ash', subject: 'Selka', text: 'A model says Selka has no horse.', evidence: '' }] });
     const f4 = p.fold();
-    assert.ok(f4.flags.some(flag => flag.kind === 'locked-record' && flag.target.includes('heather-mare-ash')));
-    assert.doesNotMatch(f4.byId.get('heather-mare-ash').text, /no horse/);
-    await p.store.record([{ op: 'revise', target: ['heather-mare-ash'], record: { id: 'heather-mare-ash', kind: 'fact', subject: 'Heather', text: 'Heather rides a grey mare named Ash, shod at Valen.' }, origin: { type: 'you' } }]);
-    assert.equal(p.fold().byId.get('heather-mare-ash').text, 'Heather rides a grey mare named Ash, shod at Valen.');
+    assert.ok(f4.flags.some(flag => flag.kind === 'locked-record' && flag.target.includes('selka-mare-ash')));
+    assert.doesNotMatch(f4.byId.get('selka-mare-ash').text, /no horse/);
+    await p.store.record([{ op: 'revise', target: ['selka-mare-ash'], record: { id: 'selka-mare-ash', kind: 'fact', subject: 'Selka', text: 'Selka rides a grey mare named Ash, shod at Willowport.' }, origin: { type: 'you' } }]);
+    assert.equal(p.fold().byId.get('selka-mare-ash').text, 'Selka rides a grey mare named Ash, shod at Willowport.');
 });
 
 test('record history lists every version with its source after a reload; Revert and Restore work after a reload', async () => {
@@ -287,7 +282,7 @@ test('clearing the device database loses nothing: the indexes rebuild on the nex
     const db = memoryItems();
     const embedder = hashEmbedder({ dim: 64, id: 'store-test' });
     const f = p.fold();
-    const findIn = async index => (await index.search({ message: 'Marten sword arm', turn: 31 })).items.map(i => i.key);
+    const findIn = async index => (await index.search({ message: 'Corven sword arm', turn: 31 })).items.map(i => i.key);
     const first = createSearchIndex({ embedder, db });
     await first.sync(sourcesFromChat({ chat: p.chat, result: f }));
     assert.equal(first.stats.reused, 0);

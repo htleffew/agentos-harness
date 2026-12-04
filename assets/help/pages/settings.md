@@ -14,10 +14,10 @@ Open it when a job goes to the wrong model, when a job should stop running by it
 - Swipe an earlier reply and Continue a historical reply
 - Find source facts to repair
 - Write a chapter summary, Combine older chapters and Draft a new chapter
-- Fill a starter Story World and Draft or read an opening
+- Fill a World Info book from the character card and Draft or read an opening
 - Check whether directions happened (the Follow-through check) and Automatically replace a missed reply
 - Write instruction versions, Rewrite one instruction version, Write story event items, Write style items and Rewrite event items
-- Draft a character goal, Draft a Story World entry and Suggest Primary Keywords
+- Draft a character goal, Draft a Memory book entry and Suggest Primary Keywords
 - Compare preset blocks and extension features
 
 Inside each fold:
@@ -28,13 +28,13 @@ Inside each fold:
 - **When the connection is busy** sets what a tap does while its connection is sending another request, such as your chat reply: **Wait 5 s, then next route** (recommended), **Wait in its queue**, or **Next route at once**. A call with only one route, such as Fixed with fallback off, always waits. Time in line never counts toward its time limit. An automatic start follows its job's choice in [Background jobs](page:background-jobs).
 - **Automatic requests** appears for the jobs that can start without a tap and says when each fires. Write a chapter summary, Combine older chapters and Check whether directions happened start on; Automatically replace a missed reply starts off. Each automatic start makes at most one call. Automatically replace a missed reply removes the reply it replaced, as a Swipe from the Generate sheet does, since both fix a reply that went wrong; **Undo** under **Old version removed** in the bar puts it back for about a minute.
 
-The Automatic list of each job is the one shown in [Connections and models › Background jobs](page:background-jobs):
+The Automatic list of each job is the one shown in [Setup, Background jobs](page:background-jobs):
 
 - Write a chapter summary uses the Chapter close list, and Combine older chapters the Story so far list. These two folds decide where every chapter is written, by hand or on its own.
 - Check whether directions happened and Suggest Primary Keywords use the Capture list.
 - Find source facts to repair and Compare preset blocks and extension features use the Tidy list.
 - Draft a new chapter and the five tapped writing jobs at the top use the Continue in a new chat list.
-- Fill a starter Story World, Draft or read an opening and the writing helpers use the Behavior book drafts list.
+- Fill a World Info book from the character card, Draft or read an opening and the writing helpers use the Instruction book drafts list.
 
 Jobs that also run in the background start on Automatic. Write my next message, Give me choices, Draft from this choice, Swipe an earlier reply and Continue a historical reply start on Fixed with Main API. Automatically replace a missed reply always uses Main API, because SillyTavern makes that Swipe itself.
 
@@ -44,7 +44,7 @@ Jobs that also run in the background start on Automatic. Write my next message, 
 
 ### What the AI writes for you
 
-These apply whenever the AI writes something for the menu: versions, list items, goals, Story World entries and the first message of a new chapter.
+These apply whenever the AI writes something for the menu: versions, list items, goals, Memory book and the first message of a new chapter.
 
 - **Rules given to the AI writer** takes one rule per line and adds them to every writing request. **Restore default prompt** puts the shipped rules back.
 - **Flag words from your list** (starts on) marks text that uses a listed word with "On your word list" where you review it; you can keep the text anyway. Turning it off flags nothing.
@@ -59,13 +59,13 @@ A line says whether a backup was saved when the extension last updated, and wher
 Links to the one home of each setting:
 
 - pronouns, on [Story, Portrayal & knowledge](page:portrayal)
-- where sets are kept, pacing, new things per reply and the Follow-through check, on [Direction, Sets and pacing](page:set-rules)
+- where sets are kept, pacing, new things per reply and the Follow-through check, on [Story controls, Story pacing](page:set-rules)
 - dice stats, on [Story, Stats](page:stat-sheets)
 - the current state prompt budget, on [Setup, Memory](page:memory)
 
 ## Model calls and cost
 
-Each job in the list is 1 model call when it runs, on the connection or route list set here ([how model calls work](help:model-calls)). Write my next message, Swipe an earlier reply, Continue a historical reply and Automatically replace a missed reply ride SillyTavern's reply request through Main API, so like every chat reply they stay outside the ceiling. The other calls are metered: when a paid route answers, including a Main API on a paid provider or a fixed paid Connection Profile, the cost counts toward the monthly ceiling in [Connections and models › Spend](page:spend). Every button that starts one of these calls is metered the same way, Write a chapter now and Close the chapter here on [Story, Story World](page:world) included. The word list and the backup run in code.
+Each job in the list is 1 model call when it runs, on the connection or route list set here ([how model calls work](help:model-calls)). Write my next message, Swipe an earlier reply, Continue a historical reply and Automatically replace a missed reply ride SillyTavern's reply request through Main API, so like every chat reply they stay outside the ceiling. The other calls are metered: when a paid route answers, including a Main API on a paid provider or a fixed paid Connection Profile, the cost counts toward the monthly ceiling in [Connections and models › Spend](page:spend). Every button that starts one of these calls is metered the same way, Write a chapter now and Close the chapter here on [Memory book](page:world) included. The word list and the backup run in code.
 
 ## Why it works this way
 

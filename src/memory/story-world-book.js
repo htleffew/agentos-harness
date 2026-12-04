@@ -1,6 +1,6 @@
 // The Story World book view (memory DESIGN 2.2). One World Info book per chat, "RI Story World, <chat name>", written by
 // code from the fold and never read back as a source. It is written at each chapter close, when the Story World page
-// opens it, and before an export, as one whole-book save through the shared writer (book-writer.js). A reply's capture
+// opens it, as one whole-book save through the shared writer (book-writer.js). A reply's capture
 // never waits on it: callers use schedule(), which returns at once.
 //
 // What this module holds:
@@ -8,7 +8,7 @@
 //   createStoryWorld({ store, ... }) write, schedule, review of your edits, export
 //   filterGeneratedEntries(arrays)  leaves a generated book's entries out of a request when it is attached to the chat
 //   listGeneratedBooks, deleteGeneratedBook   books whose chat is gone, listed with Delete and never removed on their own
-import { createBookWriter, bookMarkerOf, markerOf, safeBookName, makeBookEntry, GENERATED, STAMP_ID } from './book-writer.js';
+import { createBookWriter, bookMarkerOf, markerOf, entrySig, safeBookName, makeBookEntry, GENERATED, STAMP_ID } from './book-writer.js';
 import { hashText, storedMark, swipeOf } from './fold.js';
 import { memoryStore } from './store.js';
 import { EXPORT_MARK, EXPORT_PREFIX, exportMarker } from './authorship.js';
@@ -98,7 +98,7 @@ export function reflectedReply(chat) {
 /** The text of the first, disabled entry. */
 export function stampText(reply) {
     const where = reply ? `Reflects reply ${reply.mark}, reply number ${reply.number}, version ${reply.swipe + 1} of ${reply.swipes}.` : 'Reflects reply none. The chat has no replies yet.';
-    return `${where} Records are corrected on the Story World page. Recall rewrites this book at each chapter close, when the Story World page opens it and before an export. An entry typed or changed here is listed for review in Setup, Memory, and one tap files it as your own edit.`;
+    return `${where} Edit records on the Memory book page. The extension updates this book after each chapter, when you open it from that page, and before an export. An entry typed or changed here is listed for review in Memory. One tap files it as your own edit.`;
 }
 
 // ---------------------------------------------------------------- export
@@ -107,7 +107,7 @@ const TITLE_KINDS = new Map([...Object.entries(LABEL).map(([kind, label]) => [la
 
 /**
  * A standalone copy for another chat or for play with the extension off (DESIGN 2.2, Export): a book of SillyTavern's own
- * fields with every entry enabled and no marker of ours on any entry; the book itself carries ri_export (B78). SillyTavern has no holder rule, so a secret fires by keyword there;
+ * fields with every entry enabled and no marker of ours on any entry; the book itself carries ri_export. SillyTavern has no holder rule, so a secret fires by keyword there;
  * leaveSecretsOut (on by default) leaves the secrets out. Returns { name, data, file, filename, secretsLeftOut }.
  */
 export function standaloneBook(result, { chatName = '', leaveSecretsOut = true } = {}) {
@@ -156,7 +156,7 @@ function wordRuns(text, n) {
 let lastGuard = { at: 0, removed: 0, books: {} };
 
 /** Remove the entries of every generated book from the lists SillyTavern's scan built (DESIGN 2.2, Sent once). */
-export function filterGeneratedEntries(arrays) {
+export function filterGeneratedEntries(arrays, owned = () => true) {
     const books = {};
     let removed = 0;
     for (const entries of arrays || []) {
@@ -164,8 +164,9 @@ export function filterGeneratedEntries(arrays) {
         for (let index = entries.length - 1; index >= 0; index--) {
             const entry = entries[index];
             const marker = markerOf(entry);
-            // the Tracker book (B21) feeds the model on purpose, so only the Story World book is held back here
+            // the Tracker book feeds the model on purpose, so only the Story World book is held back here
             if (!(marker && marker.book === 'story-world') && !isStoryWorldName(entry?.world)) continue;
+            if (!owned(entry?.world)) continue;
             entries.splice(index, 1);
             removed += 1;
             const book = String(entry?.world || 'a generated book');
@@ -187,50 +188,60 @@ let guarded = false;
 /** Register the guard on SillyTavern's World Info entries event, once. */
 export async function installGeneratedBookGuard(on = null) {
     if (guarded) return true;
-    const register = on || (await import('../st.js')).on;
-    guarded = !!register('WORLDINFO_ENTRIES_LOADED', lore => { if (lore) filterGeneratedEntries([lore.globalLore, lore.characterLore, lore.chatLore, lore.personaLore]); });
+    const st = await import('../st.js');
+    const register = on || st.on;
+    guarded = !!register('WORLDINFO_ENTRIES_LOADED', async lore => {
+        if (!lore) return;
+        const arrays = [lore.globalLore, lore.characterLore, lore.chatLore, lore.personaLore];
+        if (on) { filterGeneratedEntries(arrays); return; }
+        const names = new Set(arrays.flatMap(entries => (entries || [])
+            .filter(entry => markerOf(entry)?.book === 'story-world' || isStoryWorldName(entry?.world)).map(entry => entry.world)));
+        const owned = new Set(await Promise.all([...names].map(async name => await st.ownedBook(name, 'memory') ? name : '')));
+        filterGeneratedEntries(arrays, name => owned.has(name));
+    });
     return guarded;
 }
 
 // ---------------------------------------------------------------- books of chats that are gone
 
 /** Every generated Story World or Tracker book, each with whether its chat is gone. Reads books only to find their marker. */
-export async function listGeneratedBooks({ names, load, chatExists }) {
+export async function listGeneratedBooks({ names, load, chatExists, owned }) {
     const out = [];
     for (const name of names()) {
         if (!isGeneratedName(name)) continue;
         const data = await load(name).catch(() => null);
         const marker = bookMarkerOf(data);
-        if (!marker || !['story-world', 'tracker'].includes(marker.kind)) continue;
+        if (!marker || !['story-world', 'tracker'].includes(marker.kind) || (owned && !await owned(name, marker))) continue;
         out.push({ name, kind: marker.kind, chat: marker.chat || {}, chatGone: marker.chat?.id ? !(await chatExists(marker.chat)) : false });
     }
     return out;
 }
 
 /** Delete one generated book whose chat is gone. Nothing else is deleted, and nothing calls this on its own. */
-export async function deleteGeneratedBook(name, { load, remove, chatExists }) {
+export async function deleteGeneratedBook(name, { load, remove, chatExists, owned }) {
     const data = await load(name).catch(() => null);
     const marker = bookMarkerOf(data);
-    if (!marker) return { deleted: false, reason: 'The extension did not write this book.' };
+    const identity = marker && (owned ? await owned(name, marker) : true);
+    if (!identity) return { deleted: false, reason: `"${name}" is a base book, so the extension did not change it.` };
     if (!marker.chat?.id || await chatExists(marker.chat)) return { deleted: false, reason: 'The chat this book belongs to still exists.' };
-    await remove(name);
+    await remove(name, { purpose: generatedPurpose(marker.kind), chat: marker.chat.id, id: identity.id });
     return { deleted: true };
 }
 
 // ---------------------------------------------------------------- the Story World book of one chat
 
 /**
- * host: { chat(), chatInfo(), books: { load, save }, now() } over the open chat. store: createStore(...) of MB2. A chat info
+ * host: { chat(), chatInfo(), books: { load, save }, now() } over the open chat. store: the memory record store. A chat info
  * is { id, name, avatar, group }.
  */
-export function createStoryWorld({ store, host, writer = createBookWriter({ loadBook: host.books.load, saveBook: host.books.save, now: host.now }) }) {
+export function createStoryWorld({ store, host, writer = createBookWriter({ loadBook: host.books.load, saveBook: host.books.save, create: host.books.create, resolve: host.books.resolve, now: host.now }) }) {
     const name = () => storyWorldName(host.chatInfo().name);
 
     function spec() {
         const info = host.chatInfo();
         return {
             name: storyWorldName(info.name), kind: 'story-world', chat: { id: info.id, name: info.name, avatar: info.avatar || '', group: info.group || '' },
-            stamp: { text: stampText(reflectedReply(host.chat())) }, entries: storyWorldEntries(store.view()), onEdit: 'review', review: edits => recordEdits(edits, storyWorldName(info.name)),
+            stamp: { text: stampText(reflectedReply(host.chat())) }, entries: storyWorldEntries(store.view()), onEdit: 'review', review: recordEdits,
         };
     }
 
@@ -258,7 +269,7 @@ export function createStoryWorld({ store, host, writer = createBookWriter({ load
     /** Write the book, then say which one to open (the Story World page's Open as World Info book). */
     async function open() {
         const result = await write();
-        return { name: name(), ...result };
+        return { name: result.name || name(), ...result };
     }
 
     /** The flags waiting on the review list that came from edits in this book. */
@@ -302,24 +313,43 @@ export function createStoryWorld({ store, host, writer = createBookWriter({ load
 
     /** A standalone copy of the book (after one write, so it matches the fold). Resolves { name, data, file, filename, secretsLeftOut }. */
     async function exportBook({ leaveSecretsOut = true } = {}) {
-        await write().catch(() => {});
         return standaloneBook(store.view(), { chatName: host.chatInfo().name, leaveSecretsOut });
     }
 
-    /** Save the standalone copy as an ordinary World Info book under a free name; it opens in SillyTavern's World Info screen. */
-    async function exportToBook({ leaveSecretsOut = true } = {}) {
-        const copy = await exportBook({ leaveSecretsOut });
-        const taken = new Set(host.books.names?.() || []);
-        let name = copy.name;
-        for (let n = 2; taken.has(name); n++) name = `${copy.name} (${n})`;
-        await host.books.save(name, copy.data);
-        return { ...copy, name };
-    }
-
-    return { name, spec, write, schedule, open, edits, dismiss, fileEdit, exportBook, exportToBook, receipts: () => writer.receipts(), settled: () => writer.settled(name()) };
+    return { name, spec, write, schedule, open, edits, dismiss, fileEdit, exportBook, receipts: () => writer.receipts(), settled: () => writer.settled(name()) };
 }
 
 // ---------------------------------------------------------------- wired to SillyTavern
+
+const generatedPurpose = kind => kind === 'story-world' ? 'memory' : kind;
+
+export function hostGeneratedWriter(st, getContext = st.ctx) {
+    return {
+        async resolve(spec) {
+            const purpose = generatedPurpose(spec.kind);
+            const sameChat = data => {
+                const marker = bookMarkerOf(data);
+                return marker?.kind === spec.kind && marker.chat?.id === spec.chat.id &&
+                    (marker.chat.avatar || '') === (spec.chat.avatar || '') && (marker.chat.group || '') === (spec.chat.group || '');
+            };
+            const name = await st.findOwnedBook(purpose, spec.chat.id, spec.name, sameChat);
+            if (name) return name;
+            const tracker = getContext().chatMetadata?.ri_memory?.trackerBook;
+            if (spec.kind !== 'tracker' || tracker?.name !== spec.name || tracker.refused || !st.worldNames().includes(spec.name)) return '';
+            const expected = data => {
+                if (data.extensions?.ri_owned_book || !sameChat(data)) return false;
+                const entries = Object.values(data.entries || {});
+                return entries[0]?.disable && markerOf(entries[0])?.id === STAMP_ID &&
+                    entries.every(entry => markerOf(entry)?.book === spec.kind && markerOf(entry)?.sig === entrySig(entry)) &&
+                    JSON.stringify(entries.slice(1).map(entry => markerOf(entry).id)) === JSON.stringify(tracker.entries?.map(entry => entry.id));
+            };
+            const owner = spec.chat.group ? `group:${spec.chat.group}` : spec.chat.avatar ? `char:${spec.chat.avatar}` : '';
+            return await st.adoptBook(spec.name, purpose, { chat: spec.chat.id, owner, expected }) ? spec.name : '';
+        },
+        create: (spec, data) => st.createBook(spec.name, data, generatedPurpose(spec.kind), { chat: spec.chat.id }),
+        save: (name, data, spec) => st.saveBook(name, data, { purpose: generatedPurpose(spec.kind), chat: spec.chat.id }),
+    };
+}
 
 /** The host of one open chat in SillyTavern. */
 export function hostStoryWorld(getContext = () => globalThis.SillyTavern.getContext()) {
@@ -333,9 +363,11 @@ export function hostStoryWorld(getContext = () => globalThis.SillyTavern.getCont
         },
         books: {
             load: async bookName => (await st()).loadBook(bookName),
-            save: async (bookName, data) => (await st()).saveBook(bookName, data),
+            save: async (...args) => hostGeneratedWriter(await st(), getContext).save(...args),
+            create: async (...args) => hostGeneratedWriter(await st(), getContext).create(...args),
+            resolve: async (...args) => hostGeneratedWriter(await st(), getContext).resolve(...args),
             names: () => getContext().getWorldInfoNames?.() || [],
-            remove: async bookName => (await st()).deleteBook(bookName),
+            remove: async (...args) => (await st()).deleteBook(...args),
         },
         now: () => Date.now(),
     };
@@ -360,7 +392,7 @@ export const storyWorld = () => shared ||= createStoryWorld({ store: memoryStore
 /** The generated books of this device with whether each chat is gone, and the one tap to delete a book whose chat is gone. */
 export function hostGeneratedBooks() {
     const host = hostStoryWorld();
-    const parts = { names: host.books.names, load: host.books.load, remove: host.books.remove, chatExists: hostChatExists };
+    const parts = { names: host.books.names, load: host.books.load, remove: host.books.remove, chatExists: hostChatExists, owned: async (name, marker) => (await import('../st.js')).ownedBook(name, generatedPurpose(marker.kind), marker.chat?.id) };
     return { list: () => listGeneratedBooks(parts), remove: name => deleteGeneratedBook(name, parts) };
 }
 

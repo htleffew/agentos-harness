@@ -1,10 +1,10 @@
-// The parity cards (B20, DESIGN 6.2 and 6.3): every card, tracker and section of Vexa, Neon Sola, Deus Ex Machina and
+// The parity cards: every card, tracker and section of Vexa, Neon Sola, Deus Ex Machina and
 // Pura's Director that the core cards (reply-cards.js) leave out, one module per card, drawn through the shared templates
 // so each takes the chat's story style. New cards (Map, Holding back, Inventory, New faces, Reputation, Achievements,
 // Choices, Notebook) register their own renderer; cards the core already draws (Knowledge and secrets, Plot, Director's
 // desk, Roast, Emotions, Relationships, Characters) keep the core renderer and gain their parity sections after it.
 // Scene's world detail is drawn by the core Scene renderer from the same saved value. The Sent card gains the receipt
-// of the Choices card's Options call. B22's Roll and Stats cards register from their own modules.
+// of the Choices card's Options call. The Roll and Stats cards register from their own modules.
 import { ROUTES } from '../../routing.js';
 import * as achievements from './achievements.js';
 import * as characters from './characters.js';

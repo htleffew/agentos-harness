@@ -16,7 +16,7 @@ let B; let E;
 const ready = (async () => { B = await load('src/banks.js'); E = await load('src/events.js'); await B.loadShipped(async f => read(f)); })();
 
 // B74: every shipped item is an author's own text; no shipped item may be marked ours. What it puts at stake ships
-// empty because no author wrote a stakes list (her answer of 30 November); every other bank holds authors' items.
+// empty because no author wrote a stakes list; every other bank holds authors' items.
 const EMPTY_BANKS = ['stake'];
 const isOurs = it => !!(it.source?.ours || it.source?.file === 'ours');
 

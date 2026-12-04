@@ -11,15 +11,15 @@ import { JOBS, RECOMMENDED_CHAINS } from '../src/routing.js';
 
 const PEOPLE = [
     { name: 'Lena Vasquez', aliases: ['Lena'], noun: 'woman', sex: 'female' },
-    { name: 'Hale', aliases: ['the captain'], sex: 'male' },
+    { name: 'Vesk', aliases: ['the captain'], sex: 'male' },
 ];
-const REPLY = 'Lena set the lamp down beside Hale. "Captain," she said, and Hale\'s hand found hers across the table of the Gilded Hound while Marten watched from the door.';
-const SCENE = { where: 'The Gilded Hound, taproom', time: 'evening, day 3', weather: 'rain', present: ['Lena Vasquez', 'Hale'] };
+const REPLY = 'Lena set the lamp down beside Vesk. "Captain," she said, and Vesk\'s hand found hers across the table of the Copper Lantern while Corven watched from the door.';
+const SCENE = { where: 'The Copper Lantern, taproom', time: 'evening, day 3', weather: 'rain', present: ['Lena Vasquez', 'Vesk'] };
 
 test('the request names each person only by a code and a noun, and no story name reaches it', () => {
-    const r = shotRequest({ people: PEOPLE, reply: REPLY, scene: SCENE, otherNames: ['Marten', 'The Gilded Hound'] });
+    const r = shotRequest({ people: PEOPLE, reply: REPLY, scene: SCENE, otherNames: ['Corven', 'The Copper Lantern'] });
     assert.match(r.user, /People in the picture: P1, woman; P2, man\./);
-    for (const name of ['Lena', 'Vasquez', 'Hale', 'Marten', 'Gilded', 'Hound']) {
+    for (const name of ['Lena', 'Vasquez', 'Vesk', 'Corven', 'Copper', 'Lantern']) {
         assert.ok(!r.user.includes(name), `${name} stays out of the request: ${r.user}`);
         assert.ok(!r.system.includes(name));
     }
@@ -42,7 +42,7 @@ test('the schema is the fixed vocabulary, with every field required for strict p
     assert.deepEqual(value.properties.people.items.properties.contact.enum, [...CONTACTS]);
     assert.deepEqual(value.properties.people.items.properties.code.enum, ['P1', 'P2']);
     assert.deepEqual(value.required.sort(), Object.keys(value.properties).sort());
-    assert.equal(value.properties.adult.type, 'boolean', 'the shot call decides an adult scene (her answer of 30 November)');
+    assert.equal(value.properties.adult.type, 'boolean', 'the shot call decides an adult scene');
     assert.deepEqual(SHOTS, ['close', 'medium', 'wide', 'full_body', 'pov'], 'close, medium, wide, full body and point of view');
 });
 
@@ -126,23 +126,23 @@ test('codedText replaces aliases and possessives and leaves other words alone', 
 
 test('the shot reads the end-of-reply scene, with only the saved cast as subjects', () => {
     const scene = { where: 'Salt Dock', time: 'dusk' };
-    const r = shotRequest({ people: [PEOPLE[1]], reply: 'Alone now, Hale shut the gate after Lena left.', scene,
+    const r = shotRequest({ people: [PEOPLE[1]], reply: 'Alone now, Vesk shut the gate after Lena left.', scene,
         otherNames: ['Lena'], outfits: ['a wool coat'], personFacts: [{ location: 'by the gate', doing: 'shutting the gate', condition: 'bandaged left wrist' }] });
     assert.match(r.user, /People in the picture: P1, man\./);
     assert.match(r.user, /P1, Location: by the gate. Action: shutting the gate. Physical condition: bandaged left wrist\./);
     assert.match(r.user, /P1, a wool coat/);
     assert.match(r.user, /Place: Salt Dock. Time: dusk/);
-    assert.doesNotMatch(r.user, /Lena|Hale|P2/);
+    assert.doesNotMatch(r.user, /Lena|Vesk|P2/);
     assert.equal(r.tokens, SHOT_TOKENS);
     assert.deepEqual(r.schema, shotSchema(r.codes));
 });
 
 test('a reply uses its saved location, including a carried value or an explicit correction', () => {
-    const tracker = { scene: { place: { v: 'The Gilded Hound', from: 4 }, time: 'evening' } };
-    assert.deepEqual(ownScene({ tracker }), { place: 'The Gilded Hound', time: 'evening' });
+    const tracker = { scene: { place: { v: 'The Copper Lantern', from: 4 }, time: 'evening' } };
+    assert.deepEqual(ownScene({ tracker }), { place: 'The Copper Lantern', time: 'evening' });
     assert.equal(ownScene({ tracker, sceneSnapshotEdits: { where: 'The north quay' } }).place, 'The north quay');
     assert.equal(pictureBackground('Stone Gatehouse', '', ['Stone Gatehouse']), 'a gatehouse');
-    assert.equal(pictureBackground('The Gilded Hound', 'a low-ceilinged room with a hearth', ['The Gilded Hound']), 'a low-ceilinged room with a hearth');
+    assert.equal(pictureBackground('The Copper Lantern', 'a low-ceilinged room with a hearth', ['The Copper Lantern']), 'a low-ceilinged room with a hearth');
 });
 
 test('a person code in any text the shot call writes comes back as that person\'s noun, never as P1 or P2', () => {

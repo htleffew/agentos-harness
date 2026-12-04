@@ -61,7 +61,9 @@ export function mirroredPrompt(id, { onChange = () => {}, lazy = false, open = f
     const chip = h('span', { class: 'ri-prompt-badge ri-chip' });
     const count = h('span', { class: 'ri-prompt-count ri-chip' });
     const wrap = h('details', { class: 'ri-prompt-editor ri-mirror', 'data-ri-prompt': id },
-        h('summary', {}, h('span', { class: 'ri-prompt-title' }, def.label), h('span', { class: 'ri-prompt-meta' }, chip, count)));
+        h('summary', {},
+            h('span', { class: 'ri-prompt-title' }, def.label), ' ', h('span', { class:'ri-prompt-advanced' }, 'Advanced'),
+            h('span', { class: 'ri-prompt-meta' }, chip, count)));
     const body = h('div', { class: 'ri-prompt-body' });
     wrap.append(body);
 

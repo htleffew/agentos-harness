@@ -1,4 +1,4 @@
-// B69: keeping a guided replacement (Guide a swipe, a correction swipe, Swipe an earlier reply) or an automatic
+// Keeping a guided replacement (Guide a swipe, a correction swipe, Swipe an earlier reply) or an automatic
 // replacement of a missed reply removes the version it replaced from the message, so the faulty version is neither
 // stored in the chat file nor reachable by swiping back. A bar note offers Undo for about a minute; Undo puts the
 // version back at its place with its records. The removal runs in code and makes no request.
@@ -10,7 +10,7 @@ let undoMs = 60000;
 let pending = null;
 let wired = false;
 
-// B70: the removal splices the swipe itself and never calls the host's deleteSwipe. TauriTavern 2.4.0's deleteSwipe
+// The removal splices the swipe itself and never calls the host's deleteSwipe. TauriTavern 2.4.0's deleteSwipe
 // awaits hydrateChatMessageSwipes before it splices, so the host splice landed after the extension's own fallback splice
 // and removed a second swipe: a reply of two versions read "1/0" and Undo found a swipe count it did not expect.
 /** Close the Undo when the chat changes. */

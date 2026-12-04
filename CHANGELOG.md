@@ -1,5 +1,29 @@
 # Changelog
 
+## 10.0.81
+
+- After you update, the extension stops saving to any Memory book or Instruction book that an earlier version made for you. It keeps reading those books. You turn saving back on one book at a time, under **More**, **Memory and World Info**, **World Info permissions**, with the button named **This book was made by the extension**.
+- The extension now saves only to World Info books it has on record as its own, and a book from an earlier version joins that record when you tap the button. Until then the extension treats it like a Base book. A Base book is any World Info book attached to a chat that the extension did not make. The extension reads a Base book and leaves it as it is, and no setting lets the extension save to one.
+- **Direction**, on the bottom row of the menu, is now **Story controls**.
+- **Sets and pacing** is now **Story pacing**, under **Story controls**.
+- The **Options** quick action is now **Reply suggestions**, in the **Quick actions** library.
+- **Story World** is now **Memory book**, under **More**, **Memory and World Info**.
+- **Books and memory** is now **World Info permissions**, under **More**, **Memory and World Info**.
+- **Presets** is now **Preset prompts**, under **More**, **Prompts and presets**.
+- **Story style** is now **Reply panel theme**, under **More**, **Appearance**.
+- The **All sets** page is now three pages under **Story controls**. They are **Random instructions**, **Random story events** and **Random writing style**. If you open a saved link to All sets, you land on Random instructions.
+- The **What was sent** page under **More**, **Review** is now two pages there. **Reply guidance history** lists your replies with the guidance and checks for each one. On **Request memory** you pick a past reply or the next request and see the chapter summaries, recalled records and tracker entries that go with it.
+- The **Tracker book** page is now two pages. **Tracker World Info book** is under **More**, **Memory and World Info**, and **Tracker token use** is under **More**, **Review**.
+- Each of the twelve menu groups has its own color. At the top of every page you now see a band in the group's color with the page's name and one sentence about what you do there. Under the page's tabs you now find one sentence about what the feature is and three or four steps, each with an icon. Sentences, labels and buttons now use your device's plain typeface. Headings, code and prompt text keep the typewriter typeface.
+- **Read aloud** changes only if your voice server uses the VoxCPM2 engine. After you tap **Test the connection** on the **Voices** page, you see "Connected to VoxCPM2." when it does. With that engine the extension sends the reply text unchanged, and the server reads it in one voice. Playback begins when two seconds of audio have arrived. A reply longer than 1,500 characters is read in passages that play one after another without another tap, and each passage begins the same way, when two seconds of its audio have arrived. With any other engine you hear replies line by line as before. Whichever engine you use, no text model is called to get a reply ready for reading.
+- Image Desk, the program on your PC that draws for the extension, can now draw one known character alone with Krea 2 Turbo. You choose this in the PC program, on its **Functions** page, where you pick how each kind of picture is drawn. Image Desk then draws that character from a photo of their face and their LoRA. A LoRA is a small add-on model that teaches the picture model one character or style.
+- In a chat where you have not chosen a theme, the reply tray is dark. A theme you chose for a chat still applies in that chat. The extension no longer suggests a theme by itself. You can still ask for a suggestion with **Suggest with a model** under **More**, **Appearance**, **Reply panel theme**, and tapping that button is the only thing that sends a theme request to a model.
+- While a reply is being written, the extension used to send Image Desk a request to keep the graphics card free. It no longer sends that request.
+- Some text that was too dim is now bright enough to meet the contrast minimum. This covers the job numbers and the small label for each route's kind on **Spend** and **Background jobs** (both under **More**, **Connections and models**), the landmark names and code on **Preset prompts**, and the **Off** labels on **Features** (under **More**, **Settings**).
+- Under **Not requested** in the reply tray, a line no longer starts with a comma.
+- On a narrow phone, you no longer have to scroll the bottom row of the menu sideways.
+- When the reply tray is narrow, its top line now shows the whole change count.
+
 ## 10.0.80
 
 - With Roleplay Instructions switched off, jobs saved in its background queue, such as a memory capture left over from earlier, no longer start. Your desktop is also no longer asked to load its text model when you return to the app.

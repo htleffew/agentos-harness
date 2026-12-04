@@ -1,6 +1,6 @@
 // Setup, Presets (DESIGN.md 7): the preset card, the block bank and stack, Works alongside, a read-only document view,
 // its regex scripts and saved loadouts.
-// The page registers through B1's page registry, so it appears in today's panel and in B5's shell alike.
+// The page registers through the page registry, so it appears in the panel and in the menu shell alike.
 import { add, h, button } from './dom.js';
 import { registerPage } from './page-registry.js';
 import { home } from './homes.js';
@@ -229,9 +229,9 @@ export function mountPresetsPage() {
     if (mounted || !globalThis.SillyTavern?.getContext) return;
     mounted = true;
     loadPageStyles();
-    registerPage({ id: PAGE_ID, group: 'setup', label: 'Presets', withoutChat: true, order: 0,
-        help: 'Build the stack the next request sends from the bank of every preset block, the extension’s cards and your versions; save loadouts.',
-        aliases: 'preset bank stack block version compare feature supplier loadout working copy blocks regex document conflict duplicate', render: renderPresetsPage });
+    registerPage({ id: PAGE_ID, group: 'setup', label: 'Preset prompts', withoutChat: true, order: 0,
+        help: 'Choose and reorder prompts for a Chat Completion preset, then save a copy as a new preset.',
+        aliases: 'Presets preset bank stack block version compare feature supplier loadout working copy blocks regex document conflict duplicate', render: renderPresetsPage });
     ensureLibrary();
     installBankHooks();
     on('GENERATION_STARTED', (type, _options, dryRun) => { try { onGenerationStarted(type, !!dryRun); } catch (error) { onGenerationDone(); console.warn('Roleplay Instructions working copy failed.', error); } });
@@ -244,4 +244,4 @@ export function mountPresetsPage() {
     onBankChange((_reason, finishedInBackground) => { if (finishedInBackground) syncOwnersIfIndexed(); });
     onSwitchChange(() => document.dispatchEvent(new CustomEvent('ri-preset-switch-change')));
 }
-try { mountPresetsPage(); } catch (error) { console.warn('Roleplay Instructions could not add Setup, Presets.', error); }
+try { mountPresetsPage(); } catch (error) { console.warn('Roleplay Instructions could not add Setup, Preset prompts.', error); }

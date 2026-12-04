@@ -1,9 +1,9 @@
-// B66 part 2: the route log. Every finished chain (routing.js reportChainResult) leaves its attempts here, newest last,
-// with each refused schema form as its own line (B65), the finish reason the provider gave (B68), the route that answered
+// Part 2: the route log. Every finished chain (routing.js reportChainResult) leaves its attempts here, newest last,
+// with each refused schema form as its own line, the finish reason the provider gave, the route that answered
 // most recently per job with its time and chat, and, for a reply whose background job fell back, which route answered
 // on that reply and every attempt before it. Connections and models › Spend shows the log; Background jobs shows the last
 // run per job; the reply marker (ui/route-marker.js) reads the replies.
-// The request stats (B62) count requests per job and day but hold no outcome, reason or chat, and the receipts in the
+// The request stats count requests per job and day but hold no outcome, reason or chat, and the receipts in the
 // diagnostics log are text; so this small store keeps the attempts themselves, trimmed on every write. It sends nothing.
 import { settings, saveSettings } from './store.js';
 import { onChainResult } from './routing.js';
@@ -50,7 +50,7 @@ function store() {
 const text = (value, max) => String(value ?? '').replace(/\s+/g, ' ').trim().slice(0, max);
 
 const profileModel = id => { try { return profileDetails().find(p => p.id === String(id))?.model || ''; } catch { return ''; } };
-// A step that still failed after the schema ladder (B65) carries every form's reason; its own line keeps the last one,
+// A step that still failed after the schema ladder carries every form's reason; its own line keeps the last one,
 // since each refused form has a line of its own before it.
 const LAST_FORM = /^.*;\s*retried with (the schema as written|the Gemini-safe schema|the schema in the prompt): (.*)$/;
 const FORM_OF = { 'the schema as written': 'native', 'the Gemini-safe schema': 'gemini', 'the schema in the prompt': 'prompt' };

@@ -38,5 +38,6 @@
     border-radius: var(--ri-style-corner); font-family: var(--ri-style-face); font-size: var(--ri-card-label); color: var(--ri-style-muted); }
 .ri-tray-panel .ri-c-choice .ri-c-text { margin: 2px 0 0; }
 
-.ri-c-cost { display: flex; align-items: center; gap: 6px; margin: 4px 0 0; font-family: var(--ri-font); font-size: var(--ri-card-label); color: var(--ri-call); }
+.ri-c-cost { display: flex; align-items: center; gap: 6px; margin: 4px 0 0; font-family: var(--ri-font-read); font-size: var(--ri-card-label); color: var(--ri-call); }
 .ri-tray-panel .ri-cost-chip { border-color: var(--ri-call); color: var(--ri-call); }
+.ri-c-unrequested-item { white-space: nowrap; }

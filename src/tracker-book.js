@@ -11,8 +11,8 @@
 //   createTrackerBook({ host })    write, schedule and read back the size, and keep the chat variables in step, over any host
 //   startTrackerBook()             wires capture, swipes, edits, deletes and the request to SillyTavern
 //
-// The values come from capture (MB3): message.extra.roleplay_instructions.tracker on the showing swipe. The book is never
-// read back as a source. The same values are also set as chat variables (B44): ri_<card>_<field> for a one-subject card,
+// The values come from capture: message.extra.roleplay_instructions.tracker on the showing swipe. The book is never
+// read back as a source. The same values are also set as chat variables: ri_<card>_<field> for a one-subject card,
 // ri_<card>_<name>_<field> for a character card, ri_plan for the plan, so a preset block can read {{getvar::ri_scene_place}}.
 // It reaches the request through WORLDINFO_ENTRIES_LOADED, so the chat's own World Info slot stays free.
 import { createBookWriter, markerOf, safeBookName, STAMP_ID } from './memory/book-writer.js';
@@ -88,7 +88,7 @@ function linesOf(cardId, values, enabled, { skip = new Set(), fields = null } = 
     const lines = [];
     for (const [fieldId, raw] of Object.entries(values || {})) {
         if (fieldId === 'name' || !enabled.has(`${cardId}.${fieldId}`)) continue;
-        // B76: the meters as live values, so an old reply's tenderness or yearning never reaches the book
+        // The meters as live values, so an old reply's tenderness or yearning never reaches the book
         const text = valueText(cardId === 'emotions' && fieldId === 'axes' ? liveAxes(raw) : raw);
         if (text && !skip.has(text.toLowerCase())) { lines.push(`${labelOf(cardId, fieldId)}: ${text}`); fields?.push([fieldId, text]); }
     }
@@ -150,7 +150,7 @@ export function trackerEntries(latest, { enabled = new Set(), theirs = new Set()
         }
     }
     const planOn = latest.plan && !theirs.has(feature('directorsDesk')) && (!config || fieldOn(config, 'plan', 'plan'));
-    // B52: the long-range outline reaches the writer only here, as lines after the plan; it publishes no chat variable
+    // The long-range outline reaches the writer only here, as lines after the plan; it publishes no chat variable
     const deskOutline = theirs.has(feature('directorsDesk')) ? [] : outlineLines;
     if (planOn || deskOutline.length) {
         add('directorsDesk', unique('directorsDesk'), "Director's desk", [], [planOn ? clean(latest.plan) : '', ...deskOutline],
@@ -172,7 +172,7 @@ export function stampText(latest, { dropped = [] } = {}) {
     const where = latest
         ? `Reflects reply ${latest.number}, version ${latest.swipe + 1} of ${latest.swipes}.`
         : 'Reflects no reply yet. No reply of this chat has tracker values.';
-    const left = dropped.length ? ` Left out to stay inside the Tracker book's size limit: ${[...new Set(dropped.map(item => item.card))].join(', ')}.` : '';
+    const left = dropped.length ? ` Left out to stay inside the tracker's token limit: ${[...new Set(dropped.map(item => item.card))].join(', ')}.` : '';
     return `${where} This book holds the current tracker values only, as Constant entries the model reads every turn. It is rewritten after each reply is captured, and after a swipe, an edit or a delete, so a change made in the World Info editor is replaced at the next rewrite. Correct a value with Correct a story fact (Story, Scene).${left}`;
 }
 
@@ -202,7 +202,7 @@ export const cardOfEntry = entry => String(markerOf(entry)?.record || '');
  * host: { chat(), chatInfo(), books: { load, save }, now(), meta(), saveMeta(), view() } over the open chat. view() gives
  * { enabled, theirs, config, cap }.
  */
-export function createTrackerBook({ host, writer = createBookWriter({ loadBook: host.books.load, saveBook: host.books.save, now: host.now }) }) {
+export function createTrackerBook({ host, writer = createBookWriter({ loadBook: host.books.load, saveBook: host.books.save, create: host.books.create, resolve: host.books.resolve, now: host.now }) }) {
     const name = () => trackerBookName(host.chatInfo().name);
     let last = null;
     let setNames = new Set();
@@ -237,7 +237,7 @@ export function createTrackerBook({ host, writer = createBookWriter({ loadBook: 
         await applyVars(built);
         const known = host.meta()?.[MEMORY]?.trackerBook;
         // a chat with no tracker values and no book of its own gets none
-        if (!built.latest && !built.entries.length && !(known && known.name === trackerBookName(info.name))) { last = { built, skipped: true }; return null; }
+        if (!built.latest && !built.entries.length && !(known?.name)) { last = { built, skipped: true }; return null; }
         last = { built };
         return {
             name: trackerBookName(info.name), kind: 'tracker', chat: { id: info.id, name: info.name, avatar: info.avatar || '', group: info.group || '' },
@@ -251,8 +251,8 @@ export function createTrackerBook({ host, writer = createBookWriter({ loadBook: 
         if (!meta || !last?.built || last.skipped) return;
         const built = last.built;
         const next = out?.refused
-            ? { name: name(), cards: [], tokens: 0, cap: built.cap, refused: out.reason }
-            : { name: name(), cards: built.cards, tokens: built.tokens, cap: built.cap, reply: built.latest?.number ?? 0,
+            ? { name: out.name || name(), cards: [], tokens: 0, cap: built.cap, refused: out.reason }
+            : { name: out?.name || name(), cards: built.cards, tokens: built.tokens, cap: built.cap, reply: built.latest?.number ?? 0,
                 entries: built.entries.map(entry => ({ id: entry.id, card: entry.card, comment: entry.comment, tokens: tokensOf(entry.content) })),
                 dropped: built.dropped.map(item => ({ card: item.card, reason: item.reason })) };
         const holder = (meta[MEMORY] ||= {});
@@ -277,7 +277,7 @@ export function createTrackerBook({ host, writer = createBookWriter({ loadBook: 
     }
 
     /** The saved book as SillyTavern holds it, or null. */
-    const read = () => host.books.load(name());
+    const read = () => host.books.load(host.meta()?.[MEMORY]?.trackerBook?.name || name());
 
     return { name, spec, write, schedule, read, syncVars, clearVars, variables: () => [...setNames], built: () => last?.built || null, receipts: () => writer.receipts(), settled: () => writer.settled(name()) };
 }
@@ -356,6 +356,7 @@ export function startTrackerBook() {
     };
     onCapture(event => { if (event.phase === 'done') queue(); });
     for (const event of ['MESSAGE_SWIPED', 'MESSAGE_EDITED', 'MESSAGE_DELETED', 'CHAT_CHANGED']) on(event, queue);
+    queue();
     // The chat variables follow the showing reply at once, and again as a generation starts (SillyTavern waits for this
     // handler, and the macros are read after it), so a swipe or delete never leaves the last reply's values in a request.
     const syncVars = async () => {
@@ -374,7 +375,9 @@ export function startTrackerBook() {
             const known = c.chatMetadata?.[MEMORY]?.trackerBook;
             const host = trackerBook();
             // a branch copies the chat data with the name of the book it came from; only this chat's own book is read
-            if (!lore || !known?.name || known.name !== host.name() || !known.cards?.length) return;
+            if (!lore || !known?.name || !known.cards?.length) return;
+            const st = await import('./st.js');
+            if (!await st.ownedBook(known.name, 'tracker', st.currentBookChat())) return;
             const { settings } = await import('./store.js');
             if (settings().enabled === false) return;
             const book = await host.read();

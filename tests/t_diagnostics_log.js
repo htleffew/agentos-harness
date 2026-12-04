@@ -120,7 +120,7 @@ const freeRandom = page => page.evaluate(() => { if (globalThis.__real) Math.ran
         await bookChat(page);
         assert.equal(await page.evaluate(async B => (await import(`${B}/src/diagnostics-log.js`)).diagnosticsOn(), B), false, 'off by default');
         await fixRandom(page, 0.5);
-        await L.send(page, 'Marten checks the girths before we leave.');
+        await L.send(page, 'Corven checks the girths before we leave.');
         await freeRandom(page);
         await settle(page);
         const offRun = await page.evaluate(() => { const c = SillyTavern.getContext(); return c.chat.filter(m => !m.is_user).map(m => ({ extra: !!m.extra?.ri_diag, slot: (m.swipe_info || []).some(s => s.extra?.ri_diag) })); });
@@ -145,7 +145,7 @@ const freeRandom = page => page.evaluate(() => { if (globalThis.__real) Math.ran
         const before = L.requests('all').length;
         await bookChat(page);
         await fixRandom(page, 0.5);
-        await L.send(page, 'Marten checks the girths before we leave.');
+        await L.send(page, 'Corven checks the girths before we leave.');
         await freeRandom(page);
         await settle(page);
         const onReq = replyRows().at(-1);
@@ -155,8 +155,8 @@ const freeRandom = page => page.evaluate(() => { if (globalThis.__real) Math.ran
         assert.deepEqual(got.slot, got.log, 'the swipe slot holds the same log');
         const reasons = [...got.log.stack, ...got.log.wi].map(r => r.reason);
         assert.ok(got.log.stack.some(r => r.reason === 'off' && r.name), `a stack block switched off: ${JSON.stringify(got.log.stack)}`);
-        const lost = got.log.wi.filter(r => r.reason === 'group' && r.book === NAME && /Marten notes/.test(r.why));
-        assert.ok(lost.length === 1 && /Marten notes/.test(lost[0].why) && ['9', '10'].includes(lost[0].uid), `an entry lost to its inclusion group: ${JSON.stringify(got.log.wi)}`);
+        const lost = got.log.wi.filter(r => r.reason === 'group' && r.book === NAME && /Corven notes/.test(r.why));
+        assert.ok(lost.length === 1 && /Corven notes/.test(lost[0].why) && ['9', '10'].includes(lost[0].uid), `an entry lost to its inclusion group: ${JSON.stringify(got.log.wi)}`);
         const size = JSON.stringify(got.log).length;
         assert.ok(size <= 6000, `the stored size is ${size}`);
         out.checks.on = { stack: got.log.stack, wi: got.log.wi, noKey: got.log.noKey, size, reasons };
@@ -165,7 +165,7 @@ const freeRandom = page => page.evaluate(() => { if (globalThis.__real) Math.ran
         // the request is the same as with the switch off, and the log made no model call
         const norm = r => textOf(r).replace(/\d{1,2}:\d{2}( ?[AP]M)?/gi, '').replace(/\b(January|February|March|April|May|June|July|August|September|October|November|December)\b[^\n]*/g, '');
         assert.equal(L.requests('all').slice(before).filter(r => r.kind === 'reply').length, 1, 'one reply request');
-        const sameLead = norm(onReq).split('Marten checks')[0] === norm(offReq).split('Marten checks')[0];
+        const sameLead = norm(onReq).split('Corven checks')[0] === norm(offReq).split('Corven checks')[0];
         out.checks.sameRequest = sameLead;
         assert.ok(sameLead, 'the request before the player line is the same with the switch on and off');
         const kinds = L.requests('all').slice(before).map(r => r.kind);

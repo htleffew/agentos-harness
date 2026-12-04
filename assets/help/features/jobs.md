@@ -11,7 +11,7 @@ Each job belongs to a tier that sets how hard the cloud routes think when you ta
 - **Chapter close**: writes a chapter when one closes. Story so far and Story outline use its routes; Story outline drops every paid step, so it never spends.
 - **Tidy**: merges records that describe one thing and cleans up entries, on the Cleanup tier.
 - **Catch-up map**: reads an older chat in the background so memory can catch up; **Catch-up map, run now** is the same work when you start it.
-- **Continue in a new chat**: writes the carry-over for a new chat. Behavior book drafts use its routes.
+- **Continue in a new chat**: writes the carry-over for a new chat. Instruction book drafts use its routes.
 - **Picture shot**: the one short call a Picture tap makes for the framing ([Scene pictures](page:scene-pictures)). It runs on your desktop alone and waits for it, with no cloud route unless you add one.
 
 A job that shares another job's routes says so on its card, and its order is changed on the job it follows.
@@ -20,9 +20,9 @@ A job that shares another job's routes says so on its card, and its order is cha
 
 While a longer job runs, a small chip beside the pins shows a gear and the job's short name: Chapter, So far, Catch-up, Rebuild, Tidy, Carry-over or Drafts. It appears once the job has run for a second. When the job finishes, the chip turns green with a check and says what is ready, such as "Chapter filed: The Docks at Night" or "Tidied: 3 merged, 1 flagged"; tap it and **Open** takes you to the page that holds the result. The done mark clears once you have seen it, or after a minute. A failed job turns the chip to a warning sign with its reason, **Retry** and **Open the page**, and stays until you choose one or Dismiss. The chip never takes the place of a request you tapped and are waiting on.
 
-A tap on the chip lists the jobs running now and the ones that finished recently, each with its route and time. Capture and judgment calls run after every reply and stay off this list; [Connections and models › Spend](page:spend) counts each of them under Requests by day, and its route log lists every attempt. When the capture or the Options of a reply fell back to a later route, that reply carries a small route mark with the answering route's name; tap it for the attempts. Fallback notices on the Spend page turns the mark off or adds a pop-up per outage. Nothing about a job is added to the chat, so no note reaches a prompt.
+A tap on the chip lists the jobs running now and the ones that finished recently, each with its route and time. Capture and judgment calls run after every reply and stay off this list; [Connections and models › Spend](page:spend) counts each of them under Requests by day, and its route log lists every attempt. When the capture or the Choices request for a reply fell back to a later route, that reply carries a small route mark with the answering route's name; tap it for the attempts. Fallback notices on the Spend page turns the mark off or adds a pop-up per outage. Nothing about a job is added to the chat, so no note reaches a prompt.
 
-Each page that holds a result shows its last successful run in this chat: "Last chapter filed yesterday 22:10" under The story so far in [Story World](page:world), the last catch-up or rebuild at the top of Story World, and "Last tidied 14:02 today, 3 merged" under Upkeep in [Setup, Memory](page:memory).
+Each page that holds a result shows its last successful run in this chat: "Last chapter filed yesterday 22:10" under The story so far in [Memory book](page:world), the last catch-up or rebuild at the top of the Memory book, and "Last tidied 14:02 today, 3 merged" under Upkeep in [Setup, Memory](page:memory).
 
 ## Model calls and cost
 

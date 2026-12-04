@@ -1,8 +1,10 @@
+import { destinationId } from './destinations.js';
+
 // A feature owns its pages while the page registry keeps the IDs that deep links already use.
 const groups = [
     ['story','Story now','fa-book-open','story',['state','opening','corrections','portrayal','emotion','speakers']],
     ['pictures','Pictures','fa-image','story',['scene-pictures','person','image-desk']],
-    ['direction','Direction','fa-compass','direction',['sets','set-rules','story-rules','stat-sheets','goals','story-outline','writing','inline-notes','instructions','events','style','story-rules-link']],
+    ['direction','Story controls','fa-compass','direction',['instructions','events','style','set-rules','story-rules','stat-sheets','goals','story-outline','writing','inline-notes','story-rules-link']],
     ['quick','Quick actions','fa-bolt','reply',['quick-bar','quick-library','bridge-bar','bridge-library']],
     ['memory','Memory and World Info','fa-book-atlas','story',['world','memory','books','tracker-book','books-memory','facts','plots','bridge-memory']],
     ['voice','Voice','fa-volume-high','story',['voices']],
@@ -34,10 +36,10 @@ export function buildDock(tree) {
 }
 
 export function groupOf(dock,pageId) {
-    return dock.find(group=>group.pages.some(page=>page.id===pageId));
+    return dock.find(group=>group.pages.some(page=>page.id===destinationId(pageId)));
 }
 
-export const featureLabel=id=>groups.find(group=>group[4].includes(id))?.[1] || 'Settings';
+export const featureLabel=id=>groups.find(group=>group[4].includes(destinationId(id)))?.[1] || 'Settings';
 
 export function knownFeaturePath(pageId,label,separator=', ') {
     const feature=featureLabel(pageId);
@@ -47,6 +49,6 @@ export function knownFeaturePath(pageId,label,separator=', ') {
 export function featurePath(dock,id,separator=', ') {
     const group=groupOf(dock,id);
     if (!group) return '';
-    const label=group.pages.find(page=>page.id===id).label;
+    const label=group.pages.find(page=>page.id===destinationId(id)).label;
     return group.label===label ? label : group.label+separator+label;
 }

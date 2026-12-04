@@ -1,16 +1,14 @@
-# Tracker book
+# Tracker World Info book
 
-The [Tracker World Info book](help:glossary) holds the current tracker values of the open chat (the scene, the characters, emotions, relationships and the other reply cards you have on) as Constant entries the model reads with every reply. Roleplay Instructions writes one per chat, named "RI Tracker," and the chat name. The page shows what the book holds and how large it is, and opens it in SillyTavern's World Info editor.
+The [Tracker World Info book](help:glossary) holds the current tracker values of the open chat (the scene, the characters, emotions, relationships and the other reply cards you have on) as Constant entries SillyTavern includes in reply requests. The extension writes one per chat. Open it in SillyTavern to read its entries.
 
 ## What it does
 
-### Tracker book
+### Book in World Info
 
-- The name and a line such as "Reflects reply 12. Holds 240 tokens of 600 tokens, sent with every request." The reply is the newest one whose shown swipe has tracker values; the limit depends on the size of the chat model.
-- The entries, one per card you have on and one per present character for the character cards, each with its size in tokens.
-- When the limit was reached, a warning names the cards left out; [Recall](help:glossary), the records chosen for each reply, keeps sending those values.
+- The book name and the newest reply whose shown swipe has tracker values.
 - **Open in World Info** opens the book in SillyTavern's editor.
-- **Rewrite now** writes the book again from the replies on screen.
+- **Refresh from saved replies** writes the book again from the replies on screen.
 
 Before any reply has tracker values, the page says the book is written once one does. When a write was refused, the page gives the reason. To export the book, use Export on SillyTavern's World Info screen.
 
@@ -22,7 +20,7 @@ Each write also sets the same values as chat variables, so a preset block or a W
 
 ## Model calls and cost
 
-Nothing on this page makes a model call; writing the book [runs in code](help:model-calls). The values come from the background call after each reply that records what changed, on the routes in [Connections and models › Background jobs](page:background-jobs). The book reaches the model as World Info inside SillyTavern's reply request, right after Recall; its size also shows in [Review, Context, Tracker book](page:tracker-book-size).
+Nothing on this page makes a model call; writing the book [runs in code](help:model-calls). The values come from the background call after each reply that records what changed, on the routes in [Setup, Background jobs](page:background-jobs). The book reaches the model as World Info inside SillyTavern's reply request, right after Recall; its size also shows in [Review, Tracker token use](page:tracker-book-size).
 
 ## Why it works this way
 

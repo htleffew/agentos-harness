@@ -89,7 +89,7 @@ export function impersonationInspector({ operation = 'playerDraft', guidance = (
         }
         if (active.privateMacro) blocks.push(h('p',{class:'ri-help'},'The draft uses the extension template to keep SillyTavern context macros out of the Impersonate request.'));
         const cue=typeof guidance==='function' ? guidance() : guidance;
-        blocks.push(readout('Directions for this action',Array.isArray(cue) ? cue.join('\n') || '(none selected)' : cue || '(none selected)'));
+        blocks.push(readout('Guidance for this action',Array.isArray(cue) ? cue.join('\n') || '(none selected)' : cue || '(none selected)'));
         if (selectedMode==='native' && !active.include) blocks.push(h('p',{class:'ri-help'},'The native request supplies this base.'));
         preview.replaceChildren(...blocks);
     }

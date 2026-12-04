@@ -16,8 +16,8 @@ let answers = [];
 const host = {
     extensionSettings: { [KEY]: {}, connectionManager: { profiles: [] }, disabledExtensions: [] },
     saveSettingsDebounced() {}, saveMetadata() {}, saveMetadataDebounced() {}, saveChat: async () => {}, saveChatDebounced() {},
-    getCurrentChatId: () => 'chat-1', chat: [], chatMetadata: {}, name1: 'Mira', name2: 'Captain Hale', characterId: 0,
-    characters: [{ avatar: 'hale.png', description: 'A scarred harbor captain, strong as an ox and slow to trust.', personality: 'Stern.', scenario: '' }],
+    getCurrentChatId: () => 'chat-1', chat: [], chatMetadata: {}, name1: 'Mira', name2: 'Captain Vesk', characterId: 0,
+    characters: [{ avatar: 'vesk.png', description: 'A scarred harbor captain, strong as an ox and slow to trust.', personality: 'Stern.', scenario: '' }],
     powerUserSettings: { persona_description: 'Mira is a quick-witted smuggler with nimble fingers.' },
     mainApi: 'openai', chatCompletionSettings: { chat_completion_source: 'openrouter', custom_include_body: '' },
     getRequestHeaders: () => ({ 'Content-Type': 'application/json' }),
@@ -55,13 +55,13 @@ const T0 = Date.parse('2026-11-26T10:00:00.000Z');
 let minute = 0;
 const stamp = () => new Date(T0 + (minute++) * 60000).toISOString();
 const user = text => ({ is_user: true, name: 'Mira', mes: text, send_date: stamp(), extra: {} });
-const reply = text => { const send_date = stamp(); return { is_user: false, name: 'Captain Hale', mes: text, send_date, swipe_id: 0, swipes: [text], swipe_info: [{ send_date, extra: {} }], extra: {} }; };
+const reply = text => { const send_date = stamp(); return { is_user: false, name: 'Captain Vesk', mes: text, send_date, swipe_id: 0, swipes: [text], swipe_info: [{ send_date, extra: {} }], extra: {} }; };
 const sheetLog = () => (host.chatMetadata.ri_memory?.log || []).filter(e => e.record?.kind === 'stat sheet');
 
 function reset() {
     host.extensionSettings[KEY] = {};
     host.chatMetadata = {};
-    host.chat = [reply('The harbor is grey with fog when Captain Hale meets you on the pier.')];
+    host.chat = [reply('The harbor is grey with fog when Captain Vesk meets you on the pier.')];
     requests.length = 0; answers = []; books.clear();
     routing.setJobChain('statSheets', [{ route: 'main' }]);
     store.settings().dice.on = true;
@@ -71,7 +71,7 @@ function reset() {
 
 const CARD_ANSWER = JSON.stringify({ sheets: [
     { who: 'Mira', stats: [{ stat: 'Agility', value: 3, reason: '"nimble fingers"' }, { stat: 'Wits', value: 2, reason: '"quick-witted"' }] },
-    { who: 'Captain Hale', stats: [{ stat: 'Strength', value: 4, reason: '"strong as an ox"' }, { stat: 'Charm', value: -1, reason: '"slow to trust"' }] },
+    { who: 'Captain Vesk', stats: [{ stat: 'Strength', value: 4, reason: '"strong as an ox"' }, { stat: 'Charm', value: -1, reason: '"slow to trust"' }] },
 ] });
 
 // ---------------------------------------------------------------- persona and character
@@ -146,56 +146,50 @@ test('a locked stat is unchanged after inference, a level-up capture, a rebuild 
 
 test('a sheet carried over locked stays locked: an inference becomes a review flag and changes nothing', async () => {
     reset();
-    await memory.record([{ op: 'add', record: { id: 'sheet:npc:brannic', kind: 'stat sheet', subject: 'Brannic', text: 'Strength 2, Wits 1' }, origin: { type: 'carry-over' }, anchor: null }]);
-    await memory.record([{ op: 'lock', target: ['sheet:npc:brannic'], origin: { type: 'carry-over' }, anchor: null }]);
-    assert.deepEqual(records.sheet('Brannic').stats, { Strength: 2, Wits: 1 }, 'read from the carried text');
-    sheets.applyInferred('Brannic', { name: 'Brannic', stats: { Strength: 5, Will: 3 } });
-    assert.deepEqual(records.sheet('Brannic').stats, { Strength: 2, Wits: 1 });
+    await memory.record([{ op: 'add', record: { id: 'sheet:npc:selwyn', kind: 'stat sheet', subject: 'Selwyn', text: 'Strength 2, Wits 1' }, origin: { type: 'carry-over' }, anchor: null }]);
+    await memory.record([{ op: 'lock', target: ['sheet:npc:selwyn'], origin: { type: 'carry-over' }, anchor: null }]);
+    assert.deepEqual(records.sheet('Selwyn').stats, { Strength: 2, Wits: 1 }, 'read from the carried text');
+    sheets.applyInferred('Selwyn', { name: 'Selwyn', stats: { Strength: 5, Will: 3 } });
+    assert.deepEqual(records.sheet('Selwyn').stats, { Strength: 2, Wits: 1 });
     assert.ok(memory.view().flags.some(f => f.kind === 'locked-record'), 'held for review');
 });
 
 // ---------------------------------------------------------------- NPCs
 
 const HARBOR = { entries: {
-    0: { uid: 0, key: ['Brannic'], comment: 'Brannic', content: 'Brannic is a hulking dockhand who can lift a cask alone but cannot read.', disable: false, order: 100 },
+    0: { uid: 0, key: ['Selwyn'], comment: 'Selwyn', content: 'Selwyn is a hulking dockhand who can lift a cask alone but cannot read.', disable: false, order: 100 },
     1: { uid: 1, key: ['harbor', 'pier'], comment: 'The harbor', content: 'Fog most mornings.\nGulls everywhere.', disable: false, order: 50 },
 } };
-const BRANNIC = JSON.stringify({ sheets: [{ who: 'Brannic', stats: [{ stat: 'Strength', value: 5, reason: '"lift a cask alone"' }, { stat: 'Wits', value: -2, reason: '"cannot read"' }] }] });
+const SELWYN = JSON.stringify({ sheets: [{ who: 'Selwyn', stats: [{ stat: 'Strength', value: 5, reason: '"lift a cask alone"' }, { stat: 'Wits', value: -2, reason: '"cannot read"' }] }] });
 
-test('an NPC described in World Info gets one added, disabled entry in its book; every other entry stays byte-identical; deleting the reply keeps the sheet', async () => {
+test('an NPC described in a Base book gets a chat-local sheet that survives reply deletion', async () => {
     reset();
     books.set('Harbor book', structuredClone(HARBOR));
     host.chatMetadata.world_info = 'Harbor book';
-    host.chat.push(user('I wave at the dockhand.'), reply('Brannic looks up from the casks.'));
-    answers = [BRANNIC];
-    const before = Object.fromEntries(Object.entries(HARBOR.entries).map(([uid, e]) => [uid, JSON.stringify(e)]));
-    const sheet = await sheets.inferNpcSheet('Brannic');
+    host.chat.push(user('I wave at the dockhand.'), reply('Selwyn looks up from the casks.'));
+    answers = [SELWYN];
+    const sheet = await sheets.inferNpcSheet('Selwyn');
     assert.deepEqual(sheet.stats, { Strength: 5, Wits: -2 });
     assert.equal(sheet.source, 'book');
-    const saved = books.get('Harbor book');
-    assert.equal(Object.keys(saved.entries).length, 3, 'one entry added');
-    for (const [uid, text] of Object.entries(before)) assert.equal(JSON.stringify(saved.entries[uid]), text, `entry ${uid} is byte-identical`);
-    const added = Object.values(saved.entries).find(e => e.comment === 'Stats: Brannic');
-    assert.equal(added.disable, true, 'disabled, never sent');
-    const row = host.chatMetadata.ri_memory.additions.find(r => r.what === 'stat sheet');
-    assert.deepEqual([row.book, row.kind, row.uid], ['Harbor book', 'entry', added.uid], 'listed in the additions log for History and Undo');
-    // the chat's record hangs on the first message, so deleting the reply where Brannic appeared keeps it
-    assert.equal(sheetLog().find(e => e.record.who === 'npc:brannic').anchor.mark, fold.storedMark(host.chat[0]));
+    assert.deepEqual(books.get('Harbor book'), HARBOR);
+    // the chat's record hangs on the first message, so deleting the reply where Selwyn appeared keeps it
+    assert.equal(sheetLog().find(e => e.record.who === 'npc:selwyn').anchor.mark, fold.storedMark(host.chat[0]));
     host.chat.splice(1, 2);
-    assert.deepEqual(records.sheet('Brannic')?.stats, { Strength: 5, Wits: -2 }, 'the base sheet stays');
+    assert.deepEqual(records.sheet('Selwyn')?.stats, { Strength: 5, Wits: -2 }, 'the base sheet stays');
     // this chat's change is a record over the base sheet; the book entry is unchanged by it
-    dice.setStat('Brannic', 'Wits', 1);
-    assert.equal(records.sheet('Brannic').stats.Wits, 1);
-    assert.match(Object.values(books.get('Harbor book').entries).find(e => e.comment === 'Stats: Brannic').content, /Wits: -2/, 'each chat keeps its own sheet');
+    dice.setStat('Selwyn', 'Wits', 1);
+    assert.equal(records.sheet('Selwyn').stats.Wits, 1);
+    assert.deepEqual(books.get('Harbor book'), HARBOR);
 });
 
-test('at "Story may add to this book" Off the NPC sheet stays in chat data and the book is not written', async () => {
+test('old book permission settings are dropped when loading settings', async () => {
     reset();
     books.set('Harbor book', structuredClone(HARBOR));
     host.chatMetadata.world_info = 'Harbor book';
-    store.settings().memory = { bookAdditions: { 'Harbor book': 'off' } };
-    answers = [BRANNIC];
-    const sheet = await sheets.inferNpcSheet('Brannic');
+    store.settings().memory = { bookAdditions: { 'Harbor book': 'full' } };
+    assert.equal(store.settings().memory.bookAdditions, undefined);
+    answers = [SELWYN];
+    const sheet = await sheets.inferNpcSheet('Selwyn');
     assert.equal(sheet.stats.Strength, 5);
     assert.equal(JSON.stringify(books.get('Harbor book')), JSON.stringify(HARBOR), 'the book is byte-identical');
 });
@@ -256,13 +250,13 @@ test('10.0.48 per-chat sheets move into records once: inferred values as inferen
 test('capture\'s new Person records name the NPCs whose sheets start at first appearance, never the persona or the character', () => {
     const entries = [
         { op: 'add', record: { kind: 'person', subject: 'Old Tess' } },
-        { op: 'add', record: { kind: 'person', subject: 'Captain Hale' } },
-        { op: 'revise', record: { kind: 'person', subject: 'Brannic' } },
-        { op: 'add', record: { kind: 'fact', subject: 'Night' } },
-        { op: 'add', record: { kind: 'person', subject: 'Piers Vell' } },
-        { op: 'add', record: { kind: 'person', subject: 'Ser Jory' } },
+        { op: 'add', record: { kind: 'person', subject: 'Captain Vesk' } },
+        { op: 'revise', record: { kind: 'person', subject: 'Selwyn' } },
+        { op: 'add', record: { kind: 'fact', subject: 'Flint' } },
+        { op: 'add', record: { kind: 'person', subject: 'Ferren Landon' } },
+        { op: 'add', record: { kind: 'person', subject: 'Ser Tavin' } },
     ];
-    assert.deepEqual(sheetStore.newPeople(entries, { user: 'Mira', char: 'Captain Hale' }), ['Old Tess', 'Piers Vell'], 'at most two a reply');
+    assert.deepEqual(sheetStore.newPeople(entries, { user: 'Mira', char: 'Captain Vesk' }), ['Old Tess', 'Ferren Landon'], 'at most two a reply');
 });
 
 test('sheet strings hold no emoji and no dash', () => {

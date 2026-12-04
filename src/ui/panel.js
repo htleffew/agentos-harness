@@ -7,10 +7,11 @@ import { onChange } from '../engine.js';
 import { renderInstructions } from './sets.js';
 import { renderEvents, renderStyle } from './events.js';
 import { renderSetList } from './set-list.js';
+import { explainer } from './explainer.js';
 import { renderGoals } from './goals.js';
 import { renderCurrentState } from './state.js';
 import { renderWorld } from './world.js';
-import { renderSent, refreshUnderReplies } from './sent.js';
+import { renderSent, refreshUnderReplies, refreshUnderRepliesSoon, underRepliesPending } from './sent.js';
 import { resumeDesktopQueue } from '../memory/queue.js';
 import { renderSettings } from './settings.js';
 import { renderContext } from './context-dashboard.js';
@@ -18,7 +19,7 @@ import { renderCorrections } from './corrections.js';
 import { renderLog } from './log.js';
 import { onLog } from '../log.js';
 import { confirmBox, isChatOpen, on } from '../st.js';
-import { buildTree, locate, startingPage } from './destinations.js';
+import { buildTree, destinationId, locate, startingPage } from './destinations.js';
 import { registeredPages, renderRegistered } from './page-registry.js';
 import { buildDock, featurePath, groupOf } from './feature-dock.js';
 import { guideEntries, harvest, pageEntries, searchMenu } from './menu-search.js';
@@ -32,8 +33,7 @@ const V10_PAGES = new Set(['v10','display','opening','books','facts','plots','po
 
 const editorRoutes = {instructions:'route',events:'eroute',style:'sroute',world:'wroute'};
 const rootRoutes = {route:{view:'sets'},eroute:{view:'list'},sroute:{view:'list'},wroute:{view:'list'}};
-// The three set editors open from the one list on the page 'sets'. An editor page whose route is back at its
-// root has nothing of its own to show, so the menu draws the list instead.
+// Each random choice tab has its own list and editor state.
 const SET_EDITORS = {instructions:'route',events:'eroute',style:'sroute'};
 const atRoot = (key, route) => route?.view===rootRoutes[key].view && !route.dirty;
 const draftScope=()=>JSON.stringify([executionScope(),activePreset()]);
@@ -135,6 +135,7 @@ function applyLocation(location) {
     app.anchor=location.anchor ?? '';
     const key=editorRoutes[location.id];
     if (key && location.editor) app[key]=location.editor;
+    else if (SET_EDITORS[location.id]) app[key]={...rootRoutes[key]};
     app.resetScroll=true;
     render();
 }
@@ -174,10 +175,12 @@ const focusTarget = selector => landOn({anchor:selector});
  * is a cross-link, which keeps the way back.
  */
 async function navigate(id, {lore, reply, anchor = '', match = '', external, editor, via = 'link'} = {}) {
+    id = destinationId(id);
     if (!destination(id) || !app.root) return false;
+    const editorKey=SET_EDITORS[id];
     const view=captureView(app.body), scope=draftScope();
     const moving=app.tab!==id || app.loreTarget!== (lore ?? null) || app.replyTarget!== (reply ?? null) ||
-        anchor!==app.anchor || external || editor;
+        anchor!==app.anchor || external || editor || (editorKey && !atRoot(editorKey,app[editorKey]));
     if (moving || via==='tab') {
         if (!await canLeaveDraft() || draftScope()!==scope) return false;
         const previous=panelLocation(view);
@@ -221,7 +224,7 @@ async function back() {
 
 const initialPage = () => {
     const saved=settings().menuPage;
-    return saved && destination(saved) ? saved : startingPage(isChatOpen());
+    return saved && destination(saved) ? destinationId(saved) : startingPage(isChatOpen());
 };
 
 /** Leave a cross-linked page behind: the menu reopens on the last page reached through the tabs. */
@@ -391,7 +394,8 @@ function expandedKeyboard(event) {
 
 function renderPage(id, body, view) {
     if (renderRegistered(id, body, view)) return;
-    if (id === 'sets') renderSetList(body, view);
+    const key=SET_EDITORS[id];
+    if (key && atRoot(key,view[key])) renderSetList(body, view, id);
     else if (id === 'instructions') renderInstructions(body, view);
     else if (id === 'events') renderEvents(body, view);
     else if (id === 'style') renderStyle(body, view);
@@ -636,7 +640,7 @@ function featureDock(dock, active) {
             h('i',{class:'fa-solid fa-ellipsis','aria-hidden':'true'}),h('span',{},'More')),
         h('div',{class:'ri-feature-options'},extra.map(buttonFor)));
     return h('nav',{class:'ri-feature-dock','aria-label':'Features',onkeydown:arrowKeys},
-        primary.map(buttonFor),more);
+        h('div',{class:'ri-feature-primary'},primary.map(buttonFor)),more);
 }
 
 function arrowKeys(event) {
@@ -666,14 +670,12 @@ export function render() {
     const st = settings();
     const expanded = app.root.classList.contains('ri-expanded');
     const current=tree();
-    if (!locate(current,app.tab)) app.tab=initialPage();
-    if (SET_EDITORS[app.tab] && atRoot(SET_EDITORS[app.tab],app[SET_EDITORS[app.tab]])) app.tab='sets';
-    // Coming back to the list leaves no half-open editor behind; a saved notice on a root route stays for the list to show.
-    if (app.tab==='sets') for (const key of Object.values(SET_EDITORS)) if (app[key].view!==rootRoutes[key].view) app[key]={...rootRoutes[key]};
+    app.tab=locate(current,app.tab)?.page.id || initialPage();
     const {nested, page}=locate(current,app.tab);
     const dock=buildDock(current), feature=groupOf(dock,app.tab);
     app.root.dataset.accent = ACCENTS[feature.family];
     app.root.dataset.family = feature.family;
+    app.root.dataset.riGroup = feature.id;
     // Keep the page from jumping while the panel is rebuilt.
     const unchanged=!app.resetScroll && app.body?.dataset.page===app.tab;
     const previous=unchanged && captureView(app.body);
@@ -694,7 +696,7 @@ export function render() {
         h('i',{class:'fa-solid fa-chevron-left','aria-hidden':'true'}),h('span',{},returnLabel));
     const rowOne=h('div',{class:'ri-shell-row ri-shell-row-one'},
         h('div',{class:'ri-shell-switch'},
-            toggle(st.enabled,(v)=>{ st.enabled=v; saveSettings(); render(); refreshUnderReplies(); refreshComposerToolbar(); if (v) resumeDesktopQueue(); },'Turn the whole extension on or off'),
+            toggle(st.enabled,(v)=>{ st.enabled=v; saveSettings(); render(); refreshUnderReplies(); refreshComposerToolbar(); if (v) resumeDesktopQueue(); },'Enable the extension'),
             h('span',{class:'ri-shell-onoff','aria-hidden':'true'},st.enabled ? 'On' : 'Off')),
         backControl || h('div',{class:'ri-shell-title'},'Roleplay Instructions'),
         h('div',{class:'ri-shell-tools'},h('span',{'data-ri-saved':'',class:'ri-save-status',role:'status'},savedUntil>Date.now() ? 'Settings saved' : ''), searchButton,expand));
@@ -709,15 +711,25 @@ export function render() {
     const crumbs=h('nav',{class:'ri-shell-crumbs','aria-label':'Breadcrumb',hidden:true});
     app.body = h('div',{id:'ri_panel_page',class:'ri-body','data-page':app.tab},
         h('div',{class:'ri-shell-page','data-ri-shell':''},
-            h('div',{class:'ri-shell-pagehead'},
-                h('i',{class:`fa-solid ${nested.icon} ri-shell-pageicon`,'aria-hidden':'true'}),heading,
-                h('span',{class:`ri-shell-pill${pill.tone ? ` ri-shell-pill-${pill.tone}` : ''}`},pill.text),
-                // B58: a Help link in every page header opens this page's entry in Setup, Help.
-                page.id!==HELP_PAGE && h('button',{type:'button',class:'ri-shell-helplink','data-ri-help-link':'',
-                    'aria-label':`Help for ${pathName(current,page.id)}`,onclick:()=>{ setHelpTarget(page.id); navigate(HELP_PAGE); }},
-                h('i',{class:'fa-solid fa-circle-question','aria-hidden':'true'}),h('span',{},'Help'))),
-            h('p',{class:'ri-shell-help'},page.help || nested.help),
-            sections,crumbs),
+            h('div',{class:'ri-shell-band'},
+                h('div',{class:'ri-shell-pagehead'},
+                    h('div',{class:'ri-shell-page-name'},
+                        h('i',{class:`fa-solid ${feature.icon} ri-shell-pageicon`,'aria-hidden':'true'}),heading),
+                    h('div',{class:'ri-shell-page-actions'},
+                        h('span',{class:`ri-shell-pill${pill.tone ? ` ri-shell-pill-${pill.tone}` : ''}`},pill.text),
+                        h('button',{type:'button',class:'ri-shell-helplink','data-ri-help-link':'',
+                            'aria-label':page.id===HELP_PAGE ? null : `Help for ${pathName(current,page.id)}`,
+                            onclick:()=>{
+                                if (page.id===HELP_PAGE) { focusTarget('#ri-help-search'); return; }
+                                setHelpTarget(page.id);
+                                navigate(HELP_PAGE);
+                            }},
+                        h('i',{class:'fa-solid fa-circle-question','aria-hidden':'true'}),
+                        h('span',{},page.id===HELP_PAGE ? 'Search the guide' : 'Help')))),
+                h('p',{class:'ri-shell-help'},page.help || nested.help)),
+            // The tabs stay right under the band so changing page never means scrolling past the explanation.
+            sections,crumbs,
+            page.explain && explainer(page.explain)),
         interruptedDrafts());
 
     if (!st.enabled) app.body.appendChild(h('div', { class: 'ri-note ri-note-warn' }, 'The extension is off. Nothing is added, changed or checked until you turn it on at the top.'));
@@ -729,7 +741,8 @@ export function render() {
     breadcrumbs(crumbs, nested);
     const foot=promptsFoot(app.tab, app.body);
     if (foot) app.body.append(foot);
-    if (!page.sub) recordHarvest(app.tab, app.body);
+    const editorKey=SET_EDITORS[app.tab];
+    if (!page.sub && (!editorKey || atRoot(editorKey,app[editorKey]))) recordHarvest(app.tab, app.body);
 
     app.root.append(head);
     if (app.searchOpen) app.root.append(searchPanel());
@@ -749,15 +762,15 @@ export function render() {
     });
 }
 
-// ---------- Background redraws (B63) ----------
+// ---------- Background redraws ----------
 // A background update (capture, upkeep, any job that ends while the menu is open) redraws the open page and the trays
 // under the replies. Drawn while her finger was down, it replaced the control under it: the tap went to the new copy or
-// nowhere (a mouse click lands on the parent both copies share), and on her phone a tap could be lost. The update now
+// nowhere (a mouse click lands on the parent both copies share), and a touch tap could be lost. The update now
 // waits until every pointer is up and the click it makes has run; the page redraw also waits while she types in a field
 // of the menu. Then it is applied once, keeping the scroll, open folds and focus (captureView).
 const RELEASE_MS = 150;     // a tap's click follows its release within this time
 const STUCK_MS = 5000;      // a press with no release seen (the pointer left the window) stops holding after this
-const held = { pointers: new Map(), releasedAt: -Infinity, page: false, trays: false, timer: 0, watching: false };
+const held = { pointers: new Map(), releasedAt: -Infinity, page: false, trays: false, opening: false, timer: 0, watching: false };
 
 function pressing() {
     const now = performance.now();
@@ -820,7 +833,12 @@ export function mount(missing) {
         clearTimeout(held.timer);
         if (!held.page && !held.trays) return;
         if (pressing()) { held.timer = setTimeout(flush, 100); return; }
-        if (held.trays) { held.trays = false; refreshUnderReplies(); }
+        // A chat that has just opened gets its cards in pieces, newest first, and updates that land meanwhile join that pass.
+        if (held.trays) {
+            const pieces = held.opening || underRepliesPending();
+            held.trays = held.opening = false;
+            if (pieces) refreshUnderRepliesSoon(); else refreshUnderReplies();
+        }
         if (!held.page || !app.chatPending && typingInMenu()) return;
         held.page = false;
         if (app.chatPending || !app.root?.querySelector('[data-ri-dirty]') && !(V10_PAGES.has(app.tab) && focusInField())) render();
@@ -832,7 +850,7 @@ export function mount(missing) {
         const presetChanged=what==='preset' && app.displayScope!==draftScope();
         if (what==='chat' || presetChanged) keepInterruptedDraft();
         // A chat change must redraw even when a later update replaces its timer before it fires.
-        if (what==='chat') app.chatPending=true;
+        if (what==='chat') { app.chatPending=true; held.opening=true; }
         if (what==='chat') {
             app.route={view:'sets'};
             app.eroute={view:'list'};

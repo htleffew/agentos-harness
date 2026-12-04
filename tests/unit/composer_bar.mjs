@@ -118,7 +118,7 @@ test('the Generate sheet matches the 4.4 table for its four kinds', () => {
     assert.deepEqual(sheetText('options', npc, 'DeepSeek V3'), { title: 'NPC options', cost: '1 model call · extra request · DeepSeek V3', call: 'extra', dot: true,
         boxLabel: 'Add to these options', generate: 'Generate 4 options', saved: 'Prompt: Suggest a new NPC.' });
     const swipe = sheetText('swipe', { title: 'More emotional', text: 'Let them show it.' });
-    assert.deepEqual([swipe.boxLabel, swipe.generate, swipe.dot, swipe.saved], ['Add to this swipe', 'Swipe', false, 'Direction: More emotional']);
+    assert.deepEqual([swipe.boxLabel, swipe.generate, swipe.dot, swipe.saved], ['Add to this swipe', 'Swipe', false, 'Next-reply guidance: More emotional']);
     assert.equal(sheetText('swipe', { title: 'Swipe', text: '' }).saved, 'No saved direction');
     assert.deepEqual([sheetText('continue', { title: 'Continue' }).boxLabel, sheetText('continue', { title: 'Continue' }).generate], ['Add to this continue', 'Continue']);
     const me = sheetText('impersonate', { title: 'Impersonate' });

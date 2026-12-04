@@ -56,7 +56,7 @@ export function deleteInstructionButton(app, set, instruction, onDone, label = '
         if (busy) return;
         busy = true;
         try {
-            if (!await confirmBox(`Delete "${instruction.name}" and all its versions from "${setName(set)}"? This applies to every chat using the set.`)) return;
+            if (!await confirmBox(`Delete "${instruction.name}" and all its versions from "${setName(set)}"? This applies to every chat using the list.`)) return;
             app.cache[set] = await deleteInstruction(set, instruction.uid);
             toast('success', `"${instruction.name}" was deleted.`);
             onDone();
@@ -85,7 +85,7 @@ export function renderEditor(body, app) {
 
     // ----- Name -----
     body.appendChild(section('Name',
-        field('Name of this instruction', 'Only you see this. It is the title in the list and in What was sent.',
+        field('Name of this instruction', 'Only you see this. It is the title in the list and in Reply guidance history.',
             textInput(draft.name, (v) => { draft.name = v; dirty(); }, { placeholder: 'Example: Picks a fight' }))));
 
     // ----- When it can be sent -----
@@ -107,7 +107,7 @@ export function renderEditor(body, app) {
             field('Only-one group', 'Instructions with the same group name compete: only one of them is sent per reply. Leave empty for no group.', textInput(draft.group, (v) => { draft.group = v; dirty(); }, { placeholder: 'No group' })),
             field('Weight in its Only-one group', 'A higher number wins more often. 100 is normal.', numberInput(draft.weight, { min: 1, max: 1000, unit: '' }, (n) => { draft.weight = n; dirty(); })),
             field('Only once per chat', model ? 'On sends this guidance once per chat.' : ['On: once this has happened in a chat, it is never sent again in that chat.', howItWorks('With checking on, it retires when the check finds it happened. With checking off, it retires when it is sent.')], select([{ value: 'no', label: 'Off' }, { value: 'yes', label: 'On' }], draft.once ? 'yes' : 'no', (v) => { draft.once = v === 'yes'; dirty(); })),
-            field('Send-together group', 'Used when the set is limited to "One Send-together group per reply". Instructions with the same name can go out together.', textInput(draft.sendTogether, (v) => { draft.sendTogether = v; dirty(); }, { placeholder: 'No group' })))));
+            field('Send-together group', 'Used when the list is limited to "One Send-together group per reply". Instructions with the same name can go out together.', textInput(draft.sendTogether, (v) => { draft.sendTogether = v; dirty(); }, { placeholder: 'No group' })))));
 
     // ----- What it sends -----
     const positions = [{ value: 4, label: 'In the chat, counted from the newest message' }, { value: 0, label: "Before the character's description" }, { value: 1, label: "After the character's description" }];

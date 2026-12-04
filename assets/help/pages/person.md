@@ -1,12 +1,12 @@
 # Character sheets
 
-Character sheets holds one sheet for each person the extension draws: the story's character, your [Persona](help:glossary) and each side character who has become part of the story. A sheet says how the person looks, how tall they are, which photos show them and which LoRA draws them, and the pictures of a scene are drawn from it. Open it from the Characters card with **Sheet**, or from a person's record in Story World with **Character sheet**.
+Character sheets holds one sheet for each person the extension draws: the story's character, your [Persona](help:glossary) and each side character who has become part of the story. A sheet says how the person looks, how tall they are, which photos show them and which LoRA draws them, and the pictures of a scene are drawn from it. Open it from the Characters card with **Sheet**, or from a person's record in the Memory book with **Character sheet**.
 
 ## What it does
 
 ### Linking the card and your persona
 
-Use **This card is** or **This persona is** to link the story's card or your persona to Character A, B or C. A linked sheet uses the chosen character's saved photos and LoRA when available. Choose **Its own sheet** to keep separate references.
+Link the story's card or your persona to Character A, B or C once, with **This card is** or **This persona is**. A linked sheet draws with that character's LoRA and album photos. You chose Character C for Persona A. **Its own sheet** keeps a sheet of its own instead.
 
 ### The look line and height
 
@@ -22,7 +22,7 @@ The views are face front, face three-quarter, face profile and full front at eye
 
 ### Create look
 
-**Create look** opens a small panel. **Candidates** sets how many portraits to draw, four unless you change it, and **Generate** draws them on the image desk from the look line, each at its own seed. **Use this face** on the one you like makes the four sheet views from it. Every portrait and view also goes to your rating page, under Character sheets.
+**Create look** opens a small panel. **Candidates** sets how many portraits to draw, four unless you change it, and **Generate** draws them on the image desk from the look line, each at its own seed. **Use this face** on the one you like makes the four sheet views from it. 
 
 ### Use a picture
 
@@ -36,6 +36,6 @@ The views are face front, face three-quarter, face profile and full front at eye
 
 ## Why it works this way
 
-- Nothing is drawn until you tap, and you judge every picture yourself on your rating page.
+- Drawing starts when you tap. Review the results in Character sheets.
 - The photos stay on the PC, and the phone keeps only their names and addresses.
 - A side character's look line comes from the story itself, written once, so their pictures stay the same person from scene to scene.

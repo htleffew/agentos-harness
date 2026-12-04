@@ -52,25 +52,25 @@ test('the run is due every 40 replies; an edit kept as written and a wait for a 
 });
 
 const RECORDS = [
-    { id: 't1', kind: 'thread', threadType: 'Plotline', subject: 'The ledger', text: 'Marten holds the ledger of the Valen debts.', endsWhen: 'the ledger reaches the magistrate', status: 'open', importance: 8 },
+    { id: 't1', kind: 'thread', threadType: 'Plotline', subject: 'The ledger', text: 'Corven holds the ledger of the Willowport debts.', endsWhen: 'the ledger reaches the magistrate', status: 'open', importance: 8 },
     { id: 't2', kind: 'thread', threadType: 'Pending', subject: 'The toll', text: 'The bridge toll is due.', story_time: 'Day 5, noon', status: 'current' },
     { id: 't3', kind: 'thread', threadType: 'Open', subject: 'The paused feud', text: 'Dorn and the miller.', paused: true, status: 'open' },
     { id: 't4', kind: 'thread', threadType: 'Open', subject: 'The closed matter', text: 'Settled at the inn.', status: 'done' },
-    { id: 'p1', kind: 'person', subject: 'Marten', text: 'Clerk of the Valen bank.', status: 'current' },
-    { id: 'c1', kind: 'chapter', title: 'The Gilded Hound', subject: 'The Gilded Hound', text: 'Hale met Marten in the taproom and agreed to carry the ledger east for 30 silver.', status: 'current' },
+    { id: 'p1', kind: 'person', subject: 'Corven', text: 'Clerk of the Willowport bank.', status: 'current' },
+    { id: 'c1', kind: 'chapter', title: 'The Copper Lantern', subject: 'The Copper Lantern', text: 'Vesk met Corven in the taproom and agreed to carry the ledger east for 30 silver.', status: 'current' },
 ];
 
 test('the request carries open threads with their ends-when lines, leaves paused and closed threads out, and carries rules and the current outline', () => {
-    const req = buildOutlineRequest({ records: RECORDS, cast: ['Hale', 'You'], rules: ['When the relationship level is at least 7, send a direction'], current: { text: 'The magistrate: Hale reaches the court.', edited: true } });
-    assert.match(req.user, /Plotline: The ledger\. Marten holds the ledger of the Valen debts\. Ends when the ledger reaches the magistrate\./);
+    const req = buildOutlineRequest({ records: RECORDS, cast: ['Vesk', 'You'], rules: ['When the relationship level is at least 7, send a direction'], current: { text: 'The magistrate: Vesk reaches the court.', edited: true } });
+    assert.match(req.user, /Plotline: The ledger\. Corven holds the ledger of the Willowport debts\. Ends when the ledger reaches the magistrate\./);
     assert.match(req.user, /Pending: The toll\. .* Due Day 5, noon\./);
     assert.doesNotMatch(req.user, /paused feud/);
     assert.doesNotMatch(req.user, /closed matter/);
-    assert.match(req.user, /person \| Marten \| Clerk of the Valen bank\./);
-    assert.match(req.user, /Chapter "The Gilded Hound": Hale met Marten/);
+    assert.match(req.user, /person \| Corven \| Clerk of the Willowport bank\./);
+    assert.match(req.user, /Chapter "The Copper Lantern": Vesk met Corven/);
     assert.match(req.user, /Story rules the player set/);
-    assert.match(req.user, /Current outline, as the player edited it\. .*\n- The magistrate: Hale reaches the court\./);
-    assert.match(req.user, /^Cast: Hale, You\./);
+    assert.match(req.user, /Current outline, as the player edited it\. .*\n- The magistrate: Vesk reaches the court\./);
+    assert.match(req.user, /^Cast: Vesk, You\./);
     assert.equal(req.system, OUTLINE_SYSTEM);
     assert.match(OUTLINE_SYSTEM, /register of an incident report/);
     assert.doesNotMatch(OUTLINE_SYSTEM + req.user, new RegExp('[\\u2013\\u2014]'), 'no em or en dashes in model-facing text');
@@ -80,8 +80,8 @@ test('the request carries open threads with their ends-when lines, leaves paused
 });
 
 test('an answer makes one "Title: events" line per chapter; an answer with no chapters makes nothing', () => {
-    assert.equal(readOutline({ chapters: [{ title: 'The court.', events: 'Hale hands the ledger to the magistrate on Day 6.' }, { title: '', events: '' }] }),
-        'The court: Hale hands the ledger to the magistrate on Day 6.');
+    assert.equal(readOutline({ chapters: [{ title: 'The court.', events: 'Vesk hands the ledger to the magistrate on Day 6.' }, { title: '', events: '' }] }),
+        'The court: Vesk hands the ledger to the magistrate on Day 6.');
     assert.equal(readOutline({ goal: 'x' }), '');
     assert.equal(readOutline(null), '');
     const many = readOutline({ chapters: Array.from({ length: 9 }, (_, i) => ({ title: `C${i}`, events: 'e' })) });
@@ -91,15 +91,15 @@ test('an answer makes one "Title: events" line per chapter; an answer with no ch
 
 const KEY = 'roleplay_instructions';
 test('the outline reaches the Tracker book only as lines of the Director\'s desk entry, publishes no variable, and leaves with Theirs', () => {
-    const latest = { tracker: { scene: { place: 'The taproom' } }, plan: 'Hale asks about the ledger.' };
-    const text = 'The court: Hale hands the ledger to the magistrate.';
+    const latest = { tracker: { scene: { place: 'The taproom' } }, plan: 'Vesk asks about the ledger.' };
+    const text = 'The court: Vesk hands the ledger to the magistrate.';
     const entries = trackerEntries(latest, { enabled: new Set(['scene.place']), outline: text });
     const desk = entries.filter(e => e.card === 'directorsDesk');
     assert.equal(desk.length, 1);
-    assert.match(desk[0].content, /^Director's desk\nHale asks about the ledger\.\nLong-range outline, for you alone/);
-    assert.match(desk[0].content, /1\. The court: Hale hands the ledger to the magistrate\.$/);
+    assert.match(desk[0].content, /^Director's desk\nVesk asks about the ledger\.\nLong-range outline, for you alone/);
+    assert.match(desk[0].content, /1\. The court: Vesk hands the ledger to the magistrate\.$/);
     assert.equal(entries.filter(e => e.content.includes('magistrate')).length, 1, 'only the desk carries it');
-    assert.deepEqual(trackerVariables(entries), { ri_scene_place: 'The taproom', ri_plan: 'Hale asks about the ledger.' });
+    assert.deepEqual(trackerVariables(entries), { ri_scene_place: 'The taproom', ri_plan: 'Vesk asks about the ledger.' });
     const alone = trackerEntries(null, { outline: text });
     assert.equal(alone.length, 1);
     assert.equal(alone[0].card, 'directorsDesk');
@@ -126,7 +126,7 @@ async function runBrowser() {
     const textOf = r => (r.messages || []).map(m => (typeof m.content === 'string' ? m.content : JSON.stringify(m.content))).join('\n');
     const outlineRows = () => L.requests('all').filter(r => textOf(r).includes('You plan the long-range course of a roleplay story'));
     const replyRows = () => L.requests('all').filter(r => r.kind === 'reply' && !textOf(r).includes('You plan the long-range course'));
-    const ANSWER = { chapters: [{ title: 'The magistrate', events: 'Hale carries the ledger to the magistrate at Valen and trades it for the 30 silver Marten promised.' }, { title: 'The toll', events: 'The bridge toll falls due at noon on Day 5 and Dorn demands it at the gate.' }] };
+    const ANSWER = { chapters: [{ title: 'The magistrate', events: 'Vesk carries the ledger to the magistrate at Willowport and trades it for the 30 silver Corven promised.' }, { title: 'The toll', events: 'The bridge toll falls due at noon on Day 5 and Dorn demands it at the gate.' }] };
     const settle = async page => { for (let i = 0; i < 50; i++) { await page.waitForTimeout(400); const busy = await page.evaluate(async B => { const Q = await import(`${B}/src/memory/queue.js`); const O = await import(`${B}/src/story-outline.js`); return !!Q.desktopQueue().stats().running || O.outlineBusy(); }, B); if (!busy) break; } await page.waitForTimeout(1500); };
     const state = page => page.evaluate(async B => (await import(`${B}/src/story-outline.js`)).currentOutline(), B);
 
@@ -144,7 +144,7 @@ async function runBrowser() {
         await page.evaluate(async B => {
             const S = await import(`${B}/src/memory/store.js`);
             await S.memoryStore().record([
-                { op: 'add', record: { id: 'th-ledger', kind: 'thread', threadType: 'Plotline', subject: 'The ledger', text: 'Marten holds the ledger of the Valen debts.', endsWhen: 'the ledger reaches the magistrate', status: 'open' }, origin: { type: 'you' }, reason: 'B52 test' },
+                { op: 'add', record: { id: 'th-ledger', kind: 'thread', threadType: 'Plotline', subject: 'The ledger', text: 'Corven holds the ledger of the Willowport debts.', endsWhen: 'the ledger reaches the magistrate', status: 'open' }, origin: { type: 'you' }, reason: 'B52 test' },
                 { op: 'add', record: { id: 'th-feud', kind: 'thread', threadType: 'Open', subject: 'The miller feud', text: 'Dorn and the miller argue over water rights.', paused: true, status: 'open' }, origin: { type: 'you' }, reason: 'B52 test' },
             ]);
         }, B);
@@ -171,40 +171,40 @@ async function runBrowser() {
         let rows = outlineRows();
         check('Generate makes exactly one outline call', rows.length === 1, String(rows.length));
         const sent = rows[0] ? textOf(rows[0]) : '';
-        check('the call reads the open thread and its ends-when line', /The ledger\. Marten holds the ledger.*Ends when the ledger reaches the magistrate\./.test(sent));
+        check('the call reads the open thread and its ends-when line', /The ledger\. Corven holds the ledger.*Ends when the ledger reaches the magistrate\./.test(sent));
         check('the call leaves the paused thread out', !sent.includes('miller feud'));
         let s = await state(page);
-        check('the outline is saved from the answer', /^The magistrate: Hale carries the ledger/.test(s?.text || '') && s.route === 'main', JSON.stringify(s));
+        check('the outline is saved from the answer', /^The magistrate: Vesk carries the ledger/.test(s?.text || '') && s.route === 'main', JSON.stringify(s));
         const spend = await page.evaluate(async B => (await import(`${B}/src/spend.js`)).spendState(), B);
         check('spend shows no paid row for the outline', !spend.calls.some(c => c.job === 'outline') && spend.reserved === 0, JSON.stringify({ total: spend.total, calls: spend.calls.length }));
         out.spend = spend;
 
         // ------------------------------------------------ the next reply request carries it only inside the Director's desk entry
         L.mode({}); L.resetLog();
-        await L.send(page, 'I ask Marten about the ledger.');
+        await L.send(page, 'I ask Corven about the ledger.');
         await settle(page);
         const reply = replyRows().at(-1);
         const all = reply ? textOf(reply) : '';
-        const hits = all.split('Hale carries the ledger to the magistrate').length - 1;
-        const at = all.indexOf('Hale carries the ledger');
+        const hits = all.split('Vesk carries the ledger to the magistrate').length - 1;
+        const at = all.indexOf('Vesk carries the ledger');
         const before = all.slice(Math.max(0, all.lastIndexOf("Director's desk", at)), at);
         check('the reply request carries the outline once', hits === 1, String(hits));
         check('it sits inside the Director\'s desk entry', at > 0 && before.startsWith("Director's desk") && before.includes('Long-range outline'), before.slice(0, 200));
-        const carrying = L.requests('all').filter(r => !textOf(r).includes('You plan the long-range course') && textOf(r).includes('Hale carries the ledger to the magistrate'));
-        const outside = carrying.filter(r => { const t = textOf(r); const i = t.indexOf('Hale carries the ledger'); return r.kind !== 'reply' || !t.slice(Math.max(0, t.lastIndexOf("Director's desk", i)), i).startsWith("Director's desk"); });
+        const carrying = L.requests('all').filter(r => !textOf(r).includes('You plan the long-range course') && textOf(r).includes('Vesk carries the ledger to the magistrate'));
+        const outside = carrying.filter(r => { const t = textOf(r); const i = t.indexOf('Vesk carries the ledger'); return r.kind !== 'reply' || !t.slice(Math.max(0, t.lastIndexOf("Director's desk", i)), i).startsWith("Director's desk"); });
         check('no background call carries it, and every reply request has it inside the Director\'s desk', outside.length === 0, `${carrying.length} carrying; outside: ${outside.map(r => r.kind).join(',')}`);
 
         // ------------------------------------------------ her edit sticks; the next reply carries her text
         await L.openPanel(page, 'story-outline');
         const box = page.locator('[data-outline-text]');
-        await box.fill('The court: Hale hands the ledger to the magistrate before the toll falls due.');
+        await box.fill('The court: Vesk hands the ledger to the magistrate before the toll falls due.');
         await page.waitForTimeout(1800);
         s = await state(page);
         check('her edit is saved and marked as hers', s.edited === true && s.keep === true && s.text.startsWith('The court:'), JSON.stringify(s));
         L.resetLog();
         await L.send(page, 'I wait for an answer.');
         await settle(page);
-        check('the next reply request carries her edited text', textOf(replyRows().at(-1) || {}).includes('Hale hands the ledger to the magistrate before the toll'));
+        check('the next reply request carries her edited text', textOf(replyRows().at(-1) || {}).includes('Vesk hands the ledger to the magistrate before the toll'));
 
         // ------------------------------------------------ the 40-reply run: with "Keeps your text" it makes no call
         await page.evaluate(async B => { const c = globalThis.SillyTavern.getContext(); const O = await import(`${B}/src/story-outline.js`); c.chatMetadata.ri_memory.outline.reply = O.storyReplies(c.chat) + 1 - O.EVERY; }, B);
@@ -222,7 +222,7 @@ async function runBrowser() {
         rows = outlineRows();
         s = await state(page);
         check('the 40th reply runs one call by itself after capture', rows.length === 1, String(rows.length));
-        check('the run reads her edited text as the current outline', rows[0] && /Current outline, as the player edited it[\s\S]*Hale hands the ledger to the magistrate before the toll/.test(textOf(rows[0])));
+        check('the run reads her edited text as the current outline', rows[0] && /Current outline, as the player edited it[\s\S]*Vesk hands the ledger to the magistrate before the toll/.test(textOf(rows[0])));
         check('the run rewrites her edit with the answer', s.text.startsWith('The magistrate:') && s.edited === false, JSON.stringify(s));
         const replyAt = s.reply;
 

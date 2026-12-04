@@ -2,7 +2,7 @@
 // only while its switch is on. Status, Recall, Budgets, Chapters, Upkeep, This chat and the Review list. The page header's
 // status pill reads, for example, "ON · DESKTOP · US$0.40". The settings that were here before (recall placement, the
 // budgets, the upkeep fields, catch-up and rebuild) keep their one home on this page, folded under the section they
-// belong to. Spend settings stay on Connections and models › Spend (B19).
+// belong to. Spend settings stay on Connections and models › Spend.
 import { h, button, chip, field, section, select, toggle } from './dom.js';
 import { executionAction } from './execution.js';
 import { openGenerateSheet, fitBottom } from './generate-sheet.js';
@@ -28,7 +28,7 @@ import { lastRunLine, whenText } from '../job-activity.js';
 import { memorySize } from '../context-budget.js';
 import { reviewList, resolveFlag, ownEntryClears, ACTION_LABELS, EXTENSION_ACTION_LABELS, FLAG_KINDS } from '../memory/flags.js';
 import { resolveSeed } from '../memory/event-seeds.js';
-import { storyWorld, FLAG_KIND } from '../memory/story-world-book.js';
+import { hostStoryWorld, storyWorld, FLAG_KIND } from '../memory/story-world-book.js';
 import { isRecallManaged } from '../book-triggers.js';
 import { memoryActive } from '../memory/import.js';
 
@@ -41,7 +41,7 @@ const THRESHOLD_WORDS = { diceNearDuplicate: 'Near duplicate text', jaccardNearD
 // ---------------------------------------------------------------- the Generate sheet before a model call (D1 decision 4)
 
 /**
- * Put the composer bar's Generate sheet (generate-sheet.js, B1) in front of every model-calling button inside `node`, the
+ * Put the composer bar's Generate sheet (generate-sheet.js) in front of every model-calling button inside `node`, the
  * buttons executionAction marked. A tap opens the sheet and makes no call; Generate presses the button for real, and
  * Close, Escape or Back leaves the chat untouched. Memory jobs take no direction, so the sheet shows its title, the Cost
  * chip and the Generate button without the text box. Buttons that only open a form (skip) are left alone.
@@ -152,9 +152,9 @@ export function reviewListView(app) {
                 button('Dismiss', () => run(() => storyWorld().dismiss(flag), 'Dismissed. The text you typed stays out of the records.'), { kind: 'ghost' }),
             ];
         } else if (row.kind === FLAG_KINDS.eventSeed) {
-            actions = row.actions.map(a => button(ACTION_LABELS[a] || a, () => run(() => resolveSeed(row, a), a === 'dismiss' ? 'Dismissed.' : 'Added to the book that receives story events.'), { kind: a === 'dismiss' ? 'ghost' : 'primary' }));
+            actions = row.actions.map(a => button(ACTION_LABELS[a] || a, () => run(() => resolveSeed(row, a), a === 'dismiss' ? 'Dismissed.' : out => out.reason || 'Added to the Instruction book that receives story events.'), { kind: a === 'dismiss' ? 'ghost' : 'primary' }));
         } else {
-            // B78: a flag about an entry the extension wrote never calls it hers
+            // A flag about an entry the extension wrote never calls it hers
             const theirs = row.whose === 'extension';
             const labels = theirs ? EXTENSION_ACTION_LABELS : ACTION_LABELS;
             actions = row.actions.map(a => button(labels[a] || a, () => run(() => resolveFlag(memoryStore(), row, a, {
@@ -162,19 +162,19 @@ export function reviewListView(app) {
             }), a === 'dismiss' ? 'Dismissed.' : a === 'keep-mine' ? (theirs ? 'Kept the entry.' : 'Kept yours.') : a === 'story-changed' ? `Filed for this chat: the story changed. ${theirs ? 'The entry stays as it is.' : 'Your entry stays as you wrote it.'}` : ''), { kind: a === 'dismiss' ? 'ghost' : '' }));
         }
         const extensionWrote = row.whose === 'extension';
-        const kindWord = row.kind === FLAG_KIND ? 'Edit typed into a generated book' : row.kind === FLAG_KINDS.eventSeed ? 'Story event waiting for a book'
+        const kindWord = row.kind === FLAG_KIND ? 'Edit typed into a Memory book' : row.kind === FLAG_KINDS.eventSeed ? 'Story event waiting for a book'
             : row.kind === FLAG_KINDS.locked ? 'Change near a locked record' : extensionWrote ? 'Clash with an entry the extension wrote' : 'Clash with your entry';
         return h('li', { class: 'ri-card ri-tight', 'data-ri-flag': row.entry, 'data-ri-flag-kind': row.kind, ...(row.whose ? { 'data-ri-flag-whose': row.whose } : {}) },
             h('div', { class: 'ri-card-top' }, h('strong', {}, row.title || result.flags.find(f => f.entry === row.entry)?.record?.title || 'Untitled'), chip(kindWord, 'ri-chip-warn')),
             row.mine?.text ? h('div', { class: 'ri-kv' }, h('span', { class: 'ri-k' }, extensionWrote ? 'The extension wrote' : 'Yours'), h('span', { class: 'ri-v' }, row.mine.text)) : null,
-            extensionWrote && row.whoseNote ? h('div', { class: 'ri-help' }, row.whoseNote) : null,
+            extensionWrote && row.whoseNote ? h('div', { class: 'ri-help' }, row.whoseNote.replace(/carry-over book/g, 'Memory book')) : null,
             row.theirs?.text ? h('div', { class: 'ri-kv' }, h('span', { class: 'ri-k' }, row.kind === FLAG_KIND ? 'You typed' : 'The story'), h('span', { class: 'ri-v' }, row.theirs.text)) : null,
             row.kind === FLAG_KIND ? h('div', { class: 'ri-kv' }, h('span', { class: 'ri-k' }, 'You typed'), h('span', { class: 'ri-v' }, result.flags.find(f => f.entry === row.entry)?.record?.content || '')) : null,
             row.theirs?.quote ? h('div', { class: 'ri-help' }, `"${row.theirs.quote}"`) : null,
-            row.reason ? h('div', { class: 'ri-help' }, row.reason) : null,
+            row.reason ? h('div', { class: 'ri-help' }, row.reason?.replace(/carry-over book/g, 'Memory book')) : null,
             h('div', { class: 'ri-row ri-review-actions' }, actions));
     };
-    // B78: flags about entries the extension wrote leave the list once, each with the reason and Put it back.
+    // Flags about entries the extension wrote leave the list once, each with the reason and Put it back.
     // Each entry flag is checked once per session here; Tidy and upkeep after each reply check too.
     app.ownFlagsChecked ||= new Set();
     const unchecked = result.flags.filter(f => [FLAG_KINDS.entryClash, FLAG_KINDS.entryDuplicate, FLAG_KINDS.entryContradiction].includes(f.kind) && !app.ownFlagsChecked.has(f.entry));
@@ -191,7 +191,7 @@ export function reviewListView(app) {
         h('p', { class: 'ri-help' }, 'The extension keeps its own entries in line with the story, so these clashes were never yours to fix. Put it back returns one to the list.'),
         h('ul', { class: 'ri-chat-books' }, cleared.map(row => h('li', { class: 'ri-card ri-tight', 'data-ri-cleared': row.flag },
             h('strong', {}, row.title || 'Untitled'),
-            h('div', { class: 'ri-help' }, row.reason),
+            h('div', { class: 'ri-help' }, row.reason?.replace(/carry-over book/g, 'Memory book')),
             h('div', { class: 'ri-row ri-review-actions' }, button('Put it back', () => run(() => memoryStore().revert(row.revert, 'Put back on the review list.'), 'Put back on the review list.'), { kind: 'ghost' })))))) : null;
     return h('div', { class: 'ri-review-list', id: 'ri-review-list' }, status,
         rows.length ? h('ul', { class: 'ri-chat-books' }, rows.map(rowView)) : h('p', { class: 'ri-muted' }, 'Nothing waits for you.'), receipt);
@@ -256,7 +256,7 @@ function budgetsSection(app, legacy) {
                 v => { if (v === 'auto') delete o.size; else o.size = v; saveSettings(); app.render(); }, { 'aria-label': 'Chat model size' })),
         h('div', { class: 'ri-grid', 'data-ri-caps': size },
             h('div', { class: 'ri-kv' }, h('span', { class: 'ri-k' }, 'Recall block'), h('span', { class: 'ri-v' }, `${caps.recall} tokens`)),
-            h('div', { class: 'ri-kv' }, h('span', { class: 'ri-k' }, 'Tracker book'), h('span', { class: 'ri-v' }, `${caps.tracker} tokens`)),
+            h('div', { class: 'ri-kv' }, h('span', { class: 'ri-k' }, 'Tracker World Info book'), h('span', { class: 'ri-v' }, `${caps.tracker} tokens`)),
             h('div', { class: 'ri-kv' }, h('span', { class: 'ri-k' }, 'Chapter view'), h('span', { class: 'ri-v' }, `${caps.view} tokens`))),
         more('More budgets', legacy.budgets));
     node.id = 'ri-memory-size';
@@ -284,7 +284,7 @@ function chaptersSection(app) {
 }
 
 /**
- * B66: "Last tidied 14:02 today, 3 merged." The bar's record of the run has the counts; Tidy's own last run in chat data
+ * "Last tidied 14:02 today, 3 merged." The bar's record of the run has the counts; Tidy's own last run in chat data
  * (upkeep.js, state.last) covers runs from before it, read without writing anything into the chat.
  */
 export function lastTidyLine(now = Date.now()) {
@@ -325,8 +325,7 @@ async function refreshStoryBook() {
     try {
         const { storyWorld } = await import('../memory/story-world-book.js');
         const book = storyWorld();
-        const { loadBook } = await import('../st.js');
-        if ((await loadBook(book.name()))?.entries) await book.write();
+        if (await hostStoryWorld().books.resolve(book.spec())) await book.write();
     } catch (error) { console.warn('[Roleplay Instructions] story book refresh', error); }
 }
 
@@ -355,7 +354,7 @@ async function undoModelMade(store) {
     return { restored: true, entries: held.count };
 }
 
-/** Memory on for this chat, and Clear this chat's memory with its one Undo (memory DESIGN 12.1; asks which on tap, 25 November). */
+/** Memory on for this chat, and Clear this chat's memory with its one Undo (memory DESIGN 12.1; asks which on tap). */
 function chatControls(app) {
     if (!isChatOpen() || !memoryActive()) return null;
     const store = memoryStore();
@@ -385,7 +384,7 @@ function chatControls(app) {
         h('p', { class: 'ri-help' }, 'This chat captures and recalls its story.'),
         h('div', { class: 'ri-row' }, clearButton),
         choice,
-        h('p', { class: 'ri-help' }, 'Removes this chat\'s records and the entries of its generated Story World book. Your own World Info books are not touched.'),
+        h('p', { class: 'ri-help' }, 'Removes this chat\'s records and its Memory book entries. Your own World Info books are not touched.'),
         held ? h('div', { class: 'ri-row ri-row-tight', 'data-ri-clear-undo': '' }, h('span', {}, `${plural(held.entries, 'record', 'records')} cleared.`),
             button('Undo', () => run(() => store.undoClear(), out => (out.restored ? `Restored ${plural(out.entries, 'record', 'records')}.` : out.reason)), { kind: 'primary' })) : null,
         model ? h('div', { class: 'ri-row ri-row-tight', 'data-ri-clear-undo': 'model' }, h('span', {}, `${plural(model.count, 'model-made record', 'model-made records')} cleared.`),
@@ -431,12 +430,12 @@ export function renderMemorySettings(body, app) {
         thisChatSection(app, legacy),
         h('div', { class: 'ri-section', id: 'ri-memory-review' },
             h('div', { class: 'ri-section-title' }, `Review list (${isChatOpen() && memoryActive() ? (() => { const c = ctx(); return reviewList(c.chat || [], c.chatMetadata || {}, fold(c.chat || [], c.chatMetadata || {})).length; })() : 0})`),
-            h('p', { class: 'ri-help' }, 'Clashes with your entries, edits typed into a generated book, story events waiting for a book, and changes near a locked record.'),
+            h('p', { class: 'ri-help' }, 'Clashes with your entries, edits typed into a Memory book, story events waiting for a book, and changes near a locked record.'),
             reviewListView(app)));
 }
 
 registerPage({ id: PAGE_ID, group: 'setup', tab: 'memory', label: 'Memory', withoutChat: true,
-    help: 'How story memory is kept, recalled and budgeted.',
+    help: 'Choose what this chat saves, what it sends to the model, and how much space it uses.',
     aliases: 'budget recall chapter summary catch up rebuild upkeep story notes editable replies review list tidy booster search model',
     status: memoryPill,
     render: (body, app) => renderMemorySettings(body, app) });

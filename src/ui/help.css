@@ -3,14 +3,14 @@
 .ri-help-ask-row { flex-wrap: wrap; }
 .ri-help-content { min-width: 0; overflow-wrap: anywhere; }
 .ri-help-content p, .ri-help-entry li { font-size: var(--ri-type-body); line-height: 1.45; color: var(--ri-text); }
-.ri-help-title { margin: var(--ri-pad) 0 2px; font-size: var(--ri-type-title); font-weight: 700; color: var(--ri-text); }
+.ri-help-title { font-family: var(--ri-font-heading); margin: var(--ri-pad) 0 2px; font-size: var(--ri-type-title); font-weight: 700; color: var(--ri-text); }
 .ri-help-title:focus-visible { outline: 2px solid var(--ri-focus); outline-offset: 2px; }
-.ri-help-h { margin: var(--ri-pad) 0 4px; font-size: var(--ri-type-label); font-weight: 700; letter-spacing: var(--ri-track-label); text-transform: uppercase; color: var(--ri-text-muted); }
+.ri-help-h { font-family: var(--ri-font-heading); margin: var(--ri-pad) 0 4px; font-size: var(--ri-type-label); font-weight: 700; letter-spacing: var(--ri-track-label); text-transform: uppercase; color: var(--ri-text-muted); }
 h6.ri-help-h { text-transform: none; letter-spacing: 0; color: var(--ri-text); }
 .ri-help-where { margin: 0 0 var(--ri-pad); font-size: var(--ri-type-help); color: var(--ri-text-muted); }
 .ri-help-list { margin: 4px 0; padding-left: 20px; }
 .ri-help-list li { margin: 2px 0; }
-.ri-help-entry code { font-family: var(--ri-font-mono, monospace); font-size: 0.95em; }
+.ri-help-entry code { font-family: var(--ri-font); font-size: 0.95em; }
 .ri-help-entries, .ri-help-controls, .ri-help-turns, .ri-help-steps { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--ri-gap); }
 .ri-help-entry-link {
     display: flex; flex-direction: column; align-items: flex-start; gap: 2px; width: 100%;
@@ -35,10 +35,11 @@ h6.ri-help-h { text-transform: none; letter-spacing: 0; color: var(--ri-text); }
 .ri-help-step { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ri-gap); padding: 4px var(--ri-pad); border: 1px solid var(--ri-line); }
 .ri-help-step-name { flex: 1 1 140px; min-width: 0; color: var(--ri-text); overflow-wrap: anywhere; }
 .ri-help-step-actions { display: flex; gap: var(--ri-gap); }
-.ri-help-settings-fold > summary { min-height: var(--ri-hit-size); display: flex; align-items: center; font-weight: 700; cursor: pointer; }
+.ri-help-settings-fold > summary { font-family: var(--ri-font-heading); min-height: var(--ri-hit-size); display: flex; align-items: center; font-weight: 700; cursor: pointer; }
 
 /* The sheet. It opens over the full screen menu (z-index 30000 in style.css), so it sits one layer above it. */
 .ri-help-sheet {
+    font-family: var(--ri-font-read);
     position: fixed; left: 0; right: 0; bottom: 0; z-index: 30010; margin: 0 auto; width: 100%; max-width: 640px;
     max-height: calc(var(--ri-room, 100vh) - 8px); display: flex; flex-direction: column;
     background: var(--ri-raised); border: 1px solid var(--ri-line); border-bottom: 0; color: var(--ri-text);

@@ -10,7 +10,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { fresh } from './fixtures/mb2/story-play.mjs';
+import { fresh, storyFixture } from './fixtures/mb2/story-play.mjs';
 import { memoryItems } from '../src/memory/device-db.js';
 import { createEmbedder, hashEmbedder } from '../src/memory/embed.js';
 import { renderBlock, SEARCH } from '../src/memory/search.js';
@@ -35,10 +35,10 @@ globalThis.SillyTavern ||= { getContext: () => ({ extensionSettings: {}, chatMet
 // A Chat Completion request in the fixed layout of 5.1, as SillyTavern assembles it: the stable prefix with the memory
 // instruction at the end of the main prompt, the chapter view above the history, the recall block at depth 1 and the
 // reminder at depth 0. `history` is the open chapter, oldest first.
-function request({ history, recall = '<recall>\n<fact subject="Night">The shoe is loose.</fact>\n</recall>', view = '<story_so_far>\n<chapter n="1">Hale met Heather at the keep.</chapter>\n</story_so_far>', prefill = '', tracker = '' }) {
+function request({ history, recall = '<recall>\n<fact subject="Flint">The shoe is loose.</fact>\n</recall>', view = '<story_so_far>\n<chapter n="1">Vesk met Selka at the keep.</chapter>\n</story_so_far>', prefill = '', tracker = '' }) {
     const out = [
         { role: 'system', content: `You are the narrator of a roleplay.\n${MEMORY_INSTRUCTION}` },
-        { role: 'system', content: 'Hale is a captain of the Vanguard.' },
+        { role: 'system', content: 'Vesk is a captain of the Vanguard.' },
         { role: 'system', content: view },
         ...history,
     ];
@@ -94,7 +94,7 @@ test('between chapter closes the first changed message is the old recall block, 
     const tail = two.slice(report.firstChanged).reduce((s, m) => s + tokensOf(m.content), 0);
     assert.equal(report.lostTokens, tail);
     // a chapter close changes the view above the history: the first change is far above
-    const closed = request({ history: historyTo(6).slice(5), view: '<story_so_far>\n<chapter n="1">Hale met Heather at the keep.</chapter>\n<chapter n="2">They rode south.</chapter>\n</story_so_far>' });
+    const closed = request({ history: historyTo(6).slice(5), view: '<story_so_far>\n<chapter n="1">Vesk met Selka at the keep.</chapter>\n<chapter n="2">They rode south.</chapter>\n</story_so_far>' });
     const atClose = prefixReport(two, closed);
     assert.equal(atClose.firstChanged, 2);
     assert.equal(atClose.followsHistory, false);
@@ -102,7 +102,7 @@ test('between chapter closes the first changed message is the old recall block, 
 });
 
 test('cachingDepthFor puts the marker on the reply above the depth-1 block on both Claude routes, with or without a prefill', () => {
-    for (const route of ['claude', 'openrouter']) for (const prefill of ['', 'Hale']) {
+    for (const route of ['claude', 'openrouter']) for (const prefill of ['', 'Vesk']) {
         const messages = request({ history: historyTo(4), prefill });
         const found = cachingDepthFor(messages, { route });
         assert.ok(found, `${route} ${prefill}`);
@@ -120,7 +120,7 @@ async function sillyTavern() {
     st = await import(pathToFileURL(path.join(ST_DIR, 'src', 'prompt-converters.js')).href);
     return st;
 }
-const names = { userName: 'Heather', charName: 'Hale', startsWithGroupName: () => false };
+const names = { userName: 'Selka', charName: 'Vesk', startsWithGroupName: () => false };
 const markedText = messages => messages.flatMap((m, i) => (Array.isArray(m.content) ? m.content : []).filter(c => c.cache_control).map(c => ({ index: i, role: m.role, text: c.text })));
 const prefixUpTo = (messages, index) => JSON.stringify(messages.slice(0, index + 1).map(m => ({ role: m.role, content: (Array.isArray(m.content) ? m.content : []).map(c => c.text) })));
 
@@ -130,7 +130,7 @@ test('SillyTavern\'s Claude converter: cachingAtDepth 1 marks the reply above th
     const out = { sillytavern: '1.19.0', layout: 'chapter view above the history, recall block at depth 1, reminder at depth 0, all system role', routes: {} };
     for (const route of ['claude', 'openrouter']) {
         const turn = n => {
-            const raw = structuredClone(request({ history: historyTo(n), tracker: '<tracker card="scene">Valen Ford, midday</tracker>' }));
+            const raw = structuredClone(request({ history: historyTo(n), tracker: '<tracker card="scene">Willow Crossing, midday</tracker>' }));
             const depth = cachingDepthFor(raw, { route }).depth;
             if (route === 'claude') {
                 const converted = S.convertClaudeMessages(raw, '', true, false, names);
@@ -166,12 +166,12 @@ test('SillyTavern\'s Claude converter: cachingAtDepth 1 marks the reply above th
 
 // ---------------------------------------------------------------- serialization (5.1, M1c rule 16)
 
-test('serialization is identical across two turns with the same records: the recall block, the chapter view and the prefix', async () => {
+test('serialization is identical across two turns with the same records: the recall block, the chapter view and the prefix', storyFixture, async () => {
     globalThis.SillyTavern = { getContext: () => ({ extensionSettings: {}, chatMetadata: {} }) };
     const { runRecallTurn } = await import('../src/recall.js');
     const p = await fresh(36);
     const parts = () => ({ embedder: hashEmbedder(), booster: null, db: memoryItems() });
-    const host = { chat: p.chat, meta: p.meta, pov: 'Hale', type: 'normal', message: 'Hale checks Night\'s shoe before the ford.' };
+    const host = { chat: p.chat, meta: p.meta, pov: 'Vesk', type: 'normal', message: 'Vesk checks Flint\'s shoe before the ford.' };
     const one = await runRecallTurn({ parts: parts(), host, values: { ...SEARCH } });
     const two = await runRecallTurn({ parts: parts(), host: { ...host }, values: { ...SEARCH } });
     assert.ok(one.block.length > 100);
@@ -186,11 +186,11 @@ test('serialization is identical across two turns with the same records: the rec
 
 // ---------------------------------------------------------------- Theirs and the Tracker book (5.1, 5.4)
 
-test('with Story state on Theirs the recall block carries no scene line; with it on the extension it does', async () => {
+test('with Story state on Theirs the recall block carries no scene line; with it on the extension it does', storyFixture, async () => {
     const { runRecallTurn } = await import('../src/recall.js');
     const p = await fresh(36);
     const parts = () => ({ embedder: hashEmbedder(), booster: null, db: memoryItems() });
-    const host = { chat: p.chat, meta: p.meta, pov: 'Hale', type: 'normal', message: 'We ride for the ford.' };
+    const host = { chat: p.chat, meta: p.meta, pov: 'Vesk', type: 'normal', message: 'We ride for the ford.' };
     const ours = await runRecallTurn({ parts: parts(), host, values: { ...SEARCH } });
     const theirs = await runRecallTurn({ parts: parts(), host: { ...host, theirs: new Set(['state']) }, values: { ...SEARCH } });
     assert.match(ours.block, /<scene>/);
@@ -210,11 +210,11 @@ test('a feature on Theirs still has its fields captured from the reply', () => {
     assert.deepEqual(captureFields(config, captureModules(effective, new Set(['state']), { state: false })).map(f => f.card), off);
 });
 
-test('with the Tracker book on, no tracker value reaches the recall block', async () => {
+test('with the Tracker book on, no tracker value reaches the recall block', storyFixture, async () => {
     const { runRecallTurn } = await import('../src/recall.js');
     const p = await fresh(36);
     const parts = () => ({ embedder: hashEmbedder(), booster: null, db: memoryItems() });
-    const host = { chat: p.chat, meta: p.meta, pov: 'Hale', type: 'normal', message: 'Hale worries for Heather; how do they stand now?', };
+    const host = { chat: p.chat, meta: p.meta, pov: 'Vesk', type: 'normal', message: 'Vesk worries for Selka; how do they stand now?', };
     const values = { ...SEARCH, itemCap: 30, tokenCap: 6000 };
     const without = await runRecallTurn({ parts: parts(), host, values });
     const cards = Object.keys(TRACKER_CARDS);
@@ -245,22 +245,22 @@ test('the Tracker book sits at depth 1 within its cap: the Director\'s desk goes
 
 // ---------------------------------------------------------------- what upkeep holds out (MB7)
 
-test('upkeep\'s exclusions reach the final block: a replaced entry, a record that repeats her entry, a record outside the recall pool', async () => {
+test('upkeep\'s exclusions reach the final block: a replaced entry, a record that repeats her entry, a record outside the recall pool', storyFixture, async () => {
     const { runRecallTurn } = await import('../src/recall.js');
     const p = await fresh(36);
     const origin = { type: 'you', route: 'test' };
     const early = storedMarkOf(p.chat[3]);
     await p.store.record([
-        { op: 'add', record: { id: 'story-night', kind: 'fact', subject: 'Night', attribute: 'replaces your entry', text: 'Night was sold at the Saltmar fair and Hale now rides a grey mare.', status: 'current', importance: 7, overrides: { book: 'Lore', uid: 1 } }, origin },
-        { op: 'add', record: { id: 'forge', kind: 'fact', subject: 'Brannic', attribute: 'forge', text: 'Brannic keeps the forge at the keep gate and shoes the vanguard horses.', status: 'current', importance: 5 }, origin },
-        { op: 'add', record: { id: 'old-thread', kind: 'thread', threadType: 'Open', subject: 'The lost bridle', text: 'Edren searched the gatehouse for the lost bridle of Night.', status: 'done', outcome: 'Edren found it.', importance: 5 }, origin, anchor: { mark: early } },
+        { op: 'add', record: { id: 'story-flint', kind: 'fact', subject: 'Flint', attribute: 'replaces your entry', text: 'Flint was sold at the Fenbury fair and Vesk now rides a grey mare.', status: 'current', importance: 7, overrides: { book: 'Lore', uid: 1 } }, origin },
+        { op: 'add', record: { id: 'forge', kind: 'fact', subject: 'Selwyn', attribute: 'forge', text: 'Selwyn keeps the forge at the keep gate and shoes the vanguard horses.', status: 'current', importance: 5 }, origin },
+        { op: 'add', record: { id: 'old-thread', kind: 'thread', threadType: 'Open', subject: 'The lost bridle', text: 'Brinton searched the gatehouse for the lost bridle of Flint.', status: 'done', outcome: 'Brinton found it.', importance: 5 }, origin, anchor: { mark: early } },
     ]);
     const parts = () => ({ embedder: hashEmbedder(), booster: null, db: memoryItems() });
     const values = { ...SEARCH, itemCap: 30, tokenCap: 8000, loreShare: 2000, meaningShare: 2000 };
-    const host = { chat: p.chat, meta: p.meta, pov: 'Hale', type: 'normal', message: 'I ask about Night, the lost bridle and Brannic at the forge by the keep gate.' };
+    const host = { chat: p.chat, meta: p.meta, pov: 'Vesk', type: 'normal', message: 'I ask about Flint, the lost bridle and Selwyn at the forge by the keep gate.' };
     const lore = () => ({ chatLore: [
-        { world: 'Lore', uid: 1, key: ['night'], content: 'Night is the black stallion of Hale, tall and sure of foot.', comment: 'Night' },
-        { world: 'Mine', uid: 7, key: ['brannic'], content: 'Brannic keeps the forge at the keep gate and shoes the vanguard horses.', comment: 'Brannic' },
+        { world: 'Lore', uid: 1, key: ['flint'], content: 'Flint is the black stallion of Vesk, tall and sure of foot.', comment: 'Flint' },
+        { world: 'Mine', uid: 7, key: ['selwyn'], content: 'Selwyn keeps the forge at the keep gate and shoes the vanguard horses.', comment: 'Selwyn' },
     ] });
     const L1 = lore();
     const done = await runRecallTurn({ lore: L1, host, parts: parts(), values, managed: name => name === 'Lore' });
@@ -275,7 +275,7 @@ test('upkeep\'s exclusions reach the final block: a replaced entry, a record tha
     assert.ok(!done.search.items.some(i => i.rec?.id === 'old-thread'), 'the closed thread is not admitted');
     assert.doesNotMatch(block, /lost bridle/);
     // the control: with no entries and an open thread the same records are found
-    await p.store.record([{ op: 'revise', target: ['old-thread'], record: { id: 'old-thread', kind: 'thread', threadType: 'Open', subject: 'The lost bridle', text: 'Edren searched the gatehouse for the lost bridle of Night.', status: 'open', importance: 5 }, origin }]);
+    await p.store.record([{ op: 'revise', target: ['old-thread'], record: { id: 'old-thread', kind: 'thread', threadType: 'Open', subject: 'The lost bridle', text: 'Brinton searched the gatehouse for the lost bridle of Flint.', status: 'open', importance: 5 }, origin }]);
     const control = await runRecallTurn({ lore: { chatLore: [] }, host: { ...host, chat: p.chat, meta: p.meta }, parts: parts(), values, managed: () => false });
     assert.ok(control.search.items.some(i => i.rec?.id === 'forge'), 'with no entry of hers the record is sent');
     assert.ok(control.search.items.some(i => i.rec?.id === 'old-thread'), 'an open thread is in the pool');
@@ -286,10 +286,10 @@ test('upkeep\'s exclusions reach the final block: a replaced entry, a record tha
 
 test('a chat with memory in chat data sends no story notes, and notes that remain sit at depth 1', async () => {
     const meta = { ri_memory: { imported: true } };
-    globalThis.SillyTavern = { getContext: () => ({ extensionSettings: {}, chatMetadata: meta, chat: [], getCurrentChatId: () => 'c1', name1: 'Heather', name2: 'Hale' }) };
+    globalThis.SillyTavern = { getContext: () => ({ extensionSettings: {}, chatMetadata: meta, chat: [], getCurrentChatId: () => 'c1', name1: 'Selka', name2: 'Vesk' }) };
     const W = await import('../src/world.js');
     assert.equal(W.notesRetired(), true);
-    const rows = [{ uid: 1, kind: 'character', name: 'Hale', aliases: [], fields: { role: 'captain' }, on: true }];
+    const rows = [{ uid: 1, kind: 'character', name: 'Vesk', aliases: [], fields: { role: 'captain' }, on: true }];
     assert.equal(W.storyRecall(rows, 'normal', { memory: false, components: { world: true, chapters: true } }).notes, null);
     meta.ri_memory.imported = false;
     assert.equal(W.notesRetired(), false);
@@ -310,7 +310,7 @@ async function realEmbedder() {
     return e;
 }
 
-test('section 13, Injection: about 600 memory tokens, at most 1,000 lost cache tokens a turn between closes, the change follows the history', { timeout: 900000 }, async () => {
+test('section 13, Injection: about 600 memory tokens, at most 1,000 lost cache tokens a turn between closes, the change follows the history', { ...storyFixture, timeout: 900000 }, async () => {
     const embedder = NODE_LIB ? await realEmbedder() : hashEmbedder();
     const adapter = require(path.join(here, 'mb5_adapter.cjs'));
     await adapter.install({ embedder });

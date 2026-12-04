@@ -27,7 +27,7 @@ Type a step and press **Add this step**. Each step has:
 - a chip reading Not done yet, Sent and waiting for it to happen, or Done;
 - **Mark done** or **Undo done**, **Move up**, **Move down**, **Edit** and **Remove**.
 
-A step that was sent goes again with every reply until a reply shows it happened; then it is ticked off with the words that show it. With the Follow-through check off in [Direction, Sets and pacing](page:set-rules), only you tick steps off.
+A step that was sent goes again with every reply until a reply shows it happened; then it is ticked off with the words that show it. With the Follow-through check off in [Story controls, Story pacing](page:set-rules), only you tick steps off.
 
 Each step and action is checked as you type. A line longer than 8 words, or one tied to a place, time or object, gets a warning.
 
@@ -54,10 +54,10 @@ Type an action and press **Add this action**. An action is sent for one reply an
 
 ## Model calls and cost
 
-The goal line and its tasks ride SillyTavern's reply request, and picking a task [runs in code](help:model-calls). **Write the goal** is 1 model call, marked with the amber dot. It starts on Automatic, which tries the free and local routes in [Connections and models › Background jobs](page:background-jobs) first and ends on the Main API, or it uses a Connection Profile you fix in [Connections and models › Connections](page:settings); the call is metered, so a paid route counts toward the ceiling in [Connections and models › Spend](page:spend). Ticking off a step uses the Follow-through check, 1 model call after a reply that carried a step.
+The goal line and its tasks ride SillyTavern's reply request, and picking a task [runs in code](help:model-calls). **Write the goal** is 1 model call, marked with the amber dot. It starts on Automatic, which tries the free and local routes in [Setup, Background jobs](page:background-jobs) first and ends on the Main API, or it uses a Connection Profile you fix in [Setup, Connections](page:settings); the call is metered, so a paid route counts toward the ceiling in [Connections and models › Spend](page:spend). Ticking off a step uses the Follow-through check, 1 model call after a reply that carried a step.
 
 ## Why it works this way
 
 - Tasks stay short and loose so they fit any scene; a task tied to one place or object can wait a long time for its moment.
-- One task at a time, inside the one-new-thing budget of Direction, Sets and pacing, keeps the goal from crowding the story.
+- One task at a time, inside the one-new-thing budget of Story controls, Story pacing, keeps the goal from crowding the story.
 - A step goes again until a reply shows it, so a step the model skipped is not lost.

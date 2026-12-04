@@ -11,6 +11,8 @@
     --ri-line-faint: #1C2433;
     --ri-line: #5A6680;
     --ri-text: #DDE3EE;
+    --ri-text-bright: #F2F6FC;
+    --ri-text-help: #B9C6DA;
     --ri-text-muted: #9AA4B5;
     --ri-text-dim: #6B7485;
 
@@ -23,7 +25,7 @@
     --ri-call: #F2A93B;
     --ri-problem: #FF6464;
     --ri-focus: #B98CFF;
-    /* Neon pink, the second accent (D1 call 40): the selected edge while violet keeps the focus ring. */
+    /* Pink marks a selected edge. Violet marks the focus ring. */
     --ri-select: #FF5CCB;
 
     /* Tints: the ink at 14% over the surface */
@@ -46,11 +48,64 @@
     --ri-focus-line: #B98CFF;
     --ri-select-line: #FF5CCB;
 
+    /* Menu groups use their own inks, edges and tints. */
+    --ri-menu-story-ink: #3FE39B;
+    --ri-menu-story-line: #2FA372;
+    --ri-menu-story-tint: #112824;
+
+    --ri-menu-pictures-ink: #4DE2F4;
+    --ri-menu-pictures-line: #39A2B1;
+    --ri-menu-pictures-tint: #13272F;
+
+    --ri-menu-direction-ink: #A99BFF;
+    --ri-menu-direction-line: #7A71B8;
+    --ri-menu-direction-tint: #1E1F30;
+
+    --ri-menu-quick-ink: #6AA8FF;
+    --ri-menu-quick-line: #4D7AB8;
+    --ri-menu-quick-tint: #162030;
+
+    --ri-menu-memory-ink: #6CA9AF;
+    --ri-menu-memory-line: #4F7A80;
+    --ri-menu-memory-tint: #172127;
+
+    --ri-menu-voice-ink: #6BF2CC;
+    --ri-menu-voice-line: #4EAE95;
+    --ri-menu-voice-tint: #17292A;
+
+    --ri-menu-review-ink: #7AA5D4;
+    --ri-menu-review-line: #59789A;
+    --ri-menu-review-tint: #18202B;
+
+    --ri-menu-connections-ink: #A4B8EA;
+    --ri-menu-connections-line: #7685AA;
+    --ri-menu-connections-tint: #1D222E;
+
+    --ri-menu-presets-ink: #818FFF;
+    --ri-menu-presets-line: #5E68B8;
+    --ri-menu-presets-tint: #191D30;
+
+    --ri-menu-appearance-ink: #53B8DB;
+    --ri-menu-appearance-line: #3D859F;
+    --ri-menu-appearance-tint: #14222C;
+
+    --ri-menu-settings-ink: #A8B6C8;
+    --ri-menu-settings-line: #798492;
+    --ri-menu-settings-tint: #1E222A;
+
+    --ri-menu-help-ink: #D2EBF7;
+    --ri-menu-help-line: #96A9B3;
+    --ri-menu-help-tint: #23292F;
+
     /* Text on a solid ink fill (primary buttons) */
     --ri-on-ink: #000000;
 
     /* Type (1.5). The face ships in assets/fonts/plex-mono. */
     --ri-font: 'RI Plex Mono', ui-monospace, monospace;
+    /* Use a plain face for sentences and a typewriter face for headings. */
+    --ri-font-read: system-ui, "Segoe UI", sans-serif;
+    --ri-font-heading: var(--ri-font);
+    --ri-track-read: 0.03em;
     --ri-track-title: 0.16em;
     --ri-track-label: 0.08em;
 

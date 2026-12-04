@@ -34,6 +34,10 @@ export function isChatOpen() {
     try { return !!ctx().getCurrentChatId(); } catch { return false; }
 }
 
+export function onPhone(nav = globalThis.navigator) {
+    return !!nav?.userAgentData?.mobile || /Android|iPhone|iPad|Mobile/i.test(String(nav?.userAgent || ''));
+}
+
 export function names() {
     const c = ctx();
     return { char: String(c.name2 || 'the character'), user: String(c.name1 || 'the user') };
@@ -181,7 +185,7 @@ export function overridePayloadFor(source, { schema, mode = 'schema', effort = '
     const payload = {};
     // A saved profile may name Google AI Studio 'google' or 'makersuite'; Vertex AI is 'vertexai'. All three reach Gemini.
     const gemini = geminiSource(source);
-    // The schema form (B65): 'native' as written, 'gemini' the Gemini-safe subset (a Gemini model behind NanoGPT,
+    // The schema form: 'native' as written, 'gemini' the Gemini-safe subset (a Gemini model behind NanoGPT,
     // OpenRouter or a Custom relay may be handed the schema unconverted), 'prompt' no schema field at all (askFull states
     // the schema in the system text). A Gemini source always gets the converted responseSchema.
     const shape = form || (gemini || geminiModel(model, source) ? 'gemini' : 'native');
@@ -193,7 +197,7 @@ export function overridePayloadFor(source, { schema, mode = 'schema', effort = '
         payload.json_schema = { name: String(schema.name || 'answer'), strict: !(safe && !gemini), value: safe && !gemini ? geminiSchema(schema.value) : schema.value,
             ...(schema.description ? { description: String(schema.description) } : {}) };
         // SillyTavern sends responseSchema to Gemini in place of json_schema.value when the request carries one, and
-        // still sets the JSON mime type from json_schema (B65).
+        // still sets the JSON mime type from json_schema.
         if (gemini) payload.responseSchema = geminiSchema(schema.value);
     }
     if (schema?.value && mode === 'tool' && shape !== 'prompt') {
@@ -207,7 +211,7 @@ export function overridePayloadFor(source, { schema, mode = 'schema', effort = '
         if (source === 'custom') payload.custom_include_body = includeBodyWith(includeBody, 'reasoning_effort', effort);
         else if (source === 'nanogpt') payload.reasoning_effort = NANOGPT_EFFORT[effort] || effort;
         else if (gemini !== 'makersuite') payload.reasoning_effort = effort;
-        // B70: reasoning off also turns off SillyTavern's "Request model reasoning" a saved preset may carry, which the
+        // Reasoning off also turns off SillyTavern's "Request model reasoning" a saved preset may carry, which the
         // server reads as thinking on for Claude, Gemini, Moonshot and Z.AI.
         if (source === 'openrouter' || effort === 'none') payload.include_reasoning = false;
     }
@@ -236,7 +240,7 @@ export async function probeCustomUrl(url, { timeoutMs = 4000, signal } = {}) {
     return (await probeStatus({ chat_completion_source: 'custom', custom_url: String(url) }, { timeoutMs, signal })).ok;
 }
 
-// B64: TauriTavern (2.4.0 and later) turns a failed status command into a red "Backend Error" toast from its Rust side,
+// TauriTavern (2.4.0 and later) turns a failed status command into a red "Backend Error" toast from its Rust side,
 // whoever asked: the command logs a user-visible error, the bridge (backend-error-bridge.js) calls
 // `window.dispatchEvent(new CustomEvent('tauritavern:backend-error'))`, and the listener script.js added at startup calls
 // toastr. A listener of RI's cannot stop it: on window, listeners run in the order they were added, capture or not
@@ -246,13 +250,13 @@ export async function probeCustomUrl(url, { timeoutMs = 4000, signal } = {}) {
 // answered with an error); a probe that answers holds none, so her own status checks still toast.
 const HOST_ERROR_EVENT = 'tauritavern:backend-error';
 const STATUS_ERROR = /status/i;
-// B66: the toast a failed model request raises ("Failed to generate chat completion: ...", her phone, 28 November).
+// The host shows "Failed to generate chat completion" when a model request fails.
 const REQUEST_ERROR = /chat completion|generat|request/i;
 const quietTickets = [];
 let quietWrapped = false;
 let hostDispatch = null;
 
-// B66: while one of RI's own model requests is in flight, a host error toast is held back for HELD_MS. A request of RI's
+// While one of RI's own model requests is in flight, a host error toast is held back for HELD_MS. A request of RI's
 // that fails claims one held toast and drops it; a toast nobody claims is shown when its time is up, so an error of her
 // own (a reply that failed while a capture ran) still reaches her, a moment late. TauriTavern raises the toast just
 // before the error reaches RI, and a ticket (below) catches one that comes just after.
@@ -304,7 +308,7 @@ function wrapHostErrors() {
 }
 
 /**
- * Send one of RI's own model requests without the host's error toast (B66). The background jobs, route tests and the
+ * Send one of RI's own model requests without the host's error toast. The background jobs, route tests and the
  * taps she waits on all send through here, so a chain of failed routes raises no stack of "Backend Error" toasts; a tap
  * that fails shows its one error from RI, on the page that started it. A request RI stopped (its time limit or her Stop)
  * holds a two-minute ticket, since the host's command can still end later with an error.
@@ -359,7 +363,7 @@ export async function probeStatus(body, { timeoutMs = 4000, signal, clock = Date
         if (answered) { quiet(); if (kind !== 'ok') quietHostError(STATUS_ERROR, 5000); }
         return { ok: kind === 'ok', kind, models: [], message: '', ms: clock() - started, ...extra };
     };
-    // B72: a hard limit. TauriTavern 2.4.0's status command for a Custom address waits, with no time limit, for an answer
+    // A hard limit. TauriTavern 2.4.0's status command for a Custom address waits, with no time limit, for an answer
     // in its own "Allow custom endpoint?" window, and a host fetch need not end when its signal aborts; so the probe
     // stops waiting at its limit whatever the host does.
     let expire;
@@ -406,7 +410,7 @@ export async function ollamaLoaded(url, model, { timeoutMs = 2500 } = {}) {
     let expire;
     const expired = new Promise((_, reject) => { expire = reject; });
     expired.catch(() => {});
-    // B72: a hard limit, as for probeStatus: the look ends at its limit even when the host's fetch ignores the abort.
+    // A hard limit, as for probeStatus: the look ends at its limit even when the host's fetch ignores the abort.
     const timer = setTimeout(() => { controller.abort(); expire(new Error('timed out')); }, timeoutMs);
     try {
         const response = await Promise.race([globalThis.fetch(`${serverRoot(url)}/api/ps`, { signal: controller.signal }), expired]);
@@ -445,7 +449,7 @@ export function canUseProfiles() {
         !host.extensionSettings?.disabledExtensions?.includes('connection-manager');
 }
 
-function stripThinking(text) {
+export function stripThinking(text) {
     // Closed thinking blocks, then a thinking block that was cut off before it closed.
     return String(text ?? '').replace(/<\s*(think|thinking|reasoning)\s*>[\s\S]*?<\s*\/\s*\1\s*>/gi, '').replace(/<\s*(think|thinking|reasoning)\s*>[\s\S]*$/i, '').trim();
 }
@@ -456,7 +460,7 @@ const HTTP_STATUS = Object.freeze({ 'Bad Request': 400, Unauthorized: 401, 'Paym
     'Internal Server Error': 500, 'Bad Gateway': 502, 'Service Unavailable': 503, 'Gateway Timeout': 504 });
 
 /**
- * B71: a provider's sentence kept whole. Text up to max characters stays as it is; a longer text ends at the last sentence
+ * a provider's sentence kept whole. Text up to max characters stays as it is; a longer text ends at the last sentence
  * end before max (a period, question or exclamation mark followed by a space), else at the last word with an ellipsis.
  * NanoGPT's quota message lost its tail mid-sentence ("... at nano-gpt.com/subscription to .") at a fixed 200 characters.
  */
@@ -472,7 +476,7 @@ export function wholeSentences(text, max = 600) {
 }
 
 /**
- * The provider's own words from an error SillyTavern's request services threw, kept whole to 600 characters (B65, B71).
+ * The provider's own words from an error SillyTavern's request services threw, kept whole to 600 characters.
  * ConnectionManagerRequestService.sendRequest throws "API request failed" with the real error as its cause;
  * ChatCompletionService.sendRequest throws json.error.message: Google's own message for makersuite and vertexai, and only
  * the HTTP status text ("Bad Request") for OpenAI-compatible sources, whose body SillyTavern 1.19 logs on its server only.
@@ -506,7 +510,7 @@ async function withProviderError(send, signal) {
     }
 }
 
-// ---------------------------------------------------------------- the schema form ladder (B65)
+// ---------------------------------------------------------------- the schema form ladder
 
 /** The schema forms in the order a refusal steps through them. */
 export const SCHEMA_FORMS = Object.freeze(['native', 'gemini', 'prompt']);
@@ -556,7 +560,7 @@ async function withSchemaLadder(send, { key, start = 'native', signal }) {
             if (!next || signal?.aborted || error?.name === 'AbortError' || !schemaRejected(reason)) {
                 if (!retries.length) throw error;
                 const steps = [...retries.map((r, i) => i ? `retried with ${FORM_TEXT[r.form]}: ${r.reason}` : r.reason), `retried with ${FORM_TEXT[form]}: ${reason}`];
-                // B66: each refused form is its own attempt line in the route log.
+                // Each refused form is its own attempt line in the route log.
                 throw Object.assign(new Error(steps.join('; '), { cause: error }), { retries: [...retries] });
             }
             retries.push({ form, reason: reason.slice(0, 200) });
@@ -696,19 +700,191 @@ export async function loadBook(name) {
     return await ctx().loadWorldInfo(name);
 }
 
-export async function saveBook(name, data) {
+export async function storedBook(name) {
+    const host = ctx();
+    if (typeof globalThis.window === 'undefined' || !host.getRequestHeaders) return loadBook(name);
+    const response = await fetch('/api/worldinfo/get', {
+        method: 'POST', headers: host.getRequestHeaders(), cache: 'no-store', body: JSON.stringify({ name }),
+    });
+    if (!response.ok) throw new Error(`SillyTavern could not verify "${name}".`);
+    return response.json();
+}
+
+const OWNED_BOOK = 'ri_owned_book';
+const BOOK_PURPOSES = ['memory', 'tracker', 'carry-over', 'instruction', 'bank'];
+const CHAT_BOOKS = ['memory', 'tracker', 'carry-over'];
+
+function bookSettings() {
+    const root = ctx().extensionSettings;
+    return root ? (root[KEY] ||= {}) : {};
+}
+
+function ownedBooks() {
+    return bookSettings().ownedBooks ||= {};
+}
+
+export function bookIdentity(name, data) {
+    const marker = data?.extensions?.[OWNED_BOOK];
+    if (!marker?.id) return null;
+    const books = ownedBooks();
+    const saved = Object.hasOwn(books, name) ? books[name] : null;
+    return saved?.id && BOOK_PURPOSES.includes(saved.purpose) && marker?.id === saved.id &&
+        marker.purpose === saved.purpose && marker.chat === saved.chat && marker.owner === saved.owner ? saved : null;
+}
+
+export async function ownedBook(name, purpose, chat) {
+    if (!name || !Object.hasOwn(ownedBooks(), name)) return null;
+    const identity = bookIdentity(name, await loadBook(name));
+    return identity && (!purpose || identity.purpose === purpose) && (chat === undefined ||
+        (identity.chat === chat && (chat !== currentBookChat() || sameBookChat(identity)))) ? identity : null;
+}
+
+export const currentBookChat = () => String(ctx().getCurrentChatId?.() || '');
+const sameBookChat = identity => identity.chat === currentBookChat() && (identity.owner === undefined || identity.owner === characterKey());
+
+export async function requireOwnedBook(name, purpose, chat) {
+    const identity = Object.hasOwn(ownedBooks(), name) ? bookIdentity(name, await storedBook(name)) : null;
+    if (!identity) throw new Error(`"${name}" is a base book, so the extension did not change it.`);
+    if ((purpose && identity.purpose !== purpose) || (chat !== undefined && identity.chat !== chat)) {
+        throw new Error(`"${name}" belongs to another book feature or chat, so the extension did not change it.`);
+    }
+    return identity;
+}
+
+export async function findOwnedBook(purpose, chat, preferred, matches = () => true) {
+    const listed = new Set(worldNames());
+    const names = Object.keys(ownedBooks()).filter(name => listed.has(name));
+    if (preferred) names.sort((a, b) => Number(b === preferred) - Number(a === preferred));
+    for (const name of names) {
+        const saved = ownedBooks()[name];
+        if (saved.purpose !== purpose || (chat !== undefined && saved.chat !== chat)) continue;
+        const data = await loadBook(name);
+        if (bookIdentity(name, data) && matches(data)) return name;
+    }
+    return '';
+}
+
+export function safeBookName(name) {
+    return String(name ?? '').replace(/[\\/:*?"<>|\u0000-\u001f]/g, '-').replace(/\s+/g, ' ').trim()
+        .replace(/^[. ]+|[. ]+$/g, '').slice(0, 110).trimEnd().replace(/\.+$/g, '');
+}
+
+let bookWrites = Promise.resolve();
+function changeBook(action) {
+    const pending = bookWrites.then(action);
+    bookWrites = pending.catch(() => {});
+    return pending;
+}
+
+function withBookIdentity(data, identity) {
+    return { ...data, extensions: { ...data.extensions, [OWNED_BOOK]: identity } };
+}
+
+function rememberBook(name, identity) {
+    Object.defineProperty(ownedBooks(), name, { value: identity, writable: true, enumerable: true, configurable: true });
+    ctx().saveSettingsDebounced?.();
+}
+
+function newBookIdentity(purpose, chat, owner) {
+    if (!BOOK_PURPOSES.includes(purpose) || (CHAT_BOOKS.includes(purpose) && !chat)) throw new Error('Choose a Memory book or Instruction book purpose.');
+    return { id: globalThis.crypto.randomUUID(), purpose, chat: CHAT_BOOKS.includes(purpose) ? chat : '',
+        owner: CHAT_BOOKS.includes(purpose) ? owner : '' };
+}
+
+export function createBook(preferred, data, purpose, { chat = currentBookChat(), reserved = [], exact = false } = {}) {
+    const owner = characterKey();
+    return changeBook(async () => {
+        const identity = newBookIdentity(purpose, chat, owner);
+        const stem = safeBookName(preferred);
+        if (!stem) throw new Error('Enter a book name.');
+        if (/^(?:CON|PRN|AUX|NUL|COM[0-9]|LPT[0-9])(?:\.|$)/i.test(stem)) throw new Error('Choose a different book name.');
+        await refreshWorldList();
+        const taken = new Set([...worldNames(), ...Object.keys(ownedBooks()), ...reserved].map(name => name.toLowerCase()));
+        let name = stem;
+        for (let suffix = 2; ; suffix++) {
+            const existing = taken.has(name.toLowerCase()) ? null : await loadBook(name);
+            if (!taken.has(name.toLowerCase()) && !Object.keys(existing?.entries || {}).length && !Object.keys(existing?.extensions || {}).length) break;
+            if (exact) throw new Error(`A World Info book named "${name}" already exists.`);
+            name = `${stem} (${suffix})`;
+        }
+        if (identity.chat && !sameBookChat(identity)) throw new Error('The open chat changed.');
+        await writeHostBook(name, withBookIdentity(data, identity));
+        if ((await storedBook(name))?.extensions?.[OWNED_BOOK]?.id !== identity.id) throw new Error(`SillyTavern could not confirm that "${name}" was saved.`);
+        rememberBook(name, identity);
+        await refreshWorldList();
+        return name;
+    });
+}
+
+/** Confirm the origin of a book whose legacy data cannot prove it. */
+export function adoptBook(name, purpose, { chat = currentBookChat(), owner = characterKey(), expected } = {}) {
+    return changeBook(async () => {
+        const data = await storedBook(name);
+        if (!worldNames().includes(name) || !data?.entries) throw new Error(`"${name}" could not be read.`);
+        const existing = bookIdentity(name, data);
+        if (existing) return existing;
+        if (expected && !expected(data)) return null;
+        const identity = newBookIdentity(purpose, chat, owner);
+        await writeHostBook(name, withBookIdentity(data, identity));
+        if ((await storedBook(name))?.extensions?.[OWNED_BOOK]?.id !== identity.id) throw new Error(`SillyTavern could not confirm that "${name}" was saved.`);
+        rememberBook(name, identity);
+        return identity;
+    });
+}
+
+export function saveBook(name, data, { purpose, chat, id } = {}) {
+    const from = data?.extensions?.[OWNED_BOOK];
+    const current = currentBookChat(), owner = characterKey();
+    return changeBook(async () => {
+        const identity = await requireOwnedBook(name, purpose, chat);
+        if ((id && id !== identity.id) || (from && from.id !== identity.id)) throw new Error(`"${name}" changed while it was open. Read it again before editing.`);
+        if (identity.chat && (identity.chat !== current || !sameBookChat(identity) || characterKey() !== owner)) {
+            throw new Error(`"${name}" belongs to another chat, so the extension did not change it.`);
+        }
+        const next = withBookIdentity(data, identity);
+        await writeHostBook(name, next);
+        return next;
+    });
+}
+
+async function writeHostBook(name, data) {
     const c = ctx();
-    await c.saveWorldInfo(name, data, true);
+    if (await c.saveWorldInfo(name, data, true) === false) throw new Error(`SillyTavern could not save "${name}".`);
     try { c.reloadWorldInfoEditor?.(name, false); } catch { /* the World Info editor is not open */ }
 }
 
-export async function deleteBook(name) {
+export function deleteBook(name, expected = {}) {
+    return changeBook(async () => {
+        const identity = await requireOwnedBook(name, expected.purpose, expected.chat);
+        if (expected.id && identity.id !== expected.id) throw new Error(`"${name}" changed before it could be deleted.`);
+        const metadata = ctx().chatMetadata;
+        await deleteHostBook(name);
+        if (ctx().chatMetadata === metadata && metadata?.world_info === name) delete metadata.world_info;
+        delete ownedBooks()[name];
+        ctx().saveSettingsDebounced?.();
+    });
+}
+
+async function deleteHostBook(name) {
     const host = ctx();
     const remove = typeof host.deleteWorldInfo==='function' ? host.deleteWorldInfo.bind(host) :
         (await import('../../../../world-info.js')).deleteWorldInfo;
     if (typeof remove!=='function' || await remove(name) === false) throw new Error('SillyTavern could not delete this World Info book.');
     await refreshWorldList();
     if (worldNames().includes(name)) throw new Error('SillyTavern still lists this book. Reload World Info before trying again.');
+}
+
+export function setChatBook(name, { metadata = ctx().chatMetadata, removing = '' } = {}) {
+    return changeBook(async () => {
+        const id = currentBookChat();
+        const prior = metadata.world_info;
+        if (removing && prior !== removing) return;
+        if (prior && prior !== name) await requireOwnedBook(prior);
+        if (name && !sameBookChat(await requireOwnedBook(name, 'carry-over', id))) throw new Error('That Memory book belongs to another chat.');
+        if (ctx().chatMetadata !== metadata || currentBookChat() !== id || metadata.world_info !== prior) throw new Error('The open chat changed.');
+        if (name) metadata.world_info = name;
+        else delete metadata.world_info;
+    });
 }
 
 export async function refreshWorldList() {

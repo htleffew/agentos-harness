@@ -1,9 +1,7 @@
-// B17 in the browser: story styles on the reply tray, the one-time suggestion chip, the Setup pages for themes and story styles,
-// and the matching SillyTavern theme. Drives SillyTavern 1.19.0 with the mock model at RI_WIDTH (default 390 x 780, touch).
-//   - four fixture cards (noir, sci-fi, fantasy, plain) each draw the Strip chip with the expected style, and the request
-//     recorder shows no request beyond the reply and its background memory calls;
-//   - the chip, the Expanded header and Setup, Look, Story style each change the chat's style; it is saved in the chat; the
-//     Setup default applies to a new chat; the tray's controls keep the terminal look while the card body changes;
+// B17 in the browser: reply tray styles, the Setup pages, and the matching SillyTavern theme.
+// Drives SillyTavern 1.19.0 with the mock model at RI_WIDTH (default 390 x 780, touch).
+//   - four fixture cards (noir, sci-fi, fantasy, plain) all draw the same default with only the reply and its memory calls;
+//   - the Expanded picker and Setup change the chat's style, and the chat can go back to the Setup default;
 //   - the page network log lists no address outside the host, and the four bundled font files load from the extension folder;
 //   - Setup, Look, Theme: pick, Save as, Export, Import (a file with CSS is refused), Bind to this chat, and the matching
 //     SillyTavern theme saves under "Roleplay Instructions, Emerald" without switching the current theme.
@@ -21,13 +19,12 @@ const results = { width: WIDTH, host: process.env.RI_HOST_URL, steps: [] };
 const mark = (label, data = {}) => { results.steps.push({ label, ...data }); console.log('ok', label); };
 
 const CARDS = {
-    noir: 'Detective Hale works the night shift at the precinct in 1940s Port Alder. Rain-slick streets, a speakeasy, a femme fatale in a trench coat.',
-    scifi: 'Commander Hale of the starship Meridian. The colony on the third planet went dark and an android crew holds the orbit.',
-    parchment: 'Sir Hale is a knight of the kingdom of Verath. A prophecy, a cursed sword and a wizard who casts a spell in a ruined castle.',
-    modern: 'Hale is a barista who likes bad puns and takes the bus to a small shop on Elm Street.',
+    noir: 'Detective Vesk works the night shift at the precinct in 1940s Port Alder. Rain-slick streets, a speakeasy, a femme fatale in a trench coat.',
+    scifi: 'Commander Vesk of the starship Meridian. The colony on the third planet went dark and an android crew holds the orbit.',
+    parchment: 'Sir Vesk is a knight of the kingdom of Belmere. A prophecy, a cursed sword and a wizard who casts a spell in a ruined castle.',
+    modern: 'Vesk is a barista who likes bad puns and takes the bus to a small shop on Elm Street.',
 };
-const LABEL = { parchment: 'Parchment', noir: 'Noir', scifi: 'Sci-fi readout', modern: 'Modern minimal' };
-const REPLY = 'Hale pushes the door open and the hall beyond is dark. "Stay close," she says, and steps inside.';
+const REPLY = 'Vesk pushes the door open and the hall beyond is dark. "Stay close," she says, and steps inside.';
 
 (async () => {
     L.sync();
@@ -39,7 +36,8 @@ const REPLY = 'Hale pushes the door open and the hall beyond is dark. "Stay clos
     const B = L.BASE;
     const shot = async (name, target) => {
         const file = `b17-w${WIDTH}-${name}.png`;
-        if (target) await page.locator(target).first().screenshot({ path: path.join(OUT, file) }); else await page.screenshot({ path: path.join(OUT, file) });
+        if (target) await page.locator(target).first().scrollIntoViewIfNeeded();
+        await page.screenshot({ path: path.join(OUT, file) });
         return file;
     };
     await L.setupApi(page);
@@ -48,7 +46,8 @@ const REPLY = 'Hale pushes the door open and the hall beyond is dark. "Stay clos
         S.settings().enabled = true;
         S.settings().showUnder = 'off';
         S.saveSettings();
-        // The host's default content selects fantasy World Info books globally; the fixtures below set the setting words themselves.
+        (await import(`${BASE}/src/story-style.js`)).setDefaultStoryStyle('modern');
+        // Use the same World Info settings for each fixture.
         globalThis.jQuery('#world_info').val([]).trigger('change');
     }, B);
 
@@ -59,8 +58,8 @@ const REPLY = 'Hale pushes the door open and the hall beyond is dark. "Stay clos
             if (String(host.characterId) !== String(idx)) await host.selectCharacterById(idx);
             await new Promise(resolve => setTimeout(resolve, 600));
             host.characters[idx].description = description;
-            // The default card is a fantasy character; blank its other setting fields so the fixture text decides.
-            const blank = { personality: '', scenario: '', first_mes: 'Hale looks up.', mes_example: '', system_prompt: '' };
+            // Give each fixture only its own setting text.
+            const blank = { personality: '', scenario: '', first_mes: 'Vesk looks up.', mes_example: '', system_prompt: '' };
             Object.assign(host.characters[idx], blank);
             host.characters[idx].data = { ...(host.characters[idx].data || {}), ...blank, description, tags: [], extensions: { ...(host.characters[idx].data?.extensions || {}), world: '' } };
             host.characters[idx].tags = [];
@@ -86,53 +85,36 @@ const REPLY = 'Hale pushes the door open and the hall beyond is dark. "Stay clos
     const decline = async () => { for (let i = 0; i < 3; i++) { const button = page.locator('dialog[open] .popup-button-cancel, dialog[open] .popup-button-close').first(); if (!await button.count()) break; await button.click(); await page.waitForTimeout(300); } };
     const tap = async locator => { await decline(); await locator.scrollIntoViewIfNeeded(); await locator.tap(); await page.waitForTimeout(350); };
 
-    // ---- the suggestion, one fixture card at a time ----
-    results.suggestions = {};
-    for (const [expected, text] of Object.entries(CARDS)) {
+    results.defaults = {};
+    for (const [fixture, text] of Object.entries(CARDS)) {
         await newChat(text);
         await reply();
-        const rows = L.requests('all');
-        const kinds = rows.map(row => row.kind);
-        const chip = page.locator(`${tray} .ri-tray-style-chip`);
-        if (expected === 'modern' && await chip.count()) {
-            console.log('DEBUG', await page.evaluate(async BASE => { const m = await import(`${BASE}/src/story-style.js`), c = await import(`${BASE}/src/chat-books.js`);
-                return { text: (m.cardText() + '\n' + await m.bookText()).slice(0, 600), score: m.scoreStyles(m.cardText() + '\n' + await m.bookText()), books: c.chatBooks().map(b => [b.name, b.active, b.roles]) }; }, B));
-        }
-        if (expected === 'modern') {
-            assert.equal(await chip.count(), 0, 'a plain card draws no chip');
-            assert.equal(await page.evaluate(async BASE => (await import(`${BASE}/src/story-style.js`)).pendingSuggestion(), B), '');
-        } else {
-            await chip.waitFor({ timeout: 8000 });
-            assert.match(await chip.innerText(), new RegExp(`Story style: ${LABEL[expected]}, suggested`));
-        }
-        const saved = await page.evaluate(() => SillyTavern.getContext().chatMetadata.roleplay_instructions.storyStyleSuggestion);
-        assert.equal(saved.style, expected, `${expected} fixture suggests ${expected}`);
-        assert.ok(kinds.every(kind => ['reply', 'capture', 'chapter', 'condensed'].includes(kind)), `${expected}: only the reply and its background memory calls (${kinds.join(', ')})`);
-        assert.equal(kinds.filter(kind => kind === 'reply').length, 1, `${expected}: one reply request`);
-        results.suggestions[expected] = { saved, requestKinds: kinds };
-        if (expected !== 'modern') await shot(`chip-${expected}`, '#chat .last_mes');
-        mark(`suggestion ${expected}`, { saved });
+        const kinds = L.requests('all').map(row => row.kind);
+        assert.equal(await chatStyle(), '', `${fixture}: no style chosen`);
+        assert.equal(await trayStyle(), 'modern', `${fixture}: the tray draws the Setup default`);
+        assert.ok(kinds.every(kind => ['reply', 'capture', 'chapter', 'condensed'].includes(kind)), `${fixture}: only the reply and its background memory calls (${kinds.join(', ')})`);
+        assert.equal(kinds.filter(kind => kind === 'reply').length, 1, `${fixture}: one reply request`);
+        results.defaults[fixture] = { style: 'modern', requestKinds: kinds };
+        await shot(`default-${fixture}`, tray);
+        mark(`Setup default for ${fixture}`);
     }
 
-    // ---- the choice: chip, Expanded header, Setup ----
     await newChat(CARDS.noir);
     await reply();
-    // B80: a pending suggestion is the first look; nothing is saved as her choice until she keeps or picks one.
-    await page.waitForFunction(sel => document.querySelector(sel)?.dataset.riStoryStyle === 'noir', tray, { timeout: 8000 });
-    assert.equal(await chatStyle(), '', 'before a choice the tray draws the suggestion, and nothing is chosen yet');
-    await tap(page.locator(`${tray} .ri-tray-style-chip`));
-    assert.ok(await page.locator(`${tray} .ri-style-grid`).isVisible(), 'the chip opens the choice');
-    await shot('picker-open', '#chat .last_mes');
+    const expanded = page.locator(`${tray} .ri-tray-view[aria-label="Expanded"]`);
+    if (await expanded.getAttribute('aria-pressed') !== 'true') await tap(expanded);
+    await tap(page.locator(`${tray} .ri-tray-style-open`));
+    assert.ok(await page.locator(`${tray} .ri-style-grid`).isVisible(), 'the Reply panel theme button opens the picker');
+    assert.equal(await page.locator(`${tray} .ri-style-sample[aria-pressed="true"]`).count(), 0, 'no chat choice is marked');
+    assert.equal(await page.locator(`${tray} .ri-tray-style-reset`).count(), 0, 'the chat already follows the default');
+    await shot('picker-open');
     await tap(page.locator(`${tray} .ri-style-sample[data-style="noir"]`));
     assert.equal(await chatStyle(), 'noir');
     assert.equal(await page.evaluate(() => SillyTavern.getContext().chatMetadata.roleplay_instructions.storyStyle), 'noir', 'saved in the chat file');
     assert.equal(await trayStyle(), 'noir');
-    assert.equal(await page.locator(`${tray} .ri-tray-style-chip`).count(), 0, 'the chip is gone once she chose');
-    mark('chip choice saves with the chat');
+    mark('a choice in the tray saves with the chat');
 
-    // The same fixture reply in all four styles, in the Expanded view, with the terminal controls above the card body.
-    await page.evaluate(async BASE => { (await import(`${BASE}/src/ui/reply-tray.js`)); }, B);
-    await tap(page.locator(`${tray} .ri-tray-view[aria-label="Expanded"]`));
+    // Draw the same reply in each style in the Expanded view.
     results.styles = {};
     // Pick through the Expanded header, as she does; a module the test imports would not reach the extension's own listeners.
     const pickInTray = async id => {
@@ -186,6 +168,9 @@ const REPLY = 'Hale pushes the door open and the hall beyond is dark. "Stay clos
     await tap(page.locator('#ri-story-style .ri-style-sample[data-style="noir"]').first());
     const defaults = await page.evaluate(async BASE => (await import(`${BASE}/src/story-style.js`)).defaultStoryStyle(), B);
     assert.equal(defaults, 'noir', 'Setup default saved');
+    await tap(page.locator('#ri-style-use-default'));
+    assert.equal(await chatStyle(), '', 'the Setup button clears this chat\'s choice');
+    await page.waitForFunction(sel => document.querySelector(sel)?.dataset.riStoryStyle === 'noir', tray, { timeout: 8000 });
     mark('Setup, Look, Story style');
 
     // The Setup default applies to a chat that has chosen nothing.

@@ -23,7 +23,7 @@ Each card is Off, Strip only (a one-line chip in the strip) or In the tray. Card
 - **Story changes**: what this reply filed into the story and which threads it closed.
 - **World Info**: the World Info entries used for this reply, each linking to its entry.
 
-### Direction cards
+### Story controls cards
 
 - **Director's desk**: the reply plan and where the next beat heads.
 - **Choices**: numbered moves for your next message, each with Copy, Insert and Send.
@@ -45,4 +45,4 @@ Drawing the cards makes no model call ([how model calls work](help:model-calls))
 
 - The cards sit in one tray above the message box, so the chat keeps its full width and the cards stay in one place.
 - A feature the selected preset already draws can be left to the preset, so the same card never shows twice.
-- Story cards take the chat's story style, while the tray's own controls keep the menu's look.
+- Story cards use the chat's reply panel theme, while the tray's own controls keep the menu's look.

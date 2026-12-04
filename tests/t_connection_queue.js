@@ -442,7 +442,7 @@ test('switched off after a first answer came back unusable: the repair request i
     } finally { host.generateRaw = real; }
 });
 
-test('the image desk goes before background jobs: a background job waits while the desk draws, a tapped call does not, and the reply hold is heard', { timeout: 30000 }, async () => {
+test('the image desk goes before background jobs: a background job waits while the desk draws, and a tapped call does not', { timeout: 30000 }, async () => {
     reset({ delayMs: 20 });
     let drawing = true;
     routing.setDesktopGate(async () => drawing);
@@ -460,11 +460,4 @@ test('the image desk goes before background jobs: a background job waits while t
         assert.ok(entry.details.some(line => /^Waiting for the image desk, which is drawing: pictures go before background jobs\./.test(line)), entry.details.join(' | '));
         assert.equal(Object.values(routeHealth()).some(h => h.down), false, 'nothing set aside');
     } finally { routing.setDesktopGate(null); }
-    // Her reply on a connection: each watcher hears it start and end.
-    const heard = [];
-    const stop = Q.watchReplyHolds((key, on) => { heard.push([key, on]); });
-    Q.holdForReply(LINE);
-    Q.releaseReply(LINE);
-    stop();
-    assert.deepEqual(heard, [[LINE, true], [LINE, false]]);
 });

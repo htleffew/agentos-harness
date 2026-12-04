@@ -1,19 +1,7 @@
-// IG8: the image prompt builder. Pure code, no model call (AGENTS.md: prefer code paths). It turns the scene fields
-// capture already records (who is present, place, time, weather, each person's outfit, doing and holding) plus a shot
-// (framing, shape, action, camera; IG6's tap call fills it) into the prompt for one model and one job, with that model's
-// settings, size, negative, reference slots and layout boxes from src/image/model-profiles.json.
-//
-// Each model's wording follows its creator's prompting practice (her ruling of 29 November; the practice block of
-// model-profiles.json). Code adds only:
-// - story names stay out of image prompts (her rule): the names and aliases of everyone present and the scene's
-//   properNouns are taken out of every field; a name that reaches a finished prompt through her own template, wildcard
-//   or edit is a warning, never a refusal;
-// - a model's own practice where her ratings call for one: Qwen-Image-Edit and HiDream exaggerate imperfection and
-//   colour words (IG8 item 5, IG2), so on those two a look-line clause with such a word is dropped with a note, or
-//   refused when `strict` is set (practice.exaggeration in model-profiles.json);
-// - one block per person, then the scene line, then the background line;
-// - each person's height as an absolute band, and relative wording with no figures for two or more (ticket item 6).
-// Per-model wording lives in src/image/prompt-templates.js.
+// Build a model-specific image prompt from captured scene facts and a shot. The profile supplies settings, sizes,
+// reference slots, layout boxes and template text. Names and aliases are removed from captured fields. Names in a custom
+// template, wildcard or edit produce warnings. Qwen-Image-Edit and HiDream also use look-line substitutions and warn
+// or reject in strict mode. Each person has a block, followed by the scene and background. Height uses descriptive bands.
 import { TEMPLATES } from './prompt-templates.js';
 import { functionsOf, modelFor, profileFor, referenceLimit, resolveTemplate, workflowFor } from './template-resolve.js';
 import { fillWildcards } from './wildcards.js';
@@ -33,11 +21,7 @@ const FUNCTION_WORDS = new Set(['the', 'a', 'an', 'in', 'on', 'at', 'by', 'near'
 
 const wordRe = term => new RegExp(`(^|[^a-z'-])${term.replace(/[-']/g, m => `\\${m}`)}(?=$|[^a-z'-])`, 'i');
 
-/**
- * The look-line practice of one model: { words, swaps, source }, or null when the model has none.
- * From practice.exaggeration in model-profiles.json, which names the models it applies to (Qwen-Image-Edit and
- * HiDream, from her ratings: IG8 item 5, IG2). Every other model follows its creator.
- */
+/** Read the model-specific look-line rules for Qwen-Image-Edit and HiDream from practice.exaggeration. */
 export function lookPractice(profiles, model) {
     const ex = profiles?.practice?.exaggeration;
     if (!ex || !(ex.models || []).includes(model)) return null;
@@ -107,16 +91,12 @@ export function cleanLook(look, { names = [], strict = false, who = 'a person', 
     }
     if (dropped.length && strict) {
         throw new ImagePromptError(`The look line of ${who} uses ${dropped.flatMap(d => d.words).map(w => `"${w}"`).join(', ')}, `
-            + 'which this model draws exaggerated (her ratings, IG8 item 5).', { dropped });
+            + 'which this model may exaggerate.', { dropped });
     }
     return { text: tidy(dropped.length ? kept.join(', ') : s), dropped };
 }
 
-// ---------- her word ban on skin and body (her answers of 1 December) ----------
-
-// Her words: ban "light", "blush", "rosy", "thick", "curvaceous" and "full figure", and colour words for skin or a body part,
-// since they derail most models; skin tone is said by a tag for pictures (the sheet's toneTag). Her answer on reach: skin and
-// body only, so hair, eyes, beards, clothes and the scene keep their words ("thick wavy hair", "a light blue dress").
+// Skin and body wording rules apply to look lines, body phrases and nude phrases. The tone tag guides skin tone.
 const BODY_WORDS = 'skin|complexion|body|build|figure|frame|physique|waist|hips?|thighs?|legs?|arms?|breasts?|chest|nipples?|areolae?|backside|buttocks|bottom|belly|stomach|abs|shoulders?|cheeks?|lips|neck|torso';
 const SKIN_COLOURS = 'pale|fair|light|dark|olive|tan|tanned|bronze|bronzed|brown|black|white|pink|rosy|red|ruddy|golden|porcelain|ivory|ebony|caramel|honey|creamy|milky|peachy?|sun-kissed|swarthy|blushing|blushed';
 const BANNED_BODY = 'thick|curvaceous|blush|rosy|light';
@@ -127,7 +107,7 @@ const LONE_ADJECTIVE = new RegExp(`(^|,\\s*)([a-z-]+),\\s+(?=(?:${BODY_WORDS})\\
 const SKIN_CLAUSE = new RegExp(`\\b(?:(?:${SKIN_COLOURS})[\\s-]+)+(?:skin|complexion)(?:\\s+tone)?\\b`, 'gi');
 const FULL_FIGURE = /\b(?:full[- ]figured?|curvaceous)\b\s*,?\s*/gi;
 
-/** Her word ban on one look line, body phrase or nude phrase: returns { text, dropped }. Hair, eyes and clothes are untouched. */
+/** Filter skin and body wording from a look line or body phrase. Return the kept text and removed words. */
 export function screenBody(text) {
     const dropped = [];
     const take = m => { dropped.push(m.replace(/^[,\s]+|[,\s]+$/g, '')); return ''; };
@@ -181,7 +161,7 @@ function bandWords(band, sex) {
     return sex === 'female' ? `${band} for a woman` : sex === 'male' ? `${band} for a man` : band;
 }
 
-/** Relative wording for two people by handle, no figures (thresholds from v2.py height_phrase, inches to cm). */
+/** Describe the height difference between two people by handle using thresholds in centimeters. */
 export function heightPhrase(a, b) {
     const [short, tall] = a.cm <= b.cm ? [a, b] : [b, a];
     const d = tall.cm - short.cm;
@@ -249,11 +229,7 @@ function loraFor(p, profile, who, notes) {
 
 const plainNoun = noun => String(noun || 'the person').replace(/\s+/g, ' ').trim();
 
-/**
- * A person's body in her own words for this model family (practice.herBody, DECISIONS 1 December: Character C and Persona A
- * carry it in every picture), as the clause the block takes; '' when the person has none or the family words it as a
- * sentence of its own.
- */
+/** Read the configured body phrase for this identity and model family. */
 export function bodyWords(profiles, person, family) {
     const entry = person?.lora ? profiles?.practice?.herBody?.[person.lora] : null;
     const f = entry?.byFamily?.[family];
@@ -325,8 +301,8 @@ function prepare(people, { names, strict, refModel, profile, practice, profiles,
         const lora = loraFor(p, profile, who, notes);
         if (lora && names.some(n => n.toLowerCase() === lora.trigger.toLowerCase())) throw new ImagePromptError(`The LoRA trigger of ${who} is a story name; give the LoRA its own trigger word.`);
         const { text: lookKept, dropped } = cleanLook(p.look || '', { names, strict, who, practice });
-        for (const d of dropped) notes.push(`Dropped "${d.clause}" from the look line of ${who}: ${profile.label} draws ${d.words.join(', ')} exaggerated (her ratings, IG8 item 5).`);
-        // Her word ban on skin and body (1 December) on the look, the body words and the nude words; the tone tag says skin tone.
+        for (const d of dropped) notes.push(`Dropped "${d.clause}" from the look line of ${who}: ${profile.label} draws ${d.words.join(', ')} exaggerated.`);
+        // Apply the skin and body word rules. The tone tag guides skin tone.
         const banned = [];
         const screen = t => { const r = screenBody(t); banned.push(...r.dropped); return r.text; };
         const outfit = outfitText(p.outfit, names), doing = plainWords(p.doing, names), holding = plainWords(p.holding, names);
@@ -355,8 +331,8 @@ function prepare(people, { names, strict, refModel, profile, practice, profiles,
         const bodySentence = bodyEntry?.form === 'sentence' ? screen(shapeWords) : '';
         const lookShort = p.lookShort ? visibleLook(screen(cleanLook(p.lookShort, { names, strict, who, practice }).text)) : shortLook(lookClean);
         const nudeWords = p.nude === true ? screen(plainWords(p.nudeWords || '', names)) : '';
-        if (banned.length) notes.push(`Left out of ${who}'s words under her ban on skin and body words: ${[...new Set(banned)].map(w => `"${w}"`).join(', ')}.`);
-        // The skin tone tag (her words: "purely tags used only for the model generation"), never a colour.
+        if (banned.length) notes.push(`Left out of ${who}'s words under the skin and body wording rules: ${[...new Set(banned)].map(w => `"${w}"`).join(', ')}.`);
+        // The skin tone tag is a generation cue.
         const toneTag = screen(plainWords(p.toneTag || '', names));
         return {
             body, bodySentence, toneTag, character: p.lora || null,
@@ -380,11 +356,9 @@ function prepare(people, { names, strict, refModel, profile, practice, profiles,
         if (p.gaze) p.gaze = gazePhrase(p.gaze, p.handle, targets.filter((_, j) => j !== i), names);
         const look = refModel && p.known ? p.lookShort : p.look;
         // The configured LoRA trigger opens the person's block with the matching noun.
-        // A nude person (the scene's adult flag, DECISIONS 30 November) wears nothing, and her nude wording follows: only the
-        // words for parts the shot shows, which the caller chose (DECISIONS 1 December, rear views).
+        // Include configured anatomy wording only for parts visible from the shot.
         const dress = p.nude ? ['nude', p.nudeWords] : [p.outfit ? `wearing ${p.outfit}` : ''];
-        // The look on the face goes after the person and before the clothes, where her LoRA captions put "neutral expression"
-        // and Z-Image's creator example puts expression and gaze (DECISIONS 1 December, expression).
+        // Expression and gaze follow the person description, before clothing.
         const appearance = [p.lora ? `${p.lora.trigger} ${p.base}` : '', look, p.toneTag ? `${p.toneTag} ethnicity` : '', p.body ? `with ${p.body}` : '', p.makeup, p.bandText, p.condition, p.expression].filter(Boolean);
         const subject = p.handle.charAt(0).toUpperCase() + p.handle.slice(1);
         const clothes = dress.filter(Boolean).join(', ');
@@ -494,11 +468,9 @@ export function timePhrase(time) {
     return t;
 }
 
-// ---------- point of view (IG11) ----------
+// ---------- point of view ----------
 
-// What the persona may see of herself when the picture is through her eyes (IG11 design item 4, her words of 1 December
-// in DECISIONS: "hands, arms, legs"; the ticket narrows them to these four). A part goes in only when the shot asks for it,
-// under her rule of 1 December that a part's words go into a picture only when the view can show that part.
+// First-person framing includes a viewer part only when the camera can show it and the shot calls for it.
 export const VIEWER_PARTS = Object.freeze(['hands', 'forearms', 'knees', 'lap']);
 const PART_WORD = /\b(hands?|forearms?|knees?|lap)\b/gi;
 const PART_OF = { hand: 'hands', hands: 'hands', forearm: 'forearms', forearms: 'forearms', knee: 'knees', knees: 'knees', lap: 'lap' };
@@ -513,7 +485,7 @@ export function viewerParts(shot = {}) {
     return VIEWER_PARTS.filter(p => asked.has(p));
 }
 
-// Every other part of the body, by the words a phrase of hers might use (the coordinator's list of 1 December: legs,
+// Body terms used to filter phrases about parts outside the first-person view.
 // breasts, chest, hips, face, hair and the rest), plus the nude-only and never words of practice.herBody. A phrase of the
 // viewer's that names one of them is left out of a first-person picture, with a note.
 const OTHER_PARTS = ['legs?', 'thighs?', 'shins?', 'calf', 'calves', 'ankles?', 'feet', 'foot', 'toes?', 'breasts?', 'chest', 'cleavage', 'nipples?',
@@ -552,15 +524,13 @@ const clauses = text => String(text || '').split(/\s*[,;]\s*|\s+with\s+|\s+over\
  * Her doing and holding are checked phrase by phrase: a phrase naming any part beyond hands, forearms, knees or lap is
  * left out with a note. A held thing shows in her hands. Her clothes go in only where a part that shows wears them (a
  * sleeve on a forearm); the rest of her outfit is left out, with a note.
- * The wording is a neutral placeholder. It waits for each model's wording from test u24
- * (the point-of-view design notes; IG11 design item 5).
  */
 export function firstPersonView(viewer, shot, { names = [], profiles = null } = {}) {
     const own = viewer?.sex === 'male' ? 'his' : viewer?.sex === 'female' ? 'her' : 'their';
     const extras = herBodyExtras(profiles);
     const notes = [];
     const dropNote = (field, phrase, part) => notes.push(`Left out "${phrase}" from the persona's ${field}: through her own eyes only her hands, forearms, knees or lap may show, and it names her ${part}.`);
-    // One field of hers, phrase by phrase. Her herBody phrases ("small, dark nipples") carry commas, so they come out whole first.
+    // Remove configured phrases before splitting on commas so each phrase stays together.
     const keep = (field, text, splitAnd = false) => {
         let s = plainWords(text, names);
         for (const w of extras) {
@@ -598,7 +568,7 @@ export function firstPersonView(viewer, shot, { names = [], profiles = null } = 
         view: {
             pov: 'first', eyes: viewer ? { who: 'persona', noun: nounBase(plainNoun(viewer.noun)).toLowerCase(), sex: viewer.sex || 'unknown' } : null,
             parts, mayShow: [...VIEWER_PARTS], doing, holding, outfit,
-            wording: line, wordingSource: 'placeholder until u24 gives each model\'s first-person wording (IG11 design item 5)',
+            wording: line, wordingSource: 'First-person view wording',
         },
     };
 }
@@ -615,15 +585,13 @@ export function profileHash(value) {
 }
 
 /**
- * Warnings for a finished prompt, never a refusal: a story name it carries (her rule: names stay out of image prompts;
- * one that gets here came from her own template, wildcard or edit), and on a model with a look practice, a word her
- * ratings found that model exaggerates. The layout rows' JSON keys are left out of the search.
+ * Warn about story names or words the model may exaggerate. Skip JSON keys in layout rows.
  */
 export function promptWarnings(prompt, names = [], practice = null) {
     const text = String(prompt).replace(/\[\{.*\}\]\s*$/s, m => m.replace(/"(id|from|src_bbox|tgt_bbox|bbox|desc)"/g, ''));
     const out = namesIn(text, names).map(n => `The prompt names "${n}", a story name; image prompts leave story names out.`);
     const words = practice ? wordsIn(text, practice.words) : [];
-    if (words.length) out.push(`The prompt uses ${words.map(w => `"${w}"`).join(', ')}, which her ratings found this model draws exaggerated (IG8 item 5).`);
+    if (words.length) out.push(`The prompt uses ${words.map(w => `"${w}"`).join(', ')}, which this model may exaggerate.`);
     return out;
 }
 
@@ -639,7 +607,7 @@ export const loadProfiles =(url = new URL('./model-profiles.json', import.meta.u
  * @param {object} a
  * @param {object} a.profiles   model-profiles.json
  * @param {string} [a.model]    a key of profiles.models; when left out, the model of the variation chosen for the function,
- *                              else her ratings' choice for the job (profiles.choice)
+ *                              else the default for the job (profiles.choice)
  * @param {string} [a.job]      new_person | one_known | group | interaction | face_on_body | edit (default: the function's job)
  * @param {string} [a.functionId] the extension function asking (default: the job); picks its chosen variation
  * @param {object} [a.custom]   her saved templates and variations (template-store.js customState()); none means the shipped default
@@ -715,7 +683,7 @@ export function buildImagePrompt({ profiles, model, job, functionId, custom = nu
     notes.push(...povNotes);
     if (!ps.length && job !== 'edit') throw new ImagePromptError('An image prompt needs at least one person; a backdrop has its own builder.');
     // A known person comes from their reference pictures, or on a model that takes none, from their own LoRA on that model
-    // (her O5 ruling of 28 November: once a LoRA exists it replaces the photo route).
+    // A compatible identity LoRA takes precedence over the photo route.
     if (job === 'one_known' && !(refModel ? ps[0]?.known : ps[0]?.lora?.file)) {
         throw new ImagePromptError(refModel ? 'The one known person job needs that person\'s reference pictures.' : `The one known person job on ${profile.label} draws that person from their own LoRA, and ${profile.label} has none for them.`);
     }
@@ -773,14 +741,7 @@ export function buildImagePrompt({ profiles, model, job, functionId, custom = nu
     return result;
 }
 
-/**
- * Her edit of an assembled prompt, before it draws. Her text is hers: a story name, or a word her ratings found this
- * model exaggerates, comes back in `warnings` (promptWarnings) and is never refused. What the request needs to work is
- * checked: reference tokens must match the references sent, and FLUX's layout rows must stay valid JSON naming each
- * box. Returns a copy of the request with the edited prompt, `edited: true`, the built prompt as `builtPrompt` and
- * `warnings`; throws ImagePromptError when the request would not work. A __name__ in the edit is filled from the
- * request's wildcard lists by its seed, and `wildcards` lists the picks.
- */
+/** Apply an edited prompt and return warnings for story names and model-specific wording. */
 export function reviseImagePrompt(built, text, { names = built?.names || [], wildcards = built?.wildcardLists || {}, seed = built?.seed ?? null, practice = built?.practice ?? null } = {}) {
     if (!built?.prompt) throw new ImagePromptError('There is no built prompt to edit.');
     let filled;
@@ -857,10 +818,7 @@ function summarize(people, frame, parts, scene, names) {
     return s.length > 160 ? `${s.slice(0, 157).replace(/\s+\S*$/, '')}...` : s;
 }
 
-/**
- * The short text token a shown picture sends in later requests (DECISIONS 27 November): its prompt summary, so the
- * reply model can refer to what was drawn while the request stays small.
- */
+/** Summarize a shown picture as a text token for later requests. */
 export function pictureToken(record = {}) {
     let summary = toAscii(record.summary || '');
     if (!summary && record.prompt) {

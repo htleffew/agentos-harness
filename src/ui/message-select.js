@@ -1,5 +1,4 @@
-// B75: hide and show several messages at once, her ask of 1 December ("a multi-select hide and unhide for prior
-// messages, including an all button"). Hiding is SillyTavern's own: the message keeps its place with is_system set,
+// Hide or show selected messages in bulk. SillyTavern sets is_system and leaves the message in place,
 // shows greyed with its eye icon, and SillyTavern leaves it out of what it sends. Selection starts from a message's
 // menu (that message ticked) or from the Select messages quick action; a bar above the composer holds the count with
 // All, None, Hide, Show and Done. All of it runs in code with no model call.
@@ -91,7 +90,7 @@ function loadStyle() {
 .${BOX}[aria-checked="false"] .ri-select-face i { visibility: hidden; }
 .${BOX}:focus-visible { outline: 2px solid var(--ri-focus, #B98CFF); outline-offset: -2px; }
 #${BAR_ID} { box-sizing: border-box; width: 100%; padding: 6px 8px; background: var(--ri-bg, #05070A); color: var(--ri-text, #DDE3EE); border-top: 1px solid var(--ri-line-faint, #1C2433);
-  font-family: var(--ri-font, inherit); font-size: var(--ri-type-body, 14px); touch-action: manipulation; }
+  font-family: var(--ri-font-read); font-size: var(--ri-type-body, 14px); touch-action: manipulation; }
 #${BAR_ID} * { box-sizing: border-box; }
 #${BAR_ID} .ri-select-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-width: 0; }
 #${BAR_ID} .ri-select-count { flex: 1 1 auto; min-width: 6em; font-variant-numeric: tabular-nums; }

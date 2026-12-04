@@ -1,4 +1,4 @@
-// Option banks (A12, B37). A bank is a value list for one dimension (genre, tone, author's style and the rest).
+// Option banks. A bank is a value list for one dimension (genre, tone, author's style and the rest).
 // The extension ships its default banks in src/banks/*.json, one file per dimension, each item crediting its
 // source. On first use they are copied into one ordinary World Info book, "RI Option banks", with one disabled
 // entry per dimension, so the book sends nothing itself. She edits that book; a later shipped update adds new
@@ -8,7 +8,7 @@
 // A category of an event or writing style set links to one bank (cat.bank) and keeps its own pool (the ticked
 // item ids) and pick count, so two sets can share a bank with different pools. Rolls read the banks from the
 // in-memory copy kept here, so a roll is synchronous and makes no request of any kind.
-import { loadBook, saveBook, worldNames, refreshWorldList, ctx } from './st.js';
+import { loadBook, saveBook, createBook, findOwnedBook, ctx } from './st.js';
 
 export const BANK_BOOK = 'RI Option banks';
 
@@ -19,9 +19,9 @@ export const SEND_RULES = {
     paragraph: { label: 'One per paragraph' },
 };
 
-/** The category cap of one roll, after Pura's two-randomiser warning (A12 d.4). */
+/** The category cap of one roll, after Pura's two-randomiser warning. */
 export const DEFAULT_CAP = 6;
-/** Hidden subtext and ambient items active at once (A12 d.2, HawThorne). */
+/** Hidden subtext and ambient items active at once. */
 export const DEFAULT_GATE_MAX = 2;
 
 let shipped = null;   // { version, banks: Map(id -> bank) }
@@ -177,8 +177,9 @@ export function setBankData(book) { mine = book ? readBankData(book) : null; ret
 
 /** Read her book if it exists. Never creates it. */
 export async function readBankBook() {
-    if (!worldNames().includes(BANK_BOOK)) return null;
-    const book = await loadBook(BANK_BOOK);
+    const name = await findOwnedBook('bank', undefined, BANK_BOOK);
+    if (!name) { mine = null; return null; }
+    const book = await loadBook(name);
     if (book?.entries) mine = readBankData(book);
     return mine;
 }
@@ -191,13 +192,13 @@ export function ensureBankBook() {
     if (loading) return loading;
     loading = (async () => {
         if (!shipped) await loadShipped();
-        let book = worldNames().includes(BANK_BOOK) ? await loadBook(BANK_BOOK) : null;
+        const name = await findOwnedBook('bank', undefined, BANK_BOOK);
+        let book = name ? structuredClone(await loadBook(name)) : null;
         if (!book?.entries) {
             book = bookFromShipped();
-            await saveBook(BANK_BOOK, book);
-            await refreshWorldList();
+            await createBook(BANK_BOOK, book, 'bank');
         } else if (mergeShipped(book) || book.extensions?.ri?.version !== shipped.version) {
-            await saveBook(BANK_BOOK, book);
+            await saveBook(name, book, { purpose: 'bank' });
         }
         mine = readBankData(book);
         return mine;
@@ -206,13 +207,19 @@ export function ensureBankBook() {
 }
 
 /** Change her book: edit(book) changes the book data, then it is saved and read again. */
-export async function editBankBook(edit) {
-    await ensureBankBook();
-    const book = await loadBook(BANK_BOOK);
-    edit(book);
-    await saveBook(BANK_BOOK, book);
-    mine = readBankData(book);
-    return mine;
+let bankEdits = Promise.resolve();
+export function editBankBook(edit) {
+    const pending = bankEdits.then(async () => {
+        await ensureBankBook();
+        const name = await findOwnedBook('bank', undefined, BANK_BOOK);
+        const book = structuredClone(await loadBook(name));
+        edit(book);
+        await saveBook(name, book, { purpose: 'bank' });
+        mine = readBankData(book);
+        return mine;
+    });
+    bankEdits = pending.catch(() => {});
+    return pending;
 }
 
 /** Replace the items of one bank in her book. Shipped items she removed are remembered so an update leaves them out. */
@@ -292,7 +299,7 @@ export function seededRandom(seed) {
     return n => (n <= 1 ? 0 : Math.floor(next() * n));
 }
 
-/** The weight of an item, a whole number from -10 to +10. Items with none read 0 (B51). */
+/** The weight of an item, a whole number from -10 to +10. Items with none read 0. */
 export const itemBias = it => Math.max(-10, Math.min(10, Math.round(Number(it?.bias) || 0)));
 
 /** An item at -10 is never rolled; a rule-held item stays out too (pacing.js itemFits). */
@@ -321,7 +328,7 @@ export function pickSeeded(items, weightOf, count, rnd) {
 /** A whole number from lo to hi with the seeded generator. */
 export const between = (range, rnd) => { const [lo, hi] = Array.isArray(range) ? range : [range, range]; const a = Math.round(Number(lo) || 0); const b = Math.max(a, Math.round(Number(hi) || a)); return a + rnd(b - a + 1); };
 
-// ---------- from picks to prompt text (A12 d.1a) ----------
+// ---------- from picks to prompt text ----------
 
 /** The values of one category joined by its send rule. */
 export function joinValues(values, send = 'together') {

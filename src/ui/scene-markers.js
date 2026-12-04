@@ -1,4 +1,4 @@
-// B50: the three switches for time skips and scene breaks, drawn on Direction, Sets and pacing (src/ui/settings.js).
+// The three switches for time skips and scene breaks, drawn on Direction, Sets and pacing (src/ui/settings.js).
 import { field, section, select } from './dom.js';
 import { markerSettings, saveMarkerSettings } from '../scene-markers.js';
 

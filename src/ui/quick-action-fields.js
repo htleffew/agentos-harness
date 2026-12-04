@@ -79,7 +79,7 @@ export function draftToAction(draft) {
 }
 
 /**
- * B79: save `text` as the standing prompt of a saved action, through the Library editor's own path
+ * save `text` as the standing prompt of a saved action, through the Library editor's own path
  * (draftOf, draftError, draftToAction, saveQuickAction), so the bar's sheet and the Library always hold the
  * same text and the same Undo. Throws the editor's own error words when the save is refused.
  */
@@ -94,7 +94,7 @@ export function saveStandingPrompt(id, text) {
     return saveQuickAction(draftToAction(draft));
 }
 
-/** B79: put a built-in's shipped prompt back, saved the same way. */
+/** Put a built-in's shipped prompt back, saved the same way. */
 export function restoreStandingPrompt(id) {
     const action = readQuickAction(id);
     const prompt = action && standingPrompt(action);
@@ -179,7 +179,7 @@ function iconPicker(draft, onChange) {
     return h('div', { class: 'ri-qa-icon-picker' }, current, panel);
 }
 
-// Setup, Prompts (B9) mirrors every prompt. Until it registers an editor here, the prompt field is a plain text area and a link.
+// Setup, Prompts mirrors every prompt. Until it registers an editor here, the prompt field is a plain text area and a link.
 let promptEditorProvider = null;
 export const setPromptEditorProvider = provider => { promptEditorProvider = typeof provider === 'function' ? provider : null; };
 
@@ -220,11 +220,11 @@ export function renderActionEditor(host, { draft, original, pinned, onPinned, op
     if (kind === 'options') {
         const sets = knownSets('instructions').map(id => ({ value: id, label: setInfo(id).name }));
         if (draft.set && !sets.some(item => item.value === draft.set)) sets.push({ value: draft.set, label: `${draft.set} (not found)` });
-        section('Options', field('Count', '1 to 12.', h('input', { class: 'ri-input ri-input-num', type: 'number', min: 1, max: 12, inputMode: 'numeric', value: String(draft.count),
+        section('Reply suggestions', field('Count', '1 to 12.', h('input', { class: 'ri-input ri-input-num', type: 'number', min: 1, max: 12, inputMode: 'numeric', value: String(draft.count),
             oninput: event => { draft.count = Math.min(12, Math.max(1, Math.round(Number(event.target.value)) || 1)); } })),
         field('Length', '', select(Object.entries(OPTION_LENGTHS).map(([value, item]) => ({ value, label: `${item.label}, ${item.instruction.replace('Write each option in ', '').replace(/\.$/, '')}` })),
             draft.length || 'medium', value => { draft.length = value; }, { 'aria-label': 'Length' })),
-        field('Random Instruction Set', 'One set, rolled into this request.', select([{ value: '', label: 'None' }, ...sets], draft.set || '', value => { draft.set = value; }, { 'aria-label': 'Random Instruction Set' })),
+        field('Random instruction list', 'Choose a list to draw an instruction from for this request.', select([{ value: '', label: 'None' }, ...sets], draft.set || '', value => { draft.set = value; }, { 'aria-label': 'Random instruction list' })),
         check('Open results automatically', 'Off keeps the sheet closed after Generate and shows the count in the status slot.', draft.autoOpen !== false, on => { draft.autoOpen = on; }));
     }
 
@@ -246,7 +246,7 @@ export function renderActionEditor(host, { draft, original, pinned, onPinned, op
         const area = textArea(draft.text, value => { draft.text = value; }, { rows: 4, placeholder: kind === 'swipe' || kind === 'continue' ? 'Leave empty for a plain run.' : '' });
         let variable = 'user';
         const note = draft.source ? 'This action follows a source book entry while this box is empty.' : '';
-        section('Direction text', field('Direction text', note || 'Macros such as {{user}} and {{char}} fill in when it runs.', area),
+        section('Next-reply guidance', field('Next-reply guidance', note || 'Macros such as {{user}} and {{char}} fill in when it runs.', area),
             h('div', { class: 'ri-qa-row' }, field('Insert a variable', '', select(Object.entries(QUICK_ACTION_VARIABLES).map(([value, label]) => ({ value, label: `${label} · {{${value}}}` })),
                 variable, value => { variable = value; }, { 'aria-label': 'Variable to insert' })),
             button('Insert variable', () => insertAtCursor(area, `{{${variable}}}`))));
@@ -274,7 +274,7 @@ export function renderActionEditor(host, { draft, original, pinned, onPinned, op
     }
 
     if (has('opens')) {
-        section('Opens', field('Opens', '', select([{ value: 'sent', label: 'What was sent' }, { value: 'context', label: 'Context' }], draft.opens || 'sent', value => { draft.opens = value; }, { 'aria-label': 'Opens' })));
+        section('Opens', field('Opens', '', select([{ value: 'sent', label: 'Reply guidance history' }, { value: 'context', label: 'Context' }], draft.opens || 'sent', value => { draft.opens = value; }, { 'aria-label': 'Opens' })));
     }
     add(host, sections);
 }

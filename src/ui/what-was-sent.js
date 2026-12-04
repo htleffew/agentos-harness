@@ -292,8 +292,8 @@ export function sentView(record, { app = null, essentials = null, fired = [], ro
     const parts = [];
     if (!record) {
         parts.push(h('p', { class: 'ri-note' }, essentials
-            ? `This reply's full view was saved on another device. It sent ${essentials.ids.length} records (${essentials.ids.join(', ') || 'none'}), about ${n(essentials.tokens)} tokens in all.`
-            : 'Nothing was saved for this reply: it was written before What was sent kept records, or memory was off for this chat.'));
+            ? `The full record is unavailable on this device. This request included ${essentials.ids.length} memory records and used about ${n(essentials.tokens)} tokens in all.`
+            : 'Nothing was saved for this reply: it was written before the extension kept request memory, or memory was off for this chat.'));
         return parts;
     }
     const c = record.chapter;
@@ -302,7 +302,7 @@ export function sentView(record, { app = null, essentials = null, fired = [], ro
             kv('In full', c.full?.length ? c.full.join(', ') : 'none'),
             kv('Condensed account', c.condensedFrom ? `${c.condensedFrom}, rebuilt ${when(c.condensedAt)}` : 'none'),
             kv('Tokens', `${n(c.tokens)} of ${n(record.sizes.caps.view)}`)) : h('p', { class: 'ri-muted' }, record.next ? 'No chapter view would go out.' : 'No chapter view went out.')));
-    const openSource = r => app && r.source && button(`Reply ${r.source.index}`, () => { app.worldFilter = { reply: r.source.index }; app.openPage('world'); }, { kind: 'ghost', title: 'Open Story World on what this reply filed' });
+    const openSource = r => app && r.source && button(`Reply ${r.source.index}`, () => { app.worldFilter = { reply: r.source.index }; app.openPage('world'); }, { kind: 'ghost', title: 'Open the Memory book filed by this reply' });
     parts.push(section(`Recall block (${record.recall.length})`,
         record.recall.length ? h('ul', { class: 'ri-chat-books ri-sent-recall' }, record.recall.map(r => h('li', { class: 'ri-card ri-tight', 'data-ri-recalled': r.id },
             h('div', { class: 'ri-card-top' }, h('strong', {}, r.subject), chip(r.kind)),
@@ -319,25 +319,25 @@ export function sentView(record, { app = null, essentials = null, fired = [], ro
     const s = record.sizes;
     parts.push(section('Sizes', h('div', { class: 'ri-grid' },
         kv('Chapter view', `${n(s.view)} of ${n(s.caps.view)} tokens`), kv('Recall block', `${n(s.recall)} of ${n(s.caps.recall)} tokens`),
-        kv('Tracker book', `${n(s.tracker)} of ${n(s.caps.tracker)} tokens`), kv('Memory notes', `${n(s.instruction)} tokens`), kv('Depth 0', `${n(s.depth0)} tokens`),
+        kv('Tracker World Info book', `${n(s.tracker)} of ${n(s.caps.tracker)} tokens`), kv('Memory notes', `${n(s.instruction)} tokens`), kv('Depth 0', `${n(s.depth0)} tokens`),
         kv('Whole request', record.next ? 'Known when it is sent' : `${n(s.total)} of ${n(s.ceiling)} tokens`))));
     parts.push(section('Cache', record.cache
-        ? h('p', { class: 'ri-help', 'data-ri-cache': '' }, `First changed message: ${n(record.cache.firstChanged + 1)} of ${n(record.cache.messages)}, and about ${n(record.cache.lostTokens)} tokens after it are reprocessed.${record.cache.followsHistory ? 'The change follows the history.' : 'The change starts above the history: a chapter closed, or something above the history changed.'}`)
+        ? h('p', { class: 'ri-help', 'data-ri-cache': '' }, `First changed message: ${n(record.cache.firstChanged + 1)} of ${n(record.cache.messages)}, and about ${n(record.cache.lostTokens)} tokens after it are reprocessed. ${record.cache.followsHistory ? 'The change comes after the chat history.' : 'The change starts before the chat history.'}`)
         : h('p', { class: 'ri-muted' }, record.next ? 'Known when it is sent.' : 'First request of this chat in this session.')));
     const t = record.tracker;
-    parts.push(section('Tracker book', t.entries.length
+    parts.push(section('Tracker World Info entries', t.entries.length
         ? [h('p', { class: 'ri-help' }, `Values from reply ${t.reply ?? 'n/a'}, ${n(t.tokens)} of ${n(t.cap)} tokens.`), h('ul', { class: 'ri-chat-books' }, t.entries.map(e => h('li', {}, `${e.title} (${n(e.tokens)} tokens)`)))]
-        : h('p', { class: 'ri-muted' }, record.next ? 'No Tracker book entries would go out.' : 'No Tracker book entries went out.')));
-    parts.push(section('Behavior entries and roll',
-        fired.length ? h('ul', { class: 'ri-chat-books', 'data-ri-fired': '' }, fired.map(e => h('li', {}, `${e.title}, ${e.book}`))) : h('p', { class: 'ri-muted' }, record.next ? 'Known when SillyTavern scans for the request.' : 'No behavior entry fired.'),
+        : h('p', { class: 'ri-muted' }, record.next ? 'No tracker entries would go out.' : 'No tracker entries went out.')));
+    parts.push(section('World Info entries and roll',
+        fired.length ? h('ul', { class: 'ri-chat-books', 'data-ri-fired': '' }, fired.map(e => h('li', {}, `${e.title}, ${e.book}`))) : h('p', { class: 'ri-muted' }, record.next ? 'Known when SillyTavern scans for the request.' : 'No World Info guidance entries were sent.'),
         roll ? h('p', { class: 'ri-help', 'data-ri-roll': '' }, roll) : null));
     parts.push(section('Trim warnings', record.cut.length
         ? h('div', { class: 'ri-note ri-note-problem', role: 'status' }, `SillyTavern cut the ${record.cut.join(' and the ')} from this request.`)
-        : h('p', { class: 'ri-muted' }, 'Nothing was cut.')));
+        : h('p', { class: 'ri-muted' }, record.next ? 'You can see what was cut after the request is sent.' : 'Nothing was cut.')));
     if (receipts.length) parts.push(section('Background receipts', h('ul', { class: 'ri-chat-books' }, receipts.map(r => h('li', {}, r)))));
     if (note) parts.push(h('p', { class: 'ri-help', 'data-ri-generated-note': '' }, note));
     const blocks = [['Chapter view', record.blocks.view], ['Recall block', record.blocks.recall], ['Depth 0', record.blocks.depth0]].filter(([, text]) => text);
-    if (blocks.length) parts.push(h('details', { class: 'ri-card ri-tight' }, h('summary', {}, 'The blocks as they went out'),
+    if (blocks.length) parts.push(h('details', { class: 'ri-card ri-tight' }, h('summary', {}, record.next ? 'Previewed memory blocks' : 'The blocks as they went out'),
         blocks.map(([name, text]) => h('div', {}, h('div', { class: 'ri-label' }, name), h('pre', { class: 'ri-sent-block' }, text)))));
     return parts;
 }
@@ -353,7 +353,7 @@ export function rollText(check) {
 export function renderWhatWasSent(body, app) {
     const root = h('div', { id: 'ri-what-was-sent' }, h('p', { class: 'ri-muted' }, 'Loading...'));
     body.append(root);
-    fillWhatWasSent(root, app).catch(error => root.replaceChildren(h('p', { class: 'ri-note ri-note-warn' }, `What was sent could not be read: ${error.message}`)));
+    fillWhatWasSent(root, app).catch(error => root.replaceChildren(h('p', { class: 'ri-note ri-note-warn' }, `Request memory could not be read: ${error.message}`)));
 }
 
 async function fillWhatWasSent(body, app) {
@@ -369,7 +369,7 @@ async function fillWhatWasSent(body, app) {
         h('option', { value: 'next', selected: target === null }, 'The next request'),
         [...replies].reverse().map(i => h('option', { value: String(i), selected: target === i }, `Reply ${i}${i === replies.at(-1) ? ' (latest)' : ''}`)));
     const holder = h('div', { 'data-ri-sent-view': target === null ? 'next' : String(target) }, h('p', { class: 'ri-muted' }, 'Loading...'));
-    body.append(h('p', { class: 'ri-help' }, 'What the model saw with a request, and why. A past reply shows the copy saved when its request was sent.'),
+    body.append(h('p', { class: 'ri-help' }, 'For an earlier reply, the view shows the copy saved when the request was sent.'),
         h('div', { class: 'ri-field' }, h('div', { class: 'ri-label' }, 'Request'), picker), holder);
     const note = Hx.storyWorldBook.generatedBookNote();
     try {
@@ -390,11 +390,11 @@ async function fillWhatWasSent(body, app) {
             ...Hx.chapters.chapterFailures().filter(f => f.from <= target && f.to >= target).map(f => `Chapter failed: ${(f.problems || []).join(' ') || 'no answer'}. Repair it from the chapter divider in the chat.`),
         ].filter(Boolean);
         holder.replaceChildren(...sentView(record, { app, essentials, fired, roll: rollText(rec?.v10Check || rec?.roll), receipts, note }));
-    } catch (error) { holder.replaceChildren(h('p', { class: 'ri-note ri-note-warn' }, `What was sent could not be read: ${error.message}`)); }
+    } catch (error) { holder.replaceChildren(h('p', { class: 'ri-note ri-note-warn' }, `Request memory could not be read: ${error.message}`)); }
 }
 
-registerPage({ id: WHAT_WAS_SENT_PAGE, group: 'review', tab: 'context', subgroup: 'Context', label: 'What was sent', order: 0,
-    help: 'What the model saw with the next request or a past reply: the chapter view, recalled records with their scores, what was held out and why, sizes and the cache.',
+registerPage({ id: WHAT_WAS_SENT_PAGE, group: 'review', label: 'Request memory',
+    help: 'Preview the memory for the next request or inspect the memory recorded for an earlier reply.',
     aliases: 'recall block held out scores cache chapter view tracker book behavior entries roll trim request what the model saw',
     render: (body, app) => renderWhatWasSent(body, app) });
 

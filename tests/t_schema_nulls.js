@@ -149,10 +149,10 @@ test('the live-pass answer with mind: null files', async () => {
     assert.equal(capture.captureReadSchema(fields, {}).properties.state.properties.characters.items.properties.mind.type, 'string');
     const schema = { value: capture.captureSchema(fields, {}), read: capture.captureReadSchema(fields, {}) };
     const text = JSON.stringify({ decisions: { durable_change: false, scene_ended: false, out_of_character: false }, time: { elapsed: 5, cue: '' }, ops: [],
-        state: { characters: [{ name: 'Mara', mind: null }] } });
+        state: { characters: [{ name: 'Maeve', mind: null }] } });
     const { problem, value } = readSchemaAnswer(text, schema);
     assert.equal(problem, '');
     assert.equal(value.state.characters[0].mind, '', 'stored as empty');
-    const required = text.replace('"name":"Mara"', '"name":null');
+    const required = text.replace('"name":"Maeve"', '"name":null');
     assert.match(readSchemaAnswer(required, schema).problem, /answer\.state\.characters\[0\]\.name should be string/);
 });

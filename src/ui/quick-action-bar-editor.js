@@ -68,22 +68,23 @@ export function renderBarPage(body, app) {
         const rows = pins.map((action, index) => {
             const kind = kindOf(action);
             const label = action.title;
-            const control = (name, step, extra = {}) => h('button', { type: 'button', class: 'ri-bar-btn', 'data-ri-act': name.toLowerCase().replace(/\s+/g, '-'),
+            const control = (name, text, glyph, step, extra = {}) => h('button', { type: 'button', class: 'ri-bar-btn ri-qa-pin-control', 'data-ri-act': name.toLowerCase().replace(/\s+/g, '-'),
                 'aria-label': `${name} ${label}`, onclick: () => {
                     if (step === 'unpin') {
                         pinToBar(action.id, false, mode);
                         say(`${label} unpinned.`);
-                        draw();
+                        draw([pins[index + 1]?.id || pins[index - 1]?.id, 'unpin']);
                     } else if (moveBarPin(action.id, step, mode)) {
                         say(`${label} moved ${step < 0 ? 'up' : 'down'}, position ${index + 1 + step} of ${pins.length}.`);
                         draw([action.id, step < 0 ? 'up' : 'down']);
                     }
                     changed();
-                }, ...extra }, name);
+                }, ...extra }, icon(glyph), h('span', {}, text));
             return h('li', { class: 'ri-qa-pin', 'data-action-id': action.id, 'data-ink': QUICK_ACTION_KINDS[kind]?.ink || 'setup' },
                 h('span', { class: 'ri-qa-pin-icon' }, icon(iconOf(action)), kind === 'options' && h('span', { class: 'ri-qa-dot', 'aria-hidden': 'true' })),
                 h('span', { class: 'ri-qa-pin-text' }, h('strong', {}, label), h('span', { class: 'ri-help' }, `${kindName(action)} · ${costWords(kind)}`)),
-                h('span', { class: 'ri-qa-pin-actions' }, control('Move up', -1, { disabled: index === 0 }), control('Move down', 1, { disabled: index === pins.length - 1 }), control('Unpin', 'unpin')));
+                h('span', { class: 'ri-qa-pin-actions' }, control('Move up', 'Up', 'fa-arrow-up', -1, { disabled: index === 0 }),
+                    control('Move down', 'Down', 'fa-arrow-down', 1, { disabled: index === pins.length - 1 }), control('Unpin', 'Unpin', 'fa-xmark', 'unpin')));
         });
 
         const preview = h('div', { class: 'ri-qa-prev', 'aria-hidden': 'true' });
@@ -104,8 +105,7 @@ export function renderBarPage(body, app) {
         const pill = h('span', { class: 'ri-qa-pill' }, `${pins.length} PINNED${mode === 'chat' ? ' · THIS CHAT' : ''}`);
         const open = host.querySelector('[data-ri-pin-list]')?.open;
         host.replaceChildren(
-            h('div', { class: 'ri-qa-head' }, icon('fa-bolt'), h('span', { class: 'ri-qa-head-title' }, 'Bar'), pill),
-            h('p', { class: 'ri-help' }, 'Choose which quick actions sit above the message box and in what order. Hold an icon on the bar for the same choices.'),
+            h('div', {}, pill),
             switcher, scopeNote, previewBox,
             pins.length ? h('ol', { class: 'ri-qa-list', 'aria-label': 'Pinned quick actions' }, rows) : h('p', { class: 'ri-help' }, 'Nothing is pinned. Pin a quick action below.'),
             addList, app?.openPage && h('button', { type: 'button', class: 'ri-bar-btn ri-bar-btn-text', onclick: () => app.openPage('quick-library', { focusPage: true }) }, 'Edit quick actions in the Library'),
@@ -114,9 +114,13 @@ export function renderBarPage(body, app) {
         fillPreview(preview, previewLine, pins);
         if (focus) {
             const row = [...host.querySelectorAll('.ri-qa-list > .ri-qa-pin')].find(item => item.dataset.actionId === focus[0]);
-            const first = row?.querySelector('[data-ri-act="move-up"]'), second = row?.querySelector('[data-ri-act="move-down"]');
-            const wanted = focus[1] === 'up' ? first : second;
-            (wanted?.disabled ? (focus[1] === 'up' ? second : first) : wanted)?.focus({ preventScroll: true });
+            if (focus[1] === 'unpin') {
+                (row?.querySelector('[data-ri-act="unpin"]') || host.querySelector('[data-ri-pin-list] > summary'))?.focus();
+            } else {
+                const first = row?.querySelector('[data-ri-act="move-up"]'), second = row?.querySelector('[data-ri-act="move-down"]');
+                const wanted = focus[1] === 'up' ? first : second;
+                (wanted?.disabled ? (focus[1] === 'up' ? second : first) : wanted)?.focus({ preventScroll: true });
+            }
         }
     }
 

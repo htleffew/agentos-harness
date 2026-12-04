@@ -25,7 +25,7 @@ const width = Number(process.env.RI_WIDTH || 390), height = Number(process.env.R
 const out = { run: new Date().toISOString(), viewport: { width, height }, checks: {}, shots: [] };
 const B = L.BASE;
 
-const answer = (ops, scene = { place: 'Elerian Keep gatehouse', time: 'Day 1, dawn', present: ['Hale'] }, extra = {}) => ({
+const answer = (ops, scene = { place: 'Elerian Keep gatehouse', time: 'Day 1, dawn', present: ['Vesk'] }, extra = {}) => ({
     decisions: { durable_change: ops.length > 0, scene_ended: false, out_of_character: false }, ops, state: { scene, ...extra } });
 
 async function shot(page, name) {
@@ -64,21 +64,21 @@ const fold = (page, id) => page.evaluate(async ({ B, id }) => {
 
         // ---- three replies that file people, facts, a thread and a secret
         L.mode({ capture: answer([
-            { op: 'add', id: 'hale', target: [], kind: 'person', subject: 'Hale', text: 'Hale is the gate warden of Elerian Keep.', quote: 'Reply' },
+            { op: 'add', id: 'vesk', target: [], kind: 'person', subject: 'Vesk', text: 'Vesk is the gate warden of Elerian Keep.', quote: 'Reply' },
             { op: 'add', id: 'gate-bar', target: [], kind: 'fact', subject: 'Elerian Keep gate', attribute: 'bar', text: 'The gate of Elerian Keep is barred with an iron beam.', quote: 'Reply' },
-        ], undefined, { emotions: [{ name: 'Hale', axes: { happy: 1, angry: 0, scared: 1, sad: 0 } }] }) });
-        await L.send(page, 'I check the gate with Hale.');
+        ], undefined, { emotions: [{ name: 'Vesk', axes: { happy: 1, angry: 0, scared: 1, sad: 0 } }] }) });
+        await L.send(page, 'I check the gate with Vesk.');
         await page.waitForFunction(() => !document.querySelector('#chat .ri-tray-loading'), null, { timeout: 30000 });
         L.mode({ capture: answer([
             { op: 'add', id: 'smugglers', target: [], kind: 'thread', thread_type: 'Plotline', subject: 'Smugglers at the docks', text: 'Smugglers unload crates at the east dock at night.', quote: 'Reply' },
-            { op: 'add', id: 'hale-debt', target: [], kind: 'secret', subject: 'Hale', holders: ['Hale'], text: 'Hale owes the smugglers forty silver.', quote: 'Reply' },
+            { op: 'add', id: 'vesk-debt', target: [], kind: 'secret', subject: 'Vesk', holders: ['Vesk'], text: 'Vesk owes the smugglers forty silver.', quote: 'Reply' },
         ]) });
         await L.send(page, 'We walk to the docks.');
         await page.waitForFunction(() => !document.querySelector('#chat .ri-tray-loading'), null, { timeout: 30000 });
         L.mode({ capture: answer([]) });
-        await L.send(page, 'I ask Hale about the crates.');
+        await L.send(page, 'I ask Vesk about the crates.');
         await page.waitForFunction(() => !document.querySelector('#chat .ri-tray-loading'), null, { timeout: 30000 });
-        await page.waitForFunction(async B => { const F = await import(`${B}/src/memory/fold.js`); const c = SillyTavern.getContext(); const f = F.fold(c.chat, c.chatMetadata, { cache: false }); return ['hale', 'gate-bar', 'smugglers', 'hale-debt'].every(id => f.byId.get(id)); }, B, { timeout: 30000 });
+        await page.waitForFunction(async B => { const F = await import(`${B}/src/memory/fold.js`); const c = SillyTavern.getContext(); const f = F.fold(c.chat, c.chatMetadata, { cache: false }); return ['vesk', 'gate-bar', 'smugglers', 'vesk-debt'].every(id => f.byId.get(id)); }, B, { timeout: 30000 });
 
         // ---- 1. What was sent: saved per reply and swipe at send time
         const saved = await page.evaluate(async B => {
@@ -138,7 +138,7 @@ const fold = (page, id) => page.evaluate(async ({ B, id }) => {
         // The page: the next request and a past reply.
         let body = await openPage(page, 'what-was-sent');
         await body.locator('[data-ri-sent-view="next"] .ri-section-title', { hasText: 'Recall block' }).waitFor({ timeout: 20000 });
-        for (const part of ['Chapter view', 'Recall block', 'Held out', 'Sizes', 'Cache', 'Tracker book', 'Behavior entries and roll', 'Trim warnings']) assert.ok(await body.locator('.ri-section-title', { hasText: part }).count() >= 1, `What was sent shows ${part}`);
+        for (const part of ['Chapter view', 'Recall block', 'Held out', 'Sizes', 'Cache', 'Tracker World Info entries', 'World Info entries and roll', 'Trim warnings']) assert.ok(await body.locator('.ri-section-title', { hasText: part }).count() >= 1, `Request memory shows ${part}`);
         await shot(page, 'what-was-sent-next');
         await body.locator('select[aria-label="Request to show"]').selectOption(String(saved.last));
         await page.waitForTimeout(1200);
@@ -153,7 +153,7 @@ const fold = (page, id) => page.evaluate(async ({ B, id }) => {
         }, B);
         out.checks.chapterCloses = [await closeAtLast()];
         await page.evaluate(async B => { const { app } = await import(`${B}/src/ui/panel.js`); await app.setExpanded(false); }, B);
-        for (const text of ['Hale lifts a crate lid.', 'We count the crates.']) {
+        for (const text of ['Vesk lifts a crate lid.', 'We count the crates.']) {
             await L.send(page, text);
             await page.waitForFunction(() => !document.querySelector('#chat .ri-tray-loading'), null, { timeout: 30000 });
         }
@@ -218,7 +218,7 @@ const fold = (page, id) => page.evaluate(async ({ B, id }) => {
             const S = await import(`${B}/src/memory/store.js`);
             const SW = await import(`${B}/src/memory/story-world-book.js`);
             await S.memoryStore().record([
-                { op: 'flag', origin: { type: 'upkeep', route: 'code' }, reason: 'The story contradicts your entry.', record: { kind: 'entry-clash', pair: 'p1', subject: 'Night', a: { book: 'Hale of Verath', uid: 3, text: 'Night is a black mare.' }, b: { text: 'Night is a dapple-grey mare.', quote: 'the dapple-grey mare' } } },
+                { op: 'flag', origin: { type: 'upkeep', route: 'code' }, reason: 'The story contradicts your entry.', record: { kind: 'entry-clash', pair: 'p1', subject: 'Flint', a: { book: 'Vesk of Belmere', uid: 3, text: 'Flint is a black mare.' }, b: { text: 'Flint is a dapple-grey mare.', quote: 'the dapple-grey mare' } } },
                 { op: 'flag', origin: { type: 'upkeep', route: 'code' }, reason: 'You edited the generated book.', record: { kind: SW.FLAG_KIND, book: 'RI Story World, test', entryId: 9, recordId: 'gate-bar', title: 'Fact: Elerian Keep gate', keys: ['Elerian Keep gate'], content: 'The gate of Elerian Keep '.padEnd(420, 'is old and heavy and '), text: 'x', sig: 'sig-1' } },
             ]);
         }, B);
@@ -244,20 +244,20 @@ const fold = (page, id) => page.evaluate(async ({ B, id }) => {
             const S = await import(`${B}/src/memory/store.js`);
             const BW = await import(`${B}/src/memory/book-writer.js`);
             const st = await import(`${B}/src/st.js`);
-            const mine = { ...structuredClone(BW.ENTRY_DEFAULTS), uid: 0, displayIndex: 0, comment: 'Night', key: ['Night'], content: 'Night is a black mare.' };
-            const theirs = BW.makeBookEntry(1, { id: 'night', comment: 'Fact: Night', key: ['Night'], content: 'Night is a chestnut mare.' }, 'story-world');
-            await st.saveBook('B78 Hale notes', { entries: { 0: mine, 1: theirs } });
-            const side = (uid, text) => ({ ref: `B78 Hale notes#${uid}`, book: 'B78 Hale notes', uid, title: 'Night', text });
-            const story = { ref: 'record:night', record: 'night', title: 'Night', text: 'Night is a dapple-grey mare.', quote: 'the dapple-grey mare' };
-            await S.memoryStore().record([0, 1].map(uid => ({ op: 'flag', origin: { type: 'upkeep', route: 'code' }, reason: 'The story contradicts your entry Night.',
-                record: { kind: 'entry-clash', pair: `B78 Hale notes#${uid}|record:night`, subject: 'Night', a: side(uid, uid ? 'Night is a chestnut mare.' : 'Night is a black mare.'), b: story } })));
+            const mine = { ...structuredClone(BW.ENTRY_DEFAULTS), uid: 0, displayIndex: 0, comment: 'Flint', key: ['Flint'], content: 'Flint is a black mare.' };
+            const theirs = BW.makeBookEntry(1, { id: 'flint', comment: 'Fact: Flint', key: ['Flint'], content: 'Flint is a chestnut mare.' }, 'story-world');
+            await st.saveBook('B78 Vesk notes', { entries: { 0: mine, 1: theirs } });
+            const side = (uid, text) => ({ ref: `B78 Vesk notes#${uid}`, book: 'B78 Vesk notes', uid, title: 'Flint', text });
+            const story = { ref: 'record:flint', record: 'flint', title: 'Flint', text: 'Flint is a dapple-grey mare.', quote: 'the dapple-grey mare' };
+            await S.memoryStore().record([0, 1].map(uid => ({ op: 'flag', origin: { type: 'upkeep', route: 'code' }, reason: 'The story contradicts your entry Flint.',
+                record: { kind: 'entry-clash', pair: `B78 Vesk notes#${uid}|record:flint`, subject: 'Flint', a: side(uid, uid ? 'Flint is a chestnut mare.' : 'Flint is a black mare.'), b: story } })));
         }, B);
         // open the page afresh: opening the anchor it already shows does not draw it again
         await openPage(page, 'memory');
         body = await openPage(page, 'memory', { anchor: '#ri-review-list' });
         await page.waitForSelector('[data-ri-review-cleared]', { timeout: 10000 });
         const flagRows = page.locator('#ri-review-list [data-ri-flag]');
-        const hersRow = flagRows.filter({ hasText: 'Night is a black mare.' }), theirsRow = flagRows.filter({ hasText: 'Night is a chestnut mare.' });
+        const hersRow = flagRows.filter({ hasText: 'Flint is a black mare.' }), theirsRow = flagRows.filter({ hasText: 'Flint is a chestnut mare.' });
         const own = { listed: await flagRows.count(), hers: await hersRow.count(), theirs: await theirsRow.count(), chip: await hersRow.locator('.ri-chip').first().textContent() };
         assert.equal(own.theirs, 0, 'the clash on the entry the extension wrote left the list');
         const receipt = page.locator('[data-ri-review-cleared]');
@@ -269,7 +269,7 @@ const fold = (page, id) => page.evaluate(async ({ B, id }) => {
         assert.equal(own.hers, 1, 'her own clash stays on the list');
         assert.equal(own.chip.trim(), 'Clash with your entry');
         assert.equal(own.summary, 'Taken off your list (1): entries the extension wrote');
-        assert.equal(own.reason, 'The extension wrote Night in B78 Hale notes, not you. It carries the extension\'s mark and you have not changed it.');
+        assert.equal(own.reason, 'The extension wrote Flint in B78 Vesk notes, not you. It carries the extension\'s mark and you have not changed it.');
         await receipt.getByRole('button', { name: 'Put it back' }).tap();
         await theirsRow.first().waitFor({ timeout: 10000 });
         body = page.locator('#ri_root #ri_panel_page');
@@ -279,7 +279,7 @@ const fold = (page, id) => page.evaluate(async ({ B, id }) => {
         await back.scrollIntoViewIfNeeded();
         await shot(page, `memory-review-put-back-${width}`);
         assert.match(own.back.text, /Clash with an entry the extension wrote/);
-        assert.match(own.back.text, /The extension wrote ?Night is a chestnut mare\./);
+        assert.match(own.back.text, /The extension wrote ?Flint is a chestnut mare\./);
         assert.ok(!/your entry/i.test(own.back.text), 'no "your entry" on a flag about an entry she did not write');
         assert.deepEqual(own.back.buttons.map(s => s.trim()), ['Edit the entry', 'Keep the entry', 'The story changed', 'Dismiss']);
         const sideways = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
@@ -298,8 +298,8 @@ const fold = (page, id) => page.evaluate(async ({ B, id }) => {
             return { nested: t.map(top => top.nested.map(n => n.id)), facts: D.locate(t, 'facts')?.nested.id, plots: D.locate(t, 'plots')?.nested.id, count: t.reduce((s, top) => s + top.nested.length, 0) };
         }, B);
         out.checks.tree = tree;
-        assert.deepEqual(tree.nested[0], ['scene', 'characters', 'story-world', 'world-info'], 'Story has four nested tabs');
-        assert.equal(tree.count, 19, 'navigation lists 19 nested tabs (B13 retired Action checks; B58 added Setup, Help)');
+        assert.ok(tree.nested[0].includes('registered-tracker-book'), 'Tracker World Info book has its own nested destination');
+        assert.ok(tree.nested[3].includes('registered-what-was-sent'), 'Request memory has its own nested destination');
         assert.equal(tree.facts, 'story-world');
         assert.equal(tree.plots, 'story-world');
 
@@ -308,7 +308,7 @@ const fold = (page, id) => page.evaluate(async ({ B, id }) => {
             const c = SillyTavern.getContext();
             const m = c.chat[c.chat.length - 1];
             const rec = (m.extra ||= {}).roleplay_instructions ||= {};
-            rec.tracker = { ...(rec.tracker || {}), emotions: [{ name: 'Hale', axes: { tenderness: 2, fury: 1, dread: 3, yearning: 0 } }] };
+            rec.tracker = { ...(rec.tracker || {}), emotions: [{ name: 'Vesk', axes: { tenderness: 2, fury: 1, dread: 3, yearning: 0 } }] };
         });
         body = await openPage(page, 'world');
         await body.locator('[data-ri-filter="people"]').waitFor({ timeout: 15000 });
@@ -316,48 +316,48 @@ const fold = (page, id) => page.evaluate(async ({ B, id }) => {
         await shot(page, 'story-world-people');
         // B76: the old reply's fury and dread show as Angry and Scared; tenderness and yearning do not show
         {
-            const meters = await body.locator('[data-ri-record="hale"] [data-ri-meter]').evaluateAll(els => els.map(e => [e.dataset.riMeter, e.querySelector('span')?.textContent, e.querySelector('input')?.value]));
+            const meters = await body.locator('[data-ri-record="vesk"] [data-ri-meter]').evaluateAll(els => els.map(e => [e.dataset.riMeter, e.querySelector('span')?.textContent, e.querySelector('input')?.value]));
             out.checks.oldMeters = meters;
             assert.deepEqual(meters.filter(m => m[0].startsWith('emotions')), [['emotions.axes.angry', 'Angry', '1'], ['emotions.axes.scared', 'Scared', '3']], JSON.stringify(meters));
-            assert.doesNotMatch(await body.locator('[data-ri-record="hale"]').innerText(), /tenderness|yearning|fury|dread/i);
+            assert.doesNotMatch(await body.locator('[data-ri-record="vesk"]').innerText(), /tenderness|yearning|fury|dread/i);
         }
         // Temperament on the person row: a speed for each of the eight meters and the relationship
-        const temper = body.locator('[data-ri-temperament="hale"]');
+        const temper = body.locator('[data-ri-temperament="vesk"]');
         await temper.locator('summary').tap();
         assert.deepEqual(await temper.locator('select').evaluateAll(els => els.map(e => e.getAttribute('aria-label'))),
-            ['Happy', 'Angry', 'Sad', 'Scared', 'Energy', 'Pain', 'Arousal', 'Intoxication', 'Relationship'].map(k => `Hale ${k} speed`));
-        await temper.locator('select[aria-label="Hale Angry speed"]').selectOption('1.5');
+            ['Happy', 'Angry', 'Sad', 'Scared', 'Energy', 'Pain', 'Arousal', 'Intoxication', 'Relationship'].map(k => `Vesk ${k} speed`));
+        await temper.locator('select[aria-label="Vesk Angry speed"]').selectOption('1.5');
         await page.waitForTimeout(1200);
-        assert.equal((await fold(page, 'hale')).temperament?.angry, 1.5, 'temperament set through setTemperament');
+        assert.equal((await fold(page, 'vesk')).temperament?.angry, 1.5, 'temperament set through setTemperament');
         body = page.locator('#ri_root #ri_panel_page');
-        await body.locator('[data-ri-temperament="hale"] summary').tap();
-        await body.locator('[data-ri-temperament="hale"]').scrollIntoViewIfNeeded();
+        await body.locator('[data-ri-temperament="vesk"] summary').tap();
+        await body.locator('[data-ri-temperament="vesk"]').scrollIntoViewIfNeeded();
         await shot(page, 'story-world-temperament');
         // A meter set by hand
-        const meter = body.locator('[data-ri-record="hale"] [data-ri-meter="emotions.axes.scared"] input');
+        const meter = body.locator('[data-ri-record="vesk"] [data-ri-meter="emotions.axes.scared"] input');
         assert.equal(await meter.count(), 1, 'the person row shows the Scared meter');
         {
             await meter.fill('6'); await meter.dispatchEvent('change');
             await page.waitForTimeout(1200);
-            const set = await page.evaluate(async B => { const T = await import(`${B}/src/tracker-book.js`); const t = T.latestTracker(SillyTavern.getContext().chat).tracker; return { scared: t.emotions?.find(x => x.name === 'Hale')?.axes?.scared, locks: t.locks || [] }; }, B);
+            const set = await page.evaluate(async B => { const T = await import(`${B}/src/tracker-book.js`); const t = T.latestTracker(SillyTavern.getContext().chat).tracker; return { scared: t.emotions?.find(x => x.name === 'Vesk')?.axes?.scared, locks: t.locks || [] }; }, B);
             out.checks.meter = set;
             assert.equal(set.scared, 6, 'the meter holds her value');
             assert.ok(set.locks.length >= 1, 'and is locked');
         }
         body = page.locator('#ri_root #ri_panel_page');
         // Lock and Pin, then Undo the lock from the record's history
-        await body.locator('[data-ri-record="hale"]').getByRole('button', { name: 'Lock', exact: true }).tap();
+        await body.locator('[data-ri-record="vesk"]').getByRole('button', { name: 'Lock', exact: true }).tap();
         await page.waitForTimeout(1200);
-        assert.ok((await fold(page, 'hale')).locked, 'Lock locks the record');
+        assert.ok((await fold(page, 'vesk')).locked, 'Lock locks the record');
         body = page.locator('#ri_root #ri_panel_page');
-        await body.locator('[data-ri-record="hale"]').getByRole('button', { name: 'Pin', exact: true }).tap();
+        await body.locator('[data-ri-record="vesk"]').getByRole('button', { name: 'Pin', exact: true }).tap();
         await page.waitForTimeout(1200);
-        assert.ok(await page.evaluate(() => (SillyTavern.getContext().chatMetadata.ri_memory.pins || []).includes('hale')), 'Pin is kept in chat data');
+        assert.ok(await page.evaluate(() => (SillyTavern.getContext().chatMetadata.ri_memory.pins || []).includes('vesk')), 'Pin is kept in chat data');
         body = page.locator('#ri_root #ri_panel_page');
-        await body.locator('[data-ri-record="hale"] .ri-record-history summary').tap();
-        await body.locator('[data-ri-record="hale"] .ri-record-history li', { hasText: 'Locked' }).getByRole('button', { name: 'Undo' }).tap();
+        await body.locator('[data-ri-record="vesk"] .ri-record-history summary').tap();
+        await body.locator('[data-ri-record="vesk"] .ri-record-history li', { hasText: 'Locked' }).getByRole('button', { name: 'Undo' }).tap();
         await page.waitForTimeout(1200);
-        assert.equal((await fold(page, 'hale')).locked, false, 'Undo in the record\'s history takes the lock back');
+        assert.equal((await fold(page, 'vesk')).locked, false, 'Undo in the record\'s history takes the lock back');
         // Plot filter: the thread's ends-when line and Paused switch
         body = page.locator('#ri_root #ri_panel_page');
         await body.locator('[data-ri-filter="plot"]').tap();
@@ -398,9 +398,9 @@ const fold = (page, id) => page.evaluate(async ({ B, id }) => {
             await addRow.tap();
             await body.getByText('This chat · Saves to the current story records.').waitFor();
             assert.deepEqual(await body.getByLabel('Record type', { exact: true }).locator('option').allTextContents(), ['fact'], 'Facts offers the fact type');
-            for (const label of ['Record ID', 'Subject or speaker', 'Record text', 'Relevance aliases', 'Related plot record ID', 'Base World entry', 'Relationship to Base World']) assert.equal(await body.getByLabel(label, { exact: true }).count(), 1, `the fact form has ${label}`);
+            for (const label of ['Record ID', 'Subject or speaker', 'Record text', 'Relevance aliases', 'Related plot record ID', 'Base book entry', 'Relationship to Base book']) assert.equal(await body.getByLabel(label, { exact: true }).count(), 1, `the fact form has ${label}`);
             await body.getByLabel('Subject or speaker', { exact: true }).fill('Eastern gate');
-            await body.getByLabel('Record text', { exact: true }).fill('Heather told the general she would not marry Lord Valyren. The eastern gate stays barred until dawn.');
+            await body.getByLabel('Record text', { exact: true }).fill('The bridge keeper refused the late wagon. The eastern gate stays barred until dawn.');
             await body.getByLabel('Relevance aliases', { exact: true }).fill('east gate, gatehouse');
             await body.locator('[data-ri-record-editor]').scrollIntoViewIfNeeded();
             await shot(page, 'story-world-add-fact-form');
@@ -409,7 +409,7 @@ const fold = (page, id) => page.evaluate(async ({ B, id }) => {
             const fact = await youRecord('you-eastern-gate');
             out.checks.addFact = fact;
             assert.equal(fact.kind, 'fact');
-            assert.equal(fact.text, 'Heather told the general she would not marry Lord Valyren. The eastern gate stays barred until dawn.', 'her text is kept as she typed it');
+            assert.equal(fact.text, 'The bridge keeper refused the late wagon. The eastern gate stays barred until dawn.', 'her text is kept as she typed it');
             assert.ok(fact.locked, 'Protect (on by default) locks her record');
             assert.deepEqual(fact.data.aliases, ['east gate', 'gatehouse'], 'the form\'s aliases are kept in the record\'s view');
             assert.equal(fact.data.source, 'user');
@@ -467,14 +467,14 @@ const fold = (page, id) => page.evaluate(async ({ B, id }) => {
             body = page.locator('#ri_root #ri_panel_page');
         }
         // Retired: supersede the fact by code, then Restore it
-        await page.evaluate(async B => { const S = await import(`${B}/src/memory/store.js`); await S.memoryStore().record([{ op: 'retire', target: ['hale-debt'], origin: { type: 'upkeep', route: 'code' }, reason: 'test' }]); }, B);
+        await page.evaluate(async B => { const S = await import(`${B}/src/memory/store.js`); await S.memoryStore().record([{ op: 'retire', target: ['vesk-debt'], origin: { type: 'upkeep', route: 'code' }, reason: 'test' }]); }, B);
         body = await openPage(page, 'world');
         await body.locator('[data-ri-filter="retired"]').tap();
         await page.waitForTimeout(900);
         body = page.locator('#ri_root #ri_panel_page');
-        await body.locator('[data-ri-record="hale-debt"]').getByRole('button', { name: 'Restore' }).tap();
+        await body.locator('[data-ri-record="vesk-debt"]').getByRole('button', { name: 'Restore' }).tap();
         await page.waitForTimeout(1200);
-        assert.equal((await fold(page, 'hale-debt')).status, 'current', 'Restore brings the record back');
+        assert.equal((await fold(page, 'vesk-debt')).status, 'current', 'Restore brings the record back');
         // Undo from the history of automatic changes
         body = page.locator('#ri_root #ri_panel_page');
         await body.locator('#ri-story-world-history summary').tap();
@@ -618,7 +618,7 @@ const fold = (page, id) => page.evaluate(async ({ B, id }) => {
         await page.waitForTimeout(1200);
         body = page.locator('#ri_root #ri_panel_page');
         await body.locator(`[data-ri-reply-filter="${firstReply}"]`).waitFor({ timeout: 15000 });
-        assert.ok(await body.locator('[data-ri-record="hale"]').count() === 1, 'Memory from this reply lists what it filed');
+        assert.ok(await body.locator('[data-ri-record="vesk"]').count() === 1, 'Memory from this reply lists what it filed');
         await shot(page, 'story-world-from-reply');
 
         // ---- Review, Replies: the Sent card links to What was sent and lists the story rules that fired (B41)
@@ -628,7 +628,7 @@ const fold = (page, id) => page.evaluate(async ({ B, id }) => {
             const i = c.chat.length - 1;
             const ex = c.chat[i].extra.roleplay_instructions ||= {};
             ex.items ||= [];
-            R.storeRules(c.chat[i], { fired: [{ when: 'Hale trust is 8 or more', why: 'trust 8', then: { kind: 'direction', text: 'Hale shares what he knows about the crates.' }, repeat: 'once in this chat' }] });
+            R.storeRules(c.chat[i], { fired: [{ when: 'Vesk trust is 8 or more', why: 'trust 8', then: { kind: 'direction', text: 'Vesk shares what he knows about the crates.' }, repeat: 'once in this chat' }] });
             return i;
         }, B);
         body = await openPage(page, 'sent');
@@ -636,12 +636,12 @@ const fold = (page, id) => page.evaluate(async ({ B, id }) => {
         await card.waitFor({ timeout: 15000 });
         if (!await card.evaluate(node => node.open)) await card.locator('summary').first().tap();
         await card.locator('[data-story-rules-fired]').waitFor({ timeout: 10000 });
-        assert.match(await card.locator('[data-story-rules-fired]').textContent(), /Hale trust is 8 or more/, 'the Sent card lists the story rule that fired');
+        assert.match(await card.locator('[data-story-rules-fired]').textContent(), /Vesk trust is 8 or more/, 'the Sent card lists the story rule that fired');
         await card.locator('[data-story-rules-fired]').scrollIntoViewIfNeeded();
         await shot(page, 'sent-card-rules');
-        await card.getByRole('button', { name: 'What the model saw' }).tap();
+        await card.getByRole('button', { name: 'View request memory' }).tap();
         await page.waitForTimeout(1500);
-        assert.equal(await page.locator(`#ri_root [data-ri-sent-view="${lastReply}"]`).count(), 1, 'What the model saw opens What was sent on that reply');
+        assert.equal(await page.locator(`#ri_root [data-ri-sent-view="${lastReply}"]`).count(), 1, 'View request memory opens Request memory on that reply');
 
         // ---- touch pass: no page overflows sideways and buttons are reachable
         const overflow = [];

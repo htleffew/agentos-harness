@@ -1,4 +1,4 @@
-// IG8 item 8: which template wording and settings a request uses. Pure functions over the shipped profile and the
+// Resolve which template wording and settings a request uses. Pure functions over the shipped profile and the
 // saved state (template-store.js keeps that state in the extension settings); no storage and no checks here, so the
 // builder can import it without a cycle.
 //
@@ -20,7 +20,7 @@ const JOB_LABELS = { new_person: 'new person', one_known: 'one known person', gr
 
 /**
  * The extension's image functions a variation can be chosen for, each with the job it builds. Today each function is
- * one job (IG6's Picture button picks the job from the scene); profiles.functions, when present, adds or renames them.
+ * one job (Picture picks the job from the scene); profiles.functions, when present, adds or renames them.
  */
 export function functionsOf(profiles) {
     if (profiles?.functions && typeof profiles.functions === 'object') {
@@ -115,7 +115,7 @@ export function resolveTemplate(profiles, model, job, state = {}, { variation = 
     return { parts, settings: {}, source: overridden.length ? 'override' : 'default', variation: null, overridden };
 }
 
-/** The model a function draws with when no model is named: its chosen variation's model, else her ratings' choice. */
+/** Resolve the model from the selected workflow variation or the profile default. */
 export function modelFor(profiles, state, functionId) {
     const chosen = chosenFor(state, functionId);
     if (chosen) return chosen.model;
