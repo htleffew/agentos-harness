@@ -49,9 +49,9 @@ Impersonate has **Prompt** (empty uses the default), **Insert mode** and **Next-
 Swipe, Continue and Next-reply guidance:
 
 - **Next-reply guidance**, with **Insert a variable** to add {{user}}, {{char}} and the like.
-- **Private or Visible**.
+- **Private or Visible**. Private guidance goes to the model as `[System note: your text]` in the system role, just before your message. Visible guidance is added to your own message as `[OOC: your text]`. Your wording is sent as you wrote it inside the brackets.
 - **Required or Optional**; required guidance gets a Follow-through check, which reads the reply and looks for evidence that it happened.
-- **Roll a d20 with it**, rolled in code and kept with the action.
+- **Roll a d20 with it**, rolled in code and kept with the action. **What the roll decides** says what the number settles: Success, Drama, Danger, Shock, or your own words such as how urgent. The model gets one line, for example `[System note: The d20 rolled 18 of 20 for danger: very high.]`. Success uses five outcomes from fails badly to succeeds well, and anything else uses five levels from very low to very high. Words you type join the choices when you save, and **Remove one of your choices** takes one out.
 - **Fresh start**: Off, This action, or Next five replies. Starts Off. Either of the last two asks the model for new phrasing that stops echoing earlier prose.
 
 Action check has **Stat**, **Difficulty** and **Who rolls** (Me or The character). Review has **Opens** (Reply guidance history or Context).

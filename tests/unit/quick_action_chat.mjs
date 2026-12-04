@@ -55,7 +55,7 @@ test('holds the exact resolved snapshot through failure and strips expired visib
     const first=applyQuickPrompt(request,plan);
     assert.equal(request[0].content,'Standing prefix');
     assert.equal(first.rolls[0].id,roll.id);
-    assert.equal(request.at(-1).content,'I open the gate.\n\n(OOC: Make this visible.)');
+    assert.equal(request.at(-1).content,'I open the gate.\n\n[OOC: Make this visible.]');
     failQuickReply(plan);
     for (const type of ['impersonate','quiet','swipe','continue']) assert.equal(activeQuickPlan(start(type)),null);
     assert.equal(queuedRetry(),true);
@@ -121,8 +121,8 @@ test('Text Completion puts directions on the native player entry and keeps the h
     const actual='[input]'+player.mes+'[/input]';
     observeQuickTextAnchor({finalMesSend:[{message:actual}]},plan);
     const assembled=applyQuickText(stripStoredQuickText('Standing prefix\n'+actual+'\n[output]'),plan);
-    assert.match(assembled,/^Standing prefix\nDirections/);
-    assert.match(assembled,/Required direction Q1\. The tide stays out\.\)\[\/input\]\n\[output\]$/);
+    assert.match(assembled,/^Standing prefix\n\[System note: Tell her to lower the lamp\.\]\n/);
+    assert.match(assembled,/Required direction Q1\. The tide stays out\.\]\[\/input\]\n\[output\]$/);
     assert.equal(assembled.split('The tide stays out.').length-1,1);
     assert.equal(plan.snapshot.receipt.observedRoute,'Text Completion');
     assert.equal(plan.confirmed,true);

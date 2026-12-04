@@ -178,6 +178,7 @@ function kindFields(data) {
     if (data.autoOpen !== undefined) out.autoOpen = data.autoOpen !== false;
     if (data.insertMode !== undefined) out.insertMode = data.insertMode === 'replace' ? 'replace' : 'insert';
     if (data.rollD20) out.rollD20 = true;
+    if (String(data.rollFor ?? '').trim()) out.rollFor = String(data.rollFor).replace(/\s+/g, ' ').trim().slice(0, ROLL_FOR_LIMIT);
     if (data.freshStart !== undefined) out.freshStart = ['one', 'five'].includes(data.freshStart) ? data.freshStart : '';
     for (const key of ['stat', 'who', 'opens']) if (data[key] !== undefined) out[key] = content(data[key]);
     if (data.difficulty !== undefined) out.difficulty = data.difficulty === '' || data.difficulty === null ? '' : Math.round(Number(data.difficulty)) || '';
@@ -310,6 +311,7 @@ function writeAction(library, data, previous, id) {
 }
 
 export function saveQuickAction(data) {
+    if (data.rollD20) rememberRollDecides(data.rollFor);
     const previous = readQuickAction(data.id);
     const id = previous?.id || ('action:' + newId());
     const merged = { ...previous, ...data };
@@ -713,12 +715,52 @@ export function rollQuickAction(sources, { scope = {}, ...options } = {}) {
     return { ...resolved, draw: { id: 'draw:' + newId(), value: resolved.draw?.value ?? row.key, scope: { ...scope }, size: pool.length } };
 }
 
-export function rollQuickActionDie({ stat = '', who = 'user', target = null, random } = {}) {
+// What a quick action's d20 decides. The four shipped choices, then the ones the user typed and saved an action with.
+export const ROLL_DECIDES = Object.freeze(['Success', 'Drama', 'Danger', 'Shock']);
+export const ROLL_FOR_LIMIT = 60;
+const ROLL_KEPT = 20;
+const ROLL_LEVELS = Object.freeze(['very low', 'low', 'moderate', 'high', 'very high']);
+const rollLevel = natural => ROLL_LEVELS[natural <= 2 ? 0 : natural <= 7 ? 1 : natural <= 11 ? 2 : natural <= 16 ? 3 : 4];
+const sameWords = (a, b) => String(a).trim().toLowerCase() === String(b).trim().toLowerCase();
+
+export function rollDecideChoices() {
+    const own = Array.isArray(settings().rollDecides) ? settings().rollDecides : [];
+    return [...ROLL_DECIDES, ...own.filter(word => !ROLL_DECIDES.some(shipped => sameWords(shipped, word)))];
+}
+
+/** Keep a typed choice for the list, newest first. */
+export function rememberRollDecides(value) {
+    const word = String(value ?? '').replace(/\s+/g, ' ').trim().slice(0, ROLL_FOR_LIMIT);
+    if (!word || rollDecideChoices().some(known => sameWords(known, word))) return;
+    settings().rollDecides = [word, ...(settings().rollDecides || [])].slice(0, ROLL_KEPT);
+    saveSettings();
+}
+
+export function forgetRollDecides(value) {
+    settings().rollDecides = (settings().rollDecides || []).filter(word => !sameWords(word, value));
+    saveSettings();
+}
+
+/**
+ * Roll the d20 of a quick action. With decides, the line says what the roll settles: success in the five outcome words,
+ * anything else on five levels from very low to very high. With a stat or a target it is the older attempt line.
+ */
+export function rollQuickActionDie({ stat = '', who = 'user', target = null, decides, random } = {}) {
     const modifier = Math.max(MOD_MIN, Math.min(MOD_MAX, Math.round(Number(sheet(who)[stat]) || 0)));
     const natural = randomIndex(20, random) + 1;
     const total = natural + modifier;
     const threshold = target === null || target === '' || !Number.isFinite(Number(target)) ? null : Number(target);
     const result = threshold === null ? outcome(natural, total) : total >= threshold ? 'succeeds' : 'fails';
+    if (decides !== undefined && threshold === null && !stat) {
+        const what = String(decides || '').replace(/\s+/g, ' ').trim() || 'Success';
+        const shipped = ROLL_DECIDES.find(word => sameWords(word, what));
+        const success = sameWords(what, 'Success');
+        const level = success ? outcome(natural, natural) : rollLevel(natural);
+        return {
+            id: 'draw:' + newId(), kind: 'd20', natural, modifier: 0, total: natural, target: null, result: level, stat: '', who, decides: shipped || what,
+            text: `The d20 rolled ${natural} of 20 for ${shipped ? shipped.toLowerCase() : what}: ${success ? `the attempt ${level}` : level}.`,
+        };
+    }
     return {
         id: 'draw:' + newId(), kind: 'd20', natural, modifier, total, target: threshold, result, stat, who,
         text: 'The d20 rolled ' + natural + (stat ? ' for ' + stat : '') + ' with modifier ' + modifier + ', for a total of ' + total

@@ -237,3 +237,24 @@ test('local macro and die resolution uses registered values and never evaluates 
     assert.equal(first.result, 'fails');
     assert.equal(host.chatMetadata[KEY], undefined, 'local resolution must not write a turn');
 });
+
+test('a quick action d20 says what it decides: success in outcome words, anything else on five levels', async () => {
+    const Q = await import('../../src/quick-actions.js');
+    const at = natural => () => (natural - 0.5) / 20;
+    assert.equal(Q.rollQuickActionDie({ decides: '', random: at(14) }).text, 'The d20 rolled 14 of 20 for success: the attempt succeeds.');
+    assert.equal(Q.rollQuickActionDie({ decides: 'danger', random: at(18) }).text, 'The d20 rolled 18 of 20 for danger: very high.');
+    assert.equal(Q.rollQuickActionDie({ decides: 'how bizarre', random: at(2) }).text, 'The d20 rolled 2 of 20 for how bizarre: very low.');
+    assert.equal(Q.rollQuickActionDie({ decides: 'Drama', random: at(9) }).result, 'moderate');
+    assert.match(Q.rollQuickActionDie({ target: 12, random: at(14) }).text, /against a target of 12\. The attempt succeeds\.$/);
+});
+
+test('her own choices join the four shipped ones when an action with a roll is saved, and can be removed', async () => {
+    const Q = await import('../../src/quick-actions.js');
+    assert.deepEqual(Q.rollDecideChoices().slice(0, 4), ['Success', 'Drama', 'Danger', 'Shock']);
+    Q.rememberRollDecides('  how   urgent ');
+    Q.rememberRollDecides('DANGER');
+    Q.rememberRollDecides('How urgent');
+    assert.deepEqual(Q.rollDecideChoices().slice(4), ['how urgent']);
+    Q.forgetRollDecides('How Urgent');
+    assert.equal(Q.rollDecideChoices().length, 4);
+});

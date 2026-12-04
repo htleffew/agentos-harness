@@ -937,7 +937,7 @@ async function runBarStory(action, typed, job) {
         return;
     }
     const outcome = await runGuidedTurn(kind,{target,cues:cue ? [cue] : [],direction:typed.trim(),freshStart:!!action.freshStart,
-        roll:action.rollD20 ? rollQuickActionDie() : undefined});
+        roll:action.rollD20 ? rollQuickActionDie({decides:action.rollFor || ''}) : undefined});
     if (outcome?.ok === false) throw new Error(outcome.reason || 'The action did not finish.');
     if (action.freshStart === 'five') armFreshStart();
 }
@@ -1087,7 +1087,7 @@ const barRunner = {
             if (kind === 'direction') {
                 const cue = await barCue(action,'steer');
                 if (!cue) throw new Error('This direction has no wording. Edit it first.');
-                queueDirections([cue],'',{visibility:'default',freshStart:action.freshStart || '',roll:action.rollD20 ? rollQuickActionDie() : null});
+                queueDirections([cue],'',{visibility:'default',freshStart:action.freshStart || '',roll:action.rollD20 ? rollQuickActionDie({decides:action.rollFor || ''}) : null});
                 rememberQuickActions([cue]);
                 setBarStatus({state:'done',message:`${action.title} queued with your next message.`});
             }

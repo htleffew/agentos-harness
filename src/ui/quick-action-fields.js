@@ -4,8 +4,8 @@ import { add, button, field, h, insertAtCursor, select, textArea, textInput } fr
 import { executionPreview } from '../execution.js';
 import { knownSets, setInfo } from '../books.js';
 import { statNames } from '../dice.js';
-import { costWords, NPC_OPTIONS_PROMPT, OPTION_LENGTHS, QUICK_ACTION_KINDS, QUICK_ACTION_VARIABLES, kindOf, readQuickAction, saveQuickAction,
-    standingPrompt } from '../quick-actions.js';
+import { costWords, NPC_OPTIONS_PROMPT, OPTION_LENGTHS, QUICK_ACTION_KINDS, QUICK_ACTION_VARIABLES, ROLL_DECIDES, ROLL_FOR_LIMIT, forgetRollDecides, kindOf, readQuickAction,
+    rollDecideChoices, saveQuickAction, standingPrompt } from '../quick-actions.js';
 
 const MODEL = ['options', 'swipe', 'continue', 'impersonate'];
 const DIRECTIVE = ['swipe', 'continue', 'direction'];
@@ -47,7 +47,7 @@ export function draftOf(action, kind = kindOf(action)) {
 }
 
 const DRAFT_KEYS = ['kind', 'family', 'title', 'icon', 'text', 'category', 'delivery', 'enabled', 'hidden', 'barOnly', 'count', 'length', 'prompt',
-    'set', 'autoOpen', 'insertMode', 'rollD20', 'freshStart', 'stat', 'difficulty', 'who', 'opens', 'source', 'twistTypes', 'literalMacros', 'requiresDirection'];
+    'set', 'autoOpen', 'insertMode', 'rollD20', 'rollFor', 'freshStart', 'stat', 'difficulty', 'who', 'opens', 'source', 'twistTypes', 'literalMacros', 'requiresDirection'];
 const pick = action => Object.fromEntries(DRAFT_KEYS.filter(key => action[key] !== undefined).map(key => [key, action[key]]));
 
 /** The error that stops a save, or an empty string. `original` is the saved title, which may predate the 20 character limit. */
@@ -71,6 +71,7 @@ export function draftToAction(draft) {
     for (const key of ['count', 'length', 'prompt', 'set', 'autoOpen', 'insertMode', 'text', 'rollD20', 'freshStart', 'stat', 'difficulty', 'who', 'opens']) {
         if (keep.has(key)) out[key] = draft[key];
     }
+    if (keep.has('rollD20')) out.rollFor = String(draft.rollFor || '').trim();
     if (keep.has('visibility') || keep.has('required')) out.delivery = { visibility: draft.delivery.visibility, required: !!draft.delivery.required };
     // Older family actions need wording; a plain swipe or continue has none and lives on the bar only.
     if (keep.has('text')) out.barOnly = !String(draft.text || '').trim() && !draft.source;
@@ -183,6 +184,24 @@ function iconPicker(draft, onChange) {
 let promptEditorProvider = null;
 export const setPromptEditorProvider = provider => { promptEditorProvider = typeof provider === 'function' ? provider : null; };
 
+/** What the d20 settles: one of the shipped choices, one saved before, or the user's own words. */
+function rollDecides(draft) {
+    const holder = h('div', {});
+    const draw = () => {
+        const own = rollDecideChoices().filter(word => !ROLL_DECIDES.includes(word));
+        const input = textInput(draft.rollFor || '', value => { draft.rollFor = value; }, { placeholder: 'Success', maxLength: ROLL_FOR_LIMIT, 'aria-label': 'What the roll decides' });
+        const pick = word => button(word, () => { draft.rollFor = word; draw(); }, { kind: 'ghost' });
+        holder.replaceChildren(field('What the roll decides',
+            'Tap a choice or type your own, such as how urgent or how bizarre; left empty, it is Success. Your own words join the choices when you save.',
+            input),
+        h('div', { class: 'ri-row' }, rollDecideChoices().map(pick)),
+        own.length ? h('details', {}, h('summary', {}, 'Remove one of your choices'),
+            h('div', { class: 'ri-row' }, own.map(word => button(`Remove ${word}`, () => { forgetRollDecides(word); draw(); }, { kind: 'ghost' })))) : '');
+    };
+    draw();
+    return holder;
+}
+
 const check = (label, help, checked, onChange) => {
     const input = h('input', { type: 'checkbox', checked: !!checked, onchange: event => onChange(event.target.checked) });
     return h('label', { class: 'ri-qa-switch' }, input, h('span', {}, label, help && h('span', { class: 'ri-help' }, help)));
@@ -260,6 +279,7 @@ export function renderActionEditor(host, { draft, original, pinned, onPinned, op
             field('Required or Optional', 'Required directions get a follow-through check when that feature is on.', select([{ value: 'optional', label: 'Optional' }, { value: 'required', label: 'Required' }],
                 draft.delivery.required ? 'required' : 'optional', value => { draft.delivery.required = value === 'required'; }, { 'aria-label': 'Required or Optional' })),
             check('Roll a d20 with it', 'The roll is made in code and kept with the action.', draft.rollD20, on => { draft.rollD20 = on; }),
+            rollDecides(draft),
             fresh);
     }
 

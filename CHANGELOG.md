@@ -1,5 +1,14 @@
 # Changelog
 
+## 10.0.85
+
+- **Next-reply guidance** from a quick action now reaches the model as a bracketed note, so a preset that tells the model to obey bracketed notes can recognise it. Private guidance goes out as `[System note: your text]` in the system role, just before your message. Until now it went out as "Directions for the current reply." followed by "Direction: your text". Visible guidance is added to your own message as `[OOC: your text]`, in square brackets where it used round ones. The extension does not change your wording, apart from filling in variables such as {{user}} as it did before.
+- A note you type in a message as `[[OOC: ...]]` now goes out as `[OOC: your words]`, still in the system role.
+- For guidance marked **Required**, the extension puts its label, such as Q1, inside the bracket, for example `[System note: Required direction Q1. your text]`. The request that asks the model to quote the passage showing it followed a Required direction is a system note too.
+- A quick action with **Roll a d20 with it** has a new box, **What the roll decides**. Tap Success, Drama, Danger or Shock, or type your own words, such as "how urgent", in up to 60 characters. Left empty, it is Success. Words you type join the choices when you save the action, and the extension keeps the 20 newest on this device. To take one out, open **Remove one of your choices** and tap its button.
+- The extension now tells the model what the roll decides. For Success the line reads, for example, `[System note: The d20 rolled 14 of 20 for success: the attempt succeeds.]` The outcomes are fails badly for 1 to 2, fails for 3 to 7, partly succeeds for 8 to 11, succeeds for 12 to 16 and succeeds well for 17 to 20. For anything else the line gives one of five levels on the same bands, from very low to very high, for example `[System note: The d20 rolled 18 of 20 for danger: very high.]` Before, the line read "The d20 rolled 14 with modifier 0, for a total of 14. The attempt succeeds." whatever the guidance was about.
+- These changes have passed their tests, and nobody has yet seen them in the app.
+
 ## 10.0.84
 
 - With the menu open inside SillyTavern's Extensions panel, picking from a dropdown could throw the panel back to its top. It happened, for example, while editing a set on the **Random writing style** page. The extension now tries to put the panel back where you were after the page redraws. This fix has passed its tests, and nobody has yet seen it work in the app.

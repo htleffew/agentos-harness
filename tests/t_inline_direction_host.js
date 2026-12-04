@@ -99,9 +99,9 @@ async function pass(page, run, how) {
     assert.equal(rows.length, 1, 'one reply request');
     const request = rows[0].messages;
     const joined = request.map(textOf).join('\n');
-    const notes = request.filter(m => m.role === 'system' && /Direction: OOC: keep it hushed/.test(textOf(m)));
+    const notes = request.filter(m => m.role === 'system' && /\[OOC: keep it hushed\]/.test(textOf(m)));
     assert.equal(notes.length, 1, 'the note rides the request once');
-    assert.equal(textOf(notes[0]), 'Directions for the current reply.\nDirection: OOC: keep it hushed');
+    assert.equal(textOf(notes[0]), '[OOC: keep it hushed]');
     assert.equal(joined.split('keep it hushed').length - 1, 1, 'the note text appears once in the whole request');
     const player = request.findLast(m => m.role === 'user');
     assert.equal(textOf(player).includes('I raise the lantern. The corridor waits.'), true);
@@ -125,7 +125,7 @@ async function pass(page, run, how) {
     await idle(page);
     rows = replyRows().slice(beforeSwipe);
     assert.equal(rows.length, 1);
-    const again = rows[0].messages.filter(m => m.role === 'system' && /Direction: OOC: keep it hushed/.test(textOf(m)));
+    const again = rows[0].messages.filter(m => m.role === 'system' && /\[OOC: keep it hushed\]/.test(textOf(m)));
     assert.equal(again.length, 1, 'the swipe sends the note again');
     assert.equal(textOf(rows[0].messages.findLast(m => m.role === 'user')).includes('I raise the lantern. The corridor waits.'), true);
     c.swipe = { notes: again.length };
@@ -176,14 +176,14 @@ async function pass(page, run, how) {
     await sendAndWait(page, how, 'Next [[OOC: first thing]] and [[OOC: second thing]] done.');
     rows = replyRows().slice(-1);
     const several = rows[0].messages.find(m => m.role === 'system' && /first thing/.test(textOf(m)));
-    assert.equal(textOf(several), 'Directions for the current reply.\nDirection: OOC: first thing\nDirection: OOC: second thing');
+    assert.equal(textOf(several), '[OOC: first thing]\n[OOC: second thing]');
     c.several = textOf(several);
     // 6. Marker Off: the message goes as typed, with no direction.
     await page.evaluate(async BASE => (await import(`${BASE}/src/inline-direction.js`)).saveInlineSettings({ marker: false }), BASE);
     await sendAndWait(page, how, 'Stay [[OOC: x]] put.');
     rows = replyRows().slice(-1);
     assert.equal(textOf(rows[0].messages.findLast(m => m.role === 'user')).includes('Stay [[OOC: x]] put.'), true);
-    assert.equal(rows[0].messages.some(m => /Direction: OOC: x/.test(textOf(m))), false);
+    assert.equal(rows[0].messages.some(m => /\[OOC: x\]/.test(textOf(m))), false);
     c.off = true;
     await page.evaluate(async BASE => (await import(`${BASE}/src/inline-direction.js`)).saveInlineSettings({ marker: true }), BASE);
 }

@@ -106,20 +106,27 @@ function deliveryRows(entries) {
     });
 }
 
+// Every direction goes out as a bracketed note, the form presets tell a model to obey: a private one as
+// [System note: ...] in the system role, a visible one as [OOC: ...] on the player's message. A direction written
+// in a message as an OOC note keeps that name.
+function note(label, row) {
+    const own = /^OOC:\s*/i.exec(row.text);
+    const body = own ? row.text.slice(own[0].length) : row.text;
+    return `[${own ? 'OOC' : label}: ${row.required ? `Required direction ${row.evidenceId}. ` : ''}${body}]`;
+}
+
 function visibleDirections(rows) {
-    return rows.filter(row => row.visibility === 'visible')
-        .map(row => `(OOC: ${row.required ? `Required direction ${row.evidenceId}. ` : ''}${row.text})`).join('\n');
+    return rows.filter(row => row.visibility === 'visible').map(row => note('OOC', row)).join('\n');
 }
 
 function privateDirections(rows, entries) {
-    const direction = rows.filter(row => row.visibility !== 'visible')
-        .map(row => `${row.required ? 'Required direction '+row.evidenceId : 'Direction'}: ${row.text}`);
-    for (const entry of entries) if (entry.roll) direction.push(entry.roll.text);
+    const direction = rows.filter(row => row.visibility !== 'visible').map(row => note('System note', row));
+    for (const entry of entries) if (entry.roll) direction.push(`[System note: ${entry.roll.text}]`);
     if (rows.some(row=>row.required)) direction.push(
-        'After the story prose, put evidence for fulfilled directions in <direction_evidence>{"Q1":"exact quote from this reply"}</direction_evidence>.',
-        'Use the matching direction ID and copy a short passage that shows the action in the story. Use an empty object when none apply.',
+        '[System note: After the story prose, put evidence for fulfilled directions in <direction_evidence>{"Q1":"exact quote from this reply"}</direction_evidence>. ' +
+        'Use the matching direction ID and copy a short passage that shows the action in the story. Use an empty object when none apply.]',
     );
-    return direction.length ? 'Directions for the current reply.\n'+direction.join('\n') : '';
+    return direction.join('\n');
 }
 
 const EVIDENCE_BLOCK = /\s*<direction_evidence\b[^>]*>([\s\S]*?)(?:<\/direction_evidence\s*>|(?=<story_update\b|<\/reply\s*>|$))/gi;

@@ -173,7 +173,7 @@ test('the note leaves the saved message and goes out once as a private direction
     const receipt = applyQuickPrompt(request, plan);
     assert.equal(request.length, 3);
     assert.equal(request[1].role, 'system');
-    assert.equal(request[1].content, 'Directions for the current reply.\nDirection: OOC: keep the storm offstage');
+    assert.equal(request[1].content, '[OOC: keep the storm offstage]');
     assert.equal(request.at(-1).content, 'I look at the sea and sigh.');
     assert.equal(receipt.directions[0].text, 'OOC: keep the storm offstage');
     plan.confirmed = true;
@@ -188,7 +188,7 @@ test('several markers go out in order in one request', async () => {
     const { gen, message } = await sendFromBox('First [[OOC: one]] then [[OOC: two]] last.');
     const request = requestFor(message);
     applyQuickPrompt(request, activeQuickPlan(gen));
-    assert.equal(request[1].content, 'Directions for the current reply.\nDirection: OOC: one\nDirection: OOC: two');
+    assert.equal(request[1].content, '[OOC: one]\n[OOC: two]');
     assert.equal(request.at(-1).content, 'First then last.');
 });
 
@@ -210,7 +210,7 @@ test('a swipe sends the note again, and a later message does not', async () => {
     assert.ok(again);
     const request = requestFor(message);
     applyQuickPrompt(request, again);
-    assert.equal(request[1].content, 'Directions for the current reply.\nDirection: OOC: make them hesitate');
+    assert.equal(request[1].content, '[OOC: make them hesitate]');
     assert.equal(request.at(-1).content, 'I knock.');
     again.confirmed = true;
     const second = accept(again, 'swipe');
@@ -243,7 +243,7 @@ test('editing the saved message never brings the marker back and the note still 
     const request = requestFor(message);
     applyQuickPrompt(request, activeQuickPlan(swipe));
     assert.equal(request.at(-1).content, 'I wait by the gate.');
-    assert.match(request[1].content, /Direction: OOC: keep it quiet/);
+    assert.match(request[1].content, /\[OOC: keep it quiet\]/);
 });
 
 test('with the marker Off, or a host that cannot queue directions, the message is sent as typed', async () => {
