@@ -1,5 +1,15 @@
 # Changelog
 
+## 10.0.83
+
+- The row of groups you use to move around the menu is now at the top, under the menu's header. It was the bottom row of the menu. The list that **More** opens now drops down from the row.
+- On the **Connections** page, the **Settings that moved** section is gone. It listed six settings that are on other pages. The first line under **Settings backup** is reworded. It reads "An automatic backup of your settings from" a date "is in SillyTavern's user files, as" a file name, or "No automatic backup has been saved."
+- On the **Background jobs** page, each job now has one sentence about what it does. Beside the job's name, a line such as "Suits a small, fast model" replaces "Quick tier", "Writer tier" and "Cleanup tier".
+- A job that shares another job's routes used to offer a button named **Use its own routes**. The button is now **Edit routes**, and it does what it did before. It gives the job a separate copy of those routes that you can add to, remove from and reorder.
+- The app now reloads by itself after you update the extension in **Manage extensions**, a second after the update finishes. It also reloads when you turn the extension on or off there, as soon as that change is saved. Both start working once the app has loaded 10.0.83. The app does not reload by itself after the update that brings 10.0.83, because it is still running the earlier version, so reload once by hand after this update.
+- The **Google AI Studio free tier** route could fail with `Invalid JSON payload received. Unknown name "reasoning_effort": Cannot find field.` The likely cause is a `reasoning_effort` line in your preset's **Additional Parameters**. This cause was worked out from the code and has not been confirmed on a phone. TauriTavern, an app that runs SillyTavern on a phone or desktop, adds a preset's Additional Parameters to requests for every provider, and Google refuses a field it does not know. For a Google connection the extension now leaves that line out of what it sends, and your saved preset stays as it is.
+- The extension asks for some answers in a fixed format (a structured answer, which code can read without guessing). Google does not let some models give a structured answer and sends back a reply such as "JSON mode is not enabled". When the extension sees a reply like that, it now sends the request again with the format described in the prompt, and it remembers to do so for that connection and model on this device.
+
 ## 10.0.82
 
 - You can now search a chat. Open **Find in chat** from **More quick actions** or from a message's menu. A bar opens above the message box with a search box, a count such as "3 of 17", **Previous**, **Next** and **Match case**. You see the count change as you type. **Previous** and **Next** move through the matches and wrap around, and Enter goes to the next one. The chat scrolls to each match and highlights it where your app supports that. **Done** closes the bar and clears the highlight.

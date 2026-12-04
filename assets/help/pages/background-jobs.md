@@ -12,7 +12,7 @@ Each job tries free and local routes first, then paid routes within your monthly
 
 ### Jobs and their routes
 
-Each card names its tier: Quick jobs need a short answer fast, Writer jobs write longer text, and Cleanup jobs tidy records with a stronger model. The recommended routes, tried in order:
+Each card says what its job does and the kind of model that suits it: a small, fast model for a Quick job that needs a short answer, a model that writes well at length for a Writer job, and a stronger, careful model for a Cleanup job. The recommended routes, tried in order:
 
 - **Judgment call** (Quick), short judgment questions such as whether an attempt needs a dice roll: the desktop, then the on-phone model.
 - **Capture** (Quick), filing each reply's changes into memory: the desktop, the NanoGPT plan, an OpenRouter free model, OpenRouter (paid), then the Main API.
@@ -46,7 +46,7 @@ Each card lists its routes numbered in the order they are tried. Each route show
 
 - **When the connection is busy** on each card sets what the job does while its connection is sending another request: **Wait in its queue** (recommended for every job but the judgment call) or **Use the next route**. The judgment call uses the next route by default, since it has a 1 s limit. A job with only one route left always waits. Time in line never counts toward a request's time limit.
 
-A job that uses another job's routes says so and has no Up, Down, Remove or Add; change the routes on that job, or tap **Use its own routes** to give it a copy you can change. Reset makes it follow again. A note warns when your order puts a paid route ahead of a free one, and another when every route left is paid, since jobs then wait at the ceiling.
+A job that uses another job's routes says so and has no Up, Down, Remove or Add; change the routes on that job, or tap **Edit routes** to give it a separate list you can change. Reset goes back to the other job's routes. A note warns when your order puts a paid route ahead of a free one, and another when every route left is paid, since jobs then wait at the ceiling.
 
 ### Connections and their queues
 

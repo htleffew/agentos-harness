@@ -145,7 +145,7 @@ test('Remove takes a route out and refuses the last one', () => {
     assert.deepEqual(chainFor('tidy'), [{ route: 'main' }], 'the last route stays');
 });
 
-test('Use its own routes copies the followed chain; Reset follows again; the leader is untouched', () => {
+test('Edit routes copies the followed chain; Reset follows again; the leader is untouched', () => {
     reset();
     assert.equal(followedJob('choices'), 'capture');
     const own = useOwnChain('choices');

@@ -280,8 +280,8 @@ button.ri-shell-crumb { cursor: pointer; text-decoration: underline; text-underl
 .ri-shell [data-page="image-desk"] :is(.text_pole,.menu_button) { border-radius:var(--ri-radius); }
 .ri-shell .ri-feature-dock {
     position: relative; z-index: 3; display: grid; grid-template-columns: minmax(0,1fr) max-content;
-    flex: none; gap: var(--ri-gap); padding: 6px 2px max(6px,env(safe-area-inset-bottom));
-    background: var(--ri-bg); border-top: 1px solid var(--ri-line-faint);
+    flex: none; gap: var(--ri-gap); padding: 6px 2px;
+    background: var(--ri-bg); border-bottom: 1px solid var(--ri-line-faint);
 }
 .ri-feature-primary { display: flex; gap: var(--ri-gap); overflow-x: auto; scrollbar-width: thin; color-scheme: dark; }
 .ri-feature-dock :is(.ri-feature-pill,summary) {
@@ -308,7 +308,7 @@ button.ri-shell-crumb { cursor: pointer; text-decoration: underline; text-underl
     box-shadow: inset 0 -2px 0 var(--ri-select-line);
 }
 .ri-feature-options {
-    position: absolute; bottom: 100%; right: 0; width: min(100%,400px); max-height: min(55dvh,380px); overflow: auto;
+    position: absolute; top: 100%; right: 0; width: min(100%,400px); max-height: min(55dvh,380px); overflow: auto;
     display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 5px; padding: 8px;
     border: 1px solid var(--ri-line-faint); border-radius: var(--ri-radius); background: var(--ri-bg);
 }
@@ -320,7 +320,7 @@ button.ri-shell-crumb { cursor: pointer; text-decoration: underline; text-underl
 }
 @media (min-width:900px) {
     .ri-root.ri-shell.ri-expanded { display:grid; grid-template-columns:150px minmax(0,1fr);grid-template-rows:auto auto minmax(0,1fr); }
-    .ri-root.ri-shell.ri-expanded .ri-feature-dock { grid-row:1 / 4; grid-column:1; display:flex; flex-direction:column; padding:8px 6px; border-top:0; border-right:1px solid var(--ri-line-faint); }
+    .ri-root.ri-shell.ri-expanded .ri-feature-dock { grid-row:1 / 4; grid-column:1; display:flex; flex-direction:column; padding:8px 6px; border-bottom:0; border-right:1px solid var(--ri-line-faint); }
     .ri-root.ri-shell.ri-expanded .ri-feature-primary { flex-direction: column; overflow: visible; }
     .ri-root.ri-shell.ri-expanded .ri-feature-dock :is(.ri-feature-pill,summary) { flex-direction:row; justify-content:flex-start; gap:8px; text-align:left; padding-inline:8px; }
     .ri-root.ri-shell.ri-expanded .ri-feature-options { position:static; width:auto; display:block; max-height:50vh; }

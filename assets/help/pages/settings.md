@@ -52,16 +52,7 @@ These apply whenever the AI writes something for the menu: versions, list items,
 
 ### Settings backup
 
-A line says whether a backup was saved when the extension last updated, and where. **Save a backup file** downloads every extension setting and custom prompt as one file. **Restore from a backup file** asks you to confirm, then replaces every setting and custom prompt with the file's; chats and World Info books stay as they are.
-
-### Settings kept elsewhere
-
-Links to the one home of each setting:
-
-- pronouns, on [Story, Portrayal & knowledge](page:portrayal)
-- where sets are kept, pacing, new things per reply and the Follow-through check, on [Story controls, Story pacing](page:set-rules)
-- dice stats, on [Story, Stats](page:stat-sheets)
-- the current state prompt budget, on [Setup, Memory](page:memory)
+A line gives the date and name of the automatic backup, when there is one. **Save a backup file** downloads every extension setting and custom prompt as one file. **Restore from a backup file** asks you to confirm, then replaces every setting and custom prompt with the file's; chats and World Info books stay as they are.
 
 ## Model calls and cost
 
@@ -71,4 +62,3 @@ Each job in the list is 1 model call when it runs, on the connection or route li
 
 - Background work tries your desktop and other free or local routes first, and tapped jobs use Main API until you choose otherwise.
 - Fixed keeps a job on one connection, and Fall back starts off, so your pick is never swapped for another route without your say.
-- Each setting has one home, so the links under Settings kept elsewhere lead to it.

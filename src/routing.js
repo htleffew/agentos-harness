@@ -358,11 +358,11 @@ export function addableRoutes(jobId) {
 
 /**
  * Add a route to the end of a job's own chain. option is an addableRoutes item; model names the model for a route that
- * needs one. Returns { ok, problem, chain }. A follower is refused until it uses its own routes.
+ * needs one. Returns { ok, problem, chain }. A follower is refused until it has a list of its own.
  */
 export function addRouteToChain(jobId, option, model = '') {
     if (!JOBS[jobId]) throw new Error('Unknown background job.');
-    if (followedJob(jobId)) return { ok: false, problem: `${JOBS[jobId].label} follows ${JOBS[followedJob(jobId)].label}. Use its own routes first.`, chain: chainFor(jobId) };
+    if (followedJob(jobId)) return { ok: false, problem: `${JOBS[jobId].label} follows ${JOBS[followedJob(jobId)].label}. Tap Edit routes first.`, chain: chainFor(jobId) };
     const chain = chainFor(jobId);
     const entry = option?.profileId ? { route: 'override', profileId: String(option.profileId) } : routeEntry(jobId, option?.route, model);
     if (entry.route === 'phone' && !JOBS[jobId].judgment) return { ok: false, problem: 'The on-phone model takes judgment calls only.', chain };
@@ -379,7 +379,7 @@ export const LAST_ROUTE_LINE = 'This job needs one route. Add another before you
 /** Remove one step of a job's own chain. The last route stays: { ok: false, problem: LAST_ROUTE_LINE }. */
 export function removeRouteFromChain(jobId, index) {
     if (!JOBS[jobId]) throw new Error('Unknown background job.');
-    if (followedJob(jobId)) return { ok: false, problem: `${JOBS[jobId].label} follows ${JOBS[followedJob(jobId)].label}. Use its own routes first.`, chain: chainFor(jobId) };
+    if (followedJob(jobId)) return { ok: false, problem: `${JOBS[jobId].label} follows ${JOBS[followedJob(jobId)].label}. Tap Edit routes first.`, chain: chainFor(jobId) };
     const chain = chainFor(jobId);
     if (chain.length <= 1) return { ok: false, problem: LAST_ROUTE_LINE, chain };
     if (!Number.isInteger(index) || index < 0 || index >= chain.length) return { ok: false, problem: 'No such route in this chain.', chain };

@@ -360,3 +360,13 @@ test('queries split into SillyTavern terms and plain words',()=>{
     for (const term of SILLYTAVERN_TERMS) for (const target of term.targets)
         assert(pages.some(page=>page.id===target.page) || ['look','memory','prompts','stat-sheets','quick-bar','quick-library','presets'].includes(target.page),`${term.label} points at ${target.page}`);
 });
+
+test('the group navigation is drawn under the header, above the page, and More opens downward',()=>{
+    const panel=readFileSync(new URL('../../src/ui/panel.js',import.meta.url),'utf8');
+    const css=readFileSync(new URL('../../src/ui/menu-shell.css',import.meta.url),'utf8');
+    const head=panel.indexOf('app.root.append(head,navigation);'), body=panel.indexOf('app.root.append(app.body);');
+    assert.ok(head>0 && body>head, 'the navigation is appended with the header, before the page body');
+    assert.match(css, /\.ri-shell \.ri-feature-dock\s*\{[^}]*border-bottom:\s*1px solid/);
+    assert.match(css, /\.ri-feature-options\s*\{[^}]*top:\s*100%/);
+    assert.doesNotMatch(css, /\.ri-feature-options\s*\{[^}]*bottom:\s*100%/);
+});

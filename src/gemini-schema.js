@@ -25,11 +25,13 @@ export function geminiModel(model, source = '') {
 
 /**
  * Whether a failed structured request reads as the provider refusing the schema: a Gemini or OpenAI validation message
- * naming the schema, or a bare 400 (SillyTavern passes only the status text of an OpenAI-compatible error on).
+ * naming the schema, Google's refusal of JSON mode or function calling for a model that has neither (Gemma on Google AI
+ * Studio), or a bare 400 (SillyTavern passes only the status text of an OpenAI-compatible error on).
  */
 export function schemaRejected(message) {
     const text = String(message ?? '');
     if (/response_schema|responseSchema|additionalProperties|Unknown name|Invalid JSON payload|json_schema|response_format/i.test(text)) return true;
+    if (/\b(?:JSON mode|function calling|tool use|controlled generation) is not (?:enabled|supported)\b/i.test(text)) return true;
     return /^400 Bad Request$/i.test(text.trim());
 }
 

@@ -1,4 +1,4 @@
-import { slot, home, homeLink } from './homes.js';
+import { slot, home } from './homes.js';
 import { executionSettings } from './execution.js';
 // Settings tab.
 import { h, select, numberInput, textInput, textArea, field, section, button, foldCard, download, howItWorks } from './dom.js';
@@ -217,8 +217,8 @@ function backupSection(app) {
         } });
     return section('Settings backup',
         h('p', { class: 'ri-help', id: 'ri-legacy-backup' }, saved?.name
-            ? `A backup of your settings was saved during this update, as ${saved.name} in SillyTavern's user files (${String(saved.created || '').slice(0, 10)}).`
-            : 'A backup is saved in SillyTavern\'s user files the first time the extension starts after this update.'),
+            ? `An automatic backup of your settings from ${String(saved.created || '').slice(0, 10)} is in SillyTavern's user files, as ${saved.name}.`
+            : 'No automatic backup has been saved.'),
         h('div', { class: 'ri-row' }, button('Save a backup file', () => {
             const file = backupFile('Saved from Setup, Connections.');
             if (!download(file.name, file.text)) toast('info', 'The download did not start here.');
@@ -241,15 +241,6 @@ export function renderSettings(body, app) {
     const writer=writerSection(app);
     body.appendChild(section('What the AI writes for you', ...[...writer.children].slice(1)));
     body.appendChild(backupSection(app));
-
-    body.appendChild(section('Settings that moved',
-        h('p', { class: 'ri-help' }, 'Each of these has one home. The links open it.'),
-        homeLink(app, 'pronouns', 'Pronouns are set in {page}.'),
-        homeLink(app, 'set-storage', 'Choose where to store your lists in {page}.'),
-        homeLink(app, ['pacing','per-reply'], 'Pacing and the number of new things in one reply are set in {page}.'),
-        homeLink(app, 'follow-through', 'Follow-through checks are set in {page}.'),
-        homeLink(app, 'dice-stats', 'Choose which stats to use in {page}.'),
-        homeLink(app, 'state-budget', 'The current state prompt budget is set in {page}.')));
 }
 
 /** The version line, at the foot of Setup. */

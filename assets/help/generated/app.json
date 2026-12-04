@@ -1946,10 +1946,6 @@
     "label": "Settings backup"
    },
    {
-    "kind": "section",
-    "label": "Settings that moved"
-   },
-   {
     "kind": "setting",
     "label": "Mode",
     "value": "Automatic"

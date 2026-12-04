@@ -748,9 +748,10 @@ export function render() {
     const editorKey=SET_EDITORS[app.tab];
     if (!page.sub && (!editorKey || atRoot(editorKey,app[editorKey]))) recordHarvest(app.tab, app.body);
 
-    app.root.append(head);
+    // The group navigation sits under the header, so every group is in reach without scrolling the page.
+    app.root.append(head,navigation);
     if (app.searchOpen) app.root.append(searchPanel());
-    app.root.append(app.body,navigation);
+    app.root.append(app.body);
     if (previous) {
         restoreView(app.body,previous);
         // A page that draws its body once it is in the document (Setup, Presets draws its stack in a microtask) is still

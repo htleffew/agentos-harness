@@ -19,7 +19,7 @@ import { connectionKey, connectionLimit, connectionName, jobBusyChoice, mainConn
 const hint = text => h('p', { class: 'ri-help' }, text);
 
 const COST_WORDS = { local: 'Local', plan: 'Plan', free: 'Free', paid: 'Paid' };
-const TIER_NAMES = { quick: 'Quick', writer: 'Writer', cleanup: 'Cleanup' };
+import { JOB_NOTES, TIER_NOTES } from './job-notes.js';
 const took = ms => (ms < 1000 ? `${Math.round(ms)} ms` : `${(ms / 1000).toFixed(1)} s`);
 const sameChain = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const savedChain = jobId => { const chain = settings().routing?.chains?.[jobId]; return Array.isArray(chain) ? chain : null; };
@@ -469,20 +469,21 @@ function jobCard(jobId, ui, redraw) {
         ui.focus = `${jobId}:0:reset`;
         redraw();
     } }, 'Reset to recommended');
-    const takeOwn = followed ? h('button', { type: 'button', class: 'ri-btn ri-btn-ghost ri-job-own', 'aria-label': `Use its own routes for ${job.label}`, onclick: () => {
+    const takeOwn = followed ? h('button', { type: 'button', class: 'ri-btn ri-btn-ghost ri-job-own', 'aria-label': `Edit routes for ${job.label}`, onclick: () => {
         useOwnChain(jobId);
         ui.results.clear();
-        ui.messages.set(jobId, `${job.label} has its own copy of the ${leader} routes. Changes here leave ${leader} as it is.`);
+        ui.messages.set(jobId, `${job.label} now has a separate list, copied from ${leader}. Changes here leave ${leader} as it is.`);
         ui.focus = `${jobId}:add:route`;
         redraw();
-    } }, 'Use its own routes') : null;
-    const line = followed ? `Follows ${JOBS[followed]?.label || followed}: it uses the same routes. Change them there, or use its own routes.`
-        : own && job.chain ? `Its own routes. Reset follows ${leader} again.`
+    } }, 'Edit routes') : null;
+    const line = followed ? `Uses the same routes as ${JOBS[followed]?.label || followed}. Change them there, or tap Edit routes to give this job a separate list.`
+        : own && job.chain ? `A separate list. Reset goes back to the ${leader} routes.`
             : own && !sameChain(chain, recommendedFor(jobId)) ? 'Your order. Reset restores the recommended routes.' : 'Recommended order.';
     const message = ui.messages.get(jobId);
     return h('li', { class: 'ri-job', 'data-job': jobId },
-        h('div', { class: 'ri-job-head' }, h('span', { class: 'ri-spend-route' }, job.label), h('span', { class: 'ri-spend-kind' }, `${TIER_NAMES[job.tier] || job.tier} tier`)),
-        h('p', { class: `ri-help${followed ? ' ri-job-follows' : ''}` }, line),
+        h('div', { class: 'ri-job-head' }, h('span', { class: 'ri-spend-route' }, job.label), h('span', { class: 'ri-spend-kind' }, TIER_NOTES[job.tier] || '')),
+        JOB_NOTES[jobId] ? h('p', { class: 'ri-help ri-job-what' }, JOB_NOTES[jobId]) : null,
+        h('p', { class: `ri-help ri-job-order${followed ? ' ri-job-follows' : ''}` }, line),
         lastRunView(jobId),
         busyField(jobId),
         h('ol', { class: 'ri-job-chain', 'aria-label': `Routes for ${job.label}, tried in order` }, chain.map((_, index) => routeRow(jobId, chain, index, ui, redraw, followed))),

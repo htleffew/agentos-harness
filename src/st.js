@@ -206,6 +206,9 @@ export function overridePayloadFor(source, { schema, mode = 'schema', effort = '
         payload.tools = [{ type: 'function', function: { name, description: String(schema.description || 'Record the answer.'), parameters } }];
         payload.tool_choice = { type: 'function', function: { name } };
     }
+    // TauriTavern adds Additional Parameters to the request of every source, and Google refuses a field it does not
+    // know ("Unknown name "reasoning_effort": Cannot find field"), so a Gemini source is sent them without that line.
+    if (gemini && /(?:^|[\s{,])["']?reasoning_effort["']?\s*:/.test(String(includeBody))) payload.custom_include_body = includeBodyWith(includeBody, 'reasoning_effort', undefined);
     if (effort === 'default') {
         payload.reasoning_effort = undefined;
         payload.include_reasoning = undefined;
@@ -710,7 +713,9 @@ export async function askFull({ system = '', user = '', tokens = 600, profileId 
         }
         const api = profile ? profile.api : String(source);
         let includeBody = '';
-        if (api === 'custom' && effort && profile?.preset && useProfilePreset) {
+        // A Custom source needs the preset's Additional Parameters for its effort; a Gemini source needs them to take a
+        // reasoning_effort line out (overridePayloadFor).
+        if (((api === 'custom' && effort) || geminiSource(api)) && profile?.preset && useProfilePreset) {
             try {
                 const preset = c.getPresetManager?.('openai')?.getCompletionPresetByName?.(profile.preset);
                 if (preset) includeBody = preset.custom_include_body ?? c.chatCompletionSettings?.custom_include_body ?? '';

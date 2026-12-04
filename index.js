@@ -7,6 +7,7 @@ import { refreshUnderRepliesSoon } from './src/ui/sent.js';
 import { applyPronouns, settings } from './src/store.js';
 import { isChatOpen, on, LOG } from './src/st.js';
 import { startPerfRecorder } from './src/perf.js';
+export { reloadAfterUpdate, reloadAfterSwitch } from './src/host-reload.js';
 import { startDesktopQueue } from './src/memory/queue.js';
 import { startMemory } from './src/memory/import.js';
 import { startChapters } from './src/chapters.js';

@@ -3,7 +3,7 @@
 //   1. Add a route of every kind to a job (a model route with its recommended model and the route's list, the Main API,
 //      a saved profile) and a job run tries them in that order (requests recorded at the generate endpoint and the mock log).
 //   2. Remove a route; the last route is refused with its line; Reset restores the recommended routes.
-//   3. A follower's "Use its own routes" copies the followed chain and leaves the leader as it was.
+//   3. A follower's "Edit routes" copies the followed chain and leaves the leader as it was.
 //   4. A chain saved by an earlier version loads unchanged.
 //   5. Desktop Test on the mock: model present and loaded; model missing, Download made once, Test again passes;
 //      a tailnet address that stays silent (Tailscale line), one that refuses (server down), and the phone offline.
@@ -211,7 +211,7 @@ async function setDesktopUrl(page, url) {
         await choices.locator('.ri-job-own').tap();
         await page.waitForTimeout(300);
         assert.deepEqual(await chainOf(page, 'choices'), capture, 'it starts from a copy of Capture\'s routes');
-        assert.match(await card(page, 'choices').locator('.ri-help').first().innerText(), /Its own routes\. Reset follows Capture again/);
+        assert.match(await card(page, 'choices').locator('.ri-job-order').innerText(), /A separate list\. Reset goes back to the Capture routes/);
         await card(page, 'choices').locator('.ri-job-add-route').selectOption({ label: 'Google AI Studio free tier' });
         await page.waitForTimeout(200);
         await card(page, 'choices').locator('.ri-job-add-go').tap();

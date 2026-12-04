@@ -393,10 +393,10 @@ async function run(browser, tag, viewport) {
         }
     }
 
-    // A home link lands on its control: tap one on Connections and read the page that opens.
-    await page.evaluate(async BASE => { const P = await import(`${BASE}/src/ui/panel.js`); await P.app.openPage('settings', { via: 'tab' }); }, BASE);
+    // A home link lands on its control: tap one on Context & memory and read the page that opens.
+    await page.evaluate(async BASE => { const P = await import(`${BASE}/src/ui/panel.js`); await P.app.openPage('context', { via: 'tab' }); }, BASE);
     await page.waitForTimeout(500);
-    const link = page.locator('[data-home-link="state-budget"] button').first();
+    const link = page.locator('[data-home-link="catch-up"] button').first();
     await link.scrollIntoViewIfNeeded();
     const box = await link.boundingBox();
     await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
@@ -404,7 +404,7 @@ async function run(browser, tag, viewport) {
     const landed = await page.evaluate(() => ({ page: document.querySelector('#ri_panel_page')?.dataset.page, focus: document.activeElement?.closest('[data-control]')?.dataset.control }));
     out.linkLanding = landed;
     assert.equal(landed.page, 'memory');
-    assert.equal(landed.focus, 'state-budget');
+    assert.equal(landed.focus, 'catch-up');
     await page.screenshot({ path: path.join(OUT, `${tag}-link-landing.png`) });
 
     assert.deepEqual(errors, [], `${tag}: page errors`);
