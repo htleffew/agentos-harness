@@ -1,4 +1,4 @@
-import { adoptSet, cleanSetName } from './books.js';
+import { adoptSet, cleanSetName, instructionBookName } from './books.js';
 import { newId } from './events.js';
 import { actionLibrary, QUICK_ACTION_FAMILIES, quickActionFingerprint, readQuickAction } from './quick-actions.js';
 import { createBook } from './st.js';
@@ -196,7 +196,7 @@ async function importLorebook(inspection) {
     if (rules?.kind === 'world' || Object.values(rules?.groups || {}).some(group => group.kind === 'world')) {
         throw new Error('Import this Base book through SillyTavern World Info.');
     }
-    const name = await createBook(inspection.name, { entries: source.entries, ...(rules && { extensions: { ri: rules } }) }, 'instruction');
+    const name = await createBook(instructionBookName(inspection.name), { entries: source.entries, ...(rules && { extensions: { ri: rules } }) }, 'instruction');
     const sets = await adoptSet(name);
     return { actions: 0, book: name, sets };
 }

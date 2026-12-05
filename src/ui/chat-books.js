@@ -50,8 +50,9 @@ export function storyWorldSection(app) {
 
 export function renderChatBooks(app, { assignedEditors = false } = {}) {
     const catalog = chatBooks();
-    const ownedControl = (book, everywhere) => {
-        const control = button(everywhere ? 'Delete book everywhere' : 'Remove from this chat', () => change(book, everywhere), { kind: everywhere ? 'danger' : 'ghost' });
+    // Deleting a book is for books the extension made; any book can leave this chat (her ruling of 4 December).
+    const deleteControl = book => {
+        const control = button('Delete book everywhere', () => change(book, true), { kind: 'danger' });
         control.hidden = true;
         control.disabled = true;
         ownedBook(book.name).then(identity => { control.hidden = !identity; control.disabled = !identity; }).catch(() => {});
@@ -77,12 +78,12 @@ export function renderChatBooks(app, { assignedEditors = false } = {}) {
             h('strong',{},book.name),
             h('p',{class:'ri-help'},book.roles.map(role => role.replace(/^Host /, 'SillyTavern ').replace(/^Story World(?=$| ·)/, 'Memory book for this chat').replace(/^Earlier or source Story World$/, 'Earlier or source Memory book')).join(' · ')),
             h('div',{class:'ri-row'},
-                book.active && book.exists && ownedControl(book, false),
+                book.active && book.exists && button('Remove from this chat', () => change(book, false), { kind: 'ghost' }),
                 book.excluded && book.exists && button('Allow World Info recall again',()=>{showBookInChat(book.name);app.render();},{kind:'ghost'}),
                 (!book.active || book.hidden) && button(book.hidden ? 'Show in list' : 'Hide from list',()=>{
                     hideBookCard(book.name,!book.hidden);app.render();
                 },{kind:'ghost'}),
-                book.exists && !storyBook(book) && ownedControl(book, true)),
+                book.exists && !storyBook(book) && deleteControl(book)),
             book.exists ? h('div',{class:'ri-row'},
                 button('Open in World Info',async()=>{
                     if (app.root.classList.contains('ri-expanded') && !await app.setExpanded(false)) return;

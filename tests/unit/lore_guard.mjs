@@ -2,10 +2,10 @@ import assert from 'node:assert/strict';
 import { beforeEach, test } from 'node:test';
 import * as st from '../../src/st.js';
 import { settings, chatState } from '../../src/store.js';
-import { adoptSet, createSet, deleteSet, editSet, moveSet, newInstruction, writeInstruction } from '../../src/books.js';
+import { adoptSet, createSet, deleteSet, editSet, instructionBookName, moveSet, newInstruction, writeInstruction } from '../../src/books.js';
 import { setChatWorld, listWorld } from '../../src/world.js';
 import { addBaseBook, addConfiguredBooks, baseWorld, normalizeRecord, removeBaseBook } from '../../src/v10.js';
-import { removeChatBook } from '../../src/chat-books.js';
+import { removeChatBook, replaceBookInChat } from '../../src/chat-books.js';
 import { addStarterWorld } from '../../src/chapters.js';
 import { applyStoryCorrection, findCorrectionSources, undoStoryCorrection } from '../../src/corrections.js';
 import { editQuickActionSource, quickActionFingerprint } from '../../src/quick-actions.js';
@@ -52,8 +52,11 @@ test('central guards allow reads and refuse every mutation to a Base book', asyn
     await assert.rejects(st.saveBook('North Quay', base('Changed')), refused);
     await assert.rejects(st.deleteBook('North Quay'), refused);
     await assert.rejects(st.setChatBook(''), refused);
-    await assert.rejects(removeChatBook('North Quay'), refused);
     await assert.rejects(removeChatBook('North Quay', { everywhere: true }), refused);
+    // Leaving this chat changes neither the book nor SillyTavern's attachment (her ruling of 4 December).
+    await removeChatBook('North Quay');
+    assert.ok(chatState().excludedHostBooks.includes('North Quay'));
+    chatState().excludedHostBooks = [];
     const carry = await st.createBook('The passage', base(), 'carry-over');
     writes.length = 0;
     await assert.rejects(st.setChatBook(carry), refused);
@@ -288,4 +291,21 @@ test('reviewed starter lines go to a fresh Memory book when the legacy target is
     assert.deepEqual(baseWorld().map(row => row.name), ['Briar Gate']);
     assert.ok(writes.length > 0 && writes.every(([, name]) => name === memory));
     assert.deepEqual(copies('Briar Gate'), base());
+});
+
+test('a converted Lore book is named as an Instruction book, takes the old set\'s place in this chat, and the original leaves only this chat', async () => {
+    assert.equal(instructionBookName('Weather events'), 'Weather events (Instruction book)');
+    assert.equal(instructionBookName('Night rules (instructions)'), 'Night rules (Instruction book)');
+    assert.equal(instructionBookName('Night rules (Instruction book) (2)'), 'Night rules (Instruction book)');
+    books.set('Weather events', base('Rain starts.'));
+    const [old] = await adoptSet('Weather events');
+    chatState().activeSets = [old];
+    const made = await createSet(instructionBookName('Weather events'), 'instructions', base('Rain starts.'), '');
+    writes.length = 0;
+    await replaceBookInChat('Weather events', old, made);
+    assert.deepEqual(chatState().activeSets, [made]);
+    assert.ok(chatState().excludedHostBooks.includes('Weather events'));
+    assert.deepEqual(copies('Weather events'), base('Rain starts.'));
+    assert.deepEqual(writes, []);
+    assert.equal(made, 'Weather events (Instruction book)');
 });

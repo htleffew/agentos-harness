@@ -448,6 +448,12 @@ export function deleteInstruction(id, uid) {
     });
 }
 
+/** The name of an Instruction book made from another book or file: its name with "(Instruction book)" after it, once. */
+export function instructionBookName(name) {
+    const stem = String(name ?? '').replace(/\s*\((?:instructions|instruction book)\)(?:\s*\(?\d+\)?)?\s*$/i, '').trim();
+    return `${stem || 'Instructions'} (Instruction book)`;
+}
+
 export function cleanSetName(name) {
     return String(name ?? '').replace(/[\\/:*?"<>|›]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80);
 }
@@ -533,7 +539,7 @@ export async function copyGuidelinesToInstructions(book) {
     }
     if (!Object.keys(entries).length) throw new Error('This book has no guidance entries to copy.');
     const stem = cleanSetName(book).slice(0,64);
-    const base = `${stem || 'Guidelines'} (instructions)`;
+    const base = instructionBookName(stem || 'Guidelines');
     const taken = new Set([...worldNames(), ...Object.keys(settings().sets)].map(name=>name.toLowerCase()));
     let name = base;
     for (let n=2; taken.has(name.toLowerCase()); n++) name = `${base} ${n}`;

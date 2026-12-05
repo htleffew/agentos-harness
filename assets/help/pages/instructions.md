@@ -4,7 +4,7 @@ Give the model occasional instructions for its next reply.
 
 ## What it does
 
-**Add instruction list** opens a form. Enter a **Name** and tap **Create** to open it. **Cancel** closes the form. **Use an existing book** opens the book picker. Choose a book and tap **Open**. If you picked a Lore book, **Convert to an Instruction book** makes an editable copy. **Set up this chat** opens [Setup, Features](page:v10) when the three lists are empty and a chat is open.
+**Add instruction list** opens a form. Enter a **Name** and tap **Create** to open it. **Cancel** closes the form. **Use an existing book** opens the book picker. Choose a book and tap **Open**. If you picked a Lore book, **Convert to an Instruction book** makes an editable copy named after it with "(Instruction book)" at the end. With a chat open, the copy takes the Lore book's place in that chat, and the Lore book is turned off for that chat only; it stays unchanged in World Info. **Set up this chat** opens [Setup, Features](page:v10) when the three lists are empty and a chat is open.
 
 Each card in **Your instruction lists** shows its name and book. Under **When this list is used**, see its size and timing, turn it on for this chat, or change its per-reply limit. Tap the name or **Open** to see the entries. **Export** downloads a World Info file. **Remove from this list** keeps the entries in their book. **Delete this list** removes the entries from an Instruction book for every chat using them.
 

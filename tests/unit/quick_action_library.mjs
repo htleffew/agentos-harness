@@ -122,14 +122,14 @@ test('native exports supply shared and standalone sources through the same brows
         { ...instruction(12, 'Emotional Tone', 5), extensions: { ri: { ...instruction(12, 'Emotional Tone', 5).extensions.ri, set: 'Emotionality' } } },
     ];
     const shared = { ...book('instructions', instructions), extensions: { ri: { shared: true, groups: { Reanchor: { kind: 'instructions' }, Emotionality: { kind: 'instructions' } } } } };
-    assert.deepEqual((await importQuickActionData(inspectQuickActionImport(shared, 'Shared.json'))).sets, ['Shared › Reanchor', 'Shared › Emotionality']);
+    assert.deepEqual((await importQuickActionData(inspectQuickActionImport(shared, 'Shared.json'))).sets, ['Shared (Instruction book) › Reanchor', 'Shared (Instruction book) › Emotionality']);
     for (const [json, label] of [[book('instructions', desire), 'Desires'], [book('events', [arc]), 'Arc'], [book('style', [style]), 'Style']]) {
         const inspection = inspectQuickActionImport(JSON.stringify(json), label + '.json');
-        assert.equal((await importQuickActionData(inspection)).book, label);
+        assert.equal((await importQuickActionData(inspection)).book, `${label} (Instruction book)`);
     }
     const cs = chatState();
-    cs.used['Shared.1'] = [0, 1];
-    cs.locks['Arc.1'] = { tone: ['stirring'] };
+    cs.used['Shared (Instruction book).1'] = [0, 1];
+    cs.locks['Arc (Instruction book).1'] = { tone: ['stirring'] };
     const sources = await loadQuickActionSources();
     const base = sources.filter(row => row.version === undefined && !row.itemId);
     assert.equal(base.filter(row => row.sourceKind === 'instruction').length, 8);
@@ -147,23 +147,23 @@ test('native exports supply shared and standalone sources through the same brows
     assert.equal(selected.text, 'Reanchor personality version 3');
     assert.equal(selected.effects[0].index, 2);
     assert.deepEqual(selected.effects[0].used, [0, 1, 2]);
-    assert.deepEqual(cs.used['Shared.1'], [0, 1], 'preview must leave the cycle untouched');
+    assert.deepEqual(cs.used['Shared (Instruction book).1'], [0, 1], 'preview must leave the cycle untouched');
     const linked = linkedQuickAction(reanchor3);
-    assert.equal(resolveQuickAction(linked, { sources }).sources[0].key, 'Shared.1');
+    assert.equal(resolveQuickAction(linked, { sources }).sources[0].key, 'Shared (Instruction book).1');
     await editQuickActionSource(reanchor3, 'Fresh version text');
     const updated = await loadQuickActionSources();
     assert.throws(() => resolveQuickAction(linked, { sources: updated }), /missing or changed/);
     assert.equal(resolveQuickAction(linked.id, { sources: updated }).text, 'Fresh version text');
-    const changedOutOfBand = books.get('Shared');
+    const changedOutOfBand = books.get('Shared (Instruction book)');
     changedOutOfBand.entries[1].extensions.ri.versions.reverse();
     const reordered = await loadQuickActionSources();
     assert.throws(() => resolveQuickAction(linked.id, { sources: reordered }), /missing or changed/);
 
     const locked = resolveQuickAction(sources.find(row => row.itemId === 'fire'));
     assert.deepEqual(locked.effects[0].parts.map(part => part.ids), [['fire'], ['npc'], ['stirring']]);
-    assert.deepEqual(cs.locks['Arc.1'], { tone: ['stirring'] });
+    assert.deepEqual(cs.locks['Arc (Instruction book).1'], { tone: ['stirring'] });
     assert.equal(rollQuickAction(sources, { scope: { category: 'Story Events' } }).draw.size, 1);
-    assert.equal(rollQuickAction(sources, { scope: { set: 'Shared › Reanchor' }, random: () => 0 }).text, 'Reanchor personality version 3');
+    assert.equal(rollQuickAction(sources, { scope: { set: 'Shared (Instruction book) › Reanchor' }, random: () => 0 }).text, 'Reanchor personality version 3');
     assert.equal(rollQuickAction(sources, { random: () => 0 }).draw.size, 9);
     assert.throws(() => rollQuickAction(sources, { scope: { set: 'absent' } }), /No eligible entries/);
     assert.equal(observed.calls, 0);

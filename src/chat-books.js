@@ -1,6 +1,6 @@
 import { setInfo } from './books.js';
 import { chatState, settings, saveSettings, saveChatState } from './store.js';
-import { ctx, KEY, worldNames, deleteBook, isGenerating, loadBook, requireOwnedBook, setChatBook } from './st.js';
+import { ctx, KEY, worldNames, deleteBook, isGenerating, loadBook, ownedBook, setChatBook } from './st.js';
 import { recallOffered, isRecallManaged } from './book-triggers.js';
 import { chatWorld, setChatWorld } from './world.js';
 import { memoryComponents } from './components.js';
@@ -45,6 +45,18 @@ async function detachBook(name, root, host) {
     await host.saveChat?.();
 }
 
+/** After a conversion: the new set takes the old one's place in this chat, and the original book leaves this chat. */
+export async function replaceBookInChat(original, oldSet, newSet) {
+    const root = chatState();
+    if (!root) return;
+    const wasOn = root.activeSets.includes(oldSet);
+    await removeChatBook(original);
+    if (wasOn && chatState() === root && !root.activeSets.includes(newSet)) {
+        root.activeSets.push(newSet);
+        saveChatState();
+    }
+}
+
 export function removeChatBook(name, { everywhere = false } = {}) {
     if (isGenerating()) throw new Error('Wait for the current reply to finish.');
     const host = ctx(), root = chatState();
@@ -59,10 +71,8 @@ export function removeChatBook(name, { everywhere = false } = {}) {
         }
         if (!root || chatState()!==root) throw new Error('The open chat changed.');
         if (everywhere) await deleteBook(name);
-        else {
-            await requireOwnedBook(name);
-            await setChatBook('', { metadata: host.chatMetadata, removing: name });
-        }
+        // A book the extension did not make keeps SillyTavern's own attachment; leaving this chat's list keeps its entries out.
+        else if (await ownedBook(name)) await setChatBook('', { metadata: host.chatMetadata, removing: name });
         await detachBook(name,root,host);
         if (everywhere) {
             for (const id of Object.keys(settings().sets)) if (setInfo(id).book===name) delete settings().sets[id];

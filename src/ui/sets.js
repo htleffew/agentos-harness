@@ -1,6 +1,7 @@
 // Open a list in Random instructions to review or edit its entries.
 import { h, button, toggle, select, numberInput, chip, field, download } from './dom.js';
-import { setOptions, setInfo, setName, patchSet, loadSet, editSet, forgetSet, exportSet, deleteSet, createSet, listInstructions, estimateTokens, newInstruction, writeInstruction, frequencyText, LIMITS } from '../books.js';
+import { setOptions, setInfo, setName, patchSet, loadSet, editSet, forgetSet, exportSet, deleteSet, createSet, instructionBookName, listInstructions, estimateTokens, newInstruction, writeInstruction, frequencyText, LIMITS } from '../books.js';
+import { replaceBookInChat } from '../chat-books.js';
 import { settings, chatState, saveChatState } from '../store.js';
 import { worldNames, toast, confirmBox, isChatOpen, ownedBook, bookIdentity } from '../st.js';
 import { bookEntryEditor } from './book-entry-editor.js';
@@ -26,7 +27,9 @@ export function showSetAccess(body, app, id, edit, open) {
             button('Convert to an Instruction book', async () => {
                 try {
                     const copy = await exportSet(id);
-                    const made = await createSet(setName(id), info.kind, { entries: copy.entries }, '');
+                    const made = await createSet(instructionBookName(setName(id)), info.kind, { entries: copy.entries }, '');
+                    // Her ruling of 4 December: the original Lore book is turned off for this chat, and stays unchanged in World Info.
+                    if (isChatOpen()) await replaceBookInChat(info.book, id, made);
                     await open(made);
                 } catch (error) { toast('error', error.message); }
             }));
