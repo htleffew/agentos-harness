@@ -24,7 +24,7 @@ function taskFlags(text) {
 
 function taskList(g, key, ui, redraw, rowExtras) {
     const list = h('div', { class: 'ri-versions' });
-    g[key].forEach((t, i) => {
+    g[key].forEach(t => {
         if (ui.editing === t.id) {
             let value = t.text;
             const box = textInput(value, v => { value = v; box.toggleAttribute('data-ri-dirty',v!==t.text); }, { 'aria-label': key === 'steps' ? 'Edit one-time step' : 'Edit repeatable action' });
@@ -35,20 +35,11 @@ function taskList(g, key, ui, redraw, rowExtras) {
         }
         const tick = h('input', { type: 'checkbox', class: 'ri-check', checked: t.on, title: 'Tick to let it be sent', onchange: () => { t.on = tick.checked; saveGoals(); } });
         const extras = rowExtras(t);
-        const move=(offset,label)=>button(label,()=>{
-            const next=i+offset;
-            [g[key][i],g[key][next]]=[g[key][next],g[key][i]];
-            saveGoals(); redraw();
-            const moved=document.getElementById(`ri-goal-${t.id}`);
-            (moved && [...moved.querySelectorAll('[data-ri-goal-move]:enabled')].find(control=>control.textContent===label) ||
-                moved?.querySelector('[data-ri-goal-move]:enabled'))?.focus({preventScroll:true});
-        },{kind:'ghost',disabled:!g[key][i+offset]});
-        const up=move(-1,'Move up'),down=move(1,'Move down');
-        up.dataset.riGoalMove=down.dataset.riGoalMove='';
         list.appendChild(h('div', { class: 'ri-version',id:`ri-goal-${t.id}` },
             h('label', { class: 'ri-vpick' }, tick, h('span', { class: 'ri-vbody' }, versionText(t.text), ' ', extras.chip)),
             extras.note, taskFlags(t.text),
-            h('div', { class: 'ri-row ri-row-tight' }, extras.buttons,up,down,
+            // A task is picked at random from the ticked ones, so the list has no order to set (her choice of 4 December).
+            h('div', { class: 'ri-row ri-row-tight' }, extras.buttons,
                 button('Edit', () => { ui.editing = t.id; redraw(); }, { kind: 'ghost' }),
                 button('Remove',async()=>{
                     const active=goals();

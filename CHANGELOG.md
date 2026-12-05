@@ -1,5 +1,13 @@
 # Changelog
 
+## 10.0.87
+
+- On the **Google AI Studio free tier** route in TauriTavern, the extension's requests could still fail with `Invalid JSON payload received. Unknown name "reasoning_effort": Cannot find field.` The likely cause is a `reasoning_effort` line in the **Additional Parameters** of the preset that the route's connection profile uses. Version 10.0.83 was meant to leave that line out of the extension's requests to Google, but the extension looked for Additional Parameters only where SillyTavern keeps them. TauriTavern keeps a separate set for each Chat Completion source, such as Google AI Studio, so in TauriTavern nothing was removed.
+- The extension now reads the Additional Parameters TauriTavern puts on the request, and leaves the line out when a background job runs or you tap **Test**, and the request goes to Google through a connection profile with a preset. With no preset on the profile, the extension sends no Additional Parameters. Your saved preset stays as it is, and in SillyTavern the extension works as before. To see whether it's fixed for you, tap **Test** on that route. If **Test** still shows the error, remove the `reasoning_effort` line from the preset's Additional Parameters for Google AI Studio. If the preset has no such line, something else in the request is the cause.
+- TauriTavern builds and sends your ordinary story replies itself, with the Additional Parameters of the preset you have selected, and the extension does not touch those replies. If you get the same error on a story reply, remove the line from that preset in the same way.
+- The **Goal** page no longer has **Move up** and **Move down**. When the extension adds a goal task to a reply's instructions, it picks one at random from the ticked tasks, so moving a task up or down never changed what the extension sent.
+- These changes have passed their tests, and nobody has yet seen them in the app.
+
 ## 10.0.86
 
 - Stat modifiers on the character sheets now run from -10 to +10. They ran from -20 to +20. From +13 up, a character could not fail a Hard task, because even a 1 on the die plus the modifier reached the difficulty, and from +19 up the same held for an Extreme task. The number box on each sheet now stops at -10 and +10. At +10 a roll of 1 meets a Fair task's 11, so a character can no longer fail a Fair task, and the range stops there.

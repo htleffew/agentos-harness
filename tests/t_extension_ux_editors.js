@@ -71,11 +71,8 @@ const L = require('./lib.js');
         await click('Add this step',body);
         const rows=body.locator('[id^="ri-goal-"]');
         assert.match(await rows.first().innerText(),/red key/);
-        await click('Move down',rows.first());
-        assert.match(await rows.first().innerText(),/Greet the keeper/);
-        assert.match(await rows.nth(1).innerText(),/red key/);
-        assert.match(await page.evaluate(()=>document.activeElement.closest('[id^="ri-goal-"]').textContent),/red key/);
-        evidence.push({case:'goal step reorder',focus:'moved step'});
+        assert.equal(await rows.first().getByRole('button',{name:'Move down'}).count(),0,'a goal task has no order to move');
+        evidence.push({case:'goal steps',order:'none'});
 
         await scope('Story');
         await click('Chat facts');

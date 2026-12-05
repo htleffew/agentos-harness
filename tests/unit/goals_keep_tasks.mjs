@@ -15,3 +15,8 @@ test('Remove on the Goal page finds the task in the saved list', () => {
     const page = readFileSync(new URL('../../src/ui/goals.js', import.meta.url), 'utf8');
     assert.match(page, /const index=g\[key\]\.indexOf\(t\);/);
 });
+
+test('the Goal page offers no Move up or Move down, since a task is picked at random', () => {
+    const page = readFileSync(new URL('../../src/ui/goals.js', import.meta.url), 'utf8');
+    assert.doesNotMatch(page, /Move up|Move down/);
+});

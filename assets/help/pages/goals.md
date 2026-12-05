@@ -25,7 +25,7 @@ Type a step and press **Add this step**. Each step has:
 
 - a tick that lets it be sent;
 - a chip reading Not done yet, Sent and waiting for it to happen, or Done;
-- **Mark done** or **Undo done**, **Move up**, **Move down**, **Edit** and **Remove**.
+- **Mark done** or **Undo done**, **Edit** and **Remove**. When a task joins a reply, the extension picks one at random from the ticked tasks, so the list has no order.
 
 A step that was sent goes again with every reply until a reply shows it happened; then it is ticked off with the words that show it. With the Follow-through check off in [Story controls, Story pacing](page:set-rules), only you tick steps off.
 

@@ -175,6 +175,28 @@ export function includeBodyWith(text, key, value) {
     return (value === undefined ? kept : [...kept, `${key}: ${value}`]).join('\n');
 }
 
+// TauriTavern files a Custom source's Additional Parameters under its API format (openai.js getAdditionalParametersSourceKey).
+const CUSTOM_FORMAT_KEYS = Object.freeze({ openai_responses: 'custom_openai_responses', claude_messages: 'custom_claude_messages',
+    gemini_interactions: 'custom_gemini_interactions', gemini_generate_content: 'custom_gemini_generate_content' });
+
+/**
+ * The Additional Parameters a saved preset puts on a request. TauriTavern keeps them per source in
+ * additional_parameters_by_source and picks the entry for the preset's own source, with the app's settings under the
+ * preset's (custom-request.js presetToGeneratePayload, openai.js applyAdditionalParametersToRequest). SillyTavern keeps
+ * one custom_include_body.
+ */
+export function presetIncludeBody(preset, settings = {}) {
+    const merged = { ...(settings || {}), ...(preset || {}) };
+    const store = merged.additional_parameters_by_source;
+    if (store && typeof store === 'object' && !Array.isArray(store)) {
+        const source = String(merged.chat_completion_source || 'openai');
+        const key = source === 'custom' ? CUSTOM_FORMAT_KEYS[merged.custom_api_format] || 'custom' : source;
+        const body = store[key]?.include_body;
+        return typeof body === 'string' ? body : '';
+    }
+    return typeof merged.custom_include_body === 'string' ? merged.custom_include_body : '';
+}
+
 /**
  * The extra request fields for one structured background call, as SillyTavern's chat completion request reads them.
  * schema: { name, value, description }. mode: 'schema' sends the JSON schema (SillyTavern turns it into
@@ -718,7 +740,7 @@ export async function askFull({ system = '', user = '', tokens = 600, profileId 
         if (((api === 'custom' && effort) || geminiSource(api)) && profile?.preset && useProfilePreset) {
             try {
                 const preset = c.getPresetManager?.('openai')?.getCompletionPresetByName?.(profile.preset);
-                if (preset) includeBody = preset.custom_include_body ?? c.chatCompletionSettings?.custom_include_body ?? '';
+                if (preset) includeBody = presetIncludeBody(preset, c.chatCompletionSettings);
             } catch { /* The preset is read for its Additional Parameters only. */ }
         }
         const send = (form, sentEffort) => {
