@@ -1,5 +1,14 @@
 # Changelog
 
+## 10.0.98
+
+- A picture on its way no longer puts a big card under the reply. The orange dot on the **Picture** button in the composer bar blinks while a picture draws, and it turns red if one fails.
+- While the dot blinks or is red, tapping **Picture** opens a short list. Each picture on its way shows where it stands, such as its place in the image desk's queue, with **Cancel** to stop it. A failed picture shows why, with **Try again** and **Dismiss**. **Draw another** starts a new picture.
+- **Cancel** takes the picture off the reply and asks the image desk to drop the job.
+- Picture jobs no longer show in the background jobs chip, since the **Picture** button shows them. They're still in its job list.
+- That card also had a button to draw the picture in the other view while it was on its way, and it went with the card. To draw in the other view, use the view switch in **See prompt first**, or in **See the prompt** on a drawn picture.
+- You don't need to do anything after updating. These changes have passed their tests, and nobody has yet seen them in the app.
+
 ## 10.0.97
 
 - A reply can now hold more than one picture. Tapping **Picture** again on a reply that already has one draws another picture in its own card under the first, and never replaces it. Each picture has its own **Hide**, **Delete**, full-screen view and redraws, so hiding or deleting one leaves the others as they were. Two pictures can be drawing on the same reply at once.

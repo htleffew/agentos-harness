@@ -245,3 +245,14 @@ test('a catch-up shows from the moment its part is queued, and its parts stay on
     assert.equal(v.running.length, 0);
     assert.equal(v.recent.length, 1, 'one entry from queued to done');
 });
+
+test('a picture shows on the Picture pin: off the chip and its note, kept in the job list (her ask of 5 December)', () => {
+    reset();
+    const id = A.jobStarted({ job: 'picture', key: 'k#1' });
+    now += 5000;
+    assert.equal(A.activityView().running.length, 0, 'no chip while it draws');
+    A.jobFinished(id, { ok: false, reason: 'the desk could not draw it' });
+    const v = A.activityView();
+    assert.equal(v.notice, null, 'no note on the chip');
+    assert.equal(v.recent[0].job, 'picture', 'the job list keeps it');
+});

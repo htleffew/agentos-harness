@@ -2,16 +2,16 @@
 // port stands in for the desktop (CORS open to the host) and serves plain grey squares, so nothing is drawn and no picture
 // of anyone is made; the shot call goes to tests/mock.js on the Main API (its chain is set to the Main API here, so no
 // real model route is used). Made-up chat only. Checks, at each width:
-//   1. One tap on Picture: no panel, a waiting card under the reply at once ("Drawing a picture...", the desk's place in
-//      the queue, the view it used), then the picture inline under that reply with no reload and no tap. Two requests:
+//   1. One tap on Picture: no panel and no card while it draws; the Picture pin lists it with the desk's place in the
+//      queue (her ask of 5 December). Then the picture inline under that reply with no reload and no tap. Two requests:
 //      one shot call and one desk job, with the view on the job.
-//   2. The waiting card's other view: a redraw in "Your eyes", with no new shot call.
+//   2. A redraw in "Your eyes" while it draws, with no new shot call.
 //   3. The viewer: full screen at 100dvh, the receipt with its rules and sources, See the prompt opens the prompt as
 //      sent; her edit draws again with the edited prompt and no new shot call.
 //   4. See prompt first: the panel with the prompt, the model and workflow, the view switch, Reset and Draw; the switch
 //      rebuilds in code; Draw sends one job with that view.
 //   5. Show the prompt before drawing (Setup, Scene pictures): Picture opens the panel and See prompt first leaves the menu.
-//   6. The desk off: the card says it waits, the job waits on the reply and draws when the desk answers; still one shot call.
+//   6. The desk off: the Picture pin says it waits, the job waits on the reply and draws when the desk answers; still one shot call.
 //   7. No sideways scroll; every control at least 44 px; the token in the next reply request.
 // Run with the host variables of tests/README.md. Screenshots go to RI_EVIDENCE or docs/ux-overhaul/audit/evidence/build/IG6.
 const fs = require('node:fs');
@@ -151,14 +151,13 @@ const waitState = async (page, i, states, ms = 30000) => {
                 await L.openMenuEntry(page, 'picture', at);
                 const panelOpen = await page.locator('.ri-picture-panel').count();
                 check(`${width}: one tap on Picture opens no panel`, panelOpen === 0);
-                await page.waitForSelector(`#chat .mes[mesid="${at}"] .ri-picture-card`, { timeout: 5000 });
                 let r = await waitState(page, at, ['sent', 'waiting']);
                 await page.waitForTimeout(2500);
-                const waiting = await page.locator(`#chat .mes[mesid="${at}"] .ri-picture-card`).innerText();
-                check(`${width}: the waiting card says it is drawing, the desk's place in the queue and the view`, /Drawing a picture/.test(waiting) && /1 job ahead/.test(waiting) && /View: Third person/.test(waiting), waiting.replace(/\n/g, ' | '));
+                const pin = await page.evaluate(async B => JSON.stringify((await import(`${B}/src/ui/composer-bar.js`)).barPicture()?.drawing || []), B);
+                check(`${width}: no card while it draws; the Picture pin lists it with the desk's place in the queue`,
+                    await page.locator(`#chat .mes[mesid="${at}"] .ri-picture-card`).count() === 0 && /1 job ahead/.test(pin), pin);
                 await shot('1-waiting');
-                let m = await metrics(page, '.ri-picture-card');
-                check(`${width}: the waiting card's controls are at least 44 px, no sideways scroll`, m.small.length === 0 && m.sideways <= 0, JSON.stringify(m));
+                let m;
                 check(`${width}: one shot call and one desk job, naming one_known with the view`, shots() === 1 && desk.posts.length === 1 && desk.posts[0].function === 'one_known' && desk.posts[0].request.pov === 'third' && desk.posts[0].request.model === 'zimage_base',
                     JSON.stringify({ shots: shots(), posts: desk.posts.map(p => [p.function, p.request.model, p.request.pov]) }));
                 check(`${width}: while testing, the job asks the desk for every variation too`, desk.posts[0]?.variations === 'all', String(desk.posts[0]?.variations));
@@ -166,10 +165,10 @@ const waitState = async (page, i, states, ms = 30000) => {
                 const first = L.text(L.requests('shot')[0] || {});
                 check(`${width}: the shot uses the saved scene and person details`, /lighthouse kitchen/.test(first) && /linen shirt/.test(first) && /by the stove/.test(first) &&
                     /bandaged forearm/.test(first) && /making tea/.test(first) && L.requests('pictureScene').length === 0, first.slice(-400));
-                check(`${width}: the bar lists the picture job`, await page.evaluate(async B => { const A = await import(`${B}/src/job-activity.js`); return A.activityView().running.some(j => /Picture/i.test(JSON.stringify(j))); }, B));
+                check(`${width}: the picture job stays off the background jobs chip`, await page.evaluate(async B => { const A = await import(`${B}/src/job-activity.js`); return !A.activityView().running.some(j => j.job === 'picture'); }, B));
 
-                // 2. The other view from the waiting card: a redraw with no new shot call.
-                await page.locator(`#chat .mes[mesid="${at}"] .ri-picture-card button`, { hasText: 'Draw in your eyes instead' }).click();
+                // 2. The other view while it draws: a redraw with no new shot call.
+                await page.evaluate(async ({ B, at, number }) => (await import(`${B}/src/image/scene-picture-page.js`)).redrawPicture(at, { pov: 'first', number }), { B, at, number: r.number });
                 await page.waitForTimeout(1500);
                 check(`${width}: Draw in your eyes sends a job with the first-person view and no new shot call`, desk.posts.length === 2 && desk.posts[1].request.pov === 'first' && shots() === 1,
                     JSON.stringify({ shots: shots(), pov: desk.posts.map(p => p.request.pov) }));
@@ -296,11 +295,11 @@ const waitState = async (page, i, states, ms = 30000) => {
                 await page.evaluate(async ({ B, at }) => (await import(`${B}/src/image/scene-picture-page.js`)).tapPicture(at), { B, at });
                 r = await waitState(page, at, ['waiting']);
                 await page.waitForTimeout(400);
-                // The reply already has the picture from step 4, so this tap adds a second card after it.
+                // The reply already has the picture from step 4; this tap adds a second picture, listed on the pin while it waits.
                 const cardsOff = page.locator(`#chat .mes[mesid="${at}"] .ri-picture-card`);
-                const off = await cardsOff.last().innerText();
-                check(`${width}: a second Picture tap keeps the first picture and adds a card`, await cardsOff.count() === 2, String(await cardsOff.count()));
-                check(`${width}: with the desk off the card says it waits for the desk`, r?.state === 'waiting' && /Waiting for the image desk at 127\.0\.0\.1:9/.test(off), off.replace(/\n/g, ' | '));
+                const off = await page.evaluate(async B => JSON.stringify((await import(`${B}/src/ui/composer-bar.js`)).barPicture()?.drawing || []), B);
+                check(`${width}: a second Picture tap keeps the first picture's card`, await cardsOff.count() === 1, String(await cardsOff.count()));
+                check(`${width}: with the desk off the Picture pin says it waits for the desk`, r?.state === 'waiting' && /Waiting for the image desk at 127\.0\.0\.1:9/.test(off), off);
                 await shot('6-desk-off');
                 const postsBefore = desk.posts.length;
                 await page.evaluate(async ({ B, address }) => { const { settings } = await import(`${B}/src/store.js`); settings().imageDesk.address = address; await (await import(`${B}/src/image/scene-picture-page.js`)).retryWaiting(); }, { B, address: desk.address });

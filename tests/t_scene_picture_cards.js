@@ -59,21 +59,24 @@ test('a reply with two pictures shows two cards in number order, and Hide and De
     assert.equal(cardsOf(node).length, 1);
     assert.equal(first.getAttribute('data-ri-picture-number'), '1');
 
-    // A second picture drawing while the first is shown: both cards, the first left as it was.
+    // A second picture drawing while the first is shown (her ask of 5 December): no card for it under the reply; the
+    // Picture pin lists it with its note and Cancel.
     storePicture(message, { target: targetOf(message), number: 2, state: 'framing', pov: 'third' });
     renderCards();
+    await settle();
     let cards = cardsOf(node);
-    assert.deepEqual(cards.map(c => c.getAttribute('data-ri-picture-number')), ['1', '2']);
+    assert.deepEqual(cards.map(c => c.getAttribute('data-ri-picture-number')), ['1'], 'a picture on its way has no card');
     assert.equal(cards[0], first, 'the first card is not rebuilt');
-    assert.deepEqual(node.children.map(c => c === mesText ? 'text' : c.getAttribute('data-ri-picture-number')), ['text', '1', '2'], 'under the reply text, in number order');
-    assert.match(cards[1].innerText, /Drawing a picture/);
-    assert.doesNotMatch(cards[1].innerText, /null/, 'a card still working out its shot prints no "null"');
-    assert.match(cards[0].innerText, /Hide/);
+    const { barPicture } = await import('../src/ui/composer-bar.js');
+    assert.deepEqual(barPicture().drawing.map(x => [x.label, x.note]), [['Picture 2', 'Working out the shot.']]);
 
     storePicture(message, { ...pictureOf(message, 2), state: 'done', pictureUrl: 'http://desk/2' });
     renderCards();
+    await settle();
     cards = cardsOf(node);
-    assert.equal(cards.length, 2);
+    assert.deepEqual(node.children.map(c => c === mesText ? 'text' : c.getAttribute('data-ri-picture-number')), ['text', '1', '2'], 'under the reply text, in number order');
+    assert.equal(barPicture(), null, 'the pin has nothing to list once it is drawn');
+
 
     button(cards[0], 'Hide').click();
     await settle();
@@ -88,4 +91,15 @@ test('a reply with two pictures shows two cards in number order, and Hide and De
     assert.deepEqual(message.swipe_info[0].extra.ri_picture.map(r => r.number), [1]);
     cards = cardsOf(node);
     assert.deepEqual(cards.map(c => c.getAttribute('data-ri-picture-number')), ['1']);
+
+    // Cancel on the pin's list takes the picture off the reply; a late answer for it would be newer-dated out.
+    storePicture(message, { target: targetOf(message), number: 3, state: 'sent', pov: 'third', askedAt: 1 });
+    renderCards();
+    await settle();
+    await barPicture().drawing[0].cancel();
+    await settle();
+    assert.equal(pictureOf(message, 3).state, 'dismissed');
+    assert.ok(pictureOf(message, 3).askedAt > 1, 'the cancel is newer than the job it stops');
+    assert.equal(barPicture(), null);
+    assert.deepEqual(cardsOf(node).map(c => c.getAttribute('data-ri-picture-number')), ['1']);
 });

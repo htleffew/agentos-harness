@@ -223,8 +223,68 @@ function pinButton(action) {
         'data-kind': kindOf(action), 'data-action-id': action.id, 'aria-label': accessibleName(action), title: action.title,
         'aria-haspopup': QUICK_ACTION_KINDS[kindOf(action)]?.sheet ? 'dialog' : null },
     icon(iconOf(action)), QUICK_ACTION_KINDS[kindOf(action)]?.call === 'extra' && dot());
-    wirePress(control, () => state.runner?.run(action, control), () => holdPopover(action, control));
+    // While a picture is on its way or one failed, a tap on Picture opens their list (her ask of 5 December).
+    const picture = kindOf(action) === 'picture' && pictureState(state.picture);
+    if (picture) {
+        control.dataset.picture = picture;
+        control.setAttribute('aria-label', `${accessibleName(action)}, ${pictureWords(state.picture)}. Open the list`);
+        control.setAttribute('aria-haspopup', 'dialog');
+    }
+    wirePress(control, () => (picture ? picturePopover(action, control) : state.runner?.run(action, control)), () => holdPopover(action, control));
     return control;
+}
+
+// ---------- The Picture pin's own state (her ask of 5 December) ----------
+
+/**
+ * Pictures on their way or failed, as scene-picture-page.js reports them. view: null, or { drawing: [{ key, label, note,
+ * cancel }], failed: [{ key, label, error, retry, dismiss }] }. The Picture pin's dot blinks while a picture draws and turns
+ * red when one failed; a tap then opens the list, with Cancel, Try again, Dismiss and Draw another.
+ */
+export function setBarPicture(view) {
+    const before = pictureState(state.picture);
+    state.picture = view && (view.drawing?.length || view.failed?.length) ? view : null;
+    const now = pictureState(state.picture);
+    if (now !== before && now) announce(now === 'failed' ? 'A picture failed. Tap Picture to see why.' : 'Picture drawing.');
+    if (state.popover?.riPicture) {
+        if (state.picture) state.popover.replaceChildren(...pictureRows(state.popover.riPicture));
+        else closePopover();
+    }
+    renderBar();
+}
+
+export const barPicture = () => state.picture;
+
+function pictureState(view) {
+    if (view?.failed?.length) return 'failed';
+    return view?.drawing?.length ? 'drawing' : '';
+}
+
+function pictureWords(view) {
+    const drawing = view.drawing.length, failed = view.failed.length;
+    return [drawing ? `${drawing} ${drawing === 1 ? 'picture' : 'pictures'} drawing` : '', failed ? `${failed} failed` : ''].filter(Boolean).join(', ');
+}
+
+function pictureRows(action) {
+    const view = state.picture;
+    if (!view) return [];
+    const row = (item, note, buttons) => h('li', { class: 'ri-bar-job', 'data-state': buttons.length > 1 ? 'failed' : 'running' },
+        h('span', { class: 'ri-bar-job-name' }, item.label), h('span', { class: 'ri-bar-job-meta' }, note),
+        h('span', { class: 'ri-bar-pop-actions' }, buttons));
+    const drawing = view.drawing.map(item => row(item, item.note, [popButton('Cancel', () => item.cancel())]));
+    const failed = view.failed.map(item => row(item, item.error, [popButton('Try again', () => { closePopover(); item.retry(); }), popButton('Dismiss', () => item.dismiss())]));
+    return [
+        h('p', { class: 'ri-bar-pop-title' }, 'Pictures'),
+        drawing.length ? [h('p', { class: 'ri-bar-pop-group' }, 'On the way'), h('ul', { class: 'ri-bar-jobs' }, drawing)] : null,
+        failed.length ? [h('p', { class: 'ri-bar-pop-group' }, 'Failed'), h('ul', { class: 'ri-bar-jobs' }, failed)] : null,
+        h('div', { class: 'ri-bar-pop-actions' }, popButton('Draw another', () => { closePopover(); state.runner?.run(action); }, { disabled: busy() })),
+    ];
+}
+
+function picturePopover(action, anchor) {
+    if (state.popover?.riPicture) { closePopover(); return; }
+    const pop = openPopover(anchor, pictureRows(action), 'Pictures');
+    pop.riPicture = action;
 }
 
 /**
@@ -568,7 +628,8 @@ export function renderBar() {
         const running = state.status.state === 'running' && state.status.actionId === action.id;
         control.dataset.running = String(running);
         control.dataset.failed = String(state.status.state === 'failed' && state.status.actionId === action.id);
-        if (calls(action) && disabled) control.disabled = true;
+        // The Picture pin stays open while its list has something in it, so Cancel is reachable during a reply.
+        if (calls(action) && disabled && !control.dataset.picture) control.disabled = true;
         return control;
     });
     const wraps = shownWraps();

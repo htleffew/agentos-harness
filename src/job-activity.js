@@ -28,7 +28,9 @@ export const WATCHED = Object.freeze({
     behaviorDrafts: { short: 'Drafts', name: 'Instruction book drafts', page: 'books-memory', anchor: '', last: 'Last drafts written' },
     backdrop: { short: 'Backdrop', name: 'Backdrop', page: 'state', anchor: '#ri-scene-card', last: 'Backdrop last drawn' },
     sheet: { short: 'Sheet', name: 'Character sheet', page: 'person', anchor: '', last: 'Character sheet last drawn' },
-    picture: { short: 'Picture', name: 'Scene picture', page: '', anchor: '', last: 'Picture last drawn' },
+    // Her ask of 5 December: a picture on its way shows on the Picture pin itself, so it stays off the bar's chip and keeps
+    // its line in the job list.
+    picture: { short: 'Picture', name: 'Scene picture', page: '', anchor: '', last: 'Picture last drawn', onPin: true },
 });
 const FAMILY = { catchUpNow: 'catchUp' };
 /** The job the bar shows for a queue or chain job id, or '' for a job it leaves out (capture, judgment calls and the like). */
@@ -156,7 +158,7 @@ export function jobFinished(id, { ok = true, text = '', reason = '', route = '',
     state.recent = [done, ...state.recent.filter(item => item.id !== id)].slice(0, RECENT_MAX);
     if (ok) rememberRun(entry.job, entry.chatId, { at, text: done.text, route: done.route });
     // Invisible keeps the finished note off the bar; the list and the last run still have it.
-    if (noticeLevel() !== 'invisible') {
+    if (noticeLevel() !== 'invisible' && !WATCHED[entry.job].onPin) {
         state.notice = done;
         if (ok) later(() => { if (state.notice === done) { state.notice = null; changed(); } }, DONE_MS);
     }
@@ -261,7 +263,7 @@ export async function queueEvent(event, { queue = desktopQueue(), plan = catchUp
 
 /** What the bar draws: the running jobs a second or more old, the finished jobs, and the one note waiting. */
 export function activityView(now = state.clock()) {
-    const running = [...state.running.values()].filter(entry => now - entry.startedAt >= SHOW_AFTER_MS)
+    const running = [...state.running.values()].filter(entry => now - entry.startedAt >= SHOW_AFTER_MS && !WATCHED[entry.job].onPin)
         .sort((a, b) => b.startedAt - a.startedAt).map(entry => ({ ...entry, name: WATCHED[entry.job].name, short: WATCHED[entry.job].short }));
     const recent = state.recent.map(entry => ({ ...entry, name: WATCHED[entry.job].name, short: WATCHED[entry.job].short }));
     const notice = state.notice ? { ...state.notice, name: WATCHED[state.notice.job].name, short: WATCHED[state.notice.job].short } : null;

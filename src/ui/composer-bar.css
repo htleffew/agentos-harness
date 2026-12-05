@@ -141,6 +141,10 @@
     pointer-events: none;
 }
 .ri-bar-icon:disabled .ri-bar-dot { opacity: 0.55; }
+/* Her ask of 5 December: the Picture pin's dot blinks while a picture draws and turns red when one failed. */
+.ri-bar-pin[data-picture="drawing"] .ri-bar-dot { animation: ri-dot-blink 1s ease-in-out infinite alternate; }
+.ri-bar-pin[data-picture="failed"] .ri-bar-dot { background: var(--ri-problem); }
+@keyframes ri-dot-blink { from { opacity: 1; } to { opacity: 0.15; } }
 .ri-bar-icon[data-failed="true"] .ri-bar-dot { display: none; }
 .ri-bar-icon[data-failed="true"]::after {
     content: "";
@@ -458,6 +462,9 @@
 @media (prefers-reduced-motion: reduce) {
     .ri-gsheet { animation: none; }
     .ri-bar-icon, .ri-bar-btn { transition: none; }
+    /* No blink: the dot stays lit and the pin keeps its running ring. */
+    .ri-bar-pin[data-picture="drawing"] .ri-bar-dot { animation: none; }
+    .ri-bar-pin[data-picture="drawing"] { border-color: var(--ri-ink); }
 }
 @media (forced-colors: active) {
     .ri-bar-dot { forced-color-adjust: none; background: Mark; border: 1px solid CanvasText; }

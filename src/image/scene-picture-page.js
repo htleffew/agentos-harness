@@ -30,7 +30,8 @@ import {
 const CARD = 'ri-picture-card';
 /** How long a tapped picture waits on the shot call before it stops and asks for Try again. */
 export const SHOT_GIVE_UP_MS = 10 * 60 * 1000;
-const state = { mounted: false, timer: null, running: new Set(), comparisons: new Set(), jobs: new Map(), urls: new Map(), panel: null, viewer: null, profiles: null };
+const state = { mounted: false, timer: null, running: new Set(), comparisons: new Set(), jobs: new Map(), urls: new Map(), panel: null, viewer: null, profiles: null,
+    cancelled: new Set(), failedHere: new Set(), barStamp: null };
 const address = () => settings().imageDesk?.address || '';
 const chatId = () => String(ctx().getCurrentChatId?.() || '');
 const save = async () => { try { await ctx().saveChat?.(); } catch { /* saved with the next change */ } };
@@ -243,6 +244,7 @@ async function follow(message, record) {
         if (result.state === 'superseded') return result;  // a newer request for this picture owns the job entry and the card
         if (result.state === 'waiting' || result.state === 'sent') { setJobWaiting(id, waitNote(address())); startRetry(); return result; }
         state.jobs.delete(key);
+        if (result.state === 'failed' || result.state === 'no_workflow') state.failedHere.add(key);
         if (result.state === 'done') jobFinished(id, { ok: true, text: 'Picture drawn: it shows under the reply' });
         else jobFinished(id, { ok: false, reason: result.error || 'the desk could not draw it' });
         return result;
@@ -270,6 +272,8 @@ export async function tapPicture(index, { pov = null, panel = promptFirst(), fir
     const own = number != null ? pictureOf(message, number) : null;
     const base = { target: targetOf(message), number: own?.number ?? nextNumber(chat), pov: view, askedAt: Date.now(), firstAskedAt: firstAskedAt || Date.now(), state: 'framing', error: null };
     const key = pictureKey(message, base.number);
+    state.cancelled.delete(key);
+    state.failedHere.delete(key);
     keep(message, base);
     state.running.add(key);
     try {
@@ -278,10 +282,13 @@ export async function tapPicture(index, { pov = null, panel = promptFirst(), fir
         Object.assign(base, { shotAnswer: shotInfo.shot, codes: shotInfo.codes.map(c => c.code), castNames: shotInfo.codes.map(c => c.name) });
         const { built } = await compose(cast, shotInfo, view);
         state.running.delete(key);
+        if (state.cancelled.has(key)) return null;  // she cancelled it while the shot was being worked out
         return await send(message, built, base);
     } catch (err) {
         state.running.delete(key);
+        if (state.cancelled.has(key)) return null;
         if (err?.waitingShot) { keep(message, { ...base, state: 'waiting_shot', error: err.message }); startRetry(); return null; }
+        if (own?.state !== 'done') state.failedHere.add(key);
         keep(message, own?.state === 'done' ? own : { ...base, state: 'failed', error: err?.message || String(err) });
         await save();
         toast(err instanceof PictureError ? 'warning' : 'error', err?.message || String(err));
@@ -417,20 +424,14 @@ async function pictureUrl(url) {
 const notes = new Map();
 function noteCard(message, number, words) { notes.set(pictureKey(message, number), words); renderCards(); }
 
-const WAITING = { framing: 'Drawing a picture... Working out the shot.', sent: 'Drawing a picture...', waiting: 'Drawing a picture...', waiting_shot: 'Waiting to draw a picture.' };
+// Her ask of 5 December: a picture on its way has no card under the reply. The Picture pin's dot blinks, and a tap on it
+// lists each picture with its place on the desk and Cancel.
+const DRAWING = new Set(['framing', 'sent', 'waiting', 'waiting_shot']);
 
 function cardFor(index, record, message) {
-    const other = record.pov === 'first' ? 'third' : 'first';
     const view = h('p', { class: 'ri-picture-note' }, `View: ${POV_WORDS[record.pov] || POV_WORDS.third}.`);
     const n = record.number;
     const card = h('div', { class: CARD, 'data-state': record.state, 'data-ri-picture': String(index), 'data-ri-picture-number': String(n ?? ''), role: 'group', 'aria-label': 'Scene picture' });
-    if (WAITING[record.state]) {
-        const words = record.state === 'waiting' || (record.state === 'sent' && record.waitingDesk) ? waitNote(address())
-            : record.state === 'waiting_shot' ? waitNote('', { shot: true }) : notes.get(pictureKey(message, n)) || '';
-        card.append(...[h('p', { role: 'status', 'aria-live': 'polite' }, WAITING[record.state]), words ? h('p', { class: 'ri-picture-note' }, words) : null, view,
-            h('div', { class: 'ri-picture-row' }, btn(`Draw in ${POV_WORDS[other].toLowerCase()} instead`, () => redrawPicture(index, { pov: other, number: n }), { disabled: record.state === 'framing' }))].filter(Boolean));
-        return card;
-    }
     if (record.state === 'done' && record.pictureUrl && record.collapsed) {
         card.dataset.collapsed = 'true';
         card.append(h('div', { class: 'ri-picture-row' }, h('p', { class: 'ri-picture-note' }, `Picture ${record.number} is hidden.`),
@@ -482,9 +483,9 @@ export function renderCards() {
     for (const node of document.querySelectorAll('#chat .mes[mesid]')) {
         const index = Number(node.getAttribute('mesid'));
         const message = chat[index];
-        const records = message && !message.is_user ? picturesOf(message).filter(r => r.state !== 'dismissed') : [];
+        const records = message && !message.is_user ? picturesOf(message).filter(r => r.state !== 'dismissed' && !DRAWING.has(r.state)) : [];
         const old = [...node.querySelectorAll(`:scope .${CARD}`)];
-        const stamps = records.map(record => `${record.number}|${record.state}|${record.collapsed ? 'hidden' : ''}|${record.pictureUrl || ''}|${record.pov}|${notes.get(pictureKey(message, record.number)) || ''}|${record.error || ''}`);
+        const stamps = records.map(record => `${record.number}|${record.state}|${record.collapsed ? 'hidden' : ''}|${record.pictureUrl || ''}|${record.pov}|${record.error || ''}`);
         if (old.length === stamps.length && old.every((card, i) => card.dataset.stamp === stamps[i])) continue;
         // A card whose picture has not changed stays as it is, so its loaded picture does not flash.
         const cards = records.map((record, i) => {
@@ -501,6 +502,67 @@ export function renderCards() {
             after = card;
         }
     }
+    syncPictureBar(chat);
+}
+
+// ---------- the Picture pin (her ask of 5 December) ----------
+
+/** What the Picture pin lists: every picture on its way in this chat, and the ones that failed since the chat opened. */
+function pictureBarView(chat) {
+    let last = -1;
+    for (let i = chat.length - 1; i >= 0 && last < 0; i--) if (replyAt(i)) last = i;
+    const drawing = [], failed = [];
+    chat.forEach((message, index) => {
+        if (!message || message.is_user || message.is_system) return;
+        for (const record of picturesOf(message)) {
+            const key = pictureKey(message, record.number);
+            const label = `Picture ${record.number}${index === last ? '' : ', on an earlier reply'}`;
+            if (DRAWING.has(record.state)) drawing.push({ index, key, label, note: drawingNote(record, key), cancel: () => cancelPicture(index, record.number) });
+            else if ((record.state === 'failed' || record.state === 'no_workflow') && state.failedHere.has(key)) failed.push({ index, key, label,
+                error: record.state === 'no_workflow' ? record.error : `${record.error || 'The desk could not draw it'}`.replace(/\.?$/, '.'),
+                retry: () => tapPicture(index, { pov: record.pov, panel: false, number: record.number }),
+                dismiss: () => { state.failedHere.delete(key); syncPictureBar(ctx().chat || []); } });
+        }
+    });
+    return { drawing, failed };
+}
+
+function drawingNote(record, key) {
+    if (record.state === 'waiting_shot') return `${waitNote('', { shot: true })}.`;
+    if (record.state === 'waiting' || (record.state === 'sent' && record.waitingDesk)) return `${waitNote(address())}.`;
+    const note = notes.get(key);
+    if (note) return note;
+    return record.state === 'framing' ? 'Working out the shot.' : 'Sent to the image desk.';
+}
+
+let setPictureBar = null;
+async function syncPictureBar(chat) {
+    const view = pictureBarView(chat);
+    // The index is in the stamp so a deleted message never leaves Cancel aimed at the wrong reply.
+    const stamp = JSON.stringify([view.drawing.map(x => [x.index, x.key, x.label, x.note]), view.failed.map(x => [x.index, x.key, x.label, x.error])]);
+    if (stamp === state.barStamp) return;
+    state.barStamp = stamp;
+    try {
+        setPictureBar ||= (await import('../ui/composer-bar.js')).setBarPicture;
+        setPictureBar(view);
+    } catch (error) { console.warn('Roleplay Instructions could not show pictures on the Picture pin.', error); }
+}
+
+/**
+ * Cancel one picture on its way: the desk drops its job, and the picture leaves the reply. An answer that comes back for
+ * it later is not kept (the record's newer askedAt makes sendPicture call it superseded).
+ */
+async function cancelPicture(index, number) {
+    const message = replyAt(index);
+    const record = message && pictureOf(message, number);
+    if (!record || !DRAWING.has(record.state)) return;
+    const key = pictureKey(message, number);
+    state.cancelled.add(key);
+    if (record.jobId) cancelDeskJob(address(), record.jobId).catch(() => {});
+    const id = state.jobs.get(key);
+    if (id) { state.jobs.delete(key); jobFinished(id, { quiet: true }); }
+    keep(message, { ...record, state: 'dismissed', askedAt: Date.now(), error: null });
+    await save();
 }
 
 // ---------- the prompt panel ----------
