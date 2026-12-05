@@ -5,7 +5,7 @@ import { historySourceMark } from '../history-source.js';
 import { executionAction, executionDetails, functionExecution } from './execution.js';
 import { enabledV10, effectiveModules, KIND_MODULE, checkText } from '../v10.js';
 import { buildTrayCards, replyChip } from './reply-cards.js';
-import { chatTray, inScene, presentNames, replyProblemText, replyTray, trayShows, traySettings } from './reply-tray.js';
+import { chatTray, inScene, presentNames, replyIssues, replyTray, trayShows, traySettings } from './reply-tray.js';
 import { headerMode, headerState, parseSceneHeader } from '../scene-header.js';
 import { replyWorld } from './reply-world.js';
 import { trayCardConfig } from './tray-settings.js';
@@ -186,14 +186,13 @@ function recordBody(id, rec, isLast, withButtons) {
         rec.v10Request ? h('details',{class:'ri-sentitem'},h('summary',{},'Story guidance sent'),
             h('pre',{class:'ri-v10-prompt-text'},rec.v10Request)) : null,
         withButtons && rec.v10 && h('div',{class:'ri-note'},
-            h('p',{},rec.v10Request ? 'Exact story guidance is available above.'
-                : rec.v10Guidance === true ? 'The extension confirmed story guidance was sent. Exact text was not saved for this reply.'
-                    : rec.v10Guidance === false ? 'The extension could not confirm story guidance in this request.'
-                        : 'This reply has no saved guidance receipt.'),
+            // The extension's guidance is optional (her ruling of 4 December), so a reply without it gets no line here.
+            rec.v10Request ? h('p',{},'Exact story guidance is available above.')
+                : rec.v10Guidance === true ? h('p',{},'The extension confirmed story guidance was sent. Exact text was not saved for this reply.') : null,
             h('div',{class:'ri-row'},
                 button('Edit writing guidance',()=>open('writing','ri-profile-style'),{kind:'ghost'}),
                 button('Guidance receipt settings',()=>open('display','ri-keepTurnGuidance'),{kind:'ghost'}))),
-        rec.cardIssues?.length ? h('div',{class:'ri-note ri-note-warn'},rec.cardIssues.map(issue=>h('p',{},replyProblemText(issue)))) : null,
+        replyIssues(rec).length ? h('div',{class:'ri-note ri-note-warn'},replyIssues(rec).map(issue=>h('p',{},issue))) : null,
         rec.v10Check ? h('div',{class:'ri-note'},checkText(rec.v10Check)) : null,
         rec.v10Offer ? h('div',{class:'ri-note'},`Optional plot offer offered: ${rec.v10Offer}`) : null,
         rec.v10Lore?.length ? h('details',{class:'ri-sentitem'},h('summary',{},'World Info selections'),
@@ -419,7 +418,7 @@ function trayPass(chat) {
         const saved = showConsole && native ? replyWorld(id) : null;
         const cards = trayCardsFor(id,msg,rec,{modules,snapshot,showState,people,profiles,records,planning,roast,lore,notes,saved,latest,redraw});
         const warnings = [rec.v10Invalid && 'Some structured changes could not be applied.',
-            rec.stateOutdated && 'This reply was edited. Its previous state is out of date.',...(rec.cardIssues || [])].filter(Boolean);
+            rec.stateOutdated && 'This reply was edited. Its previous state is out of date.',...replyIssues(rec)].filter(Boolean);
         const previous = old?.dataset.responseKey===responseKey ? old : null;
         const tray = replyTray({id,latest,cards,modules,warnings,previous});
         if (!tray) {old?.remove();return;}

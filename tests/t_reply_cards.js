@@ -120,8 +120,8 @@ test('Expanded renders the cards without theme controls', () => {
     }
 });
 
-test('the visible warning opens a named problem list for a saved guidance error', () => {
-    const warnings = ['The extension could not find its story guidance in the assembled request.'];
+test('the visible warning opens a named problem list for a saved reply problem', () => {
+    const warnings = ['Reply planning was enabled. The reply contained no readable outline.'];
     const root = tray.replyTray({ id: 2, latest: false, cards: [], warnings });
     const [warning] = root.byClass('ri-tray-warn');
     const [problems] = root.byClass('ri-tray-problems');
@@ -134,7 +134,7 @@ test('the visible warning opens a named problem list for a saved guidance error'
     warning.listeners.click[0]({ currentTarget: warning });
     assert.equal(warning.getAttribute('aria-expanded'), 'true');
     assert.equal(problems.hidden, false);
-    assert.match(problems.textContent, /Story guidance was missing.*Check the active preset in SillyTavern/);
+    assert.match(problems.textContent, /Reply planning was enabled\. The reply contained no readable outline\./);
     assert.doesNotMatch(root.textContent, /Notes/);
     const refreshed = tray.replyTray({ id: 2, latest: false, cards: [], warnings, previous: root });
     assert.equal(refreshed.byClass('ri-tray-problems')[0].hidden, false);
@@ -540,4 +540,12 @@ test('no emoji in the catalog, the templates or the settings text', () => {
         assert.doesNotMatch(readFileSync(join(root, file), 'utf8'), EMOJI, file);
     }
     for (const card of catalog.CARDS) assert.doesNotMatch(JSON.stringify(card), EMOJI, card.id);
+});
+
+test('a reply saved with the old story guidance check shows no problem for it, and keeps its other problems', async () => {
+    const { replyIssues } = tray;
+    const outline = 'Reply planning was enabled. The reply contained no readable outline.';
+    assert.deepEqual(replyIssues({ cardIssues: ['The extension could not find its story guidance in the assembled request.'] }), []);
+    assert.deepEqual(replyIssues({ cardIssues: ['The extension could not find its story guidance in the assembled request.', outline] }), [outline]);
+    assert.deepEqual(replyIssues({}), []);
 });

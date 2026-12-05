@@ -1,5 +1,11 @@
 # Changelog
 
+## 10.0.89
+
+- The reply tray no longer shows the red **Reply problem** marker with the warning "Story guidance was missing from the request for this reply. Check the active preset in SillyTavern before trying another reply." That goes for new replies and for the ones you already have. You can still see **Reply problem** for other problems, such as a reply planning or Roast problem. The extension adds its own story guidance (scene state, records, story corrections and directions) only for the features you turn on, and with none of them on it adds nothing, so you can leave all of them off. It used to look for that guidance word for word in each request and flagged the reply when it couldn't find it. It never stopped or changed those replies; either way, your replies go out as usual.
+- On a reply's **What was sent** page, you no longer see a line when the extension couldn't confirm its guidance. When the extension confirmed it, you see "The extension confirmed story guidance was sent. Exact text was not saved for this reply.", or the exact guidance if you've turned on **Keep exact story guidance**.
+- You don't need to do anything after updating, and you can leave your preset as it is. These changes have passed their tests, and nobody has yet seen them in the app.
+
 ## 10.0.88
 
 - Scene pictures set indoors now get indoor light. The extension never worked out whether a scene was inside, so it described the light as if every scene were outdoors; a kitchen at night was "lit by street lamps and windows", and rainy weather added "overcast light, rain falling" even indoors. Now, when the scene's place or environment mentions a kitchen, bedroom, room, inn or the like, the extension treats the scene as indoors. An indoor scene at night is lamplit, and indoors the weather no longer changes the light.

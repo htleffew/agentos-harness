@@ -128,11 +128,11 @@ export function stripMarks(cards) {
     };
 }
 
-export function replyProblemText(message) {
-    return message === 'The extension could not find its story guidance in the assembled request.'
-        ? 'Story guidance was missing from the request for this reply. Check the active preset in SillyTavern before trying another reply.'
-        : message;
-}
+// Replies saved before her ruling of 4 December carry this check as a problem; the guidance line on What was sent keeps its result.
+const GUIDANCE_CHECK = 'The extension could not find its story guidance in the assembled request.';
+
+/** The problems a saved reply shows on its tray. */
+export const replyIssues = rec => (rec?.cardIssues || []).filter(issue => issue !== GUIDANCE_CHECK);
 
 // ---------- loading (6.4) ----------
 
@@ -460,7 +460,7 @@ export function replyTray({ id, latest, cards, modules, previous, warnings = [] 
         const problemsId = `ri-tray-problems-${id}`;
         const problemsOpen = state.problemsOpen ?? (state.view !== 'strip');
         const problems = marks.warnings.length ? h('ul', { class: 'ri-tray-problems', id: problemsId, hidden: !problemsOpen, 'aria-label': 'Reply problems' },
-            marks.warnings.map(message => h('li', {}, replyProblemText(message)))) : null;
+            marks.warnings.map(message => h('li', {}, message))) : null;
         const toggleProblems = event => {
             state.problemsOpen = problems.hidden;
             root.dataset.problemsOpen = String(state.problemsOpen);

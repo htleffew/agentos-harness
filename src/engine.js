@@ -952,7 +952,6 @@ function onMessageReceived(id, type) {
             if (typeof pending.guidanceConfirmed==='boolean') rec.v10Guidance = pending.guidanceConfirmed;
             if (pending.v10Request) rec.v10Request = pending.v10Request;
             const cardIssues = [];
-            if (pending.guidanceConfirmed === false) cardIssues.push('The extension could not find its story guidance in the assembled request.');
             if (turn.expectsPlan && !parsed.plan && !earlier?.v10Plan) cardIssues.push('Reply planning was enabled. The reply contained no readable outline.');
             if (turn.modules.roast && !parsed.roast && !earlier?.roast) cardIssues.push('Roast generation was enabled. The reply contained no readable Roast.');
             if (cardIssues.length) rec.cardIssues = cardIssues;
