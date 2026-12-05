@@ -9,6 +9,7 @@ import { chainFor, routeDownUntil } from '../routing.js';
 import { hostCarryOver } from '../memory/carry-over.js';
 import { trackJob } from '../job-activity.js';
 import { memoryActive } from '../memory/import.js';
+import { cutMessage } from '../memory/inject.js';
 import { fold as foldMemory } from '../memory/fold.js';
 import { gateModelButtons } from './memory-settings.js';
 import { refreshUnderReplies } from './sent.js';
@@ -308,7 +309,7 @@ export function renderContext(body, app) {
     if (mem) {
         const at = (index, what) => index >= 0 ? `Message ${number(index + 1)} · ${approx(mem.layout.tokens[what] || 0)}` : 'Not in the request';
         body.appendChild(section('Memory in the last request',
-            mem.cut.length ? h('div', {class:'ri-note ri-note-problem', role:'status'}, `SillyTavern cut the ${mem.cut.join(' and the ')} to fit the context size of ${number(mem.size?.context || 0)} tokens. Raise the context size or lower the chapter view and recall sizes in Setup, Memory.`) : null,
+            mem.cut.length ? h('div', {class:'ri-note ri-note-problem', role:'status'}, cutMessage(mem.cut, mem.request || { context: mem.size?.context || 0 }).text) : null,
             h('div', {class:'ri-context-grid'},
                 row('Memory notes', mem.layout.instruction >= 0 ? `Message ${number(mem.layout.instruction + 1)}` : 'Not in the request', 'The fixed rules about records, at the end of the main prompt.'),
                 row('Chapter view', at(mem.layout.view, 'view'), 'Directly above the chat history; it changes only when a chapter closes.'),

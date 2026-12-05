@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import http from 'node:http';
 import net from 'node:net';
-import { copyVariationsToDesk, deskAddress, deskJob, drawOnDesk, followOnDesk, phoneVariations, profileHash, profileMismatches, renderDeskSetup, testDesk, unreachableWords, waitingNote } from '../src/image/desk-client.js';
+import { copyVariationsToDesk, deskAddress, deskJob, drawOnDesk, followOnDesk, phoneVariations, profileHash, profileMismatches, renderDeskSetup, syncDeskProfile, testDesk, unreachableWords, waitingNote } from '../src/image/desk-client.js';
 import { readFileSync } from 'node:fs';
 import { buildImagePrompt, reviseImagePrompt } from '../src/image/prompt-builder.js';
 import { routeLoras } from '../src/image/lora-routing.js';
@@ -262,4 +262,29 @@ test('a phone job sends the structured scene in the shape LoRA routing reads, wi
     assert.deepEqual(plan.global.map(g => g.card), ['film']);
     assert.deepEqual(plan.people.map(p => [p.id, p.loras.map(l => l.card)]), [['the woman', ['fictional_c_portrait.safetensors']], ['the man', ['leather']]]);
     assert.equal(deskJob(built({ functionId: 'backdrop' })).request.scene, null, 'a request with no scene sends none');
+});
+
+test('the phone reads the picture profile from the desk, keeps it ten minutes, and keeps the saved one when the desk has none', async () => {
+    const profile = { version: 1, held: { B: { noun: 'man', sex: 'male', look: 'a man in his thirties', lora: 'character-b' } }, body: {}, adultMale: [],
+        adapters: { krea2_turbo: { 'character-b': { file: 'krea_char\\b_v2.safetensors', strength: 1, trigger: 'zkb7' } } } };
+    const calls = [];
+    let answer = () => new Response(JSON.stringify(profile), { status: 200, headers: { 'content-type': 'application/json' } });
+    const fetchImpl = async url => { calls.push(String(url)); return answer(); };
+    const settings = {};
+    let saves = 0;
+    const first = await syncDeskProfile('100.64.0.1', { settings, save: () => saves++, fetchImpl, now: 1000 });
+    assert.equal(first.ok, true);
+    assert.equal(first.fetched, true);
+    assert.deepEqual(calls, ['http://100.64.0.1:8295/api/desk/picture-profile']);
+    assert.equal(settings.imagePrivateProfile.held.B.look, 'a man in his thirties');
+    assert.equal(settings.imagePrivateProfile.adapters.krea2_turbo['character-b'].trigger, 'zkb7');
+    assert.equal(saves, 1);
+    const again = await syncDeskProfile('100.64.0.1', { settings, fetchImpl, now: 1000 + 60000 });
+    assert.equal(again.fetched, false);
+    assert.equal(calls.length, 1);
+    answer = () => new Response(JSON.stringify({ error: 'This desk has no picture profile.' }), { status: 404, headers: { 'content-type': 'application/json' } });
+    const gone = await syncDeskProfile('100.64.0.1', { settings, fetchImpl, now: 1000 + 11 * 60000 });
+    assert.equal(gone.ok, false);
+    assert.match(gone.words, /no picture profile/);
+    assert.equal(settings.imagePrivateProfile.held.B.look, 'a man in his thirties');
 });

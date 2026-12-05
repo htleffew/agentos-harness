@@ -1,5 +1,11 @@
 # Changelog
 
+## 10.0.92
+
+- Your phone now reads your characters' looks and LoRAs from the Image Desk on its own. Before, it only had them if you imported a private picture profile file on the **Image desk** page, so a sheet linked to a character letter, such as Character B, showed empty fields and pictures of that character were drawn from words alone. The extension reads them when it starts with a desk address saved, when you tap **Test** on the **Image desk** page, and before each picture, and it keeps a copy on the device for ten minutes at a time. If the desk can't be reached, the extension uses the copy it already has. You can still import a file by hand.
+- When a memory block the extension added, such as the recall block, isn't in the request SillyTavern sends, the warning now says how big the request was and how much room your context size leaves for it. It says SillyTavern cut the block only when the request was close to that limit. Otherwise it says the block went missing for another reason, which **Review**, **Context** helps track down.
+- You don't need to do anything after updating, apart from keeping your Image Desk address saved. These changes have passed their tests, and nobody has yet seen them in the app.
+
 ## 10.0.91
 
 - On the composer bar, the red and coloured warnings (a note such as the spend warning, a background job that failed, and **Failed** after a quick action fails) used to show as wide chips with a coloured outline and an uppercase label. Each now shows as a square icon the same size as the other buttons, with a plain grey edge. The icon keeps the colour of its state, so you still see red when something's wrong.

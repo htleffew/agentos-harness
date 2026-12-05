@@ -19,7 +19,7 @@ import { indoorsOf, loadProfiles } from './prompt-builder.js';
 import { newSheet, resolve, sheetFor, sheetStore } from './sheets.js';
 import { POV_SETTINGS, choosePov, chatPovSetting, setChatPov } from './pov.js';
 import { withPrivatePictureProfile } from './private-profile.js';
-import { cancelDeskJob, deskCard, drawOnDesk, followOnDesk, getDeskJob, trainOnDesk } from './desk-client.js';
+import { cancelDeskJob, deskCard, drawOnDesk, followOnDesk, getDeskJob, syncDeskProfile, trainOnDesk } from './desk-client.js';
 import {
     EARLIER_MESSAGES, POV_WORDS, PictureError, RETRY_MS, SHOT_JOB, addPictureTokens, buildPicture, builderPeople, cardFacts, ADULT_SETTINGS, ADULT_WORDS, adultShot, chatAdultSetting, setChatAdult, everyVariationOn, faceFixJob, fixablePeople, nextNumber, trainLetter,
     comparePictures, ownScene, pendingComparison, peopleSources, pictureBackground, pictureReceipt, pictureScene, pictureVersions, recoveryRedraw, redrawWords, savePictureComparison, setPendingComparison,
@@ -37,7 +37,12 @@ const save = async () => { try { await ctx().saveChat?.(); } catch { /* saved wi
 const foldName = s => String(s ?? '').toLocaleLowerCase().normalize('NFKD').replace(/[̀-ͯ]/g, '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 const value = v => (v && typeof v === 'object' && !Array.isArray(v) && Object.hasOwn(v, 'v') ? v.v : v);
 const sceneReads = new WeakMap();
-const profiles = async () => withPrivatePictureProfile(state.profiles ||= await loadProfiles());
+const profiles = async () => {
+    // The character looks and LoRAs come from the desk (her choice of 5 December); a fresh copy is kept for ten minutes.
+    const address = settings().imageDesk?.address;
+    if (address) await syncDeskProfile(address, { settings: settings(), save: saveSettings }).catch(() => {});
+    return withPrivatePictureProfile(state.profiles ||= await loadProfiles());
+};
 const keyOf = message => `${message?.send_date || ''}|${String(message?.mes || '').slice(0, 40)}`;
 const COMPARISON_WORDS = {
     redraw: { keep: 'Keep the redraw', resume: 'Resume redraw' },

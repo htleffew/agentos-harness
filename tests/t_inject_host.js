@@ -148,8 +148,8 @@ const turn = async (page, text) => { await L.send(page, text); await settle(page
         const cut = await layout(page);
         check('at a 4,095-token context SillyTavern trims the chapter view from the request', !trimmed.some(t => /<story_so_far>/.test(t)), `${trimmed.length} messages`);
         check('the trim guard names the cut part', cut?.cut?.includes('chapter view'), JSON.stringify(cut?.cut));
-        const mark = await page.evaluate(() => [...document.querySelectorAll('.ri-bar-status-button')].map(b => ({ text: b.textContent, tone: b.dataset.tone })));
-        check('the bar\'s status slot shows the red mark', mark.some(m => /Memory cut/.test(m.text) && m.tone === 'problem'), JSON.stringify(mark));
+        const mark = await page.evaluate(() => [...document.querySelectorAll('.ri-bar-status-button')].map(b => ({ text: b.getAttribute('aria-label') || b.textContent, tone: b.dataset.tone })));
+        check('the bar shows the problem icon for the cut', mark.some(m => /SillyTavern cut the chapter view/.test(m.text) && m.tone === 'problem'), JSON.stringify(mark));
         await shot(page, '2-red-mark');
         await page.evaluate(async () => { const { app } = await import('/scripts/extensions/third-party/roleplay-instructions/src/ui/panel.js'); await app.openPage('context', { focusPage: true }); await app.setExpanded(true); });
         await page.waitForTimeout(1200);

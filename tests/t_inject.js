@@ -18,7 +18,7 @@ import { chapterView, chaptersOf } from '../src/memory/story-so-far.js';
 import { storedMark as storedMarkOf } from '../src/memory/fold.js';
 import { captureFields, normalizeConfig } from '../src/cards/catalog.js';
 import {
-    MEMORY_INSTRUCTION, RULE_REMINDER, RECALL_PROMPT_KEY, INSTRUCTION_KEY, REMINDER_KEY, SIZE_CAPS, TRACKER_CARDS, blockOf, layoutOf, trimCheck, firstChanged,
+    MEMORY_INSTRUCTION, RULE_REMINDER, RECALL_PROMPT_KEY, INSTRUCTION_KEY, REMINDER_KEY, SIZE_CAPS, TRACKER_CARDS, blockOf, layoutOf, trimCheck, cutMessage, firstChanged,
     prefixReport, cachingDepthFor, trackerCarries, placeTracker, theirsFeatures, captureModules, tokensOf,
 } from '../src/memory/inject.js';
 
@@ -330,4 +330,16 @@ test('section 13, Injection: about 600 memory tokens, at most 1,000 lost cache t
     for (const c of row.checks) assert.ok(c.pass, `${c.name}: ${c.detail}`);
     assert.equal(ours.followsHistory, ours.turns, 'prefixReport agrees: every turn between closes changes after the history');
     if (embedder.dispose) await embedder.dispose();
+});
+
+test('a missing memory block is blamed on the context size only when the request was near the room it leaves', () => {
+    const near = cutMessage(['recall block'], { tokens: 3900, context: 4095, reply: 300 });
+    assert.equal(near.label, 'Memory cut');
+    assert.match(near.text, /^SillyTavern cut the recall block from the last request to fit its context size: the request was about 3,900 tokens, and 4,095 less 300 for the reply leaves 3,795\./);
+    const far = cutMessage(['recall block'], { tokens: 18177, context: 128000, reply: 25000 });
+    assert.equal(far.label, 'Memory missing');
+    assert.match(far.text, /^The recall block the extension added was not in the last request\. The request was about 18,177 tokens, well under the 103,000 your context size leaves for it, so it was not cut for size\./);
+    assert.doesNotMatch(far.text, /SillyTavern cut/);
+    assert.equal(cutMessage([], { tokens: 1, context: 2 }), null);
+    assert.match(cutMessage(['chapter view'], {}).text, /^The chapter view the extension added was not in the last request\. Something after/);
 });

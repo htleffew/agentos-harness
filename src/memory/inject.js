@@ -81,6 +81,24 @@ export function layoutOf(messages) {
  * The trim guard (5.5). expect { view, recall }: whether the extension put a chapter view and a recall block into this
  * request. Returns { ok, cut: ['chapter view' | 'recall block'], layout }.
  */
+/**
+ * What to say about a memory block missing from the request. Only a request near the room the context size leaves for
+ * it was cut for size; a smaller one lost the block some other way (her Context page of 4 December showed ~18,177 tokens
+ * against 128,000 with the recall block gone). size: { tokens, context, reply }.
+ */
+export function cutMessage(cut = [], { tokens = 0, context = 0, reply = 0 } = {}) {
+    if (!cut.length) return null;
+    const what = cut.join(' and the ');
+    const room = Math.max(0, context - reply);
+    const n = value => Math.round(value).toLocaleString('en-US');
+    if (room && tokens >= room * 0.9) {
+        return { label: 'Memory cut', forSize: true,
+            text: `SillyTavern cut the ${what} from the last request to fit its context size: the request was about ${n(tokens)} tokens, and ${n(context)} less ${n(reply)} for the reply leaves ${n(room)}. Raise the context size or lower the chapter view and recall sizes in Setup, Memory.` };
+    }
+    return { label: 'Memory missing', forSize: false,
+        text: `The ${what} the extension added was not in the last request.${room ? ` The request was about ${n(tokens)} tokens, well under the ${n(room)} your context size leaves for it, so it was not cut for size.` : ''} Something after the extension left it out. Review, Context shows what reached the request.` };
+}
+
 export function trimCheck(messages, expect = {}) {
     const layout = layoutOf(messages);
     const cut = [];
@@ -285,13 +303,13 @@ function publish(H, key, value, position, depth) {
 }
 
 let notice = false;
-async function showTrim(H, cut) {
+async function showTrim(H, cut, size) {
     try {
         const { setBarNotice } = await import('../ui/composer-bar.js');
-        if (cut.length) {
+        const said = cutMessage(cut, size);
+        if (said) {
             notice = true;
-            setBarNotice({ id: 'memory-trim', label: 'Memory cut', tone: 'problem', count: 1,
-                text: `SillyTavern cut the ${cut.join(' and the ')} from the last request to fit its context size. The reply was written without it. Review, Context names what was cut.`,
+            setBarNotice({ id: 'memory-trim', label: said.label, tone: 'problem', count: 1, text: said.text,
                 actions: [{ label: 'Open Context', run: async () => { const { app } = await import('../ui/panel.js'); if (await app.openPage('context', { focusPage: true })) await app.setExpanded(true); } }],
                 onDismiss: () => { notice = false; setBarNotice(null, 'memory'); } }, 'memory');
         } else if (notice) { notice = false; setBarNotice(null, 'memory'); }
@@ -315,9 +333,13 @@ export async function onPromptReady(data) {
     const guard = trimCheck(messages, expect);
     const cache = previous && previous.chatId === chatId ? prefixReport(previous.messages, messages) : null;
     previous = { chatId, messages };
-    const result = { chatId, at: Date.now(), type: turn.type, expect, cut: guard.cut, layout: guard.layout, cache, size: H.budget.memorySize?.() || null };
+    const sized = H.budget.memorySize?.() || null;
+    let reply = 0;
+    try { const c = H.st.ctx(); reply = Number(c.mainApi === 'openai' ? c.chatCompletionSettings?.openai_max_tokens : c.amount_gen) || 0; } catch { /* no host */ }
+    const request = { tokens: messages.reduce((sum, m) => sum + tokensOf(m.content), 0), context: sized?.context || 0, reply };
+    const result = { chatId, at: Date.now(), type: turn.type, expect, cut: guard.cut, layout: guard.layout, cache, size: sized, request };
     H.budget.noteLayout?.(result);
-    await showTrim(H, guard.cut);
+    await showTrim(H, guard.cut, request);
     return result;
 }
 

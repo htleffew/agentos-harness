@@ -123,6 +123,28 @@ export async function testDesk(address, { fetchImpl, timeoutMs = 8000 } = {}) {
 }
 
 /**
+ * Read the private picture profile (each character's look and LoRAs) from the desk and keep it in settings. Her choice of
+ * 5 December: the phone fetches it whenever the desk answers, so she never imports a file. A copy fresher than maxAgeMs is
+ * kept; a desk that is down or has no profile leaves the saved one as it is. Returns { ok, words, fetched }.
+ */
+export async function syncDeskProfile(address, { settings, save = () => {}, fetchImpl, maxAgeMs = 10 * 60000, now = Date.now(), force = false } = {}) {
+    let base;
+    try { base = deskAddress(address); } catch (err) { return { ok: false, words: err.message }; }
+    if (!base || !settings) return { ok: false, words: 'Type the desk\'s address first.' };
+    const at = Number(settings.imageDesk?.profileFetchedAt) || 0;
+    if (!force && at && now - at < maxAgeMs && privatePictureProfile(settings).version === 1) return { ok: true, fetched: false, words: '' };
+    try {
+        const data = await call(base, '/api/desk/picture-profile', { fetchImpl, timeoutMs: 8000 });
+        importPrivatePictureProfile(settings, JSON.stringify(data));
+        settings.imageDesk = { ...(settings.imageDesk || {}), profileFetchedAt: now };
+        save();
+        return { ok: true, fetched: true, words: 'Your characters\' looks and LoRAs came from the desk.' };
+    } catch (err) {
+        return { ok: false, fetched: false, words: err.status === 404 ? 'The desk has no picture profile, so pictures of your characters use only what their sheets say.' : err.message };
+    }
+}
+
+/**
  * Send one job and follow it to its picture. onNote(words, view) hears each change of the waiting note, the first time
  * with the job's id in view.id; the result carries the receipt and the picture's address on the desk. A desk that is
  * down fails at once with a plain message.
@@ -225,7 +247,7 @@ export const getDeskJob = (address, id, opts = {}) => call(deskAddress(address),
  * The desk's address field with Test. store is { get: () => address, set: address => void }; phone, when given, is
  * { list: () => phoneVariations(...), markDone: ids => void } and adds the one-time copy of the phone's variations.
  */
-export function renderDeskSetup(body, store, { fetchImpl, phone = null, privateConfig = null, mobile = onPhone() } = {}) {
+export function renderDeskSetup(body, store, { fetchImpl, phone = null, privateConfig = null, syncProfile = null, mobile = onPhone() } = {}) {
     const doc = body.ownerDocument;
     const el = (tag, attrs = {}, ...kids) => { const e = doc.createElement(tag); for (const [k, v] of Object.entries(attrs)) { if (k === 'text') e.textContent = v; else e.setAttribute(k, v); } e.append(...kids); return e; };
     const input = el('input', { id: 'ri-desk-address', type: 'url', inputmode: 'url', autocomplete: 'off', spellcheck: 'false',
@@ -243,7 +265,8 @@ export function renderDeskSetup(body, store, { fetchImpl, phone = null, privateC
         test.disabled = true;
         status.textContent = 'Asking the desk.';
         const r = await testDesk(a, { fetchImpl });
-        status.textContent = r.words;
+        const synced = r.ok && syncProfile ? await syncProfile(a) : null;
+        status.textContent = [r.words, synced?.words].filter(Boolean).join(' ');
         test.disabled = false;
     });
     body.append(
@@ -257,7 +280,7 @@ export function renderDeskSetup(body, store, { fetchImpl, phone = null, privateC
         const chooseFile = el('button', { type: 'button', class: 'menu_button' }, 'Import a private picture profile');
         chooseFile.addEventListener('click', () => file.click());
         const note = el('div', { class: 'ri-hint', role: 'status', 'aria-live': 'polite',
-            text: privateConfig.loaded() ? 'A private profile is saved. Picture jobs use it on your configured Image Desk.' : 'Optional. Choose a version 1 JSON file with your own character settings.' });
+            text: privateConfig.loaded() ? 'Your characters\' looks and LoRAs are saved on this device. The extension refreshes them from the desk.' : 'The extension reads your characters\' looks and LoRAs from the desk once it answers. You can also import a version 1 JSON file.' });
         file.addEventListener('change', async () => {
             const selected = file.files?.[0];
             if (!selected) return;
@@ -314,9 +337,11 @@ if (typeof document !== 'undefined') {
         registerPage({ id: DESK_PAGE, group: 'setup', tab: 'connections', subgroup: 'Connections', label: 'Image desk', withoutChat: true, order: 3,
             help: 'Connect to the desktop service that draws images and copy saved image variations to it.',
             aliases: 'image desk pictures comfyui tailscale address desktop picture variations copy',
-            render: b => renderDeskSetup(b, store, { phone, privateConfig: {
+            render: b => renderDeskSetup(b, store, { phone, syncProfile: a => syncDeskProfile(a, { settings: settings(), save: saveSettings, force: true }), privateConfig: {
                 loaded: () => privatePictureProfile(settings()).version === 1,
                 import: text => { importPrivatePictureProfile(settings(), text); saveSettings(); },
             } }) });
+        // A saved desk address brings the profile in at load, so the sheets show each character before the first picture.
+        if (desk().address) syncDeskProfile(desk().address, { settings: settings(), save: saveSettings }).catch(() => {});
     }).catch(err => console.error('[RI] image desk page not registered', err));
 }
