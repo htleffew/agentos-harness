@@ -549,7 +549,7 @@ export function pictureJob(built, { profiles, seed = built.seed, everyVariation 
 /** Whether the user enabled comparison draws in Scene pictures setup. */
 export const everyVariationOn = st => st?.imagePicture?.everyVariation === true;
 
-// ---------- the record on the reply, per swipe ----------
+// ---------- the records on the reply, per swipe ----------
 
 const hashText = text => {
     let h = 0x811c9dc5;
@@ -571,47 +571,62 @@ export function stillThere(message, target) {
     return text !== undefined && hashText(text) === target.hash;
 }
 
+// Each swipe keeps a list of pictures, one record per picture number (her words of 5 December: drawing an image on a
+// response must not replace an existing image). A chat from before kept one record, which reads as a one-item list and is
+// written as a list on its next save.
+const listOf = v => (Array.isArray(v) ? v : v ? [v] : []).filter(r => r && typeof r === 'object');
+const byNumber = (a, b) => (Number(a.number) || 0) - (Number(b.number) || 0);
+const sameNumber = (a, b) => (a?.number ?? null) === (b?.number ?? null);
+
+/** Write one swipe's list of pictures: in that swipe_info slot, and in extra when that swipe is showing. An empty list takes the key off. */
+function writeSwipe(message, swipe, list) {
+    const info = Array.isArray(message.swipe_info) ? message.swipe_info[swipe] : null;
+    if (info && typeof info === 'object') {
+        if (!info.extra || typeof info.extra !== 'object') info.extra = {};
+        if (list.length) info.extra[PICTURE_KEY] = structuredClone(list); else delete info.extra[PICTURE_KEY];
+    }
+    if (swipeOf(message) === swipe) {
+        if (list.length && (!message.extra || typeof message.extra !== 'object')) message.extra = {};
+        if (list.length) message.extra[PICTURE_KEY] = list; else if (message.extra) delete message.extra[PICTURE_KEY];
+    }
+}
+
 /**
- * Store a picture record on the swipe it belongs to: in that swipe_info slot, and in extra when that swipe is showing.
+ * Store a picture record on the swipe it belongs to, in place of the record with the same number or added to that swipe's
+ * list. The list is read from the message at the moment of storing, so two pictures finishing on one reply both stay.
  * Returns the record, or null when the swipe is gone or was edited (the record is dropped).
  */
 export function storePicture(message, record) {
     if (!message || !record?.target || !stillThere(message, record.target)) return null;
     const v = { ...record, swipe: record.target.swipe };
-    const info = Array.isArray(message.swipe_info) ? message.swipe_info[v.swipe] : null;
-    if (info && typeof info === 'object') {
-        if (!info.extra || typeof info.extra !== 'object') info.extra = {};
-        info.extra[PICTURE_KEY] = structuredClone(v);
-    }
-    if (swipeOf(message) === v.swipe) {
-        if (!message.extra || typeof message.extra !== 'object') message.extra = {};
-        message.extra[PICTURE_KEY] = v;
-    }
+    writeSwipe(message, v.swipe, [...onSwipe(message, v.swipe).filter(r => !sameNumber(r, v)), v].sort(byNumber));
     return v;
 }
 
-/** Take the showing swipe's picture off a reply, from the message and from that swipe's own copy. Returns whether one was there. */
-export function removePicture(message) {
-    const v = pictureOf(message);
+/** Take one picture of the showing swipe off a reply, by its number, from the message and from that swipe's own copy. Returns whether it was there. */
+export function removePicture(message, number = null) {
+    const v = pictureOf(message, number);
     if (!v) return false;
-    delete message.extra[PICTURE_KEY];
-    const info = Array.isArray(message.swipe_info) ? message.swipe_info[v.swipe] : null;
-    if (info?.extra && typeof info.extra === 'object') delete info.extra[PICTURE_KEY];
+    writeSwipe(message, v.swipe, onSwipe(message, v.swipe).filter(r => !sameNumber(r, v)));
     return true;
 }
 
-/** The picture record kept on one swipe of a message, showing or not, or null. */
+/** The pictures kept on one swipe of a message, showing or not, in number order. */
 function onSwipe(message, swipe) {
     const info = Array.isArray(message?.swipe_info) ? message.swipe_info[swipe]?.extra?.[PICTURE_KEY] : null;
-    if (info) return info;
-    const shown = message?.extra?.[PICTURE_KEY];
-    return shown && shown.swipe === swipe && swipeOf(message) === swipe ? shown : null;
+    if (info) return listOf(info).filter(r => r.swipe === swipe).sort(byNumber);
+    return swipeOf(message) === swipe ? picturesOf(message) : [];
 }
 
-/** The picture record of a message's showing swipe, or null (a record copied from another swipe does not count). */
-export function pictureOf(message) {
-    const v = message?.extra?.[PICTURE_KEY];
-    return v && typeof v === 'object' && v.swipe === swipeOf(message) ? v : null;
+/** The pictures of a message's showing swipe, in number order (a record copied from another swipe does not count). */
+export function picturesOf(message) {
+    return listOf(message?.extra?.[PICTURE_KEY]).filter(v => v.swipe === swipeOf(message)).sort(byNumber);
+}
+
+/** One picture of a message's showing swipe by its number, or the newest when no number is given; null when there is none. */
+export function pictureOf(message, number = null) {
+    const list = picturesOf(message);
+    return (number == null ? list.at(-1) : list.find(v => sameNumber(v, { number }))) || null;
 }
 
 const isReplyMessage = m => m && !m.is_user && !m.is_system;
@@ -622,11 +637,13 @@ export function allPictures(chat = []) {
     chat.forEach((m, index) => {
         if (!isReplyMessage(m)) return;
         const seen = new Set();
-        const shown = pictureOf(m);
-        if (shown) { out.push({ index, swipe: shown.swipe, record: shown }); seen.add(shown.swipe); }
+        const add = (swipe, record) => {
+            const key = `${swipe}|${record.number ?? ''}`;
+            if (!seen.has(key)) { out.push({ index, swipe, record }); seen.add(key); }
+        };
+        for (const record of picturesOf(m)) add(record.swipe, record);
         (Array.isArray(m.swipe_info) ? m.swipe_info : []).forEach((info, swipe) => {
-            const r = info?.extra?.[PICTURE_KEY];
-            if (r && r.swipe === swipe && !seen.has(swipe)) out.push({ index, swipe, record: r });
+            for (const r of listOf(info?.extra?.[PICTURE_KEY])) if (r.swipe === swipe) add(swipe, r);
         });
     });
     return out;
@@ -767,7 +784,7 @@ function withoutPending(record) {
 
 function comparisonSource(message, original) {
     if (!stillThere(message, original.target)) return null;
-    const shown = onSwipe(message, original.target.swipe);
+    const shown = onSwipe(message, original.target.swipe).find(r => sameNumber(r, original));
     if (!shown) return null;
     const versions = pictureVersions(shown);
     const source = [shown, ...versions].find(v => v.jobId === original.jobId);
@@ -828,16 +845,17 @@ export function pictureReceipt(rc = {}) {
  * Send one picture job and keep what happened on the swipe it was drawn for. live(message) is the same reply in the
  * chat as it is now, or null when that chat is no longer open. A swipe that is gone or was edited drops the picture.
  * An unreachable desk leaves the record waiting with the job kept, so the retry loop sends it unchanged; a desk that
- * has no workflow for the request (422) or any other failure is final and said plainly. When a newer picture was asked
- * for on the same swipe meanwhile, this answer is not kept and comes back with state 'superseded'. Returns the stored
- * record, or null when it was dropped.
+ * has no workflow for the request (422) or any other failure is final and said plainly. When this picture was asked for
+ * again meanwhile (a redraw in place, keeping its number), this answer is not kept and comes back with state 'superseded'.
+ * Another picture on the same swipe is a separate record and is left alone. Returns the stored record, or null when it
+ * was dropped.
  */
 export async function sendPicture({ address, message, record, draw = drawOnDesk, follow = followOnDesk, live = m => m, onNote, fetchImpl, now = Date.now() }) {
     const at = () => live(message);
     let base = storePicture(at() || message, { ...record, state: 'sent', triedAt: now, error: null });
     if (!base) return null;
-    // A redraw or a view change on the same swipe while this job ran is a newer picture; this job's answer never replaces it.
-    const newer = m => { const cur = onSwipe(m, base.swipe); return !!cur && cur.number !== base.number && (cur.askedAt || 0) > (base.askedAt || 0); };
+    // A redraw or a view change of this picture while this job ran is newer; this job's answer never replaces it.
+    const newer = m => { const cur = onSwipe(m, base.swipe).find(r => sameNumber(r, base)); return !!cur && (cur.askedAt || 0) > (base.askedAt || 0); };
     const hear = (words, view) => {
         const m = at();
         if (m && newer(m)) return;
@@ -876,12 +894,11 @@ export function addPictureTokens(prompt = []) {
     for (let i = 0; i < prompt.length; i++) {
         const m = prompt[i];
         if (!isReplyMessage(m)) continue;
-        const r = pictureOf(m);
-        if (r?.state !== 'done') continue;
-        const token = tokenOf(r);
-        if (String(m.mes || '').includes(token)) continue;
-        prompt[i] = { ...m, mes: `${m.mes || ''}\n\n${token}` };
-        added++;
+        // A reply with several pictures carries one token each, in number order.
+        const tokens = picturesOf(m).filter(r => r.state === 'done').map(tokenOf).filter(token => !String(m.mes || '').includes(token));
+        if (!tokens.length) continue;
+        prompt[i] = { ...m, mes: `${m.mes || ''}\n\n${tokens.join('\n\n')}` };
+        added += tokens.length;
     }
     return added;
 }

@@ -7,7 +7,7 @@ import { test } from 'node:test';
 import { regionFromPoints } from '../src/image/region-editor.js';
 import {
     DESK_GAPS, PICTURE_KEY, POV_WORDS, RATING_SET, addPictureTokens, allPictures, buildPicture, builderPeople, builderShot, cardFacts, nextNumber, pictureJob,
-    pictureOf, planPerson, planPicture, promptFirstOn, readShot, receiptLines, recordFromBuilt, removePicture, revisePicture, sendPicture, stillThere, storePicture,
+    pictureOf, picturesOf, planPerson, planPicture, promptFirstOn, readShot, receiptLines, recordFromBuilt, removePicture, revisePicture, sendPicture, stillThere, storePicture,
     targetOf, tokenOf, waitingPictures, faceFixJob, fixablePeople, keepFaceFix, nudeWordsFor, trainLetter, everyVariationOn, adultShot, chatAdultSetting, setChatAdult,
     pictureScene, peopleSources, comparePictures, pictureReceipt, pictureVersions, pendingComparison, setPendingComparison, savePictureComparison, recoveryRedraw, redrawWords,
 } from '../src/image/scene-picture.js';
@@ -28,7 +28,7 @@ test('deleting a picture takes it off the showing swipe only, and a hidden pictu
     assert.equal(removePicture(message), true);
     assert.equal(pictureOf(message), null);
     assert.equal(message.swipe_info[1].extra.ri_scene_picture ?? Object.values(message.swipe_info[1].extra)[0], undefined);
-    assert.equal(Object.values(message.swipe_info[0].extra)[0].jobId, 'one');
+    assert.equal(message.swipe_info[0].extra[PICTURE_KEY][0].jobId, 'one');
     assert.equal(removePicture(message), false);
 });
 
@@ -519,7 +519,7 @@ test('the record lives on the swipe it was drawn for, and swiping back shows tha
     const m = reply(['First take.', 'Second take.']);
     const r0 = storePicture(m, { target: targetOf(m), number: 1, state: 'done', pictureUrl: 'u1' });
     assert.equal(pictureOf(m).number, 1);
-    assert.equal(m.swipe_info[0].extra[PICTURE_KEY].number, 1);
+    assert.equal(m.swipe_info[0].extra[PICTURE_KEY][0].number, 1);
     // Swipe to the second take (SillyTavern copies that slot's extra into the message).
     m.swipe_id = 1; m.mes = m.swipes[1]; m.extra = structuredClone(m.swipe_info[1].extra);
     assert.equal(pictureOf(m), null, 'the second swipe has no picture');
@@ -543,7 +543,7 @@ test('a picture drawn while she swiped goes on the swipe it was drawn for, and i
     const r = await sending;
     assert.equal(r.state, 'done');
     assert.equal(pictureOf(m), null, 'nothing shows on the new take');
-    assert.equal(m.swipe_info[0].extra[PICTURE_KEY].pictureUrl, 'http://d/api/desk/picture/j9', 'it went on the take it was drawn for');
+    assert.equal(m.swipe_info[0].extra[PICTURE_KEY][0].pictureUrl, 'http://d/api/desk/picture/j9', 'it went on the take it was drawn for');
     // Edited meanwhile: dropped.
     const e = reply(['Old words.']);
     const t2 = targetOf(e);
@@ -798,19 +798,130 @@ test('Keep for training names the one character a picture can train, and nobody 
     assert.equal(trainLetter({ ...one, state: 'sent' }, sheets), null, 'not finished');
 });
 
-test('an older job that finishes after a redraw on the same swipe never replaces the newer picture', async () => {
+test('an older job that finishes after a redraw of the same picture never replaces the newer request', async () => {
     const m = reply(['Take.']);
     let older;
     const first = sendPicture({ address: 'x', message: m, record: { target: targetOf(m), number: 1, askedAt: 100, body: {} },
         draw: () => new Promise(res => { older = res; }) });
-    // Draw in your eyes while the first job waits: a newer request on the same swipe finishes first.
-    const second = await sendPicture({ address: 'x', message: m, record: { target: targetOf(m), number: 2, askedAt: 200, pov: 'first', body: {} },
+    // Draw in your eyes while the first job waits: a newer request for picture 1 finishes first.
+    const second = await sendPicture({ address: 'x', message: m, record: { target: targetOf(m), number: 1, askedAt: 200, pov: 'first', body: {} },
         draw: async () => ({ job: { id: 'new' }, pictureUrl: 'u/new', receipt: {} }) });
     assert.equal(second.state, 'done');
     older({ job: { id: 'old' }, pictureUrl: 'u/old', receipt: {} });
     const late = await first;
     assert.equal(late.state, 'superseded');
-    assert.deepEqual([pictureOf(m).jobId, pictureOf(m).number, m.swipe_info[0].extra[PICTURE_KEY].jobId], ['new', 2, 'new'], 'the newer picture stays on the reply and its swipe');
+    assert.deepEqual([pictureOf(m, 1).jobId, pictureOf(m, 1).pov, m.swipe_info[0].extra[PICTURE_KEY].map(r => r.jobId)], ['new', 'first', ['new']], 'the newer request stays on the reply and its swipe');
+});
+
+// ---------- several pictures on one reply (her words of 5 December) ----------
+
+test('a second picture on a reply keeps the first, each with its own number, in number order', () => {
+    const m = reply(['They met at the docks.']);
+    storePicture(m, { target: targetOf(m), number: 1, state: 'done', pictureUrl: 'u1' });
+    assert.equal(nextNumber([m]), 2);
+    storePicture(m, { target: targetOf(m), number: 2, state: 'framing' });
+    assert.deepEqual(picturesOf(m).map(r => [r.number, r.state]), [[1, 'done'], [2, 'framing']]);
+    assert.deepEqual(m.swipe_info[0].extra[PICTURE_KEY].map(r => r.number), [1, 2]);
+    assert.equal(pictureOf(m, 1).pictureUrl, 'u1');
+    assert.equal(pictureOf(m).number, 2, 'with no number, the newest');
+    // Storing picture 2 again changes picture 2 only.
+    storePicture(m, { ...pictureOf(m, 2), state: 'done', pictureUrl: 'u2' });
+    assert.deepEqual(picturesOf(m).map(r => r.pictureUrl), ['u1', 'u2']);
+    assert.deepEqual(allPictures([m]).map(x => x.record.number), [1, 2]);
+    assert.equal(nextNumber([m]), 3);
+});
+
+test('a chat from before keeps one record per swipe, which reads as a one-item list and is saved as a list', () => {
+    const m = reply(['Old take.']);
+    const old = { target: targetOf(m), swipe: 0, number: 3, state: 'done', pictureUrl: 'u3', summary: 'wide shot of the harbour' };
+    m.extra[PICTURE_KEY] = old;
+    m.swipe_info[0].extra = { [PICTURE_KEY]: structuredClone(old) };
+    assert.deepEqual(picturesOf(m), [old]);
+    assert.equal(pictureOf(m, 3), old);
+    assert.equal(allPictures([m]).length, 1);
+    assert.equal(nextNumber([m]), 4);
+    const prompt = [m];
+    assert.equal(addPictureTokens(prompt), 1);
+    storePicture(m, { target: targetOf(m), number: 4, state: 'sent' });
+    assert.ok(Array.isArray(m.extra[PICTURE_KEY]) && Array.isArray(m.swipe_info[0].extra[PICTURE_KEY]));
+    assert.deepEqual(m.swipe_info[0].extra[PICTURE_KEY].map(r => [r.number, r.state]), [[3, 'done'], [4, 'sent']]);
+    // A record copied from another swipe still does not count.
+    const copied = reply(['First.', 'Second.']);
+    copied.extra[PICTURE_KEY] = { ...old, swipe: 1 };
+    assert.deepEqual(picturesOf(copied), []);
+});
+
+test('hiding or deleting one picture touches that picture only', () => {
+    const m = reply(['Take.']);
+    for (const number of [1, 2, 3]) storePicture(m, { target: targetOf(m), number, state: 'done', pictureUrl: `u${number}` });
+    storePicture(m, { ...pictureOf(m, 2), collapsed: true });
+    assert.deepEqual(picturesOf(m).map(r => !!r.collapsed), [false, true, false]);
+    assert.equal(removePicture(m, 1), true);
+    assert.deepEqual(picturesOf(m).map(r => r.number), [2, 3]);
+    assert.deepEqual(m.swipe_info[0].extra[PICTURE_KEY].map(r => r.number), [2, 3]);
+    assert.equal(removePicture(m, 1), false, 'already gone');
+    assert.equal(removePicture(m, 3), true);
+    assert.equal(removePicture(m, 2), true);
+    assert.equal(PICTURE_KEY in m.extra, false, 'the last one takes the key off');
+    assert.equal(PICTURE_KEY in m.swipe_info[0].extra, false);
+});
+
+test('two pictures drawing on one reply both land when they finish, and both wait together', async () => {
+    const m = reply(['Take.']);
+    storePicture(m, { target: targetOf(m), number: 1, state: 'done', pictureUrl: 'u1' });
+    const release = {};
+    const draw = id => () => new Promise(res => { release[id] = () => res({ job: { id }, pictureUrl: `u/${id}`, receipt: {} }); });
+    // The chat as it is on the page: a reload replaced the message object while both jobs drew.
+    let live = m;
+    const a = sendPicture({ address: 'x', message: m, record: { target: targetOf(m), number: 2, askedAt: 100, body: {} }, draw: draw('a'), live: () => live });
+    const b = sendPicture({ address: 'x', message: m, record: { target: targetOf(m), number: 3, askedAt: 200, body: {} }, draw: draw('b'), live: () => live });
+    assert.deepEqual(waitingPictures([m]).map(x => x.record.number), [3, 2], 'both wait, newest first');
+    live = structuredClone(m);
+    release.b();
+    assert.equal((await b).state, 'done');
+    release.a();
+    assert.equal((await a).state, 'done');
+    assert.deepEqual(picturesOf(live).map(r => [r.number, r.pictureUrl]), [[1, 'u1'], [2, 'u/a'], [3, 'u/b']]);
+    assert.deepEqual(live.swipe_info[0].extra[PICTURE_KEY].map(r => r.jobId ?? null), [null, 'a', 'b']);
+    assert.equal(waitingPictures([live]).length, 0);
+});
+
+test('waiting pictures on several swipes and replies all come back after a reload', () => {
+    const m = reply(['First.', 'Second.']);
+    storePicture(m, { target: targetOf(m), number: 1, state: 'waiting_shot' });
+    storePicture(m, { target: targetOf(m), number: 2, state: 'sent', jobId: 'j2' });
+    m.swipe_id = 1; m.mes = m.swipes[1]; m.extra = structuredClone(m.swipe_info[1].extra || {});
+    storePicture(m, { target: targetOf(m), number: 3, state: 'waiting' });
+    assert.deepEqual(picturesOf(m).map(r => r.number), [3], 'each swipe keeps its own list');
+    const reloaded = structuredClone(m);
+    assert.deepEqual(waitingPictures([reloaded]).map(x => [x.swipe, x.record.number]), [[0, 2], [0, 1], [1, 3]]);
+});
+
+test('a comparison finishes on its own picture when the reply has several', () => {
+    const m = reply(['At the porch.']);
+    const body = { request: { prompt: 'A person at the porch.' } };
+    const first = storePicture(m, { target: targetOf(m), number: 1, jobId: 'one', body, pictureUrl: '/one', state: 'done' });
+    storePicture(m, { target: targetOf(m), number: 2, jobId: 'two', body, pictureUrl: '/two', state: 'done' });
+    const redraw = { kind: 'redraw', body: { ...body, request: { prompt: 'A person at the porch holding a lantern.' } } };
+    assert.equal(pendingComparison(setPendingComparison(m, first, 'again', redraw)).jobId, 'again');
+    assert.equal(pendingComparison(pictureOf(m, 2)), null);
+    const saved = savePictureComparison(m, first, redraw, { jobId: 'again', pictureUrl: '/again', receipt: {} });
+    assert.equal(saved.number, 1);
+    assert.deepEqual(pictureVersions(pictureOf(m, 1)).map(v => v.jobId), ['again']);
+    assert.deepEqual(pictureVersions(pictureOf(m, 2)), []);
+    storePicture(m, comparePictures(pictureOf(m, 1), pictureVersions(pictureOf(m, 1))[0], true));
+    assert.deepEqual(picturesOf(m).map(r => r.pictureUrl), ['/again', '/two'], 'keeping the redraw changes picture 1 in place');
+});
+
+test('a reply with several drawn pictures sends one token each, in number order', () => {
+    const a = reply(['They met at the docks.']);
+    storePicture(a, { target: targetOf(a), number: 2, state: 'done', summary: 'wide shot of the docks' });
+    storePicture(a, { target: targetOf(a), number: 1, state: 'done', summary: 'close shot of the woman' });
+    storePicture(a, { target: targetOf(a), number: 3, state: 'sent', summary: 'not yet drawn' });
+    const prompt = [a];
+    assert.equal(addPictureTokens(prompt), 2);
+    assert.equal(prompt[0].mes, 'They met at the docks.\n\n[Picture 1: close shot of the woman]\n\n[Picture 2: wide shot of the docks]');
+    assert.equal(addPictureTokens(prompt), 0, 'never twice');
 });
 
 test('Fix a face sends the desk the picture, the face and the person\'s photo, and her choice decides which picture stays', () => {

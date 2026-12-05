@@ -23,7 +23,7 @@ import { cancelDeskJob, deskCard, drawOnDesk, followOnDesk, getDeskJob, previewO
 import {
     EARLIER_MESSAGES, POV_WORDS, PictureError, RETRY_MS, SHOT_JOB, addPictureTokens, buildPicture, builderPeople, cardFacts, ADULT_SETTINGS, ADULT_WORDS, adultShot, chatAdultSetting, setChatAdult, everyVariationOn, faceFixJob, fixablePeople, nextNumber, trainLetter,
     comparePictures, ownScene, pendingComparison, peopleSources, pictureBackground, pictureReceipt, pictureScene, pictureVersions, recoveryRedraw, removePicture, redrawWords, savePictureComparison, setPendingComparison,
-    pictureJob, pictureOf, planPerson, planPicture, promptFirstOn, readShot, receiptLines, recordFromBuilt, revisePicture,
+    pictureJob, pictureOf, picturesOf, planPerson, planPicture, promptFirstOn, readShot, receiptLines, recordFromBuilt, revisePicture,
     sendPicture, shotRequest, storePicture, targetOf, waitNote, waitingPictures,
 } from './scene-picture.js';
 
@@ -44,6 +44,8 @@ const profiles = async () => {
     return withPrivatePictureProfile(state.profiles ||= await loadProfiles());
 };
 const keyOf = message => `${message?.send_date || ''}|${String(message?.mes || '').slice(0, 40)}`;
+// A reply can hold several pictures, each drawing on its own: running jobs, job entries and notes are kept per picture.
+const pictureKey = (message, number) => `${keyOf(message)}#${number ?? ''}`;
 const COMPARISON_WORDS = {
     redraw: { keep: 'Keep the redraw', resume: 'Resume redraw' },
     face: { keep: 'Keep the fixed face', resume: 'Resume face fix' },
@@ -69,8 +71,11 @@ function liveFor(message) {
 
 // ---------- who is in the picture ----------
 
-/** The cast of a reply: its scene, the present people's resolved sheets (card, persona, side characters), this reply's Characters card facts. */
-function castAt(index) {
+/**
+ * The cast of a reply: its scene, the present people's resolved sheets (card, persona, side characters), this reply's
+ * Characters card facts. number names the picture whose saved cast a reply with no scene record uses (the newest by default).
+ */
+function castAt(index, number = null) {
     const c = ctx();
     const chat = c.chat || [];
     const message = chat[index];
@@ -92,7 +97,7 @@ function castAt(index) {
     const store = sheetStore(settings());
     let known = [];
     try { known = knownNames(foldChat(chat, c.chatMetadata, {}).current || [], [c.name1, c.name2].filter(Boolean)); } catch { /* no records yet */ }
-    const savedCast = tracked ? null : pictureOf(message)?.castNames;
+    const savedCast = tracked ? null : pictureOf(message, number)?.castNames;
     const names = presentList(savedCast?.length ? savedCast : scene.present);
     const sheets = names.map(name => resolve(sheetFor(store, name, { story, card, persona }) || newSheet({ kind: 'side', name, story })));
     const isPersona = s => persona && foldName(s.name) === foldName(persona.name);
@@ -143,7 +148,7 @@ async function readReplyScene(index, message, revision, chat) {
     await save();
 }
 
-async function castForPicture(index) {
+async function castForPicture(index, number = null) {
     const message = replyAt(index);
     if (!message) throw new PictureError('Open Picture on a story reply.');
     const revision = revisionOf(message);
@@ -159,7 +164,7 @@ async function castForPicture(index) {
     if (replyAt(index) !== message || revisionOf(message).swipe !== revision.swipe || !replySceneTracked(message, KEY)) {
         throw new PictureError('The reply changed. Open Picture on the reply you want to draw.');
     }
-    return castAt(index);
+    return castAt(index, number);
 }
 
 /** The shot call uses the desktop decision route and waits for it by default. */
@@ -215,7 +220,7 @@ function keep(message, record) {
     return stored;
 }
 
-/** Send a built request as the reply's picture and follow it to the end, with the bar's job entry. */
+/** Send a built request as one of the reply's pictures (the number in extra) and follow it to the end, with the bar's job entry. */
 async function send(message, built, extra = {}) {
     const p = await profiles();
     const body = pictureJob(built, { profiles: p, everyVariation: everyVariationOn(settings()) });
@@ -225,17 +230,17 @@ async function send(message, built, extra = {}) {
 }
 
 async function follow(message, record) {
-    const key = keyOf(message);
+    const key = pictureKey(message, record.number);
     let id = state.jobs.get(key);
     if (!id) { id = jobStarted({ job: 'picture', chatId: chatId(), key }); state.jobs.set(key, id); }
     state.running.add(key);
     renderCards();
     try {
         const live = liveFor(message);
-        const result = await sendPicture({ address: address(), message, record, live, onNote: words => { if (words) { setJobWaiting(id, words.replace(/\.$/, '')); noteCard(message, words); } } });
+        const result = await sendPicture({ address: address(), message, record, live, onNote: words => { if (words) { setJobWaiting(id, words.replace(/\.$/, '')); noteCard(message, record.number, words); } } });
         if (live(message)) await save();
         if (!result) { state.jobs.delete(key); jobFinished(id, { ok: false, reason: 'the reply it was drawn for was swiped away or edited, so the picture was dropped' }); return null; }
-        if (result.state === 'superseded') return result;  // a newer picture on this reply owns the job entry and the card
+        if (result.state === 'superseded') return result;  // a newer request for this picture owns the job entry and the card
         if (result.state === 'waiting' || result.state === 'sent') { setJobWaiting(id, waitNote(address())); startRetry(); return result; }
         state.jobs.delete(key);
         if (result.state === 'done') jobFinished(id, { ok: true, text: 'Picture drawn: it shows under the reply' });
@@ -251,29 +256,31 @@ const replyAt = index => { const m = (ctx().chat || [])[index]; return m && !m.i
 
 /**
  * Picture on a reply: one tap draws at once with the chat's view (or the view given), unless "Show the prompt before
- * drawing" is on, which opens the panel instead.
+ * drawing" is on, which opens the panel instead. A reply that already has pictures gets another, with the next number;
+ * number names a picture to draw again in its place (Try again, or the retry loop framing it again).
  */
-export async function tapPicture(index, { pov = null, panel = promptFirst(), firstAskedAt = null } = {}) {
+export async function tapPicture(index, { pov = null, panel = promptFirst(), firstAskedAt = null, number = null } = {}) {
     if (panel) return openPicturePanel(index);
     const message = replyAt(index);
     if (!message) { toast('warning', 'Pictures are drawn for a reply.'); return null; }
-    if (state.running.has(keyOf(message))) { toast('info', 'A picture for this reply is already on its way.'); return null; }
+    if (number != null && state.running.has(pictureKey(message, number))) { toast('info', `Picture ${number} is already on its way.`); return null; }
     if (!address()) { toast('warning', 'Set the image desk\'s address in Setup, Connections, Image desk.'); return null; }
     const view = pov || chatPov();
     const chat = ctx().chat || [];
-    const own = pictureOf(message);
-    const base = { target: targetOf(message), number: firstAskedAt && own?.number ? own.number : nextNumber(chat), pov: view, askedAt: Date.now(), firstAskedAt: firstAskedAt || Date.now(), state: 'framing', error: null };
+    const own = number != null ? pictureOf(message, number) : null;
+    const base = { target: targetOf(message), number: own?.number ?? nextNumber(chat), pov: view, askedAt: Date.now(), firstAskedAt: firstAskedAt || Date.now(), state: 'framing', error: null };
+    const key = pictureKey(message, base.number);
     keep(message, base);
-    state.running.add(keyOf(message));
+    state.running.add(key);
     try {
-        const cast = await castForPicture(index);
+        const cast = await castForPicture(index, base.number);
         const shotInfo = await askShot(cast, index);
         Object.assign(base, { shotAnswer: shotInfo.shot, codes: shotInfo.codes.map(c => c.code), castNames: shotInfo.codes.map(c => c.name) });
         const { built } = await compose(cast, shotInfo, view);
-        state.running.delete(keyOf(message));
+        state.running.delete(key);
         return await send(message, built, base);
     } catch (err) {
-        state.running.delete(keyOf(message));
+        state.running.delete(key);
         if (err?.waitingShot) { keep(message, { ...base, state: 'waiting_shot', error: err.message }); startRetry(); return null; }
         keep(message, own?.state === 'done' ? own : { ...base, state: 'failed', error: err?.message || String(err) });
         await save();
@@ -291,20 +298,20 @@ export async function barPicture() {
 }
 
 /**
- * Draw again from a reply's saved shot, with no new shot call: from the current sheets (design 6.1), in the view given,
- * with her edited prompt when she gave one.
+ * Draw one of a reply's pictures again in its place (same number) from its saved shot, with no new shot call: from the
+ * current sheets (design 6.1), in the view given, with her edited prompt when she gave one.
  */
-export async function redrawPicture(index, { pov = null, prompt = null } = {}) {
+export async function redrawPicture(index, { pov = null, prompt = null, number = null } = {}) {
     const message = replyAt(index);
-    const old = message && pictureOf(message);
-    if (!old?.shotAnswer) return tapPicture(index, { pov, panel: false });
+    const old = message && pictureOf(message, number);
+    if (!old?.shotAnswer) return tapPicture(index, { pov, panel: false, number: old?.number ?? null });
     const view = pov || old.pov || chatPov();
-    const cast = castAt(index);
+    const cast = castAt(index, old.number);
     const codes = cast.sheets.map((s, i) => ({ code: `P${i + 1}`, name: s.name }));
     try {
         let { built } = await compose(cast, { shot: old.shotAnswer, codes }, view, { adult: old.adultChoice || null });
         if (prompt && prompt.trim() !== built.prompt) built = revisePicture(built, prompt);
-        const base = { target: targetOf(message), number: nextNumber(ctx().chat || []), pov: view, adultChoice: old.adultChoice || null, askedAt: Date.now(), shotAnswer: old.shotAnswer, codes: old.codes, castNames: old.castNames || [] };
+        const base = { target: targetOf(message), number: old.number, pov: view, adultChoice: old.adultChoice || null, askedAt: Date.now(), shotAnswer: old.shotAnswer, codes: old.codes, castNames: old.castNames || [] };
         // The old job, if it is still queued or drawing, is no longer wanted: free the card for this one.
         if (old.jobId && (old.state === 'sent' || old.state === 'waiting')) cancelDeskJob(address(), old.jobId).catch(() => {});
         return await send(message, built, base);
@@ -330,10 +337,10 @@ export async function retryWaiting() {
     let framed = false;
     for (const { index, record } of waiting) {
         const message = (ctx().chat || [])[index];
-        if (!message || state.running.has(keyOf(message))) continue;
+        if (!message || state.running.has(pictureKey(message, record.number))) continue;
         // Only the swipe that is showing can be framed again; a waiting desk job goes on its own swipe either way.
         if (record.state === 'waiting_shot' || record.state === 'framing') {
-            if (pictureOf(message)?.number !== record.number) continue;
+            if (!pictureOf(message, record.number)) continue;
             // A picture stops waiting on the shot call after SHOT_GIVE_UP_MS, and one picture is framed again per pass:
             // each try reads the whole chat and sends a request, which can overload a phone when several jobs are waiting.
             const since = record.firstAskedAt || record.askedAt || 0;
@@ -341,7 +348,7 @@ export async function retryWaiting() {
                 keep(message, { ...record, state: 'failed', error: `The text model did not answer for ${Math.round(SHOT_GIVE_UP_MS / 60000)} minutes, so this picture stopped waiting. Tap Try again.` });
                 continue;
             }
-            if (!framed) { framed = true; await tapPicture(index, { pov: record.pov, panel: false, firstAskedAt: since || Date.now() }); }
+            if (!framed) { framed = true; await tapPicture(index, { pov: record.pov, panel: false, firstAskedAt: since || Date.now(), number: record.number }); }
             continue;
         }
         const r = await follow(message, record);
@@ -408,47 +415,48 @@ async function pictureUrl(url) {
 }
 
 const notes = new Map();
-function noteCard(message, words) { notes.set(keyOf(message), words); renderCards(); }
+function noteCard(message, number, words) { notes.set(pictureKey(message, number), words); renderCards(); }
 
 const WAITING = { framing: 'Drawing a picture... Working out the shot.', sent: 'Drawing a picture...', waiting: 'Drawing a picture...', waiting_shot: 'Waiting to draw a picture.' };
 
 function cardFor(index, record, message) {
     const other = record.pov === 'first' ? 'third' : 'first';
     const view = h('p', { class: 'ri-picture-note' }, `View: ${POV_WORDS[record.pov] || POV_WORDS.third}.`);
-    const card = h('div', { class: CARD, 'data-state': record.state, 'data-ri-picture': String(index), role: 'group', 'aria-label': 'Scene picture' });
+    const n = record.number;
+    const card = h('div', { class: CARD, 'data-state': record.state, 'data-ri-picture': String(index), 'data-ri-picture-number': String(n ?? ''), role: 'group', 'aria-label': 'Scene picture' });
     if (WAITING[record.state]) {
         const words = record.state === 'waiting' || (record.state === 'sent' && record.waitingDesk) ? waitNote(address())
-            : record.state === 'waiting_shot' ? waitNote('', { shot: true }) : notes.get(keyOf(message)) || '';
-        card.append(h('p', { role: 'status', 'aria-live': 'polite' }, WAITING[record.state]), words ? h('p', { class: 'ri-picture-note' }, words) : null, view,
-            h('div', { class: 'ri-picture-row' }, btn(`Draw in ${POV_WORDS[other].toLowerCase()} instead`, () => redrawPicture(index, { pov: other }), { disabled: record.state === 'framing' })));
+            : record.state === 'waiting_shot' ? waitNote('', { shot: true }) : notes.get(pictureKey(message, n)) || '';
+        card.append(...[h('p', { role: 'status', 'aria-live': 'polite' }, WAITING[record.state]), words ? h('p', { class: 'ri-picture-note' }, words) : null, view,
+            h('div', { class: 'ri-picture-row' }, btn(`Draw in ${POV_WORDS[other].toLowerCase()} instead`, () => redrawPicture(index, { pov: other, number: n }), { disabled: record.state === 'framing' }))].filter(Boolean));
         return card;
     }
     if (record.state === 'done' && record.pictureUrl && record.collapsed) {
         card.dataset.collapsed = 'true';
         card.append(h('div', { class: 'ri-picture-row' }, h('p', { class: 'ri-picture-note' }, `Picture ${record.number} is hidden.`),
-            btn('Show', () => setCollapsed(index, false)), btn('Delete', () => deletePicture(index))));
+            btn('Show', () => setCollapsed(index, n, false)), btn('Delete', () => deletePicture(index, n))));
         return card;
     }
     if (record.state === 'done' && record.pictureUrl) {
         const img = h('img', { alt: `Picture ${record.number}: ${record.summary || 'scene picture'}`, decoding: 'async' });
         pictureUrl(record.pictureUrl).then(u => { img.src = u; }).catch(err => { img.replaceWith(h('p', { class: 'ri-picture-note' }, `The picture did not load from the image desk: ${err.message}.`)); });
-        card.append(h('button', { type: 'button', class: 'ri-picture-thumb', 'aria-label': `Open picture ${record.number} full screen`, onclick: () => openViewer(index) }, img),
+        card.append(h('button', { type: 'button', class: 'ri-picture-thumb', 'aria-label': `Open picture ${record.number} full screen`, onclick: () => openViewer(index, n) }, img),
             h('div', { class: 'ri-picture-row' }, view, record.plan?.untested ? h('span', { class: 'ri-picture-mark' }, 'Untested') : null, record.plan?.beforeLora ? h('span', { class: 'ri-picture-mark' }, 'Before LoRA') : null),
-            h('div', { class: 'ri-picture-row' }, btn('Hide', () => setCollapsed(index, true)), btn('Delete', () => deletePicture(index))));
+            h('div', { class: 'ri-picture-row' }, btn('Hide', () => setCollapsed(index, n, true)), btn('Delete', () => deletePicture(index, n))));
         return card;
     }
     const words = record.state === 'no_workflow' ? record.error : `The picture was not drawn: ${record.error || 'the desk could not draw it'}.`;
     card.append(h('p', {}, words), view, h('div', { class: 'ri-picture-row' },
-        btn('Try again', () => tapPicture(index, { pov: record.pov, panel: false })),
-        record.prompt ? btn('See the prompt', () => openPicturePanel(index, { fromRecord: true })) : null,
+        btn('Try again', () => tapPicture(index, { pov: record.pov, panel: false, number: n })),
+        record.prompt ? btn('See the prompt', () => openPicturePanel(index, { fromRecord: true, number: n })) : null,
         btn('Dismiss', () => { const m = replyAt(index); if (m) { keep(m, { ...record, state: 'dismissed' }); save(); } })));
     return card;
 }
 
-/** Fold a drawn picture to one line, or open it again; the choice stays with the picture. */
-function setCollapsed(index, collapsed) {
+/** Fold one drawn picture to one line, or open it again; the choice stays with that picture. */
+function setCollapsed(index, number, collapsed) {
     const message = replyAt(index);
-    const record = message && pictureOf(message);
+    const record = message && pictureOf(message, number);
     if (!record) return;
     const next = { ...record };
     if (collapsed) next.collapsed = true; else delete next.collapsed;
@@ -456,17 +464,17 @@ function setCollapsed(index, collapsed) {
     save();
 }
 
-/** Take a picture off its reply, after she says yes. The picture stays on the image desk. */
-async function deletePicture(index) {
+/** Take one picture off its reply, after she says yes; the reply's other pictures stay. The picture stays on the image desk. */
+async function deletePicture(index, number) {
     const message = replyAt(index);
-    const record = message && pictureOf(message);
+    const record = message && pictureOf(message, number);
     if (!record) return;
     if (!await confirmBox(`Delete picture ${record.number} from this reply? Any redraws and edits of it go too. The image desk keeps its copy.`)) return;
     const at = liveFor(message)(message) || message;
-    if (removePicture(at)) { renderCards(); save(); }
+    if (removePicture(at, record.number)) { renderCards(); save(); }
 }
 
-/** Bring every rendered reply's picture card in line with its showing swipe's record. */
+/** Bring every rendered reply's picture cards in line with its showing swipe's records: one card per picture, in number order. */
 export function renderCards() {
     if (typeof document === 'undefined') return;
     loadStyle();
@@ -474,17 +482,24 @@ export function renderCards() {
     for (const node of document.querySelectorAll('#chat .mes[mesid]')) {
         const index = Number(node.getAttribute('mesid'));
         const message = chat[index];
-        const record = message && !message.is_user ? pictureOf(message) : null;
-        const old = node.querySelector(`:scope .${CARD}`);
-        const show = record && record.state !== 'dismissed';
-        const stamp = show ? `${record.number}|${record.state}|${record.collapsed ? 'hidden' : ''}|${record.pictureUrl || ''}|${record.pov}|${notes.get(keyOf(message)) || ''}|${record.error || ''}` : '';
-        if (old?.dataset.stamp === stamp) continue;
-        old?.remove();
-        if (!show) continue;
-        const card = cardFor(index, record, message);
-        card.dataset.stamp = stamp;
-        const text = node.querySelector('.mes_text');
-        if (text) text.after(card); else node.append(card);
+        const records = message && !message.is_user ? picturesOf(message).filter(r => r.state !== 'dismissed') : [];
+        const old = [...node.querySelectorAll(`:scope .${CARD}`)];
+        const stamps = records.map(record => `${record.number}|${record.state}|${record.collapsed ? 'hidden' : ''}|${record.pictureUrl || ''}|${record.pov}|${notes.get(pictureKey(message, record.number)) || ''}|${record.error || ''}`);
+        if (old.length === stamps.length && old.every((card, i) => card.dataset.stamp === stamps[i])) continue;
+        // A card whose picture has not changed stays as it is, so its loaded picture does not flash.
+        const cards = records.map((record, i) => {
+            const same = old.find(card => card.dataset.stamp === stamps[i]);
+            if (same) return same;
+            const card = cardFor(index, record, message);
+            card.dataset.stamp = stamps[i];
+            return card;
+        });
+        for (const card of old) if (!cards.includes(card)) card.remove();
+        let after = node.querySelector('.mes_text');
+        for (const card of cards) {
+            if (after) after.after(card); else node.append(card);
+            after = card;
+        }
     }
 }
 
@@ -496,13 +511,15 @@ function closePanel() { state.panel?.remove(); state.panel = null; }
  * The prompt panel (See prompt first, or Picture with "Show the prompt before drawing" on, or See the prompt on a drawn
  * picture): the prompt in an editable box with the model and workflow it was built for, the point-of-view switch, Reset
  * and Draw. Opening it before a picture runs the shot call (the one added request); flipping the view rebuilds in code.
+ * From a drawn picture (fromRecord, with its number), Draw draws that picture again in its place; otherwise Draw adds a
+ * picture to the reply.
  */
-export async function openPicturePanel(index, { fromRecord = false } = {}) {
+export async function openPicturePanel(index, { fromRecord = false, number = null } = {}) {
     const message = replyAt(index);
     if (!message) { toast('warning', 'Pictures are drawn for a reply.'); return null; }
     loadStyle();
     closePanel();
-    const old = pictureOf(message);
+    const old = pictureOf(message, fromRecord ? number : null);
     let pov = (fromRecord && old?.pov) || chatPov();
     // The picture override can follow the chat setting or supply a yes or no.
     let adult = (fromRecord && old?.adultChoice) || null;
@@ -548,7 +565,7 @@ export async function openPicturePanel(index, { fromRecord = false } = {}) {
         built = null;
         draw.disabled = true;
         reset.disabled = true;
-        const cast = castAt(index);
+        const cast = castAt(index, old?.number);
         const codes = shotInfo.codes || cast.sheets.map((s, i) => ({ code: `P${i + 1}`, name: s.name }));
         const result = await compose(cast, { shot: shotInfo.shot, codes }, pov, { adult });
         if (generation !== requested) return;
@@ -589,7 +606,7 @@ export async function openPicturePanel(index, { fromRecord = false } = {}) {
         const edited = deskWords ? (text.trim() !== deskWords ? { ...built, deskPrompt: text.trim() } : built)
             // With no preview to say which words the desk draws from, an edit also goes as the job's prompt, which every route draws.
             : text.trim() !== built.prompt ? { ...revisePicture(built, text), deskPrompt: text.trim() } : built;
-        const base = { target: targetOf(message), number: nextNumber(ctx().chat || []), pov, adultChoice: adult, askedAt: Date.now(), shotAnswer: shotInfo.shot, codes: (shotInfo.codes || []).map(c => c.code || c), castNames: (shotInfo.codes || []).map(c => c.name || '') };
+        const base = { target: targetOf(message), number: fromRecord && old ? old.number : nextNumber(ctx().chat || []), pov, adultChoice: adult, askedAt: Date.now(), shotAnswer: shotInfo.shot, codes: (shotInfo.codes || []).map(c => c.code || c), castNames: (shotInfo.codes || []).map(c => c.name || '') };
         await send(message, edited, base);
     });
     try {
@@ -610,10 +627,13 @@ export async function openPicturePanel(index, { fromRecord = false } = {}) {
 
 function closeViewer() { state.viewer?.remove(); state.viewer = null; }
 
-/** The full-screen viewer, sized to 100dvh so the phone's toolbars never cover it: the picture, its receipt and its buttons. */
-export async function openViewer(index) {
+/**
+ * The full-screen viewer for one of a reply's pictures (by its number), sized to 100dvh so the phone's toolbars never
+ * cover it: the picture, its receipt and its buttons.
+ */
+export async function openViewer(index, number = null) {
     const message = replyAt(index);
-    const record = message && pictureOf(message);
+    const record = message && pictureOf(message, number);
     if (!record?.pictureUrl) return null;
     loadStyle();
     closeViewer();
@@ -630,17 +650,17 @@ export async function openViewer(index) {
         h('ul', {}, rules.map(r => h('li', {}, `${r.text} (${r.source})`))),
         h('p', {}, 'Prompt as sent:'), sentPrompt);
     const stage = h('div', { class: 'ri-picture-stage' }, img);
-    const sideNames = castAt(index).sheets.filter(s => s.kind === 'side' && !s.facePick).map(s => s.name);
+    const sideNames = castAt(index, record.number).sheets.filter(s => s.kind === 'side' && !s.facePick).map(s => s.name);
     const keepFace = async name => {
         try { const m = await import('./sheets-page.js'); await m.keepFaceFromPicture(name, { job: record.jobId, index: 0 }); note.textContent = `${name}'s sheet starts from this face.`; }
         catch (err) { note.textContent = err.message; }
     };
     // Keep for training adds the picture to the linked identity training list, where
     // the Train on it tick decides the next training set. A picture of two people trains nobody's LoRA.
-    const letter = trainLetter(record, castAt(index).sheets);
+    const letter = trainLetter(record, castAt(index, record.number).sheets);
     const train = btn(record.keepForTraining ? 'Kept for training' : 'Keep for training', async () => {
         const m = replyAt(index);
-        const now = m && pictureOf(m);
+        const now = m && pictureOf(m, record.number);
         if (!now) return;
         if (!letter) { note.textContent = 'A LoRA trains on pictures of one person, and this picture is not of exactly one of Characters A, B or C, so it can\'t go on a training list.'; return; }
         const on = !now.keepForTraining;
@@ -656,7 +676,7 @@ export async function openViewer(index) {
     const live = liveFor(message);
     const current = () => {
         const m = live(message);
-        const now = m && pictureOf(m);
+        const now = m && pictureOf(m, record.number);
         return now?.jobId === record.jobId && now.target?.hash === record.target?.hash && now.swipe === record.swipe ? now : null;
     };
     if (!record.receipt?.graphHash && record.jobId) receipt.addEventListener('toggle', async () => {
@@ -684,7 +704,7 @@ export async function openViewer(index) {
             const latest = current();
             if (!latest) { note.textContent = 'The reply or its picture changed. Open the picture again.'; return; }
             if (selected) { keep(live(message), comparePictures(latest, candidate, true)); save(); }
-            closeViewer(); openViewer(index);
+            closeViewer(); openViewer(index, record.number);
         };
         choose.replaceChildren(btn(keepLabel, () => pick(true)), btn('Keep the original', () => pick(false)));
     };
@@ -695,7 +715,7 @@ export async function openViewer(index) {
         if (state.comparisons.has(comparisonKey)) { note.textContent = 'A comparison for this picture is already on its way.'; return; }
         const pending = pendingComparison(now);
         const comparison = pending || requested;
-        if (!comparison) { openViewer(index); return; }
+        if (!comparison) { openViewer(index, record.number); return; }
         let pendingId = pending?.jobId;
         state.comparisons.add(comparisonKey);
         const progress = (words, job) => {
@@ -745,7 +765,7 @@ export async function openViewer(index) {
     // The fixed picture beside this one, then her choice; nothing changes on the reply until she picks.
     const fixFace = async person => {
         let body;
-        try { body = faceFixJob(record, { photo: person.photo, face: person.face, names: castAt(index).sheets.map(s => s.name) }); }
+        try { body = faceFixJob(record, { photo: person.photo, face: person.face, names: castAt(index, record.number).sheets.map(s => s.name) }); }
         catch (err) { note.textContent = err.message; return; }
         note.textContent = `Fixing ${person.name}'s face on the desk.`;
         await runComparison({ kind: 'face', body, name: person.name });
@@ -758,7 +778,7 @@ export async function openViewer(index) {
             h('div', { class: 'ri-picture-row' },
                 pending ? btn(COMPARISON_WORDS[pending.kind].resume, () => runComparison()) : btn('Redraw', redraw),
                 !pending && btn('Edit an area', () => {
-                    return selectPictureRegion(img, { stage, controls: choose, note, cancel: () => openViewer(index),
+                    return selectPictureRegion(img, { stage, controls: choose, note, cancel: () => openViewer(index, record.number),
                     submit: async (region, words) => {
                         if (!current()) throw new PictureError('The reply or its picture changed. Open the picture again.');
                         const seed = Math.floor(Math.random() * 2 ** 31);
@@ -767,10 +787,10 @@ export async function openViewer(index) {
                         await runComparison({ kind: 'area', body });
                     } });
                 }),
-                btn('See the prompt', () => { closeViewer(); openPicturePanel(index, { fromRecord: true }); }),
+                btn('See the prompt', () => { closeViewer(); openPicturePanel(index, { fromRecord: true, number: record.number }); }),
                 !pending && btn('Fix a face', () => {
                     // A tap starts the face fix. Show both results before the user chooses one.
-                    const who = fixablePeople(record, castAt(index).sheets);
+                    const who = fixablePeople(record, castAt(index, record.number).sheets);
                     if (!who.length) { note.textContent = 'Nobody in this picture has a face pick or a face view yet, so there is no face to fix from.'; return; }
                     if (who.length === 1) { fixFace(who[0]); return; }
                     choose.replaceChildren(...who.map(p => btn(`${p.name}'s face`, () => { choose.replaceChildren(); fixFace(p); })));

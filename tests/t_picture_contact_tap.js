@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { tapPicture } from '../src/image/scene-picture-page.js';
-import { pictureOf } from '../src/image/scene-picture.js';
+import { pictureOf, picturesOf } from '../src/image/scene-picture.js';
 import { linkSheet, sheetStore } from '../src/image/sheets.js';
 import { REPLY_SCENE_SCHEMA, sceneTracker, storeReplyTracker } from '../src/memory/capture.js';
 import { setJobChain } from '../src/routing.js';
@@ -80,20 +80,35 @@ test('Picture on a tracked reply posts the chosen hug workflow and saves the res
         }
         assert.equal(recipe, model === 'krea2_turbo' ? 'krea-two-face-contact' : undefined);
         assert.deepEqual(request.scene.people.map(p => p.character), pov === 'first' ? ['character-c'] : ['character-' + letter.toLowerCase(), 'character-c']);
-        assert.equal(message.swipe_info[0].extra.ri_picture.jobId, record.jobId);
+        assert.equal(message.swipe_info[0].extra.ri_picture.find(r => r.number === record.number).jobId, record.jobId);
         assert.equal(record.receipt.promptAsSent, request.prompt);
     }
     assert.deepEqual([shots.length, posts.length, saves.length], [3, 3, 3]);
-    const previous = structuredClone(pictureOf(message));
+    // Each tap added a picture (her words of 5 December: a new picture never replaces one).
+    assert.deepEqual(picturesOf(message).map(r => [r.number, r.state]), [[1, 'done'], [2, 'done'], [3, 'done']]);
+    // Two taps while neither has finished: two pictures draw at once and both land.
+    const both = await Promise.all([tapPicture(0, { pov: 'third', panel: false }), tapPicture(0, { pov: 'third', panel: false })]);
+    assert.deepEqual(both.map(r => [r?.number, r?.state]), [[4, 'done'], [5, 'done']]);
+    assert.deepEqual(picturesOf(message).map(r => r.jobId), ['job-1', 'job-2', 'job-3', both[0].jobId, both[1].jobId]);
+    assert.notEqual(both[0].jobId, both[1].jobId);
+    assert.equal(posts.length, 5);
+    const previous = structuredClone(picturesOf(message));
     shot.people[1].gaze = 'toward P9';
     assert.equal(await tapPicture(0, { pov: 'third', panel: false }), null);
-    assert.equal(posts.length, 3);
-    assert.deepEqual(pictureOf(message), previous, 'a failed new shot keeps the finished picture and its receipt');
+    assert.equal(posts.length, 5);
+    assert.deepEqual(picturesOf(message).slice(0, 5), previous, 'a failed new shot keeps the finished pictures and their receipts');
+    assert.deepEqual([pictureOf(message, 6)?.state, picturesOf(message).length], ['failed', 6], 'the failed one is its own picture');
+    // Try again on that card draws picture 6 in its place.
+    shot.people[1].gaze = 'toward him';
+    assert.equal((await tapPicture(0, { pov: 'third', panel: false, number: 6 }))?.state, 'done', JSON.stringify(pictureOf(message, 6)?.error));
+    assert.deepEqual(picturesOf(message).map(r => r.number), [1, 2, 3, 4, 5, 6]);
+    assert.deepEqual(picturesOf(message).slice(0, 5), previous);
+    shot.people[1].gaze = 'toward P9';
     const fresh = { ...message, mes: text, swipe_id: 1, swipes: [text, text], swipe_info: [{}, {}], extra: {} };
     host.chat[0] = fresh;
     storeReplyTracker(fresh, 'roleplay_instructions', { sceneTracked: true, scene: { present: ['Rowan', 'Mira'], place: 'a station platform' } });
     assert.equal(await tapPicture(0, { pov: 'third', panel: false }), null);
-    assert.equal(posts.length, 3, 'no generation was submitted for an unknown gaze target');
+    assert.equal(posts.length, 6, 'no generation was submitted for an unknown gaze target');
     assert.equal(pictureOf(fresh).state, 'failed');
     assert.equal(pictureOf(fresh).shotAnswer.people[1].gaze, 'toward P9');
 });

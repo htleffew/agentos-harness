@@ -83,7 +83,8 @@ const metrics = (page, scope) => page.evaluate(scope => {
     return { sideways: document.documentElement.scrollWidth - window.innerWidth, small, count: nodes.length };
 }, scope);
 const newest = page => page.evaluate(() => SillyTavern.getContext().chat.findLastIndex(m => !m.is_user && !m.is_system));
-const record = (page, i) => page.evaluate(i => { const m = SillyTavern.getContext().chat[i]; return m?.extra?.ri_picture || null; }, i);
+// A reply keeps a list of pictures (5 December); this suite follows the newest.
+const record = (page, i) => page.evaluate(i => { const v = SillyTavern.getContext().chat[i]?.extra?.ri_picture; return (Array.isArray(v) ? v.at(-1) : v) || null; }, i);
 const waitState = async (page, i, states, ms = 30000) => {
     const end = Date.now() + ms;
     while (Date.now() < end) { const r = await record(page, i); if (r && states.includes(r.state)) return r; await page.waitForTimeout(250); }
@@ -225,7 +226,8 @@ const waitState = async (page, i, states, ms = 30000) => {
                 const asSent = await page.locator('.ri-picture-panel textarea').inputValue();
                 check(`${width}: See the prompt opens the prompt as it was sent`, asSent === r.prompt, asSent.slice(0, 80));
                 await page.locator('.ri-picture-panel textarea').fill(`${asSent} A kettle steams on the stove.`);
-                const n3 = r.number + 1;
+                // See the prompt on a drawn picture draws that picture again in its place, keeping its number.
+                const n3 = r.number;
                 await page.locator('.ri-picture-panel button', { hasText: 'Draw' }).click();
                 await posted(4);
                 r = await drawn(n3);
@@ -294,7 +296,10 @@ const waitState = async (page, i, states, ms = 30000) => {
                 await page.evaluate(async ({ B, at }) => (await import(`${B}/src/image/scene-picture-page.js`)).tapPicture(at), { B, at });
                 r = await waitState(page, at, ['waiting']);
                 await page.waitForTimeout(400);
-                const off = await page.locator(`#chat .mes[mesid="${at}"] .ri-picture-card`).innerText();
+                // The reply already has the picture from step 4, so this tap adds a second card after it.
+                const cardsOff = page.locator(`#chat .mes[mesid="${at}"] .ri-picture-card`);
+                const off = await cardsOff.last().innerText();
+                check(`${width}: a second Picture tap keeps the first picture and adds a card`, await cardsOff.count() === 2, String(await cardsOff.count()));
                 check(`${width}: with the desk off the card says it waits for the desk`, r?.state === 'waiting' && /Waiting for the image desk at 127\.0\.0\.1:9/.test(off), off.replace(/\n/g, ' | '));
                 await shot('6-desk-off');
                 const postsBefore = desk.posts.length;

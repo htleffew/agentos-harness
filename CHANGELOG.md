@@ -1,24 +1,33 @@
 # Changelog
 
+## 10.0.97
+
+- A reply can now hold more than one picture. Tapping **Picture** again on a reply that already has one draws another picture in its own card under the first, and never replaces it. Each picture has its own **Hide**, **Delete**, full-screen view and redraws, so hiding or deleting one leaves the others as they were. Two pictures can be drawing on the same reply at once.
+- A picture that is still working out its shot no longer shows the word "null" on its card.
+- I rewrote the entries for 10.0.94, 10.0.95 and 10.0.96 below so they name the right buttons and say what changed more exactly.
+- You don't need to do anything after updating. These changes have passed their tests, and nobody has yet seen them in the app.
+
 ## 10.0.96
 
-- When the shot call reads nudity in a reply, the picture is drawn nude. Before, it stopped with "The shot calls for nudity, but the reply records clothes" whenever the reply's record listed an outfit. Now the receipt names the outfit it left out. The adult choice in the picture prompt still decides when you set it.
-- Clothes the record carried over from an earlier reply are still drawn on a clothed picture, and the receipt says they were carried. What someone was doing in an earlier reply no longer stands in for what the shot call read from this one.
-- Your edit in **See prompt first** now reaches the image desk even when the desk didn't answer the preview. Before, that edit could be dropped. On a drawn picture, **See the prompt** now opens the words the desk actually drew from, so drawing again without changes no longer swaps in older words.
-- **Fix face** and the backdrop now get a new seed each time, so trying again gives another picture. Before, the desk used the same seed every time.
-- A saved prompt variation that changes a setting, such as the number of steps, no longer makes every picture fail with "The picture request does not match its model profile".
-- You don't need to do anything after updating. These changes have passed their tests, and nobody has yet seen them in the app.
+- Tapping **Picture** on an adult scene now draws it. Before, it stopped with "The shot calls for nudity, but the reply records clothes" whenever the Characters card listed an outfit. The shot call is the model call that works out the picture from the reply, and it is what marks a scene as adult. Now the extension leaves the outfit out, and the receipt under **Receipt** in the full-screen picture says "[name] wears: nothing", with the outfit it left out.
+- If you want the clothes kept, choose **No** under **Adult scene** in the Picture panel before you draw. The chat's own adult setting still decides ahead of the shot call when you've set it to never or always an adult scene.
+- When someone is wearing clothes the Characters card carried over from an earlier reply, the receipt now says they were carried from an earlier reply. The picture shows what each person is doing in this reply. Before, it could show what they were doing a reply or more ago.
+- In **See prompt first**, when the panel says "The image desk did not answer, so this is the extension's own prompt", your edit now still reaches the image desk. Before, a picture of a character with their own LoRA was drawn without your edit.
+- On a drawn picture, **See the prompt** now opens the words the image desk drew from. Before, it opened the extension's own prompt, so tapping **Draw** with no changes drew those words in place of the desk's.
+- **Fix a face** and **Backdrop** now draw something new each time you try again. Before, trying again drew the same picture.
+- A variation you saved under "Variations saved on this phone" on the **Image desk** page can change a setting, such as the number of steps. Before, every picture drawn with such a variation failed with "The picture request does not match its model profile".
+- You don't need to do anything after updating unless you want clothes kept on adult scenes, as above. These changes have passed their tests, and nobody has yet seen them in the app.
 
 ## 10.0.95
 
-- Chapters stop failing over a quote that is off by punctuation. When the extension closes a chapter, the model quotes lines from its messages as evidence. Before, the whole chapter failed if one quote differed from the message in a dash, an ellipsis or italics marks, or named the wrong message, and you saw **Chapter not filed · Repair**. Now a quote counts when its words are in any message of the chapter. A quote that isn't in any of them is left out of the evidence, and the log says so. A chapter fails only when none of its quotes are there.
-- **Repair** on the divider now files the chapter if it passes the new check. Otherwise it offers to write the chapter again from its messages, and **No** opens the model's answer to fix by hand. Before, the answer it opened was cut off after 12,000 characters, so saving it always failed with "The text is not a JSON object". Answers are now kept whole. A chapter that failed before this update was saved cut off, so for that one, choose to write it again.
-- You don't need to do anything after updating. These changes have passed their tests, and nobody has yet seen them in the app.
+- When the extension closes a chapter, the model quotes lines from its messages as evidence. Before, the chapter failed if one quote differed from its message in a dash, an ellipsis or italics marks, or named the wrong message, and you saw **Chapter not filed · Repair**. Now a quote counts when its words are in any message of the chapter. A quote that isn't in any of them is left out of the evidence, and **Review**, **Request log** says so. The quotes fail a chapter only when none of them are there. A chapter can still fail for other reasons, such as a name that isn't in the story.
+- **Repair** on the divider now files the chapter if it passes the new check. Otherwise it asks whether to write the chapter again from its messages, and **No** opens the model's answer to fix by hand. Before, a long answer was cut off after 12,000 characters, so saving it failed with "The text is not a JSON object". Answers are now kept whole.
+- If a chapter failed before this update with a long answer, tap **Repair**, then **Yes** to write it again. These changes have passed their tests, and nobody has yet seen them in the app.
 
 ## 10.0.94
 
-- A drawn picture in the chat now has **Hide** and **Delete** under it. **Hide** folds the card to one line, and **Show** opens it again. The picture stays folded when you leave the chat and come back. **Delete** asks first, then takes the picture and any redraws and edits of it off that reply. The image desk keeps its copy.
-- You don't need to do anything after updating.
+- A drawn picture in the chat now has **Hide** and **Delete** under it. **Hide** folds the picture to one line that says it's hidden, with **Show** to open it again and **Delete**. The picture stays folded when you leave the chat and come back. **Delete** asks first, then takes the picture and any redraws and edits of it off that reply. The image desk keeps its copy.
+- You don't need to do anything after updating. These changes have passed their tests, and we tried **Hide**, **Show** and **Delete** in the desktop app.
 
 ## 10.0.93
 
