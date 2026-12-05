@@ -7,7 +7,7 @@ import { test } from 'node:test';
 import { regionFromPoints } from '../src/image/region-editor.js';
 import {
     DESK_GAPS, PICTURE_KEY, POV_WORDS, RATING_SET, addPictureTokens, allPictures, buildPicture, builderPeople, builderShot, cardFacts, nextNumber, pictureJob,
-    pictureOf, planPerson, planPicture, promptFirstOn, readShot, receiptLines, recordFromBuilt, revisePicture, sendPicture, stillThere, storePicture,
+    pictureOf, planPerson, planPicture, promptFirstOn, readShot, receiptLines, recordFromBuilt, removePicture, revisePicture, sendPicture, stillThere, storePicture,
     targetOf, tokenOf, waitingPictures, faceFixJob, fixablePeople, keepFaceFix, nudeWordsFor, trainLetter, everyVariationOn, adultShot, chatAdultSetting, setChatAdult,
     pictureScene, peopleSources, comparePictures, pictureReceipt, pictureVersions, pendingComparison, setPendingComparison, savePictureComparison, recoveryRedraw, redrawWords,
 } from '../src/image/scene-picture.js';
@@ -18,6 +18,19 @@ import { FIXTURE_CAST, fixtureProfiles, seedPictureFixture } from './image_fixtu
 const settings = seedPictureFixture();
 globalThis.SillyTavern = { getContext: () => ({ extensionSettings: { roleplay_instructions: settings } }) };
 const profiles = fixtureProfiles(JSON.parse(readFileSync(new URL('../src/image/model-profiles.json', import.meta.url), 'utf8')));
+
+test('deleting a picture takes it off the showing swipe only, and a hidden picture keeps its place', () => {
+    const message = { mes: 'first', swipes: ['first', 'second'], swipe_id: 0, swipe_info: [{}, {}], extra: {} };
+    storePicture(message, { target: targetOf(message), jobId: 'one', pictureUrl: '/one', state: 'done', collapsed: true });
+    assert.equal(pictureOf(message).collapsed, true);
+    message.swipe_id = 1; message.mes = 'second'; message.extra = {};
+    storePicture(message, { target: targetOf(message), jobId: 'two', pictureUrl: '/two', state: 'done' });
+    assert.equal(removePicture(message), true);
+    assert.equal(pictureOf(message), null);
+    assert.equal(message.swipe_info[1].extra.ri_scene_picture ?? Object.values(message.swipe_info[1].extra)[0], undefined);
+    assert.equal(Object.values(message.swipe_info[0].extra)[0].jobId, 'one');
+    assert.equal(removePicture(message), false);
+});
 
 test('an area edit can finish on a hidden swipe and restore its original picture and receipt', () => {
     const region = regionFromPoints({ x: 50, y: 70 }, { x: 2, y: 3 }, 100, 80);

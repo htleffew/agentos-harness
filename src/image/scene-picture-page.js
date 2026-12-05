@@ -3,7 +3,7 @@
 // the Scene pictures section of Setup. The rules are in scene-picture.js and run in node.
 //
 // A Picture tap starts the draw. The prompt-first option opens the review panel before submitting the job.
-import { ctx, isChatOpen, KEY, on, toast } from '../st.js';
+import { confirmBox, ctx, isChatOpen, KEY, on, toast } from '../st.js';
 import { chatState, saveChatState, saveSettings, settings } from '../store.js';
 import { snapshotScene, sceneFromReplyHeader } from '../state.js';
 import { jobFinished, jobStarted, setJobWaiting } from '../job-activity.js';
@@ -22,7 +22,7 @@ import { withPrivatePictureProfile } from './private-profile.js';
 import { cancelDeskJob, deskCard, drawOnDesk, followOnDesk, getDeskJob, previewOnDesk, syncDeskProfile, trainOnDesk } from './desk-client.js';
 import {
     EARLIER_MESSAGES, POV_WORDS, PictureError, RETRY_MS, SHOT_JOB, addPictureTokens, buildPicture, builderPeople, cardFacts, ADULT_SETTINGS, ADULT_WORDS, adultShot, chatAdultSetting, setChatAdult, everyVariationOn, faceFixJob, fixablePeople, nextNumber, trainLetter,
-    comparePictures, ownScene, pendingComparison, peopleSources, pictureBackground, pictureReceipt, pictureScene, pictureVersions, recoveryRedraw, redrawWords, savePictureComparison, setPendingComparison,
+    comparePictures, ownScene, pendingComparison, peopleSources, pictureBackground, pictureReceipt, pictureScene, pictureVersions, recoveryRedraw, removePicture, redrawWords, savePictureComparison, setPendingComparison,
     pictureJob, pictureOf, planPerson, planPicture, promptFirstOn, readShot, receiptLines, recordFromBuilt, revisePicture,
     sendPicture, shotRequest, storePicture, targetOf, waitNote, waitingPictures,
 } from './scene-picture.js';
@@ -423,11 +423,18 @@ function cardFor(index, record, message) {
             h('div', { class: 'ri-picture-row' }, btn(`Draw in ${POV_WORDS[other].toLowerCase()} instead`, () => redrawPicture(index, { pov: other }), { disabled: record.state === 'framing' })));
         return card;
     }
+    if (record.state === 'done' && record.pictureUrl && record.collapsed) {
+        card.dataset.collapsed = 'true';
+        card.append(h('div', { class: 'ri-picture-row' }, h('p', { class: 'ri-picture-note' }, `Picture ${record.number} is hidden.`),
+            btn('Show', () => setCollapsed(index, false)), btn('Delete', () => deletePicture(index))));
+        return card;
+    }
     if (record.state === 'done' && record.pictureUrl) {
         const img = h('img', { alt: `Picture ${record.number}: ${record.summary || 'scene picture'}`, decoding: 'async' });
         pictureUrl(record.pictureUrl).then(u => { img.src = u; }).catch(err => { img.replaceWith(h('p', { class: 'ri-picture-note' }, `The picture did not load from the image desk: ${err.message}.`)); });
         card.append(h('button', { type: 'button', class: 'ri-picture-thumb', 'aria-label': `Open picture ${record.number} full screen`, onclick: () => openViewer(index) }, img),
-            h('div', { class: 'ri-picture-row' }, view, record.plan?.untested ? h('span', { class: 'ri-picture-mark' }, 'Untested') : null, record.plan?.beforeLora ? h('span', { class: 'ri-picture-mark' }, 'Before LoRA') : null));
+            h('div', { class: 'ri-picture-row' }, view, record.plan?.untested ? h('span', { class: 'ri-picture-mark' }, 'Untested') : null, record.plan?.beforeLora ? h('span', { class: 'ri-picture-mark' }, 'Before LoRA') : null),
+            h('div', { class: 'ri-picture-row' }, btn('Hide', () => setCollapsed(index, true)), btn('Delete', () => deletePicture(index))));
         return card;
     }
     const words = record.state === 'no_workflow' ? record.error : `The picture was not drawn: ${record.error || 'the desk could not draw it'}.`;
@@ -436,6 +443,27 @@ function cardFor(index, record, message) {
         record.prompt ? btn('See the prompt', () => openPicturePanel(index, { fromRecord: true })) : null,
         btn('Dismiss', () => { const m = replyAt(index); if (m) { keep(m, { ...record, state: 'dismissed' }); save(); } })));
     return card;
+}
+
+/** Fold a drawn picture to one line, or open it again; the choice stays with the picture. */
+function setCollapsed(index, collapsed) {
+    const message = replyAt(index);
+    const record = message && pictureOf(message);
+    if (!record) return;
+    const next = { ...record };
+    if (collapsed) next.collapsed = true; else delete next.collapsed;
+    keep(message, next);
+    save();
+}
+
+/** Take a picture off its reply, after she says yes. The picture stays on the image desk. */
+async function deletePicture(index) {
+    const message = replyAt(index);
+    const record = message && pictureOf(message);
+    if (!record) return;
+    if (!await confirmBox(`Delete picture ${record.number} from this reply? Any redraws and edits of it go too. The image desk keeps its copy.`)) return;
+    const at = liveFor(message)(message) || message;
+    if (removePicture(at)) { renderCards(); save(); }
 }
 
 /** Bring every rendered reply's picture card in line with its showing swipe's record. */
@@ -449,7 +477,7 @@ export function renderCards() {
         const record = message && !message.is_user ? pictureOf(message) : null;
         const old = node.querySelector(`:scope .${CARD}`);
         const show = record && record.state !== 'dismissed';
-        const stamp = show ? `${record.number}|${record.state}|${record.pictureUrl || ''}|${record.pov}|${notes.get(keyOf(message)) || ''}|${record.error || ''}` : '';
+        const stamp = show ? `${record.number}|${record.state}|${record.collapsed ? 'hidden' : ''}|${record.pictureUrl || ''}|${record.pov}|${notes.get(keyOf(message)) || ''}|${record.error || ''}` : '';
         if (old?.dataset.stamp === stamp) continue;
         old?.remove();
         if (!show) continue;

@@ -587,6 +587,16 @@ export function storePicture(message, record) {
     return v;
 }
 
+/** Take the showing swipe's picture off a reply, from the message and from that swipe's own copy. Returns whether one was there. */
+export function removePicture(message) {
+    const v = pictureOf(message);
+    if (!v) return false;
+    delete message.extra[PICTURE_KEY];
+    const info = Array.isArray(message.swipe_info) ? message.swipe_info[v.swipe] : null;
+    if (info?.extra && typeof info.extra === 'object') delete info.extra[PICTURE_KEY];
+    return true;
+}
+
 /** The picture record kept on one swipe of a message, showing or not, or null. */
 function onSwipe(message, swipe) {
     const info = Array.isArray(message?.swipe_info) ? message.swipe_info[swipe]?.extra?.[PICTURE_KEY] : null;

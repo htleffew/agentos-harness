@@ -1,5 +1,10 @@
 # Changelog
 
+## 10.0.94
+
+- A drawn picture in the chat now has **Hide** and **Delete** under it. **Hide** folds the card to one line, and **Show** opens it again. The picture stays folded when you leave the chat and come back. **Delete** asks first, then takes the picture and any redraws and edits of it off that reply. The image desk keeps its copy.
+- You don't need to do anything after updating.
+
 ## 10.0.93
 
 - **See prompt first** now shows the workflow the Image Desk will actually draw on, and the prompt it will use. Before, the box showed the extension's own prompt, but for one of your characters with their own LoRA the desk writes its own words and drew those instead, so your edits in the box never reached the picture. Now the box shows the desk's words for those pictures, and when you edit them and tap **Draw**, the desk draws your edited words. **Reset** goes back to the desk's words. If the desk doesn't answer, the box shows the extension's own prompt and says so.
