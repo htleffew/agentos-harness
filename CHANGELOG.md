@@ -1,5 +1,11 @@
 # Changelog
 
+## 10.0.99
+
+- With **See prompt first** on, **Draw** works while the shot is still being worked out. If you tap it before the prompt shows, the panel closes and the picture starts as soon as the shot is ready. The dot on the **Picture** button blinks until it's drawn.
+- If the desktop doesn't answer the shot call, tapping **Draw** leaves the picture waiting on the reply, and it starts when the desktop answers.
+- You don't need to do anything after updating. These changes have passed their tests, and nobody has yet seen them in the app.
+
 ## 10.0.98
 
 - A picture on its way no longer puts a big card under the reply. The orange dot on the **Picture** button in the composer bar blinks while a picture draws, and it turns red if one fails.

@@ -259,9 +259,10 @@ const replyAt = index => { const m = (ctx().chat || [])[index]; return m && !m.i
 /**
  * Picture on a reply: one tap draws at once with the chat's view (or the view given), unless "Show the prompt before
  * drawing" is on, which opens the panel instead. A reply that already has pictures gets another, with the next number;
- * number names a picture to draw again in its place (Try again, or the retry loop framing it again).
+ * number names a picture to draw again in its place (Try again, or the retry loop framing it again). framing: the panel's shot
+ * call already on its way ({ cast, shotInfo }), when she tapped Draw before it answered; adult: her choice in the panel.
  */
-export async function tapPicture(index, { pov = null, panel = promptFirst(), firstAskedAt = null, number = null } = {}) {
+export async function tapPicture(index, { pov = null, panel = promptFirst(), firstAskedAt = null, number = null, framing = null, adult = null } = {}) {
     if (panel) return openPicturePanel(index);
     const message = replyAt(index);
     if (!message) { toast('warning', 'Pictures are drawn for a reply.'); return null; }
@@ -270,17 +271,16 @@ export async function tapPicture(index, { pov = null, panel = promptFirst(), fir
     const view = pov || chatPov();
     const chat = ctx().chat || [];
     const own = number != null ? pictureOf(message, number) : null;
-    const base = { target: targetOf(message), number: own?.number ?? nextNumber(chat), pov: view, askedAt: Date.now(), firstAskedAt: firstAskedAt || Date.now(), state: 'framing', error: null };
+    const base = { target: targetOf(message), number: own?.number ?? nextNumber(chat), pov: view, adultChoice: adult, askedAt: Date.now(), firstAskedAt: firstAskedAt || Date.now(), state: 'framing', error: null };
     const key = pictureKey(message, base.number);
     state.cancelled.delete(key);
     state.failedHere.delete(key);
     keep(message, base);
     state.running.add(key);
     try {
-        const cast = await castForPicture(index, base.number);
-        const shotInfo = await askShot(cast, index);
+        const { cast, shotInfo } = framing ? await framing : await frame(index, base.number);
         Object.assign(base, { shotAnswer: shotInfo.shot, codes: shotInfo.codes.map(c => c.code), castNames: shotInfo.codes.map(c => c.name) });
-        const { built } = await compose(cast, shotInfo, view);
+        const { built } = await compose(cast, shotInfo, view, { adult });
         state.running.delete(key);
         if (state.cancelled.has(key)) return null;  // she cancelled it while the shot was being worked out
         return await send(message, built, base);
@@ -294,6 +294,12 @@ export async function tapPicture(index, { pov = null, panel = promptFirst(), fir
         toast(err instanceof PictureError ? 'warning' : 'error', err?.message || String(err));
         return null;
     }
+}
+
+/** The cast of a reply and its shot call. */
+async function frame(index, number = null) {
+    const cast = await castForPicture(index, number);
+    return { cast, shotInfo: await askShot(cast, index) };
 }
 
 /** Picture on the composer bar: the newest reply. */
@@ -590,13 +596,17 @@ export async function openPicturePanel(index, { fromRecord = false, number = nul
     // The words the desk writes itself for this picture (the one-person Krea route), from its preview; null when it draws ours.
     let deskWords = null;
     let draft = fromRecord && old?.edited ? (redrawWords(old) || old.prompt) : null;
-    const status = h('p', { role: 'status', 'aria-live': 'polite', class: 'ri-picture-note' }, shotInfo ? '' : 'Working out the shot...');
+    // Her ask of 5 December: Draw works while the shot is worked out. Tapped early, the panel closes and the picture goes on
+    // from the same shot call, on the Picture pin.
+    const framing = shotInfo ? null : frame(index);
+    framing?.catch(() => {});
+    const status = h('p', { role: 'status', 'aria-live': 'polite', class: 'ri-picture-note' }, shotInfo ? '' : 'Working out the shot. You can tap Draw now, and the picture starts as soon as the shot is ready.');
     const about = h('p', { class: 'ri-picture-note' });
     const marks = h('div', { class: 'ri-picture-row' });
     const warn = h('div', { class: 'ri-picture-warn' });
     const box = h('textarea', { 'aria-label': 'Picture prompt', spellcheck: false, disabled: true });
     const sw = h('button', { type: 'button', class: 'ri-picture-btn ri-picture-switch', role: 'switch', 'aria-checked': String(pov === 'first'), 'aria-label': 'View' }, POV_WORDS[pov]);
-    const draw = btn('Draw', null, { 'data-primary': '', disabled: true });
+    const draw = btn('Draw', null, { 'data-primary': '', disabled: !framing });
     const adultPick = h('select', { class: 'ri-picture-btn', 'aria-label': 'Adult scene' }, [['', 'As the chat says'], ['yes', 'Yes'], ['no', 'No']].map(([v, t]) => h('option', { value: v, selected: (adult || '') === v }, t)));
     const reset = btn('Reset', () => { draft = null; if (built) box.value = deskWords ?? built.prompt; showWarnings(); }, { disabled: true });
     const panel = h('div', { class: 'ri-picture-panel', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Picture' },
@@ -625,7 +635,7 @@ export async function openPicturePanel(index, { fromRecord = false, number = nul
     const fill = async () => {
         const requested = ++generation;
         built = null;
-        draw.disabled = true;
+        draw.disabled = !framing;
         reset.disabled = true;
         const cast = castAt(index, old?.number);
         const codes = shotInfo.codes || cast.sheets.map((s, i) => ({ code: `P${i + 1}`, name: s.name }));
@@ -664,6 +674,10 @@ export async function openPicturePanel(index, { fromRecord = false, number = nul
     draw.addEventListener('click', async () => {
         const text = box.value;
         closePanel();
+        if (!built) {
+            if (framing) return tapPicture(index, { pov, panel: false, framing, adult, number: fromRecord && old ? old.number : null });
+            return null;
+        }
         // Where the desk writes its own words, her edit of them goes to the desk as the job's prompt.
         const edited = deskWords ? (text.trim() !== deskWords ? { ...built, deskPrompt: text.trim() } : built)
             // With no preview to say which words the desk draws from, an edit also goes as the job's prompt, which every route draws.
@@ -673,14 +687,14 @@ export async function openPicturePanel(index, { fromRecord = false, number = nul
     });
     try {
         if (!shotInfo) {
-            const cast = await castForPicture(index);
-            shotInfo = await askShot(cast, index);
+            ({ shotInfo } = await framing);
+            if (state.panel !== overlay) return overlay;  // she tapped Draw or closed the panel while the shot was worked out
             status.textContent = '';
         }
         await fill();
         box.focus({ preventScroll: true });
     } catch (err) {
-        status.textContent = err?.waitingShot ? `${waitNote('', { shot: true })}. Close this and tap Picture to have it wait on the reply.` : err?.message || String(err);
+        status.textContent = err?.waitingShot ? `${waitNote('', { shot: true })}. Tap Draw to have it wait on the reply and start when the desktop answers.` : err?.message || String(err);
     }
     return overlay;
 }
