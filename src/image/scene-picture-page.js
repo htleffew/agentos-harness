@@ -15,14 +15,14 @@ import { h } from '../ui/dom.js';
 import { selectPictureRegion } from './region-editor.js';
 import { registerPage } from '../ui/page-registry.js';
 import { INTERCEPTOR } from '../hide.js';
-import { loadProfiles } from './prompt-builder.js';
+import { indoorsOf, loadProfiles } from './prompt-builder.js';
 import { newSheet, resolve, sheetFor, sheetStore } from './sheets.js';
 import { POV_SETTINGS, choosePov, chatPovSetting, setChatPov } from './pov.js';
 import { withPrivatePictureProfile } from './private-profile.js';
 import { cancelDeskJob, deskCard, drawOnDesk, followOnDesk, getDeskJob, trainOnDesk } from './desk-client.js';
 import {
     EARLIER_MESSAGES, POV_WORDS, PictureError, RETRY_MS, SHOT_JOB, addPictureTokens, buildPicture, builderPeople, cardFacts, ADULT_SETTINGS, ADULT_WORDS, adultShot, chatAdultSetting, setChatAdult, everyVariationOn, faceFixJob, fixablePeople, nextNumber, trainLetter,
-    comparePictures, ownScene, pendingComparison, peopleSources, pictureBackground, pictureReceipt, pictureScene, pictureVersions, recoveryRedraw, savePictureComparison, setPendingComparison,
+    comparePictures, ownScene, pendingComparison, peopleSources, pictureBackground, pictureReceipt, pictureScene, pictureVersions, recoveryRedraw, redrawWords, savePictureComparison, setPendingComparison,
     pictureJob, pictureOf, planPerson, planPicture, promptFirstOn, readShot, receiptLines, recordFromBuilt, revisePicture,
     sendPicture, shotRequest, storePicture, targetOf, waitNote, waitingPictures,
 } from './scene-picture.js';
@@ -192,7 +192,9 @@ async function compose(cast, shotInfo, pov, { seed = Math.floor(Math.random() * 
     // The reply's own place and time, else what the shot call read from it, else what earlier replies carry.
     const sc = pictureScene({ scene: cast.scene, own: cast.own || {}, shot });
     const background = pictureBackground(sc.place, cast.scene.environment, cast.otherNames);
-    const scene = { place: sc.place, background, time: sc.time, weather: sc.weather, properNouns: cast.otherNames };
+    // Indoors the light is a lamp's and the sky stays out, as on a backdrop.
+    const indoors = indoorsOf(sc.place, typeof cast.scene.environment === 'string' ? cast.scene.environment : '');
+    const scene = { place: sc.place, background, time: sc.time, weather: sc.weather, indoors, properNouns: cast.otherNames };
     const built = buildPicture({ profiles: p, plan, people, viewer, scene, shot, pov, seed, custom: settings().imagePrompts || null });
     built.sources = { ...sc.sources, ...peopleSources(people, shot, shotInfo.codes || []) };
     return { plan, built };
@@ -677,7 +679,7 @@ export async function openViewer(index) {
     };
     const redraw = () => {
         if (!record.body?.request?.prompt) { note.textContent = 'This picture has no saved scene request. Use See the prompt.'; return; }
-        const box = h('textarea', { 'aria-label': 'Saved scene prompt', value: record.body.request.prompt });
+        const box = h('textarea', { 'aria-label': 'Saved scene prompt', value: redrawWords(record) });
         const draw = btn('Draw comparison', async () => {
             if (!current()) return;
             draw.disabled = true;

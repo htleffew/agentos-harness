@@ -9,7 +9,7 @@ import {
     DESK_GAPS, PICTURE_KEY, POV_WORDS, RATING_SET, addPictureTokens, allPictures, buildPicture, builderPeople, builderShot, cardFacts, nextNumber, pictureJob,
     pictureOf, planPerson, planPicture, promptFirstOn, readShot, receiptLines, recordFromBuilt, revisePicture, sendPicture, stillThere, storePicture,
     targetOf, tokenOf, waitingPictures, faceFixJob, fixablePeople, keepFaceFix, nudeWordsFor, trainLetter, everyVariationOn, adultShot, chatAdultSetting, setChatAdult,
-    pictureScene, peopleSources, comparePictures, pictureReceipt, pictureVersions, pendingComparison, setPendingComparison, savePictureComparison, recoveryRedraw,
+    pictureScene, peopleSources, comparePictures, pictureReceipt, pictureVersions, pendingComparison, setPendingComparison, savePictureComparison, recoveryRedraw, redrawWords,
 } from '../src/image/scene-picture.js';
 import { profileMismatches } from '../src/image/desk-client.js';
 import { applyLooks, description, linkSheet, resolve, newSheet, editSheet, sheetStore } from '../src/image/sheets.js';
@@ -444,6 +444,27 @@ test('a nude picture keeps its scene flag through the prompt panel edit and reco
     assert.equal(recoveryRedraw({ body: legacy }, words, 101).request.scene.people[0].nude, true);
     legacy.request.prompt = 'A person wearing a nude-colored dress.';
     assert.equal(recoveryRedraw({ body: legacy }, words, 101).request.scene.people[0].nude, undefined);
+});
+
+test('a redraw of a picture whose words the Desk wrote starts from those words and sends an edit as the job prompt', () => {
+    const body = { source: 'ri', function: 'one_known', seed: 7, prompt: 'an earlier edit', variations: 'all',
+        request: { model: 'zimage_base', prompt: 'zkc7 woman, reading by the window', scene: { people: [{ handle: 'the woman' }] } } };
+    const asSent = 'This person, zkc7 woman, reading by the window, from the waist up. She is wearing a grey sweater.';
+    const record = { body, seed: 7, sceneRecipe: 'character-c-solo', receipt: { promptAsSent: asSent } };
+    assert.equal(redrawWords(record), asSent);
+    const edited = recoveryRedraw(record, 'This person, zkc7 woman, laughing by the window.', 99);
+    assert.equal(edited.prompt, 'This person, zkc7 woman, laughing by the window.');
+    assert.equal(edited.seed, 7);
+    assert.equal(edited.request.prompt, body.request.prompt);
+    assert.equal(edited.recipe, 'character-c-solo');
+    assert.equal(edited.variations, undefined);
+    const again = recoveryRedraw(record, asSent, 99);
+    assert.equal(again.prompt, undefined);
+    assert.equal(again.seed, 99);
+    // Where the Desk drew the request's own words, the box shows them and an edit replaces the request prompt as before.
+    const same = { body, receipt: { promptAsSent: body.request.prompt } };
+    assert.equal(redrawWords(same), body.request.prompt);
+    assert.equal(recoveryRedraw(same, 'zkc7 woman, laughing', 99).request.prompt, 'zkc7 woman, laughing');
 });
 
 test('the picture receipt shows a note from the Desk about wider framing', () => {

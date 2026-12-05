@@ -1,5 +1,13 @@
 # Changelog
 
+## 10.0.88
+
+- Scene pictures set indoors now get indoor light. The extension never worked out whether a scene was inside, so it described the light as if every scene were outdoors; a kitchen at night was "lit by street lamps and windows", and rainy weather added "overcast light, rain falling" even indoors. Now, when the scene's place or environment mentions a kitchen, bedroom, room, inn or the like, the extension treats the scene as indoors. An indoor scene at night is lamplit, and indoors the weather no longer changes the light.
+- When the scene tracker records a person's outfit as "none", "nothing", "naked" or "nude", the picture prompt now has no clothing words for that person. Before, it read "wearing none" or the like. Whether that person is drawn nude is decided as before, first by your choice for that picture, then by the chat's adult setting, and then by the model, which judges it from the moment.
+- When a picture shows one character who has their own LoRA on the Image Desk, the Desk writes its own prompt from the scene. Until now the **Redraw** box showed the extension's prompt instead, so an edit there changed nothing. The box now shows the prompt the Desk drew the picture from, and when you edit it, the extension sends your version to the Desk, which draws from it. On a nude picture of one character, the Desk still writes its own prompt, and an edit in the box there changes nothing.
+- Tapping **Picture** sometimes stopped with "The gaze for ... needs a clear direction or target" even when the reply said where the person was looking. It happened when the model described a look with words such as "glaring at him" or "eyes locked on her". Those pictures now draw. If a reply never says where a person looks, **Picture** still stops and asks.
+- You don't need to do anything after updating. These changes have passed their tests, and nobody has yet seen them in the app.
+
 ## 10.0.87
 
 - On the **Google AI Studio free tier** route in TauriTavern, the extension's requests could still fail with `Invalid JSON payload received. Unknown name "reasoning_effort": Cannot find field.` The likely cause is a `reasoning_effort` line in the **Additional Parameters** of the preset that the route's connection profile uses. Version 10.0.83 was meant to leave that line out of the extension's requests to Google, but the extension looked for Additional Parameters only where SillyTavern keeps them. TauriTavern keeps a separate set for each Chat Completion source, such as Google AI Studio, so in TauriTavern nothing was removed.

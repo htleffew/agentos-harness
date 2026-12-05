@@ -287,9 +287,9 @@ function gazePhrase(raw, actor, targets, names) {
     if (namesIn(text, names).length || /\bP\d+\b/i.test(text)) return unclear();
     text = plainWords(text, names).replace(/^(?:he|she|they|the (?:man|woman|person))\s+(?:(?:is|are)\s+)?/i, '')
         .replace(/^looks?\b/i, 'looking').replace(/^gazes?\b/i, 'gazing').replace(/^glances?\b/i, 'glancing').replace(/^stares?\b/i, 'staring')
-        .replace(/^(?:(?:his|her|their) )?(?:eyes?|gaze)\s+(?:fixed\s+)?on\s+/i, 'looking at ');
+        .replace(/^(?:(?:his|her|their) )?(?:eyes?|gaze)\s+(?:(?:fixed|locked|glued|trained|resting|set)\s+)?on\s+/i, 'looking at ');
     if (/^(?:at|towards?|into|past|over|away|up|down|left|right|back|straight|ahead|out|to the|off[- ]camera)\b/i.test(text)) text = `looking ${text}`;
-    if (!/^(?:looking|gazing|glancing|staring|watching|focusing|averting|meeting|following|tracking|squinting|peering|studying)\s+\S/i.test(text)
+    if (!/^(?:looking|gazing|glancing|staring|watching|focusing|averting|meeting|following|tracking|squinting|peering|studying|glaring|eyeing|scanning|searching|holding|locking|keeping|casting|turning|lowering|raising|darting|narrowing|fixing)\s+\S/i.test(text)
         || /\b(?:at|towards?|into|past|from)\s*$/i.test(text)) return unclear();
     return text;
 }
@@ -383,6 +383,11 @@ export function framing(profile, shot = 'medium', shape, shotShape = SHOT_SHAPE)
 }
 
 // ---------- scene and background ----------
+
+const INDOORS = /\b(room|inn|tavern|taproom|hall|kitchen|bedroom|bathroom|office|study|library|cellar|attic|corridor|hallway|chamber|parlou?r|shop|store|bar|pub|cafe|restaurant|apartment|flat|house|cabin|church|temple|chapel|cell|lobby|car|carriage|train|ship's cabin|inside|indoors)\b/i;
+
+/** Whether the place reads as indoors, so the light is a lamp's and the sky stays out. */
+export const indoorsOf = (place, environment = '') => INDOORS.test(`${place} ${environment}`);
 
 export function deriveLight(time = '', weather = '', indoors = false) {
     const t = String(time).toLowerCase(), w = String(weather).toLowerCase();

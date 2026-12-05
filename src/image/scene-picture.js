@@ -96,7 +96,8 @@ export function ownScene(record = {}, header = {}) {
 function uncode(text, codes = [], keepUnknown = false) {
     let s = String(text ?? '');
     for (const c of [...codes].sort((a, b) => b.code.length - a.code.length)) {
-        s = s.replace(new RegExp(`\\b${c.code}['’]s\\b`, 'g'), `the ${c.noun}'s`).replace(new RegExp(`\\b${c.code}\\b`, 'g'), `the ${c.noun}`);
+        // A model sometimes writes the code in lower case ("looking at p2").
+        s = s.replace(new RegExp(`\\b${c.code}['']s\\b`, 'gi'), `the ${c.noun}'s`).replace(new RegExp(`\\b${c.code}\\b`, 'gi'), `the ${c.noun}`);
     }
     return (keepUnknown ? s : s.replace(/\b[Pp]\d+\b/g, '')).replace(/\s+/g, ' ').trim();
 }
@@ -361,6 +362,8 @@ const fold = s => String(s ?? '').toLocaleLowerCase().normalize('NFKD').replace(
  * This reply's Characters card facts by name ({ outfit, doing, holding }), from the reply's own tracker (what was recorded
  * on this reply, never a value carried from an earlier one). Clothes marked hidden stay out (design 9.2).
  */
+const NO_GARMENT = /^\s*(?:none|nothing|n\/a|-|naked|nude)\.?\s*$/i;
+
 export function cardFacts(tracked = []) {
     const out = {};
     for (const item of Array.isArray(tracked) ? tracked : []) {
@@ -368,7 +371,9 @@ export function cardFacts(tracked = []) {
         const outfit = unwrap(item.outfit);
         const holding = filledText(item.holding);
         out[fold(item.name)] = {
-            outfit: Array.isArray(outfit) ? outfit.filter(o => o && !(typeof o === 'object' && (o.hidden || o.worn === false))) : typeof outfit === 'string' ? outfit : '',
+            // "none" or "nothing" names no garment; whether a person is drawn nude is the adult setting's call.
+            outfit: Array.isArray(outfit) ? outfit.filter(o => o && !(typeof o === 'string' && NO_GARMENT.test(o)) && !(typeof o === 'object' && (o.hidden || o.worn === false)))
+                : typeof outfit === 'string' && !NO_GARMENT.test(outfit) ? outfit : '',
             doing: typeof unwrap(item.doing) === 'string' ? unwrap(item.doing) : '',
             holding: /^none\.?$/i.test(holding) ? '' : holding,
             location: filledText(item.location),
@@ -675,10 +680,28 @@ export function keepFaceFix(record, fix, { fixed }) {
     return { ...record, pictureUrl: fix.pictureUrl, jobId: fix.jobId, fixedFrom: { jobId: record.jobId, pictureUrl: record.pictureUrl, name: fix.name } };
 }
 
+/**
+ * The words a redraw starts from: the prompt the Desk drew from when it wrote its own (the one-person Krea route builds its
+ * words from the scene), else the saved request's prompt.
+ */
+export function redrawWords(record) {
+    const sent = String(record?.receipt?.promptAsSent || '').trim();
+    const asked = String(record?.body?.request?.prompt || '').trim();
+    return sent && sent !== asked ? sent : asked;
+}
+
 /** Replay the saved scene. An edited prompt keeps its seed; unchanged words get a new draw. */
 export function recoveryRedraw(record, words, newSeed) {
     const source = record?.body;
     if (!source?.request?.prompt) throw new PictureError('This picture has no saved scene request. Open See the prompt to build one.');
+    const shown = redrawWords(record);
+    if (shown !== String(source.request.prompt).trim()) {
+        // The Desk wrote these words itself, so an edit goes to it as the job's own prompt, which it draws from in their place.
+        const changed = String(words ?? '').trim() !== shown;
+        const { variations, prompt: _earlier, ...body } = source;
+        return { ...body, ...(record.sceneRecipe ? { recipe: record.sceneRecipe, variation: record.sceneVariation ?? null } : {}),
+            seed: changed ? (source.seed ?? record.seed) : newSeed, ...(changed ? { prompt: String(words).trim() } : {}) };
+    }
     const edited = revisePicture({ ...source.request, seed: source.seed }, words);
     const changed = edited.prompt !== source.request.prompt;
     let scene = source.request.scene;

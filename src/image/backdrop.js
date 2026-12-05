@@ -14,7 +14,9 @@
 // The pure part (prompt, record, lookup, wait rules, scrim) runs in node (tests/t_backdrop.js); the button, the layer
 // behind the chat and the retry loop mount only when a page is present.
 
-import { deriveLight, plainWords, timePhrase } from './prompt-builder.js';
+import { deriveLight, indoorsOf, plainWords, timePhrase } from './prompt-builder.js';
+
+export { indoorsOf };
 import { drawOnDesk, followOnDesk } from './desk-client.js';
 import { swipeOf } from '../memory/fold.js';
 
@@ -32,10 +34,6 @@ const value = v => (v && typeof v === 'object' && !Array.isArray(v) && Object.ha
 const text = v => (typeof value(v) === 'string' ? value(v) : '');
 // Capture's time field ("evening, day 3"): the story's day count is no picture fact.
 const pictureTime = t => tidy(String(t || '').replace(/,?\s*\bday\s+\d+\b/gi, '').replace(/\b\d{1,2}:\d{2}\b/g, ''));
-const INDOORS = /\b(room|inn|tavern|taproom|hall|kitchen|bedroom|bathroom|office|study|library|cellar|attic|corridor|hallway|chamber|parlou?r|shop|store|bar|pub|cafe|restaurant|apartment|flat|house|cabin|church|temple|chapel|cell|lobby|car|carriage|train|ship's cabin|inside|indoors)\b/i;
-
-/** Whether the place reads as indoors, so the light is a lamp's and the sky stays out. */
-export const indoorsOf = (place, environment = '') => INDOORS.test(`${place} ${environment}`);
 
 /** The picture's shape for the screen she tapped on: portrait on a tall screen, landscape on a wide one, else square. */
 export function shapeFor(width, height) {
