@@ -369,6 +369,23 @@ test('each person wears this reply\'s outfit, hidden clothes left out; with none
     for (const n of ['Lena', 'Vesk']) assert.ok(!built.prompt.includes(n), n);
 });
 
+test('clothes carried from an earlier reply are worn but give way to nudity in this one, and a carried action is left for the shot call', () => {
+    const facts = cardFacts([{ name: 'Vesk', outfit: { v: 'a coat', from: 3 }, doing: { v: 'reading a map', from: 3 } }]);
+    assert.deepEqual([facts.vesk.outfit, facts.vesk.outfitCarried, facts.vesk.doing], ['a coat', true, '']);
+    const p = planPicture({ people: [planPerson(VESK)], shot: { adult: true, people: [{ code: 'P1' }] }, profiles });
+    const shot = { shot: 'full_body', camera: 'eye level', adult: true, adultSource: 'agent', people: [{ code: 'P1', action: 'stepping out of the bath' }] };
+    const [nude] = builderPeople(p, [VESK], { facts, shot, codes: [{ code: 'P1' }], profiles });
+    assert.deepEqual([nude.nude, nude.outfit, nude.doing], [true, '', 'stepping out of the bath']);
+    assert.doesNotThrow(() => buildPicture({ profiles, plan: p, people: [nude], shot }));
+    const [dressed] = builderPeople(p, [VESK], { facts, shot: { ...shot, adult: false }, codes: [{ code: 'P1' }], profiles });
+    assert.deepEqual([dressed.outfit, dressed.outfitFrom], ['a coat', 'earlier']);
+});
+
+test('a cleared held object never appears in the Picture prompt', () => {
+    const facts = cardFacts([{ name: 'Lena', holding: { v: 'none', from: 3 } }]);
+    assert.equal(facts.lena.holding, '');
+});
+
 test('a saved legacy shot still supplies details when its old reply has no scene record', () => {
     const codes = [{ code: 'P1', name: 'Mira', noun: 'woman' }];
     const shot = { shot: 'medium', shape: 'portrait', camera: 'eye level', action: '', adult: false, location: 'a farmhouse kitchen', time: 'late evening',
@@ -658,8 +675,9 @@ test('an adult moment uses optional private wording for the visible areas', () =
     const automatic = { ...shot, adultSource: 'agent' };
     const tracked = builderPeople(p, [VESK, LENA], { facts: { vesk: { outfit: 'a coat', condition: 'a bandaged left forearm', doing: 'reading a map' } },
         shot: { ...automatic, people: [{ code: 'P1', action: 'waving a bare arm', outfit: 'a vest', condition: 'uninjured' }] }, codes: [{ code: 'P1' }, { code: 'P2' }], profiles });
-    assert.deepEqual([tracked[0].outfit, tracked[0].doing, tracked[0].condition], ['a coat', 'reading a map', 'a bandaged left forearm']);
-    assert.throws(() => buildPicture({ profiles, plan: p, people: tracked, shot: automatic }), /reply records clothes for Vesk/);
+    // Her ruling of 5 December: the shot call's nudity wins over the outfit the reply recorded, and the receipt names it.
+    assert.deepEqual([tracked[0].nude, tracked[0].outfit, tracked[0].outfitLeftOut, tracked[0].doing, tracked[0].condition], [true, '', 'a coat', 'reading a map', 'a bandaged left forearm']);
+    assert.doesNotThrow(() => buildPicture({ profiles, plan: p, people: tracked, shot: automatic }));
 });
 
 test('linked sheets take their look, height and references from the local profile', () => {
@@ -804,8 +822,9 @@ test('Fix a face sends the desk the picture, the face and the person\'s photo, a
     assert.deepEqual(fixablePeople({ ...done, plan: { people: [{ name: 'Tam' }, { name: 'Lena' }] } }, sheets), [{ name: 'Lena', face: 1, photo: 'lena_view.png' }]);
     assert.deepEqual(fixablePeople({ ...done, plan: { people: [{ name: 'Vesk' }] } }, sheets), [{ name: 'Vesk', face: null, photo: 'vesk_face.png' }]);
     // The request shape the desk's face fix takes (desk tests/ig6.test.mjs): edit, from the job, one reference.
-    const body = faceFixJob(done, { photo: 'lena_view.png', face: 1, names: ['Vesk', 'Lena', 'Lena', ''] });
-    assert.deepEqual(body, { source: 'ri', function: 'edit', seed: null, request: { job: 'edit', fromJob: 'j1', fromFile: 0, refs: ['lena_view.png'], names: ['Vesk', 'Lena'], pov: 'third', face: 1 } });
+    const body = faceFixJob(done, { photo: 'lena_view.png', face: 1, names: ['Vesk', 'Lena', 'Lena', ''], seed: 9 });
+    assert.ok(Number.isInteger(faceFixJob(done, { photo: 'h.png' }).seed), 'each face fix gets a fresh seed');
+    assert.deepEqual(body, { source: 'ri', function: 'edit', seed: 9, request: { job: 'edit', fromJob: 'j1', fromFile: 0, refs: ['lena_view.png'], names: ['Vesk', 'Lena'], pov: 'third', face: 1 } });
     assert.ok(!('face' in faceFixJob(done, { photo: 'h.png' }).request), 'no face number for one person');
     assert.throws(() => faceFixJob({ ...done, state: 'sent' }, { photo: 'h.png' }), /not finished/);
     assert.throws(() => faceFixJob(done, { photo: null }), /no face pick/);

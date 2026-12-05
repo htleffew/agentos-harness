@@ -356,11 +356,14 @@ export function planPicture({ people = [], shot = {}, pov = 'third', profiles })
 // ---------- the people the builder takes ----------
 
 const unwrap = v => (v && typeof v === 'object' && !Array.isArray(v) && Object.hasOwn(v, 'v') ? v.v : v);
+// The tracker wraps a value it carried from an earlier reply as { v, from }; a value recorded on this reply is bare.
+const carriedValue = v => !!(v && typeof v === 'object' && !Array.isArray(v) && Object.hasOwn(v, 'v'));
 const fold = s => String(s ?? '').toLocaleLowerCase().normalize('NFKD').replace(/[̀-ͯ]/g, '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 
 /**
- * This reply's Characters card facts by name ({ outfit, doing, holding }), from the reply's own tracker (what was recorded
- * on this reply, never a value carried from an earlier one). Clothes marked hidden stay out (design 9.2).
+ * This reply's Characters card facts by name ({ outfit, outfitCarried, doing, holding, ... }), from the reply's own tracker.
+ * Clothes carried from an earlier reply are still worn, so the outfit keeps them and says so (outfitCarried); what someone
+ * is doing is this reply's only, so a carried one is left for the shot call. Clothes marked hidden stay out (design 9.2).
  */
 const NO_GARMENT = /^\s*(?:none|nothing|n\/a|-|naked|nude)\.?\s*$/i;
 
@@ -374,7 +377,8 @@ export function cardFacts(tracked = []) {
             // "none" or "nothing" names no garment; whether a person is drawn nude is the adult setting's call.
             outfit: Array.isArray(outfit) ? outfit.filter(o => o && !(typeof o === 'string' && NO_GARMENT.test(o)) && !(typeof o === 'object' && (o.hidden || o.worn === false)))
                 : typeof outfit === 'string' && !NO_GARMENT.test(outfit) ? outfit : '',
-            doing: typeof unwrap(item.doing) === 'string' ? unwrap(item.doing) : '',
+            outfitCarried: carriedValue(item.outfit),
+            doing: !carriedValue(item.doing) && typeof item.doing === 'string' ? item.doing : '',
             holding: /^none\.?$/i.test(holding) ? '' : holding,
             location: filledText(item.location),
             condition: filledText(item.conditions),
@@ -417,16 +421,17 @@ export function builderPeople(plan, sheets = [], { facts = {}, shot = {}, codes 
         // then the sheet's outfit.
         const onCard = Array.isArray(card.outfit) ? card.outfit.length : card.outfit;
         const outfit = onCard ? card.outfit : said.outfit || r.outfit || '';
-        const outfitFrom = onCard ? 'card' : said.outfit ? 'reply' : r.outfit ? 'sheet' : '';
+        const outfitFrom = onCard ? (card.outfitCarried ? 'earlier' : 'card') : said.outfit ? 'reply' : r.outfit ? 'sheet' : '';
         const person = { name: r.name, aliases: r.aliases || [], noun: r.noun || NOUNS[r.sex] || 'person', sex: r.sex || 'unknown', look: r.look || '', lookShort: r.lookShort || '', outfitFrom,
             heightCm: r.heightCm ?? null, heightBand: r.heightBand ?? null, toneTag: r.toneTag || '', outfit, doing: card.doing || said.action || '', expression: said.expression || '', gaze: said.gaze || '',
             holding: card.holding || '', location: card.location || '', condition: card.condition || said.condition || '', position: said.place === 'middle' ? 'centre' : said.place, refs };
         if (r.lora) person.lora = r.lora;
-        // A stored garment survives an automatic shot inference. The visible cast is
-        // checked in buildPicture, after the off-camera viewer has been removed.
+        // Her ruling of 5 December: when the shot call reads nudity in this reply, the picture is drawn nude, over any outfit the
+        // tracker recorded; the receipt names the outfit left out.
         const trackedOutfit = Array.isArray(card.outfit) ? card.outfit.map(item => typeof item === 'string' ? item : item?.item || item?.name || item?.text || '').filter(Boolean).join(', ') : String(card.outfit || '').trim();
         const clearWardrobe = onCard && !/^(?:none|unknown|n\/?a|(?:entirely |fully |completely )?(?:nude|naked|unclothed|undressed)|nothing|no (?:clothes|clothing))\.?$/i.test(trackedOutfit);
-        if (shot.adult && (!clearWardrobe || shot.adultSource === 'picture' || shot.adultSource === 'chat')) {
+        if (shot.adult) {
+            if (clearWardrobe) person.outfitLeftOut = trackedOutfit;
             person.nude = true;
             person.nudeWords = nudeWordsFor({ sex: person.sex, lora: r.lora }, shot, profiles);
             person.outfit = '';
@@ -470,7 +475,7 @@ export function peopleSources(people = [], shot = {}, codes = [], presentFrom = 
         outfits: people.map(p => {
             const at = codes.findIndex(c => fold(c.name) === fold(p.name));
             const said = (shot.people || []).find(x => x.code === codes[at]?.code) || {};
-            return { name: p.name, text: p.nude ? '' : typeof p.outfit === 'string' ? p.outfit : (p.outfit || []).map(o => (typeof o === 'string' ? o : o?.item || '')).filter(Boolean).join(', '), from: p.nude ? '' : p.outfitFrom || '', condition: p.condition || said.condition || '' };
+            return { name: p.name, text: p.nude ? '' : typeof p.outfit === 'string' ? p.outfit : (p.outfit || []).map(o => (typeof o === 'string' ? o : o?.item || '')).filter(Boolean).join(', '), from: p.nude ? '' : p.outfitFrom || '', leftOut: p.nude ? p.outfitLeftOut || '' : '', condition: p.condition || said.condition || '' };
         }),
     };
 }
@@ -491,8 +496,6 @@ export function builderShot(shot = {}, pov = 'third') {
  * for; throws ImagePromptError when the builder refuses.
  */
 export function buildPicture({ profiles, plan, people, viewer = null, scene = {}, shot = {}, pov = 'third', seed = null, custom = null }) {
-    const clothed = shot.adult && people.find(person => person.outfitFrom === 'card' && !person.nude);
-    if (clothed) throw new PictureError(`The shot calls for nudity, but the reply records clothes for ${clothed.name}. In the picture prompt choose No to keep the outfit or Yes to override it.`);
     const frame = builderShot(shot, pov);
     if (people.length === 1 && people[0].doing) {
         frame.action = people[0].doing;
@@ -668,12 +671,13 @@ export function fixablePeople(record, sheets = []) {
 }
 
 /** Build a job that redraws one selected face from its approved reference. */
-export function faceFixJob(record, { photo, face = null, names = [] }) {
+export function faceFixJob(record, { photo, face = null, names = [], seed = Math.floor(Math.random() * 2 ** 31) }) {
     if (!record?.jobId || record.state !== 'done') throw new PictureError('This picture is not finished on the desk, so there is no face to fix yet.');
     if (!photo) throw new PictureError('That person has no face pick or face view yet, so there is no face to fix from.');
     const request = { job: 'edit', fromJob: record.jobId, fromFile: 0, refs: [photo], names: [...new Set(names.filter(Boolean))], pov: record.pov === 'first' ? 'first' : 'third' };
     if (Number.isInteger(face)) request.face = face;
-    return { source: 'ri', function: 'edit', seed: null, request };
+    // A fresh seed each time, so fixing the same face again gives another try (with none, the desk drew its saved seed every time).
+    return { source: 'ri', function: 'edit', seed, request };
 }
 
 /**
@@ -922,6 +926,8 @@ export function receiptLines(record = {}) {
         }
         for (const o of src.outfits || []) {
             if (o.from === 'reply') lines.push([`${o.name} wears`, `${o.text}, read from the reply by the shot call`]);
+            else if (o.from === 'earlier') lines.push([`${o.name} wears`, `${o.text}, carried from an earlier reply`]);
+            else if (o.leftOut) lines.push([`${o.name} wears`, `nothing: the shot call read nudity in this reply, so ${o.leftOut} was left out`]);
             else if (o.from === 'sheet') lines.push([`${o.name} wears`, `${o.text}, from the character sheet (the reply's record has none)`]);
             if (o.condition) lines.push([`${o.name}'s condition`, o.condition]);
         }

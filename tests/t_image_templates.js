@@ -7,6 +7,7 @@ import { fixtureProfiles } from './image_fixtures.js';
 import { ImagePromptError, buildImagePrompt, reviseImagePrompt } from '../src/image/prompt-builder.js';
 import { render, slotsOf } from '../src/image/prompt-templates.js';
 import { resolveTemplate, workflowFor } from '../src/image/template-resolve.js';
+import { profileMismatches } from '../src/image/desk-client.js';
 import {
     checkTemplate, chooseVariation, createVariation, customState, deleteVariation, functionsOf, getTemplate, getVariation, listTemplates,
     listVariations, memoryStore, renameVariation, resetTemplate, saveTemplate, unchooseVariation, updateVariation,
@@ -227,7 +228,8 @@ test('a variation chosen for a function is what the builder uses, its model incl
     assert.equal(r.model, 'hidream');
     assert.match(r.prompt, /^Calm photograph of exactly two people\./);
     assert.equal(r.settings.steps, 30);
-    assert.deepEqual(r.template, { source: 'variation', variation: { id: v.id, name: 'HiDream calm' }, overridden: ['main'] });
+    assert.deepEqual(r.template, { source: 'variation', variation: { id: v.id, name: 'HiDream calm' }, overridden: ['main'], settings: { steps: 30 } });
+    assert.deepEqual(profileMismatches(r, profiles), [], 'a variation\'s own settings pass the profile check');
     // The shipped default is untouched and still reachable.
     assert.equal(profiles.templates.families.hidream.interaction.parts.main, shipped.main);
     const d = buildImagePrompt({ profiles, model: 'hidream', job: 'interaction', variation: 'default', custom, scene: SCENE, people: [MIRA, OREN], shot: { action: 'in a close warm hug' } });

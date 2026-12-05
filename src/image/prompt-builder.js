@@ -733,7 +733,7 @@ export function buildImagePrompt({ profiles, model, job, functionId, custom = nu
         loras: ps.filter(p => p.lora).map(p => ({ person: p.handle, ...p.lora })),
         summary, notes, warnings, profileHash: profileHash(profile),
         modelLabel: profile.label, jobLabel: JOB_NAMES[job], functionId: fn, workflow: workflowFor(profiles, model, job),
-        template: { source: wording.source, variation: wording.variation, overridden: wording.overridden },
+        template: { source: wording.source, variation: wording.variation, overridden: wording.overridden, ...(Object.keys(wording.settings || {}).length ? { settings: { ...wording.settings } } : {}) },
         seed: seed ?? null, wildcards: filled.picks,
         loraScene: loraScene(ps, frame, sceneParts_, scene, out, names),
         pov,

@@ -510,7 +510,7 @@ export async function openPicturePanel(index, { fromRecord = false } = {}) {
     let built = null;
     // The words the desk writes itself for this picture (the one-person Krea route), from its preview; null when it draws ours.
     let deskWords = null;
-    let draft = fromRecord && old?.edited ? old.prompt : null;
+    let draft = fromRecord && old?.edited ? (redrawWords(old) || old.prompt) : null;
     const status = h('p', { role: 'status', 'aria-live': 'polite', class: 'ri-picture-note' }, shotInfo ? '' : 'Working out the shot...');
     const about = h('p', { class: 'ri-picture-note' });
     const marks = h('div', { class: 'ri-picture-row' });
@@ -562,7 +562,7 @@ export async function openPicturePanel(index, { fromRecord = false } = {}) {
         }
         const theirs = String(preview?.prompt || '').trim();
         if (theirs && theirs !== String(built.prompt).trim()) deskWords = theirs;
-        box.value = draft ?? (fromRecord && old?.prompt && old.pov === pov && (old.adultChoice || null) === adult ? old.prompt : deskWords ?? built.prompt);
+        box.value = draft ?? (fromRecord && old?.prompt && old.pov === pov && (old.adultChoice || null) === adult ? (redrawWords(old) || old.prompt) : deskWords ?? built.prompt);
         box.disabled = false; draw.disabled = false; reset.disabled = false;
         about.textContent = preview?.recipeName
             ? `The image desk draws this on ${preview.recipeName}${preview.variationName ? `, ${preview.variationName}` : ''}.`
@@ -587,7 +587,8 @@ export async function openPicturePanel(index, { fromRecord = false } = {}) {
         closePanel();
         // Where the desk writes its own words, her edit of them goes to the desk as the job's prompt.
         const edited = deskWords ? (text.trim() !== deskWords ? { ...built, deskPrompt: text.trim() } : built)
-            : text.trim() !== built.prompt ? revisePicture(built, text) : built;
+            // With no preview to say which words the desk draws from, an edit also goes as the job's prompt, which every route draws.
+            : text.trim() !== built.prompt ? { ...revisePicture(built, text), deskPrompt: text.trim() } : built;
         const base = { target: targetOf(message), number: nextNumber(ctx().chat || []), pov, adultChoice: adult, askedAt: Date.now(), shotAnswer: shotInfo.shot, codes: (shotInfo.codes || []).map(c => c.code || c), castNames: (shotInfo.codes || []).map(c => c.name || '') };
         await send(message, edited, base);
     });

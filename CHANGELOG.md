@@ -1,5 +1,14 @@
 # Changelog
 
+## 10.0.96
+
+- When the shot call reads nudity in a reply, the picture is drawn nude. Before, it stopped with "The shot calls for nudity, but the reply records clothes" whenever the reply's record listed an outfit. Now the receipt names the outfit it left out. The adult choice in the picture prompt still decides when you set it.
+- Clothes the record carried over from an earlier reply are still drawn on a clothed picture, and the receipt says they were carried. What someone was doing in an earlier reply no longer stands in for what the shot call read from this one.
+- Your edit in **See prompt first** now reaches the image desk even when the desk didn't answer the preview. Before, that edit could be dropped. On a drawn picture, **See the prompt** now opens the words the desk actually drew from, so drawing again without changes no longer swaps in older words.
+- **Fix face** and the backdrop now get a new seed each time, so trying again gives another picture. Before, the desk used the same seed every time.
+- A saved prompt variation that changes a setting, such as the number of steps, no longer makes every picture fail with "The picture request does not match its model profile".
+- You don't need to do anything after updating. These changes have passed their tests, and nobody has yet seen them in the app.
+
 ## 10.0.95
 
 - Chapters stop failing over a quote that is off by punctuation. When the extension closes a chapter, the model quotes lines from its messages as evidence. Before, the whole chapter failed if one quote differed from the message in a dash, an ellipsis or italics marks, or named the wrong message, and you saw **Chapter not filed · Repair**. Now a quote counts when its words are in any message of the chapter. A quote that isn't in any of them is left out of the evidence, and the log says so. A chapter fails only when none of its quotes are there.

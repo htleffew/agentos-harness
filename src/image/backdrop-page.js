@@ -128,7 +128,8 @@ export async function tapBackdrop() {
         const records = fold(chat, c.chatMetadata, {}).current || [];
         const names = knownNames(records, [c.name1, c.name2].filter(Boolean)).map(n => n.name);
         const built = buildBackdrop({ profiles, scene: sceneAt(), names, shape: shapeFor(globalThis.innerWidth, globalThis.innerHeight) });
-        const body = deskJob(built, { fn: 'backdrop', profiles });
+        // A fresh seed each time, so drawing the backdrop again gives another picture (with none, the desk drew its saved seed every time).
+        const body = deskJob(built, { fn: 'backdrop', profiles, seed: Math.floor(Math.random() * 2 ** 31) });
         return await run(chat[at], body, built);
     } catch (err) {
         toast(err instanceof BackdropError ? 'warning' : 'error', err.message || String(err));

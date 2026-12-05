@@ -39,7 +39,8 @@ export function profileMismatches(built, profiles) {
     if (!profile) return [`model-profiles.json has no model "${built?.model}".`];
     const out = [];
     if (built.profileHash && built.profileHash !== profileHash(profile)) out.push('The request was built from another version of the profile.');
-    const settings = { ...profile.settings, ...(built.refs?.length && profile.withReferences ? profile.withReferences : {}) };
+    // A saved variation may change settings on purpose; those count as the profile's for this request.
+    const settings = { ...profile.settings, ...(built.refs?.length && profile.withReferences ? profile.withReferences : {}), ...(built.template?.settings || {}) };
     for (const [k, v] of Object.entries(settings)) if (JSON.stringify(built.settings?.[k]) !== JSON.stringify(v)) out.push(`Setting ${k} is ${JSON.stringify(built.settings?.[k])}; the profile says ${JSON.stringify(v)}.`);
     for (const k of Object.keys(built.settings || {})) if (!(k in settings)) out.push(`Setting ${k} is not in the profile.`);
     const sizes = [...Object.values(profile.sizes || {}), ...Object.values(profile.fullBodySizes || {})].map(s => `${s[0]}x${s[1]}`);

@@ -81,6 +81,8 @@ test("RI's request matches the profile, and a request that drifts from it is not
     assert.equal(body.request.prompt, built().prompt);
     assert.equal(body.request.profileHash, profileHash(PROFILES.models.zimage_turbo));
     assert.match(profileMismatches(built({ settings: { ...PROFILES.models.zimage_turbo.settings, steps: 20 } }), PROFILES)[0], /steps is 20; the profile says 8/);
+    // A saved variation that changes a setting is the request it means to be (it was refused before, so every picture failed).
+    assert.deepEqual(profileMismatches(built({ settings: { ...PROFILES.models.zimage_turbo.settings, steps: 20 }, template: { settings: { steps: 20 } } }), PROFILES), []);
     assert.match(profileMismatches(built({ width: 1000 }), PROFILES)[0], /Size 1000x768/);
     assert.match(profileMismatches(built({ negative: 'blurry' }), PROFILES)[0], /negative/);
     assert.match(profileMismatches(built({ profileHash: 'deadbeef' }), PROFILES)[0], /another version of the profile/);
