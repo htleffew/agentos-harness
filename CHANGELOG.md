@@ -1,5 +1,12 @@
 # Changelog
 
+## 10.0.91
+
+- On the composer bar, the red and coloured warnings (a note such as the spend warning, a background job that failed, and **Failed** after a quick action fails) used to show as wide chips with a coloured outline and an uppercase label. Each now shows as a square icon the same size as the other buttons, with a plain grey edge. The icon keeps the colour of its state, so you still see red when something's wrong.
+- When you tap a note, you see its message, its actions and **Dismiss**, as before. When you tap a failed job, you see the job list with **Retry**, **Open the page** and **Dismiss**, as before. When you tap the **Failed** icon, you now see a small popup with the message, **Open the error** and **Dismiss**. Before, a tap went straight to the error, and you couldn't clear the marker; now **Dismiss** takes it off the bar.
+- When you tap the new button with two chevrons, just before **More**, you see all your pinned actions, on a second row if they don't fit on one; the bar's other controls then sit at the end of that second line. The button appears when some pinned actions don't fit on one row, and it stays there while you're using two rows, so you can switch back to one. The extension remembers your choice and uses it in every chat. You can still open the full list with **More**.
+- You don't need to do anything after updating. These changes have passed their tests, and nobody has yet seen them in the app.
+
 ## 10.0.90
 
 - Every book that's on in a chat now has **Remove from this chat** in the **World Info books for this chat** list, including Lore books you use as a base book or guidelines book. Before, only books the extension made had it. The book itself doesn't change in World Info. In that chat, while the extension is on, the extension leaves the book's entries out of every request, stops using it as a base book or assigned book, and turns off its instruction lists. If you attached the book in SillyTavern itself, it stays attached there; the extension still leaves it out of that chat while it's on, and if you want it gone even with the extension off, remove it in SillyTavern too. **Delete book everywhere** still appears only on books the extension made.

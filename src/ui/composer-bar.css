@@ -76,6 +76,9 @@
     min-width: 0;
     overflow: hidden;
 }
+/* Two rows (her ask of 4 December): the pins wrap onto a second line and every one shows. */
+.ri-bar-row[data-rows="two"] { height: auto; min-height: calc(var(--ri-hit-size) + var(--ri-gap)); flex-wrap: wrap; justify-content: flex-end; row-gap: var(--ri-gap); padding-block: calc(var(--ri-gap) / 2); }
+.ri-bar-row[data-rows="two"] .ri-bar-pins { order: -1; flex: 1 1 100%; flex-wrap: wrap; row-gap: var(--ri-gap); overflow: visible; }
 
 /* B42: the three wrap buttons. Idle, they fill the status slot's reserved width. While the slot shows a status or
    a note they sit after the pins instead, set apart by a hairline, and the pins give up the room. */
@@ -190,6 +193,10 @@
     cursor: pointer;
 }
 .ri-bar-status-button[hidden] { display: none; }
+/* Her ask of 4 December: a note, a failed job or a failed request is one small icon the size of the other buttons, with no
+   coloured edge; the icon carries the colour and a tap opens the words with Dismiss. */
+.ri-bar-status-button.ri-bar-alert { flex: 0 0 var(--ri-hit-size); width: var(--ri-hit-size); max-width: var(--ri-hit-size); padding: 0; justify-content: center; border-color: var(--ri-line); }
+.ri-bar-alert .ri-bar-chip-label { display: none; }
 .ri-bar-status-button:focus-visible { outline: 2px solid var(--ri-focus); outline-offset: 2px; }
 .ri-bar-status-button[data-tone="call"] { --ri-status-ink: var(--ri-call); }
 .ri-bar-status-button[data-tone="reply"] { --ri-status-ink: var(--ri-reply); }

@@ -2,7 +2,7 @@
 // in a container the extension owns. The jobs a tap runs live in quick-actions.js (the runner).
 import { h } from './dom.js';
 import { accessibleName, barPins, composerBar, costWords, kindOf, listQuickActions, moveBarPin, pinToBar,
-    QUICK_ACTION_KINDS, setBarFolded } from '../quick-actions.js';
+    QUICK_ACTION_KINDS, setBarFolded, setBarTwoRows } from '../quick-actions.js';
 import { LOOK_DEFAULTS, lookSettings, SCALE_RANGE, saveLook } from './theme/styles.js';
 import { fitBottom } from './generate-sheet.js';
 import { applyWrap, saveInlineSettings, shownWraps } from '../inline-direction.js';
@@ -291,9 +291,9 @@ function wrapButton(wrap) {
 
 function noticeButton(notice) {
     const full = notice.count > 1 ? `${notice.text} (${notice.count} notes)` : notice.text;
-    // The label sits in its own span so a long one ends in an ellipsis inside the chip's padding, never cut at its edge.
-    const control = h('button', { type: 'button', class: 'ri-bar-status-button ri-bar-notice', 'data-tone': notice.tone || 'problem',
-        'aria-label': full, 'aria-haspopup': 'dialog', title: full }, icon(notice.icon || 'fa-circle-info'), h('span', { class: 'ri-bar-chip-label' }, notice.label));
+    // Her ask of 4 December: a note is one small icon, the size of the other buttons; its words and Dismiss open on a tap.
+    const control = h('button', { type: 'button', class: 'ri-bar-status-button ri-bar-notice ri-bar-alert', 'data-tone': notice.tone || 'problem',
+        'aria-label': full, 'aria-haspopup': 'dialog', title: full }, icon(notice.icon || 'fa-circle-info'));
     control.addEventListener('click', () => {
         if (state.popover?.riAnchor === control) { closePopover(); return; }
         const done = () => closePopover();
@@ -359,7 +359,7 @@ function activityButton(activity) {
     const first = kind === 'running' ? activity.running[0] : activity.notice;
     const more = kind === 'running' && activity.running.length > 1 ? ` +${activity.running.length - 1}` : '';
     const label = (kind === 'running' ? `${first.name} ${first.waiting ? first.waiting.charAt(0).toLowerCase() + first.waiting.slice(1) : 'running in the background'}${more ? `, and ${activity.running.length - 1} more` : ''}` : first.text).replace(/\.$/, '');
-    const control = h('button', { type: 'button', class: 'ri-bar-status-button ri-bar-activity', 'data-state': kind, 'data-job': first.job,
+    const control = h('button', { type: 'button', class: `ri-bar-status-button ri-bar-activity${kind === 'failed' ? ' ri-bar-alert' : ''}`, 'data-state': kind, 'data-job': first.job,
         'aria-label': `${label}. Open the job list`, 'aria-haspopup': 'dialog', title: label },
     icon(ACTIVITY_ICONS[kind]), h('span', { class: 'ri-bar-chip-label' }, `${first.short}${more}`));
     control.addEventListener('click', () => {
@@ -412,9 +412,17 @@ function statusSlot(wraps) {
             'aria-label': `View ${status.count} ${status.count === 1 ? 'option' : 'options'}`, onclick: () => runner?.view?.() },
         icon('fa-circle-check'), `View ${status.count}`);
     } else if (status.state === 'failed') {
-        control = h('button', { type: 'button', class: 'ri-bar-status-button', 'data-tone': 'problem',
-            'aria-label': `${status.title || 'Request'} failed. Open the error`, onclick: () => runner?.showFailure?.() },
-        icon('fa-triangle-exclamation'), 'Failed');
+        const said = `${status.title || 'Request'} failed.${status.error ? ` ${status.error}` : ''}`;
+        control = h('button', { type: 'button', class: 'ri-bar-status-button ri-bar-alert', 'data-tone': 'problem',
+            'aria-label': `${status.title || 'Request'} failed. Open the error or dismiss it`, 'aria-haspopup': 'dialog', title: said },
+        icon('fa-triangle-exclamation'));
+        control.addEventListener('click', () => {
+            if (state.popover?.riAnchor === control) { closePopover(); return; }
+            const act = (text, run) => h('button', { type: 'button', class: 'ri-bar-btn', onclick: () => { closePopover(); run(); } }, text);
+            openPopover(control, [h('p', { class: 'ri-bar-notice-text', role: 'alert' }, said),
+                h('div', { class: 'ri-bar-notice-actions' }, act('Open the error', () => runner?.showFailure?.()),
+                    act('Dismiss', () => { if (state.status === status) setBarStatus({ state: 'idle' }); }))], `${status.title || 'Request'} failed`);
+        });
     } else if (status.state === 'cancelled') {
         control = h('span', { class: 'ri-bar-status-button', role: 'note' }, icon('fa-ban'), 'Cancelled');
     }
@@ -425,7 +433,7 @@ function statusSlot(wraps) {
 function layoutPins(row, pins, more) {
     const controls = [...row.querySelectorAll('.ri-bar-pin')];
     controls.forEach(control => { control.hidden = false; });
-    if (!controls.length || !row.clientWidth) return [];
+    if (!controls.length || !row.clientWidth || composerBar().twoRows) return [];
     const styles = getComputedStyle(row);
     const gap = parseFloat(styles.columnGap) || 0;
     const padding = parseFloat(styles.paddingLeft) + parseFloat(styles.paddingRight);
@@ -546,7 +554,7 @@ export function renderBar() {
     const disabled = busy();
     const active = root.contains(document.activeElement) ? document.activeElement : null;
     const focused = active && (active.dataset.actionId ? `[data-action-id="${CSS.escape(active.dataset.actionId)}"]`
-        : ['.ri-bar-fold', '.ri-bar-more', '.ri-bar-queue', '.ri-bar-activity', '.ri-bar-status .ri-bar-status-button'].find(name => active.matches(name)));
+        : ['.ri-bar-fold', '.ri-bar-rows', '.ri-bar-more', '.ri-bar-queue', '.ri-bar-activity', '.ri-bar-status .ri-bar-status-button'].find(name => active.matches(name)));
     const fold = h('button', { type: 'button', class: 'ri-bar-fold', 'aria-expanded': String(!folded),
         'aria-controls': 'ri_composer_bar_row', 'aria-label': folded ? 'Open quick actions' : 'Fold quick actions',
         onclick: () => { setBarFolded(!composerBar().folded); saveSettingsNow(); renderBar(); root.querySelector('.ri-bar-fold')?.focus({ preventScroll: true }); } },
@@ -568,14 +576,20 @@ export function renderBar() {
     const status = statusSlot(wrapGroup);
     const more = h('button', { type: 'button', class: 'ri-bar-icon ri-bar-more', 'aria-label': 'More quick actions',
         'aria-haspopup': 'dialog', title: 'More quick actions' }, icon('fa-ellipsis'));
+    const twoRows = composerBar().twoRows;
+    const rows = h('button', { type: 'button', class: 'ri-bar-icon ri-bar-rows', 'aria-pressed': String(twoRows),
+        'aria-label': twoRows ? 'Back to one row' : 'Show every pin in two rows', title: twoRows ? 'Back to one row' : 'Show every pin in two rows',
+        onclick: () => { setBarTwoRows(!composerBar().twoRows); saveSettingsNow(); renderBar(); root.querySelector('.ri-bar-rows')?.focus({ preventScroll: true }); } },
+    icon(twoRows ? 'fa-angles-down' : 'fa-angles-up'));
     const activity = activityState(state.activity) ? activityButton(state.activity) : null;
-    const row = h('div', { class: 'ri-bar-row', id: 'ri_composer_bar_row', role: 'toolbar', 'aria-label': 'Quick actions' },
+    const row = h('div', { class: 'ri-bar-row', id: 'ri_composer_bar_row', role: 'toolbar', 'aria-label': 'Quick actions', 'data-rows': twoRows ? 'two' : 'one' },
         queue, h('div', { class: 'ri-bar-pins' }, controls), wrapGroup && !status.contains(wrapGroup) ? wrapGroup : null,
-        activity, status, more);
+        activity, status, rows, more);
     root.replaceChildren(h('div', { class: 'ri-bar-handle-row' }, context.enabled && fold), row,
         h('div', { class: 'ri-bar-strip', 'aria-hidden': 'true' }), state.live);
     let overflow = [];
-    const relayout = () => { overflow = layoutPins(row, pins, more); };
+    // The two-row button shows when pins are hidden for lack of room, and while two rows are on.
+    const relayout = () => { rows.hidden = false; overflow = layoutPins(row, pins, more); rows.hidden = !twoRows && !overflow.length; if (rows.hidden) overflow = layoutPins(row, pins, more); };
     relayout();
     state.relayout = relayout;
     wirePress(more, () => moreMenu(more, overflow), () => moreMenu(more, overflow));

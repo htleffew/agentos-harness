@@ -4,7 +4,7 @@ import { beforeEach, test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
     accessibleName, BAR_DEFAULT_PINS, barPins, composerBar, costWords, kindOf, listQuickActions, migrateComposerBar, moveBarPin,
-    optionsRequest, pinToBar, QUICK_ACTION_KINDS, readQuickAction, saveQuickAction, setBarFolded,
+    optionsRequest, pinToBar, QUICK_ACTION_KINDS, readQuickAction, saveQuickAction, setBarFolded, setBarTwoRows,
 } from '../../src/quick-actions.js';
 import { LOOK_DEFAULTS, normalizeLook } from '../../src/ui/theme/styles.js';
 import { registerPage, registryView, renderRegistered, unregisterPage } from '../../src/ui/page-registry.js';
@@ -149,4 +149,13 @@ test('a registered page joins the navigation and renders without panel edits', (
     unregisterPage('fixture-page');
     assert.ok(!view.groups.find(group => group.id === 'review').pages.some(page => page.id === 'fixture-page'));
     assert.throws(() => registerPage({ id: 'x', group: 'review', label: 'X' }), /render/);
+});
+
+test('two rows start off and persist in settings', () => {
+    assert.equal(composerBar().twoRows, false);
+    setBarTwoRows(true);
+    assert.equal(composerBar().twoRows, true);
+    assert.equal(host.extensionSettings.roleplay_instructions.quickActions.bar.twoRows, true);
+    setBarTwoRows(false);
+    assert.equal(composerBar().twoRows, false);
 });

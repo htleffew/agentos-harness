@@ -911,6 +911,7 @@ function globalBar() {
     const bar = library.bar;
     bar.pins = Array.isArray(bar.pins) ? bar.pins.filter(validId) : [];
     bar.folded = bar.folded === true;
+    bar.twoRows = bar.twoRows === true;
     return bar;
 }
 
@@ -935,7 +936,8 @@ export function composerBar() {
     if (!own) return bar;
     own.pins = own.pins.filter(validId);
     return { version: bar.version, notes: bar.notes, get pins() { return own.pins; }, set pins(value) { own.pins = value; },
-        get folded() { return bar.folded; }, set folded(value) { bar.folded = value; } };
+        get folded() { return bar.folded; }, set folded(value) { bar.folded = value; },
+        get twoRows() { return bar.twoRows; }, set twoRows(value) { bar.twoRows = value; } };
 }
 
 /** The pins of one scope for the pin editor: 'global', 'chat' or, when omitted, the bar the open chat shows. */
@@ -975,6 +977,12 @@ export function moveBarPin(id, step, scope) {
 
 export function setBarFolded(folded) {
     globalBar().folded = !!folded;
+    saveSettings();
+}
+
+/** Two rows of pins (her ask of 4 December): every pin shows, and the bar grows a second row when it needs one. */
+export function setBarTwoRows(on) {
+    globalBar().twoRows = !!on;
     saveSettings();
 }
 
