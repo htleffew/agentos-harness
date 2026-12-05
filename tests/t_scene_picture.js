@@ -446,6 +446,17 @@ test('a nude picture keeps its scene flag through the prompt panel edit and reco
     assert.equal(recoveryRedraw({ body: legacy }, words, 101).request.scene.people[0].nude, undefined);
 });
 
+test('her edit of the words the desk writes itself goes to the desk as the job prompt, and the request keeps its own', () => {
+    const plan = planPicture({ people: [planPerson(LENA)], shot: readShot({ shot: 'medium' }, [{ code: 'P1', noun: 'woman' }]), profiles });
+    const people = builderPeople(plan, [LENA], { shot: readShot({ shot: 'medium' }, [{ code: 'P1', noun: 'woman' }]) });
+    const built = buildPicture({ profiles, plan, people, scene: {}, shot: readShot({ shot: 'medium' }, [{ code: 'P1', noun: 'woman' }]), pov: 'third', seed: 5 });
+    const plain = pictureJob(built, { profiles });
+    assert.equal(plain.prompt, undefined);
+    const edited = pictureJob({ ...built, deskPrompt: 'This person, laughing at the window.' }, { profiles });
+    assert.equal(edited.prompt, 'This person, laughing at the window.');
+    assert.equal(edited.request.prompt, plain.request.prompt);
+});
+
 test('a redraw of a picture whose words the Desk wrote starts from those words and sends an edit as the job prompt', () => {
     const body = { source: 'ri', function: 'one_known', seed: 7, prompt: 'an earlier edit', variations: 'all',
         request: { model: 'zimage_base', prompt: 'zkc7 woman, reading by the window', scene: { people: [{ handle: 'the woman' }] } } };

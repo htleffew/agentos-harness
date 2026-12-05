@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import http from 'node:http';
 import net from 'node:net';
-import { copyVariationsToDesk, deskAddress, deskJob, drawOnDesk, followOnDesk, phoneVariations, profileHash, profileMismatches, renderDeskSetup, syncDeskProfile, testDesk, unreachableWords, waitingNote } from '../src/image/desk-client.js';
+import { copyVariationsToDesk, deskAddress, deskJob, drawOnDesk, followOnDesk, phoneVariations, profileHash, profileMismatches, previewOnDesk, renderDeskSetup, syncDeskProfile, testDesk, unreachableWords, waitingNote } from '../src/image/desk-client.js';
 import { readFileSync } from 'node:fs';
 import { buildImagePrompt, reviseImagePrompt } from '../src/image/prompt-builder.js';
 import { routeLoras } from '../src/image/lora-routing.js';
@@ -287,4 +287,21 @@ test('the phone reads the picture profile from the desk, keeps it ten minutes, a
     assert.equal(gone.ok, false);
     assert.match(gone.words, /no picture profile/);
     assert.equal(settings.imagePrivateProfile.held.B.look, 'a man in his thirties');
+});
+
+test('a preview asks the desk what it would draw and brings back its workflow and words', async () => {
+    const seen = [];
+    const server = await listen(async (req, res) => {
+        seen.push({ url: req.url, method: req.method, body: await readBody(req) });
+        res.writeHead(200, { 'content-type': 'application/json' });
+        res.end(JSON.stringify({ state: 'preview', recipeName: 'Character C - one person', prompt: 'This person, fixture_c woman, reading.' }));
+    });
+    try {
+        const body = deskJob(built({ functionId: 'one_known' }), { seed: 4 });
+        const r = await previewOnDesk(`http://127.0.0.1:${server.address().port}`, body);
+        assert.deepEqual([seen[0].method, seen[0].url, seen[0].body.function], ['POST', '/api/desk/preview', 'one_known']);
+        assert.equal(r.recipeName, 'Character C - one person');
+        assert.equal(r.prompt, 'This person, fixture_c woman, reading.');
+    } finally { server.close(); }
+    await assert.rejects(previewOnDesk('', {}), /Setup, Connections, Image desk/);
 });

@@ -145,6 +145,16 @@ export async function syncDeskProfile(address, { settings, save = () => {}, fetc
 }
 
 /**
+ * What the desk would draw for this job, without drawing it: { recipeName, variationName, prompt, people, ... }. Her choice
+ * of 5 December: the picture panel shows the desk's own workflow and words.
+ */
+export async function previewOnDesk(address, body, { fetchImpl, timeoutMs = 15000 } = {}) {
+    const base = deskAddress(address);
+    if (!base) throw new Error('Set the image desk\'s address in Setup, Connections, Image desk.');
+    return call(base, '/api/desk/preview', { fetchImpl, method: 'POST', body, timeoutMs });
+}
+
+/**
  * Send one job and follow it to its picture. onNote(words, view) hears each change of the waiting note, the first time
  * with the job's id in view.id; the result carries the receipt and the picture's address on the desk. A desk that is
  * down fails at once with a plain message.

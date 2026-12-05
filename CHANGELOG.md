@@ -1,5 +1,10 @@
 # Changelog
 
+## 10.0.93
+
+- **See prompt first** now shows the workflow the Image Desk will actually draw on, and the prompt it will use. Before, the box showed the extension's own prompt, but for one of your characters with their own LoRA the desk writes its own words and drew those instead, so your edits in the box never reached the picture. Now the box shows the desk's words for those pictures, and when you edit them and tap **Draw**, the desk draws your edited words. **Reset** goes back to the desk's words. If the desk doesn't answer, the box shows the extension's own prompt and says so.
+- You don't need to do anything after updating. These changes have passed their tests, and nobody has yet seen them in the app.
+
 ## 10.0.92
 
 - Your phone now reads your characters' looks and LoRAs from the Image Desk on its own. Before, it only had them if you imported a private picture profile file on the **Image desk** page, so a sheet linked to a character letter, such as Character B, showed empty fields and pictures of that character were drawn from words alone. The extension reads them when it starts with a desk address saved, when you tap **Test** on the **Image desk** page, and before each picture, and it keeps a copy on the device for ten minutes at a time. If the desk can't be reached, the extension uses the copy it already has. You can still import a file by hand.

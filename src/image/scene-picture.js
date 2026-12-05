@@ -532,6 +532,8 @@ export function pictureJob(built, { profiles, seed = built.seed, everyVariation 
     body.request.pov = built.pov || 'third';
     if (built.plan?.recipe) body.recipe = built.plan.recipe;
     if (built.plan?.contactAction) body.request.contactAction = built.plan.contactAction;
+    // Her edit of the words the desk writes itself (the panel shows them from the desk's preview) goes as the job's prompt.
+    if (built.deskPrompt) body.prompt = built.deskPrompt;
     body.ratingSet = RATING_SET;
     // When comparisons are enabled, the desk also draws saved variations for the comparison set.
     if (everyVariation === true) {

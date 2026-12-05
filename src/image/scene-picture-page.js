@@ -19,7 +19,7 @@ import { indoorsOf, loadProfiles } from './prompt-builder.js';
 import { newSheet, resolve, sheetFor, sheetStore } from './sheets.js';
 import { POV_SETTINGS, choosePov, chatPovSetting, setChatPov } from './pov.js';
 import { withPrivatePictureProfile } from './private-profile.js';
-import { cancelDeskJob, deskCard, drawOnDesk, followOnDesk, getDeskJob, syncDeskProfile, trainOnDesk } from './desk-client.js';
+import { cancelDeskJob, deskCard, drawOnDesk, followOnDesk, getDeskJob, previewOnDesk, syncDeskProfile, trainOnDesk } from './desk-client.js';
 import {
     EARLIER_MESSAGES, POV_WORDS, PictureError, RETRY_MS, SHOT_JOB, addPictureTokens, buildPicture, builderPeople, cardFacts, ADULT_SETTINGS, ADULT_WORDS, adultShot, chatAdultSetting, setChatAdult, everyVariationOn, faceFixJob, fixablePeople, nextNumber, trainLetter,
     comparePictures, ownScene, pendingComparison, peopleSources, pictureBackground, pictureReceipt, pictureScene, pictureVersions, recoveryRedraw, redrawWords, savePictureComparison, setPendingComparison,
@@ -480,6 +480,8 @@ export async function openPicturePanel(index, { fromRecord = false } = {}) {
     let adult = (fromRecord && old?.adultChoice) || null;
     let shotInfo = old?.shotAnswer ? { shot: old.shotAnswer } : null;
     let built = null;
+    // The words the desk writes itself for this picture (the one-person Krea route), from its preview; null when it draws ours.
+    let deskWords = null;
     let draft = fromRecord && old?.edited ? old.prompt : null;
     const status = h('p', { role: 'status', 'aria-live': 'polite', class: 'ri-picture-note' }, shotInfo ? '' : 'Working out the shot...');
     const about = h('p', { class: 'ri-picture-note' });
@@ -489,7 +491,7 @@ export async function openPicturePanel(index, { fromRecord = false } = {}) {
     const sw = h('button', { type: 'button', class: 'ri-picture-btn ri-picture-switch', role: 'switch', 'aria-checked': String(pov === 'first'), 'aria-label': 'View' }, POV_WORDS[pov]);
     const draw = btn('Draw', null, { 'data-primary': '', disabled: true });
     const adultPick = h('select', { class: 'ri-picture-btn', 'aria-label': 'Adult scene' }, [['', 'As the chat says'], ['yes', 'Yes'], ['no', 'No']].map(([v, t]) => h('option', { value: v, selected: (adult || '') === v }, t)));
-    const reset = btn('Reset', () => { draft = null; if (built) box.value = built.prompt; showWarnings(); }, { disabled: true });
+    const reset = btn('Reset', () => { draft = null; if (built) box.value = deskWords ?? built.prompt; showWarnings(); }, { disabled: true });
     const panel = h('div', { class: 'ri-picture-panel', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Picture' },
         h('h2', {}, 'Picture'), status,
         h('div', { class: 'ri-picture-row' }, h('span', {}, 'View:'), sw),
@@ -502,14 +504,14 @@ export async function openPicturePanel(index, { fromRecord = false } = {}) {
     state.panel = overlay;
     const showWarnings = () => {
         warn.replaceChildren();
-        if (!built) return;
+        if (!built || deskWords) return;
         try {
             const out = box.value.trim() === built.prompt ? built : revisePicture(built, box.value);
             for (const w of out.warnings || []) warn.append(h('p', {}, w));
         } catch (err) { warn.append(h('p', {}, err.message)); }
     };
     box.addEventListener('input', () => {
-        draft = built && box.value === built.prompt ? null : box.value;
+        draft = built && box.value === (deskWords ?? built.prompt) ? null : box.value;
         showWarnings();
     });
     let generation = 0;
@@ -523,10 +525,22 @@ export async function openPicturePanel(index, { fromRecord = false } = {}) {
         const result = await compose(cast, { shot: shotInfo.shot, codes }, pov, { adult });
         if (generation !== requested) return;
         built = result.built;
-        box.value = draft ?? (fromRecord && old?.prompt && old.pov === pov && (old.adultChoice || null) === adult ? old.prompt : built.prompt);
+        // Her choice of 5 December: the panel shows the workflow the desk will draw on and, where it writes its own words, those.
+        let preview = null;
+        deskWords = null;
+        if (!built.plan.gap && address()) {
+            try { preview = await previewOnDesk(address(), pictureJob(built, { profiles: await profiles() })); } catch { preview = null; }
+            if (generation !== requested) return;
+        }
+        const theirs = String(preview?.prompt || '').trim();
+        if (theirs && theirs !== String(built.prompt).trim()) deskWords = theirs;
+        box.value = draft ?? (fromRecord && old?.prompt && old.pov === pov && (old.adultChoice || null) === adult ? old.prompt : deskWords ?? built.prompt);
         box.disabled = false; draw.disabled = false; reset.disabled = false;
-        about.textContent = `Built for ${built.modelLabel}${built.workflow?.label ? `, ${built.workflow.label}` : ''}.`;
-        marks.replaceChildren(...[built.plan.untested && h('span', { class: 'ri-picture-mark' }, 'Untested'), built.plan.beforeLora && h('span', { class: 'ri-picture-mark' }, 'Before LoRA')].filter(Boolean));
+        about.textContent = preview?.recipeName
+            ? `The image desk draws this on ${preview.recipeName}${preview.variationName ? `, ${preview.variationName}` : ''}.`
+            : `Built for ${built.modelLabel}${built.workflow?.label ? `, ${built.workflow.label}` : ''}. The image desk did not answer, so this is the extension's own prompt.`;
+        const untested = preview ? !!preview.people?.untested : built.plan.untested;
+        marks.replaceChildren(...[untested && h('span', { class: 'ri-picture-mark' }, 'Untested'), built.plan.beforeLora && h('span', { class: 'ri-picture-mark' }, 'Before LoRA')].filter(Boolean));
         status.textContent = built.plan.gap || '';
         showWarnings();
     };
@@ -543,7 +557,9 @@ export async function openPicturePanel(index, { fromRecord = false } = {}) {
     draw.addEventListener('click', async () => {
         const text = box.value;
         closePanel();
-        const edited = text.trim() !== built.prompt ? revisePicture(built, text) : built;
+        // Where the desk writes its own words, her edit of them goes to the desk as the job's prompt.
+        const edited = deskWords ? (text.trim() !== deskWords ? { ...built, deskPrompt: text.trim() } : built)
+            : text.trim() !== built.prompt ? revisePicture(built, text) : built;
         const base = { target: targetOf(message), number: nextNumber(ctx().chat || []), pov, adultChoice: adult, askedAt: Date.now(), shotAnswer: shotInfo.shot, codes: (shotInfo.codes || []).map(c => c.code || c), castNames: (shotInfo.codes || []).map(c => c.name || '') };
         await send(message, edited, base);
     });
