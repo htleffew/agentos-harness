@@ -37,6 +37,8 @@ export const tokensOf = text => Math.ceil(String(text ?? '').length / 4);
 const clean = text => String(text ?? '').replace(/\s+/g, ' ').trim();
 const norm = text => clean(String(text ?? '').replace(/[\u2018\u2019]/g, "'").replace(/[\u201C\u201D]/g, '"')).toLowerCase();
 const words = text => clean(text).split(' ').filter(Boolean).length;
+// A quote compared on its words alone: punctuation, dashes, ellipses and *emphasis* marks a model drops or changes do not count.
+const wordsOnly = text => norm(text).replace(/'/g, '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 const list = value => (Array.isArray(value) ? value : []).map(clean).filter(Boolean);
 const attr = text => clean(text).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
 const body = text => clean(text).replace(/</g, '‹').replace(/>/g, '›');
@@ -258,9 +260,10 @@ export function chapterPrompt({ chat, from, to, cast = [], titles = [], textOf =
 const nameKey = name => norm(name).replace(/^(the|lord|lady|sir|captain|general|king|queen|prince|princess)\s+/, '');
 
 /**
- * Check a chapter answer against its source (6.2). Returns { problems, mood }: a problem is a quote that is not in the
- * message it names (or in any message of the chapter when it names none), a name that is neither in the cast nor in the
- * messages, a summary outside 60 to 400 words, or no evidence at all. mood lists register words outside stated lines.
+ * Check a chapter answer against its source (6.2). Returns { problems, mood, dropped }. A quote counts when its words are in
+ * the message it names or in another message of the chapter; a quote in none of them is dropped from answer.evidence and
+ * listed in dropped. A problem is no quote left, a name that is neither in the cast nor in the messages, a summary outside
+ * 60 to 400 words, or no evidence at all. mood lists register words outside stated lines.
  */
 export function checkChapter(answer, { chat, from, to, cast = [], places = [], textOf = proseOf, isStory = storyMessage }) {
     const problems = [];
@@ -270,18 +273,25 @@ export function checkChapter(answer, { chat, from, to, cast = [], places = [], t
     for (let i = from; i <= to; i++) {
         if (!isStory(chat[i])) continue;
         const t = norm(textOf(chat[i]));
-        texts.set(messageLabel(chat[i], i), t);
+        texts.set(messageLabel(chat[i], i), wordsOnly(t));
         all.push(t);
     }
     const evidence = Array.isArray(answer.evidence) ? answer.evidence : [];
     if (!evidence.length) problems.push('The evidence list is empty; quote the messages first.');
+    const kept = [], dropped = [];
+    const everyText = [...texts.values()];
     for (const item of evidence) {
         const quote = norm(item?.quote).replace(/^"|"$/g, '');
         const label = clean(item?.message).replace(/^\[|\]$/g, '');
-        if (quote.length < 8) { problems.push(`The quote "${clean(item?.quote)}" is shorter than 8 characters.`); continue; }
-        const own = texts.get(label);
-        if (own !== undefined ? !own.includes(quote) : !all.some(t => t.includes(quote))) problems.push(`The quote "${clean(item?.quote).slice(0, 80)}" is not in message ${label || '(no label)'}.`);
+        const said = clean(item?.quote).slice(0, 80);
+        if (quote.length < 8) { dropped.push(`The quote "${said}" is shorter than 8 characters.`); continue; }
+        const key = wordsOnly(quote);
+        if (texts.get(label)?.includes(key) || everyText.some(t => t.includes(key))) kept.push(item);
+        else dropped.push(`The quote "${said}" is not in message ${label || '(no label)'} or any other message of the chapter.`);
     }
+    // With no quote left the answer stays as it came, for the repair retry and for Repair.
+    if (kept.length) answer.evidence = kept;
+    else if (evidence.length) problems.push(...dropped);
     const source = all.join(' ');
     const known = new Set(cast.flatMap(p => [p.name, ...list(p.aliases)]).map(nameKey).filter(Boolean));
     const firsts = new Set([...known].map(k => k.split(' ')[0]));
@@ -299,7 +309,7 @@ export function checkChapter(answer, { chat, from, to, cast = [], places = [], t
     }
     const n = words(answer.summary);
     if (n < 60 || n > 400) problems.push(`The summary has ${n} words; it needs 150 to 250.`);
-    return { problems, mood: moodHits(answer.summary) };
+    return { problems, mood: moodHits(answer.summary), dropped: kept.length ? dropped : [] };
 }
 
 /**

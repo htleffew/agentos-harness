@@ -108,6 +108,25 @@ test('the chapter call quotes first; code checks every quote against its message
     assert.deepEqual(S.checkChapter(stated, { chat, from: 1, to: 14, cast: CAST }).mood, [], 'a feeling inside a stated line passes');
 });
 
+test('a chapter quote counts on its words, in any message of the chapter; a made-up quote is dropped, and only none left fails', () => {
+    const chat = makeChat(7);
+    createStore(hostOf(chat, {})).marks();
+    const good = goodAnswer(chat, 1, 14);
+    const [first, second] = good.evidence;
+    // Her failed chapter of 5 December: a quote that changes punctuation and emphasis, and one naming the wrong message.
+    const loose = { message: first.message, quote: `*${first.quote.replace(/[,.]/g, ' \u2014 ')}*` };
+    const elsewhere = { message: first.message, quote: second.quote };
+    const madeUp = { message: second.message, quote: 'Mrs. Guthrie keeps the house Tuesdays and Thursdays.' };
+    const answer = { ...good, evidence: [loose, elsewhere, madeUp] };
+    const verdict = S.checkChapter(answer, { chat, from: 1, to: 14, cast: CAST });
+    assert.deepEqual(verdict.problems, []);
+    assert.deepEqual(answer.evidence, [loose, elsewhere]);
+    assert.equal(verdict.dropped.length, 1);
+    assert.match(verdict.dropped[0], /Mrs\. Guthrie/);
+    const none = { ...good, evidence: [madeUp] };
+    assert.ok(S.checkChapter(none, { chat, from: 1, to: 14, cast: CAST }).problems.some(p => /not in message/.test(p)));
+});
+
 // ---------------------------------------------------------------- hiding at assembly and the boundary (6.3)
 
 test('messages leave the request only while a valid chapter covers them, and the view goes in at their place', async () => {
@@ -364,6 +383,24 @@ test('a forced chapter-call failure leaves the messages in the request, and the 
     await C.repairChapter(failures[0].id, JSON.stringify(fixed));
     assert.equal(C.chapterState().chapters.length, 1);
     assert.equal(C.chapterFailures().length, 0);
+});
+
+test('Repair can write a failed chapter again from its messages, and the full bad answer is kept', async () => {
+    const { host } = fakeHost();
+    const C = await import('../src/chapters.js');
+    C.startChapters();
+    await openChat(host, 8, 'flow-rewrite');
+    host.mode.failChapter = true;
+    await C.queueChapterWork();
+    await runQueue();
+    const [failure] = C.chapterFailures();
+    assert.ok(failure, 'the chapter failed');
+    assert.doesNotThrow(() => JSON.parse(failure.answer), 'the kept answer is whole JSON');
+    host.mode.failChapter = false;
+    await C.rewriteChapter(failure.id);
+    await runQueue();
+    assert.equal(C.chapterFailures().length, 0);
+    assert.equal(C.chapterState().chapters.length, 1, 'the chapter was written again and filed');
 });
 
 test('a stale chapter sends its messages raw and is rebuilt as soon as the Writer route is free', async () => {

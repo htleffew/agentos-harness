@@ -1,5 +1,11 @@
 # Changelog
 
+## 10.0.95
+
+- Chapters stop failing over a quote that is off by punctuation. When the extension closes a chapter, the model quotes lines from its messages as evidence. Before, the whole chapter failed if one quote differed from the message in a dash, an ellipsis or italics marks, or named the wrong message, and you saw **Chapter not filed · Repair**. Now a quote counts when its words are in any message of the chapter. A quote that isn't in any of them is left out of the evidence, and the log says so. A chapter fails only when none of its quotes are there.
+- **Repair** on the divider now files the chapter if it passes the new check. Otherwise it offers to write the chapter again from its messages, and **No** opens the model's answer to fix by hand. Before, the answer it opened was cut off after 12,000 characters, so saving it always failed with "The text is not a JSON object". Answers are now kept whole. A chapter that failed before this update was saved cut off, so for that one, choose to write it again.
+- You don't need to do anything after updating. These changes have passed their tests, and nobody has yet seen them in the app.
+
 ## 10.0.94
 
 - A drawn picture in the chat now has **Hide** and **Delete** under it. **Hide** folds the card to one line, and **Show** opens it again. The picture stays folded when you leave the chat and come back. **Delete** asks first, then takes the picture and any redraws and edits of it off that reply. The image desk keeps its copy.

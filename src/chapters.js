@@ -806,14 +806,14 @@ async function writerCall(jobId, { system, schema, prompt, check, label, signal,
     if (!first.ok) return { ok: false, waiting: first.waiting, reason: first.reason };
     let answer = first.value;
     let verdict = check(answer);
-    if (!verdict.problems.length && !verdict.mood.length) return { ok: true, answer, problems: [], route: first.route, model: first.model };
+    if (!verdict.problems.length && !verdict.mood.length) return { ok: true, answer, problems: [], dropped: verdict.dropped || [], route: first.route, model: first.model };
     const error = [...verdict.problems, ...(verdict.mood.length ? [`These words describe feelings or mood outside a stated line: ${verdict.mood.join(', ')}. ${SF.REGISTER_RULE}`] : [])].join(' ');
     const again = await runOperationChain(WRITER_OPERATIONS[jobId], { system, user: prompt({ error, previous: JSON.stringify(answer) }), schema, signal, background, ...asked(`${label}, repair`) });
     if (!again.ok) return { ok: false, waiting: again.waiting, reason: again.reason, answer, problems: verdict.problems };
     answer = again.value;
     verdict = check(answer);
     // A register word left after the repair is noted on the receipt; quotes, names and length decide (6.2).
-    return { ok: true, answer, problems: verdict.problems, mood: verdict.mood, route: again.route, model: again.model, repaired: true };
+    return { ok: true, answer, problems: verdict.problems, mood: verdict.mood, dropped: verdict.dropped || [], route: again.route, model: again.model, repaired: true };
 }
 
 /**
@@ -879,7 +879,7 @@ async function writeChapterJob(span, { why = '', manual = false, signal } = {}) 
     const after = [...chapters.filter(ch => ch.valid && ch.id !== record.id), entry].sort((a, b) => a.last - b.last);
     after.forEach((ch, i) => { ch.n = i + 1; });
     if (after.length >= 3) inputs.push(...await condensedInputsFor(after, { result, size: chapterSize(), signal, background: !manual, anchor }));
-    return { ok: true, route: call.route, value: { inputs, sources, mood: call.mood || [] } };
+    return { ok: true, route: call.route, value: { inputs, sources, mood: call.mood || [], dropped: call.dropped || [] } };
 }
 
 /** True while every message a result read still shows the revision it read. */
@@ -912,7 +912,7 @@ async function fileChapterResult(job, value) {
     try { storyWorldBook().schedule(); } catch (error) { console.warn(LOG, 'story world book', error); }
     afterChapterChange();
     const rec = value.inputs[0].record;
-    addLog({ what: 'Chapter close', ok: true, result: `Chapter "${rec.title}" covers ${rec.count} messages.${value.inputs.some(i => i.record.kind === 'condensed') ? ' The condensed account was rebuilt from the stored chapter records.' : ''}${value.mood?.length ? ` Words to check against the report register: ${value.mood.join(', ')}.` : ''}`, details: value.inputs.map(i => `${i.op} ${i.record.kind} ${i.record.id}`) });
+    addLog({ what: 'Chapter close', ok: true, result: `Chapter "${rec.title}" covers ${rec.count} messages.${value.inputs.some(i => i.record.kind === 'condensed') ? ' The condensed account was rebuilt from the stored chapter records.' : ''}${value.mood?.length ? ` Words to check against the report register: ${value.mood.join(', ')}.` : ''}${value.dropped?.length ? ` ${value.dropped.length} of its quotes were not in the messages and were left out of its evidence.` : ''}`, details: [...value.inputs.map(i => `${i.op} ${i.record.kind} ${i.record.id}`), ...(value.dropped || [])] });
     return saved;
 }
 
@@ -920,10 +920,10 @@ async function fileChapterResult(job, value) {
 async function noteFailure(failed, job) {
     const meta = metaMemory();
     if (!meta) return null;
-    const item = { id: `fail-${Date.now().toString(36)}`, at: Date.now(), from: failed.from, to: failed.to, why: failed.why || '', problems: failed.problems.slice(0, 8), answer: JSON.stringify(failed.answer ?? null, null, 2).slice(0, 12000), job: job?.key || '' };
+    const item = { id: `fail-${Date.now().toString(36)}`, at: Date.now(), from: failed.from, to: failed.to, why: failed.why || '', problems: failed.problems.slice(0, 8), answer: JSON.stringify(failed.answer ?? null, null, 2), job: job?.key || '' };
     meta.chapterFailures = [...(meta.chapterFailures || []).filter(f => f.from !== item.from), item].slice(-FAILURES_KEPT);
     try { await ctx().saveChat?.(); } catch { /* saved with the next change */ }
-    addLog({ what: 'Chapter close', ok: false, status: 'Repair', result: 'The chapter could not be filed after one repair retry. It stays open and its messages stay in the request. Repair, on the divider in the chat, opens the answer as JSON to fix by hand.', details: item.problems, got: item.answer });
+    addLog({ what: 'Chapter close', ok: false, status: 'Repair', result: 'The chapter could not be filed after one repair retry. It stays open and its messages stay in the request. Repair, on the divider in the chat, files it if it now passes, or writes it again.', details: item.problems, got: item.answer });
     renderChapterDivider();
     return item;
 }
@@ -1035,7 +1035,7 @@ const REPAIR_STYLE = 'margin-left:auto;color:var(--ri-problem);border:1px solid 
 
 function popup(content, type, value = '') {
     const c = ctx();
-    return c.callGenericPopup?.(content, c.POPUP_TYPE?.[type] ?? (type === 'INPUT' ? 3 : 1), value, { wide: true, rows: 18 });
+    return c.callGenericPopup?.(content, c.POPUP_TYPE?.[type] ?? ({ INPUT: 3, CONFIRM: 2 }[type] || 1), value, { wide: true, rows: 18 });
 }
 
 function summaryElement(chapter) {
@@ -1057,8 +1057,37 @@ function summaryElement(chapter) {
     return box;
 }
 
+/** Write a failed chapter again from its messages: the failure goes and its close is queued afresh. */
+export async function rewriteChapter(failureId) {
+    const item = chapterFailures().find(f => f.id === failureId);
+    if (!item) throw new Error('That repair is no longer open.');
+    const chat = ctx().chat || [];
+    const span = jobSpan({ payload: { from: item.from, to: item.to } }, chat);
+    if (!span) throw new Error('The messages of that chapter are no longer in this chat.');
+    const meta = metaMemory();
+    meta.chapterFailures = (meta.chapterFailures || []).filter(f => f.id !== failureId);
+    try { await ctx().saveChat?.(); } catch { /* saved with the next change */ }
+    const queue = desktopQueue();
+    // Its own subject: the queue counts the failed close of the same messages as done and would skip a job named the same.
+    await queue.enqueue({ ...closeJob(chat, span.from, span.to, item.why || 'written again after it could not be filed'), subject: `close:${item.from}:${failureId}` });
+    renderChapterDivider();
+    queue.pump().then(() => renderChapterDivider()).catch(() => {});
+}
+
+/**
+ * Repair: file the saved answer if it passes the checks as they are now; otherwise offer to write the chapter again, and
+ * only then the answer as JSON to fix by hand.
+ */
 async function openRepair(item) {
-    const text = await popup(`The chapter could not be filed: ${item.problems.join(' ')} Fix the JSON and save to file it.`, 'INPUT', item.answer);
+    try { await repairChapter(item.id, item.answer); toastNote('The chapter was filed.'); return; } catch { /* it still does not pass */ }
+    // Yes writes it again; No opens the answer to fix by hand; closing the question does neither.
+    const again = await popup(`This chapter could not be filed: ${item.problems.join(' ')} Write it again from its messages? No opens the answer to fix by hand.`, 'CONFIRM');
+    if (again === true || again === (ctx().POPUP_RESULT?.AFFIRMATIVE ?? 1)) {
+        try { await rewriteChapter(item.id); toastNote('The chapter is being written again.'); } catch (error) { toastNote(error.message, true); }
+        return;
+    }
+    if (again !== false && again !== (ctx().POPUP_RESULT?.NEGATIVE ?? 0)) return;
+    const text = await popup('Fix the chapter\'s JSON and save to file it.', 'INPUT', item.answer);
     if (typeof text !== 'string' || !text.trim()) return;
     try { await repairChapter(item.id, text); toastNote('The chapter was filed.'); }
     catch (error) { toastNote(error.message, true); }

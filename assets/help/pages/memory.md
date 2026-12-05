@@ -46,6 +46,7 @@ The switch is **Chapter summaries for this chat**, On to start. Turning it off s
 
 - **Newest chapters in full** (2) sends the newest chapters whole with every reply; older ones go in the condensed account, one short summary of everything before them.
 - A chapter closes at a scene end after at least 6 exchanges, by itself after 20, or when the open chapter takes half of the room the request has. Each of the three is a number you can change.
+- A chapter is filed only when the lines it quotes are really in its messages. A quote that isn't in any of them is left out of the chapter's evidence, and the log says so. When none of its quotes are there after one retry, the divider in the chat shows **Chapter not filed · Repair**. **Repair** files it if it passes now; otherwise it offers to write the chapter again from its messages, and **No** opens the model's answer to fix by hand.
 
 ### Upkeep
 
