@@ -1,5 +1,10 @@
 # Changelog
 
+## 10.0.103
+
+- The meters and gauges in the cards now draw as segmented neon bars with a glow, in the character's own color. The bars under each person in the cast match.
+- You don't need to do anything after updating.
+
 ## 10.0.102
 
 - The cards under a reply are now drawn panels in their own color. Each card has a tinted background, a colored border and rounded corners, and the meters and gauges are taller with a gradient fill.
