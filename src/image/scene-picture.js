@@ -109,7 +109,7 @@ export const SHOT_TOKENS = 400;
 export function shotSchema(codes = []) {
     const person = { type: 'object', additionalProperties: false, required: ['code', 'action', 'expression', 'gaze', 'place', 'contact'], properties: {
         code: { type: 'string', enum: codes.length ? codes.map(c => c.code) : ['P1'] },
-        action: { type: 'string', description: 'What this person is doing, as a few words that follow "is", such as "handing her a mug".' },
+        action: { type: 'string', description: 'What this person is doing, as a few words that follow "is", such as "handing her a mug"; in an adult moment, the sex act, position and contact in plain words.' },
         expression: { type: 'string', description: 'The look on the face of this person in this moment, as the expression and what the face does, such as "an angry expression, brows drawn together and jaw clenched" or "laughing hard with his mouth wide open", or an empty string when the face is not shown.' },
         gaze: { type: 'string', description: 'Where this person looks, such as "looking straight into the camera", "looking up into the camera", "looking down at the table" or "looking at the woman beside him", or an empty string when the eyes are not shown.' },
         place: { type: 'string', enum: [...PLACES] },
@@ -119,7 +119,7 @@ export function shotSchema(codes = []) {
         shot: { type: 'string', enum: [...SHOTS] },
         shape: { type: 'string', enum: [...SHAPES] },
         camera: { type: 'string', enum: [...CAMERAS] },
-        action: { type: 'string', description: 'What the people do together, as a few words that follow "are", such as "talking across the table", or an empty string.' },
+        action: { type: 'string', description: 'What the people do together, as a few words that follow "are", such as "talking across the table", or an empty string; in an adult moment, the sex act and position in plain words.' },
         contactAction: { type: 'string', enum: ['hug', 'other', 'none', 'unknown'], description: 'Use hug for two clothed people embracing each other in this frame, other for another kind of contact, none when apart, and unknown when the action or clothing is unclear.' },
         adult: { type: 'boolean' },
         people: { type: 'array', items: person },
@@ -141,6 +141,7 @@ export const SHOT_SYSTEM = [
     'Use the shared action only when the visible people are doing it together. Give a few words that follow "are", such as "talking across the table". Use an empty string if the action belongs to one person. Put that action on the corresponding person instead.',
     'Set contactAction to hug when the picture shows two clothed people embracing each other. Use other for different contact, none for people apart, and unknown when clothing or contact is unclear.',
     'adult is true only when the moment shows sex or nudity between adults.',
+    'When adult is true, write the shared action and each person\'s action as an explicit photo caption would, the way the image model was trained: name the sex act, the position and where the bodies touch in plain words, such as "having sex in the missionary position", "his penis penetrating her from behind", "riding him in the cowgirl position" or "his hands gripping her hips". Never soften it to words like "being intimate" or "making love".',
     'Use the person codes exactly as given. Write no names.',
     'Answer with the JSON the schema asks for.',
 ].join('\n');
@@ -423,7 +424,9 @@ export function builderPeople(plan, sheets = [], { facts = {}, shot = {}, codes 
         const outfit = onCard ? card.outfit : said.outfit || r.outfit || '';
         const outfitFrom = onCard ? (card.outfitCarried ? 'earlier' : 'card') : said.outfit ? 'reply' : r.outfit ? 'sheet' : '';
         const person = { name: r.name, aliases: r.aliases || [], noun: r.noun || NOUNS[r.sex] || 'person', sex: r.sex || 'unknown', look: r.look || '', lookShort: r.lookShort || '', outfitFrom,
-            heightCm: r.heightCm ?? null, heightBand: r.heightBand ?? null, toneTag: r.toneTag || '', outfit, doing: card.doing || said.action || '', expression: said.expression || '', gaze: said.gaze || '',
+            heightCm: r.heightCm ?? null, heightBand: r.heightBand ?? null, toneTag: r.toneTag || '', outfit,
+            // In an adult moment the shot call's explicit action leads; the Characters card is written for the tray and stays mild.
+            doing: (shot.adult ? said.action || card.doing : card.doing || said.action) || '', expression: said.expression || '', gaze: said.gaze || '',
             holding: card.holding || '', location: card.location || '', condition: card.condition || said.condition || '', position: said.place === 'middle' ? 'centre' : said.place, refs };
         if (r.lora) person.lora = r.lora;
         // Her ruling of 5 December: when the shot call reads nudity in this reply, the picture is drawn nude, over any outfit the

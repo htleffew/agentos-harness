@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { regionFromPoints } from '../src/image/region-editor.js';
 import {
-    DESK_GAPS, PICTURE_KEY, POV_WORDS, RATING_SET, addPictureTokens, allPictures, buildPicture, builderPeople, builderShot, cardFacts, nextNumber, pictureJob,
+    DESK_GAPS, PICTURE_KEY, POV_WORDS, RATING_SET, SHOT_SYSTEM, addPictureTokens, allPictures, buildPicture, builderPeople, builderShot, cardFacts, nextNumber, pictureJob,
     pictureOf, picturesOf, planPerson, planPicture, promptFirstOn, readShot, receiptLines, recordFromBuilt, removePicture, revisePicture, sendPicture, stillThere, storePicture,
     targetOf, tokenOf, waitingPictures, faceFixJob, fixablePeople, keepFaceFix, nudeWordsFor, trainLetter, everyVariationOn, adultShot, chatAdultSetting, setChatAdult,
     pictureScene, peopleSources, comparePictures, pictureReceipt, pictureVersions, pendingComparison, setPendingComparison, savePictureComparison, recoveryRedraw, redrawWords,
@@ -381,6 +381,17 @@ test('clothes carried from an earlier reply are worn but give way to nudity in t
     assert.deepEqual([dressed.outfit, dressed.outfitFrom], ['a coat', 'earlier']);
 });
 
+test('in an adult moment the shot call\'s explicit action leads over the Characters card, and the shot call is told to name the act', () => {
+    const facts = { vesk: { doing: 'leaning close' } };
+    const p = planPicture({ people: [planPerson(VESK)], shot: { adult: true, people: [{ code: 'P1' }] }, profiles });
+    const shot = { shot: 'full_body', camera: 'eye level', adult: true, people: [{ code: 'P1', action: 'having sex in the missionary position' }] };
+    const [nude] = builderPeople(p, [VESK], { facts, shot, codes: [{ code: 'P1' }], profiles });
+    assert.equal(nude.doing, 'having sex in the missionary position');
+    const [dressed] = builderPeople(p, [VESK], { facts, shot: { ...shot, adult: false }, codes: [{ code: 'P1' }], profiles });
+    assert.equal(dressed.doing, 'leaning close');
+    assert.match(SHOT_SYSTEM, /name the sex act, the position and where the bodies touch/);
+});
+
 test('a cleared held object never appears in the Picture prompt', () => {
     const facts = cardFacts([{ name: 'Lena', holding: { v: 'none', from: 3 } }]);
     assert.equal(facts.lena.holding, '');
@@ -676,7 +687,7 @@ test('an adult moment uses optional private wording for the visible areas', () =
     const tracked = builderPeople(p, [VESK, LENA], { facts: { vesk: { outfit: 'a coat', condition: 'a bandaged left forearm', doing: 'reading a map' } },
         shot: { ...automatic, people: [{ code: 'P1', action: 'waving a bare arm', outfit: 'a vest', condition: 'uninjured' }] }, codes: [{ code: 'P1' }, { code: 'P2' }], profiles });
     // Her ruling of 5 December: the shot call's nudity wins over the outfit the reply recorded, and the receipt names it.
-    assert.deepEqual([tracked[0].nude, tracked[0].outfit, tracked[0].outfitLeftOut, tracked[0].doing, tracked[0].condition], [true, '', 'a coat', 'reading a map', 'a bandaged left forearm']);
+    assert.deepEqual([tracked[0].nude, tracked[0].outfit, tracked[0].outfitLeftOut, tracked[0].doing, tracked[0].condition], [true, '', 'a coat', 'waving a bare arm', 'a bandaged left forearm'], 'in an adult moment the shot call\'s action leads over the card');
     assert.doesNotThrow(() => buildPicture({ profiles, plan: p, people: tracked, shot: automatic }));
 });
 

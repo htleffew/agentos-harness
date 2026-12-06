@@ -1,5 +1,10 @@
 # Changelog
 
+## 10.0.108
+
+- In an adult picture, the shot call now names the sex act, the position and where the bodies touch in plain words, which is how the image model was trained to read them. That action now leads over the Characters card's wording, which is written for the tray.
+- You don't need to do anything after updating.
+
 ## 10.0.107
 
 - The meters and gauges in the reply cards fill again. The fill colour was written in a form the browser threw away, so every bar showed an empty track except the Energy and body meters.
