@@ -1,5 +1,10 @@
 # Changelog
 
+## 10.0.105
+
+- The scene header under each reply now ends in a soft gradient accent line.
+- You don't need to do anything after updating.
+
 ## 10.0.104
 
 - The initials beside each reply now show in each character's own color, and the cards under a person's name carry a faint tint of that same color.

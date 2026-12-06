@@ -185,16 +185,17 @@ span.ri-tray-summary { cursor: default; }
     gap: 2px;
     width: 100%;
     min-height: var(--ri-hit-size);
-    padding: 8px var(--ri-pad) 7px;
+    padding: 8px var(--ri-pad) 9px;
     margin: 0;
     border: 0;
-    border-bottom: 1px solid var(--ri-style-rule);
+    position: relative;
     background: var(--ri-style-banner, var(--ri-style-surface));
     color: var(--ri-style-ink);
     font: inherit;
     text-align: left;
     cursor: pointer;
 }
+.ri-tray-banner::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 1px; background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--ri-style-accent) 55%, transparent), transparent); }
 div.ri-tray-banner { cursor: default; }
 .ri-tray-banner .ri-tray-scene-text { display: grid; gap: 2px; min-width: 0; font-family: var(--ri-style-face); color: var(--ri-style-ink); }
 .ri-tray-banner-place {
