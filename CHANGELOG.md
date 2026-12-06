@@ -1,5 +1,10 @@
 # Changelog
 
+## 10.0.101
+
+- Fixed a few stray characters in the menu. Some middle dots, apostrophes and ellipsis marks were showing as odd two-character sequences, and they now show as the single characters they should be.
+- You don't need to do anything after updating.
+
 ## 10.0.100
 
 - The cards under a reply are drawn cards. Each character keeps their own neon color in the cast and in their name chips, and each card shows in its own color.

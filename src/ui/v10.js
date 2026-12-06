@@ -137,7 +137,7 @@ function renderOpening(local, redraw) {
         if (card.disabled) return;
         const trigger = event.currentTarget;
         trigger.disabled = card.disabled = accept.disabled = area.disabled = direction.disabled = true;
-        notice('Preparing openingâ€¦');
+        notice('Preparing opening…');
         try {
             if (stateOnly && !area.value.trim()) throw new Error('Choose or enter a greeting first.');
             draft = await requestOpening(stateOnly ? {text:area.value} : {direction:direction.value});
@@ -156,7 +156,7 @@ function renderOpening(local, redraw) {
             const text = area.value;
             if (!text.trim()) throw new Error('Choose, generate, or enter an opening first.');
             if (needsRead()) {
-                notice('Reading opening stateâ€¦');
+                notice('Reading opening state…');
                 draft = await requestOpening({text});
             }
             if (executionScope() !== scope || activePreset() !== preset) throw new Error('The chat or preset changed.');
@@ -179,7 +179,7 @@ function renderOpening(local, redraw) {
     form.append(scoped('Choose a greeting',card),scoped('Opening direction',direction),
             h('label',{class:'ri-row'},h('input',{type:'checkbox',checked:local.openingPlayerThoughts===true,onchange:event=>{
                 local.openingPlayerThoughts=event.currentTarget.checked;saveChatState();
-            }}),'Allow the generated opening to write my characterâ€™s internal thoughts'),
+            }}),'Allow the generated opening to write my character’s internal thoughts'),
             h('div',{class:'ri-row'},executionAction(button('Generate opening',event=>run(event,false))),executionAction(button('Read state from selected greeting',event=>run(event,true))),cancel),state,execution,
             scoped('Review or edit opening',area),h('p',{class:'ri-help'},'Using this opening sets the first reply and files its story facts in this chat.'),accept);
     return section('Opening setup',available ? form : h('p',{class:'ri-help'},'Opening setup is available at the start of a chat.'),
@@ -285,7 +285,7 @@ function editRecord(original, save, cancel, kinds) {
         };
         const axes = {};
         const profileLocks = {};
-        root.replaceChildren(h('p',{class:'ri-help'},'This chat Â· Saves to the current Memory book entries.'),
+        root.replaceChildren(h('p',{class:'ri-help'},'This chat · Saves to the current Memory book entries.'),
             scoped('Record type',type),scoped(original ? 'Record ID' : 'Record ID (optional)',id),scoped('Subject',subject),scoped('Record',text),
             h('label',{},lock,' Protect this record from automatic changes'));
         if (k === 'knowledge') root.append(choice('basis','Source type',['observed','reported','rumor','belief'],'observed'),flag('private','Limit to relevant character',true));
@@ -321,7 +321,7 @@ function editRecord(original, save, cancel, kinds) {
                     dirty();
                 },{kind:'ghost'}) : null;
                 root.append(h('div',{class:'ri-row'},h('label',{},profileLocks[key],` Protect ${label.toLowerCase()}`),
-                    info ? h('span',{class:'ri-help'},`Revision ${info.revision} Â· ${info.source}`) : null,reset));
+                    info ? h('span',{class:'ri-help'},`Revision ${info.revision} · ${info.source}`) : null,reset));
             }
         }
         if (k === 'emotion') {
@@ -350,7 +350,7 @@ function editRecord(original, save, cancel, kinds) {
                 if (!value.text.trim()) {text.focus();throw new Error('Enter the record text.');}
                 if (value.id && !/^[a-z0-9][a-z0-9_-]{0,63}$/i.test(value.id)) {id.focus();throw new Error('Use a letter or number to start the record ID. Use letters, numbers, hyphens, or underscores.');}
                 if (['profile','knowledge','emotion','relationship','agenda'].includes(k) && !value.subject.trim()) {
-                    subject.focus();throw new Error('Enter the characterâ€™s name in Subject.');
+                    subject.focus();throw new Error('Enter the character’s name in Subject.');
                 }
                 for (const [key,input] of Object.entries(inputs)) {
                     if (key.startsWith('travel.')) {
@@ -411,7 +411,7 @@ function renderRecords(redraw, title, kinds, app) {
     const scope=executionScope();
     const key=JSON.stringify([scope,title]);
     const filters=app.recordFilters ||= new Map();
-    const status=h('p',{role:'status',class:'ri-help'},'Loading recordsâ€¦');
+    const status=h('p',{role:'status',class:'ri-help'},'Loading records…');
     const search=textInput(filters.get(key) || '',value=>{
         filters.set(key,value);
         filter();
@@ -428,11 +428,11 @@ function renderRecords(redraw, title, kinds, app) {
             record.protected ? 'Protected' : '',entryLabel(record.kind)].join(' ').toLowerCase().includes(word)));
         status.textContent=records.length ? `Showing ${shown.length} of ${records.length} records.` : 'No records yet.';
         list.replaceChildren(...(shown.length ? shown.map(record=>h('details',{class:'ri-card ri-tight'},
-            h('summary',{},[entryLabel(record.kind),record.subject || record.id,record.other,record.status,record.protected && 'Protected'].filter(Boolean).join(' Â· ')),
-            h('p',{},record.text),record.voice && h('p',{class:'ri-help'},`Voice Â· ${record.voice}`),
-            record.baseline?.sources?.length && h('p',{class:'ri-help'},`Sources Â· ${record.baseline.sources.join(' Â· ')}`),
+            h('summary',{},[entryLabel(record.kind),record.subject || record.id,record.other,record.status,record.protected && 'Protected'].filter(Boolean).join(' · ')),
+            h('p',{},record.text),record.voice && h('p',{class:'ri-help'},`Voice · ${record.voice}`),
+            record.baseline?.sources?.length && h('p',{class:'ri-help'},`Sources · ${record.baseline.sources.join(' · ')}`),
             record.baseEntry && record.baseRelation==='contradicts' && h('p',{class:'ri-note'},'Base book conflict. This correction applies in this chat.'),
-            h('p',{class:'ri-help'},['This chat',record.id,record.basis,record.source==='user'?'Edited by you':record.quote].filter(Boolean).join(' Â· ')),
+            h('p',{class:'ri-help'},['This chat',record.id,record.basis,record.source==='user'?'Edited by you':record.quote].filter(Boolean).join(' · ')),
             button('Edit',()=>open(record))))
             : records.length ? [h('p',{class:'ri-help'},'No records match the search.')] : []));
     }
@@ -446,11 +446,11 @@ function renderSpeakers(local) {
         Object.entries(local.speakers || {}).map(([key,speaker])=>{
             const picker=h('input',{type:'color',value:speaker.color,'aria-label':`Color for ${speaker.name}`});
             const status=h('span',{class:'ri-help'});
-            const sample=h('q',{class:'ri-speaker-sample'},'Iâ€™m ready when you are.');
+            const sample=h('q',{class:'ri-speaker-sample'},'I’m ready when you are.');
             const update=()=>{
                 const theme = target && displayColor(speaker.color,target);
                 const rendered = theme || displayColor(speaker.color,null);
-                status.textContent=`Saved ${speaker.color}${rendered && rendered!==speaker.color ? ` Â· Displayed ${rendered}` : ''}${theme || !target ? '' : ' Â· Contrast background applied'}`;
+                status.textContent=`Saved ${speaker.color}${rendered && rendered!==speaker.color ? ` · Displayed ${rendered}` : ''}${theme || !target ? '' : ' · Contrast background applied'}`;
                 sample.style.color=displayColor(speaker.color,null) || 'inherit';
             };
             update();
@@ -547,7 +547,7 @@ export function renderV10(body, app, page) {
     const replyScreening = () => section('Reply screening',
         profileEditor(local,'avoidPhrases','Stock phrases to avoid',DEFAULT_STORY_AVOID,true,true),
         home('npc-avoid',profileEditor(local,'avoidNpcNames','New NPC names to avoid',DEFAULT_NPC_AVOID,true,true)),
-        chatFlag('proseMetrics','Show turn length and dialogue share','Add word count and the approximate percentage in quotation marks to the replyâ€™s Notes tab.'),
+        chatFlag('proseMetrics','Show turn length and dialogue share','Add word count and the approximate percentage in quotation marks to the reply’s Notes tab.'),
         chatFlag('proseAudit','Review recent writing with the reply','Add a short review of recurring writing patterns when at least two earlier story replies are available. Notes show which revisions support each finding.'),
         slot(['proseReview'],'Customize the writing review prompt'),
         executionDetails([
@@ -648,7 +648,7 @@ export function renderV10(body, app, page) {
                     ...Object.entries(SCENE_CHECKS).map(([key,label])=>h('label',{class:'ri-row'},
                         h('input',{type:'checkbox',disabled:!!hostChecks[key],checked:!!hostChecks[key] || local.sceneChecks?.[key]!==false,onchange:event=>{
                             (local.sceneChecks ||= {})[key]=event.currentTarget.checked;saveChatState();
-                        }}),label,hostChecks[key] && h('span',{class:'ri-help'},`Theirs Â· ${hostChecks[key]}`))),
+                        }}),label,hostChecks[key] && h('span',{class:'ri-help'},`Theirs · ${hostChecks[key]}`))),
                     slot([...Object.keys(SCENE_CHECKS).map(sceneCheckId),'sceneSolo','sceneEnsemble','sceneUnknown','sceneContinue'],'Customize individual scene checks')),
                 replyScreening());
             break;
