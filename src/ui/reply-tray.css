@@ -223,7 +223,7 @@ div.ri-tray-banner { cursor: default; }
 }
 .ri-tray-banner-asof { font-style: normal; color: var(--ri-style-accent); }
 
-.ri-tray-lines { list-style: none; margin: 0; padding: 0; }
+.ri-tray-lines { list-style: none; margin: 0; padding: var(--ri-gap); display: grid; gap: var(--ri-gap); }
 .ri-tray-line {
     display: grid;
     grid-template-columns: 18px minmax(5.5em, 8.5em) minmax(0, 1fr) 12px;
@@ -240,9 +240,7 @@ div.ri-tray-banner { cursor: default; }
     text-align: left;
     cursor: pointer;
 }
-.ri-tray-lines li:nth-child(even) .ri-tray-line { background: var(--ri-style-line-tint, transparent); }
-.ri-tray-lines li + li .ri-tray-line { border-top: 1px solid color-mix(in srgb, var(--ri-style-rule) 45%, transparent); }
-.ri-tray-line:hover { background: color-mix(in srgb, var(--ri-style-accent) 8%, transparent); }
+.ri-tray-line:hover { background: color-mix(in srgb, var(--ri-card-accent, var(--ri-style-accent)) 10%, transparent); }
 .ri-tray-line-icon { font-size: var(--ri-card-label); color: var(--ri-card-accent, var(--ri-style-accent)); justify-self: center; }
 .ri-tray-line-go { font-size: 12px; color: var(--ri-style-muted); opacity: 0.7; justify-self: end; }
 .ri-tray-line-label {
@@ -257,8 +255,14 @@ div.ri-tray-banner { cursor: default; }
     overflow-wrap: anywhere;
 }
 
-/* Each card is a drawn panel in its family colour: a coloured left edge, icon and label in that colour. */
-.ri-tray-lines li { --ri-card-accent: var(--ri-style-accent); border-left: 3px solid var(--ri-card-accent); }
+/* Each card is a drawn panel in its family colour: a tinted surface, a coloured edge and border, icon and label in that colour. */
+.ri-tray-lines li {
+    --ri-card-accent: var(--ri-style-accent);
+    border: 1px solid color-mix(in srgb, var(--ri-card-accent) 34%, var(--ri-style-rule));
+    border-left: 3px solid var(--ri-card-accent);
+    border-radius: var(--ri-style-corner);
+    background: color-mix(in srgb, var(--ri-card-accent) 8%, var(--ri-style-surface));
+}
 .ri-tray-lines li[data-family="story"] { --ri-card-accent: var(--ri-story); }
 .ri-tray-lines li[data-family="direction"] { --ri-card-accent: var(--ri-direction); }
 .ri-tray-lines li[data-family="review"] { --ri-card-accent: var(--ri-review); }
@@ -300,7 +304,7 @@ div.ri-tray-banner { cursor: default; }
     position: relative;
     display: inline-block;
     width: 6.5em;
-    height: 7px;
+    height: 10px;
     border-radius: var(--ri-style-corner);
     background: var(--ri-style-track, var(--ri-style-rule));
     box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ri-style-rule) 55%, transparent);
@@ -310,7 +314,7 @@ div.ri-tray-banner { cursor: default; }
     display: block;
     height: 100%;
     border-radius: inherit;
-    background: var(--ri-style-fill, var(--ri-style-accent));
+    background: linear-gradient(90deg, color-mix(in srgb, var(--ri-style-fill, var(--ri-style-accent)) 55%, var(--ri-style-track, var(--ri-style-rule))), var(--ri-style-fill, var(--ri-style-accent)));
     box-shadow: var(--ri-style-glow, none);
 }
 .ri-tray .ri-c-bar::after { content: ""; position: absolute; inset: 0; background: var(--ri-style-segments, none); pointer-events: none; }
@@ -323,8 +327,8 @@ div.ri-tray-banner { cursor: default; }
 .ri-tray .ri-c-trend { display: inline-flex; align-items: center; gap: 1px; font-size: var(--ri-card-label); color: var(--ri-style-muted); }
 .ri-tray .ri-c-trend[data-dir="up"] { color: var(--ri-style-accent); }
 .ri-tray .ri-c-gauge { display: inline-flex; align-items: center; gap: 6px; }
-.ri-tray .ri-c-rail { display: inline-block; width: 6.5em; height: 7px; border-radius: var(--ri-style-corner); background: var(--ri-style-track, var(--ri-style-rule)); overflow: hidden; }
-.ri-tray .ri-c-fill { display: block; height: 100%; background: var(--ri-style-fill, var(--ri-style-accent)); box-shadow: var(--ri-style-glow, none); }
+.ri-tray .ri-c-rail { display: inline-block; width: 6.5em; height: 10px; border-radius: var(--ri-style-corner); background: var(--ri-style-track, var(--ri-style-rule)); overflow: hidden; }
+.ri-tray .ri-c-fill { display: block; height: 100%; background: linear-gradient(90deg, color-mix(in srgb, var(--ri-style-fill, var(--ri-style-accent)) 55%, var(--ri-style-track, var(--ri-style-rule))), var(--ri-style-fill, var(--ri-style-accent))); box-shadow: var(--ri-style-glow, none); }
 .ri-tray .ri-c-personchip { display: inline-flex; align-items: center; gap: 5px; min-width: 0; padding: 1px 8px 1px 1px; border: 1px solid color-mix(in srgb, var(--ri-style-rule) 70%, transparent); border-radius: calc(var(--ri-style-corner) * 2); background: var(--ri-style-chip, transparent); }
 .ri-tray .ri-c-personchip .ri-c-avatar { display: inline-grid; place-items: center; flex: none; width: 20px; height: 20px; overflow: hidden; border-radius: var(--ri-style-corner); background: color-mix(in srgb, var(--ri-person, var(--ri-style-accent)) 22%, transparent); color: var(--ri-person, var(--ri-style-accent)); font-size: var(--ri-card-label); font-weight: 700; }
 .ri-tray .ri-c-personchip .ri-c-avatar img { width: 100%; height: 100%; object-fit: cover; display: block; }

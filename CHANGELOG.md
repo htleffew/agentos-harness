@@ -1,5 +1,10 @@
 # Changelog
 
+## 10.0.102
+
+- The cards under a reply are now drawn panels in their own color. Each card has a tinted background, a colored border and rounded corners, and the meters and gauges are taller with a gradient fill.
+- You don't need to do anything after updating.
+
 ## 10.0.101
 
 - Fixed a few stray characters in the menu. Some middle dots, apostrophes and ellipsis marks were showing as odd two-character sequences, and they now show as the single characters they should be.
