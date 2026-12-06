@@ -121,8 +121,8 @@ function finish() {
     if (block) place(chat,block);
     if (end==='resolved') {
         if (last.phase==='ready') keepReplyInView(chat,block);
-        import('./sent.js').then(({refreshUnderReplies})=>{
-            refreshUnderReplies();
+        import('./sent.js').then(({refreshUnderRepliesSoon})=>{
+            refreshUnderRepliesSoon(0);
             if (block?.querySelector(':scope > .ri-tray:not(.ri-tray-loading)') || !block) { strip?.remove(); strip = null; }
         }).catch(error=>console.warn(LOG,'reply tray',error));
     }
@@ -164,7 +164,7 @@ export function refreshReplyProgress() {
 
 export function mountReplyProgress() {
     mountReplyTray();
-    const redraw = () => import('./sent.js').then(({refreshUnderReplies})=>refreshUnderReplies()).catch(error=>console.warn(LOG,'reply tray',error));
+    const redraw = () => import('./sent.js').then(({refreshUnderRepliesSoon})=>refreshUnderRepliesSoon(0)).catch(error=>console.warn(LOG,'reply tray',error));
     onTrayChange(redraw);
     mountSceneHeader({
         // The header belongs to the scene feature: asked for only while that feature is on Ours.

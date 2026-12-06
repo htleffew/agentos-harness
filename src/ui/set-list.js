@@ -66,7 +66,14 @@ export function renderSetList(body, app, kind) {
     const books = instruction ? openable() : [];
     const showForm = existing => {
         if (forms.get(kind)?.pending) return;
+        forms.delete(kind);
         forms.set(kind, { existing, name:'', book:'', error:'' });
+        if (forms.size > 10) {
+            for (const key of forms.keys()) {
+                if (forms.size <= 10) break;
+                if (!forms.get(key)?.pending) forms.delete(key);
+            }
+        }
         app.render();
     };
     const actions = h('div', { class:'ri-row' },

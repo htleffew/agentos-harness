@@ -91,7 +91,7 @@ export function createSearchIndex({ embedder, booster = null, db = deviceDb(), n
     const boosterVectors = new Map();
     const word = createWordIndex();
     const split = new Map();
-    let recordMap = new Map(), groups = [], embedding = Promise.resolve(), boosting = Promise.resolve();
+    let recordMap = new Map(), groups = [], embedding = Promise.resolve(), boosting = Promise.resolve(), syncGen = 0;
     const stats = { built: 0, reused: 0, reindexed: false, modelId: '', counterId: '' };
 
     const vecKey = (model, unit) => `vec:${model}:${textKey(unit.text)}`;
@@ -113,28 +113,48 @@ export function createSearchIndex({ embedder, booster = null, db = deviceDb(), n
         let hit = split.get(key);
         if (!hit) {
             hit = buildUnits({ [category]: [item], count: text => embedder.count(text) });
+            if (split.size >= 4000) split.delete(split.keys().next().value);
             split.set(key, hit);
         }
         return hit;
     }
 
-    async function embedMissing(want) {
-        if (!embedder?.isReady?.()) return 0;
+    async function embedMissing(want, gen) {
+        if (!embedder?.isReady?.() || gen !== syncGen) return 0;
         const missing = [];
-        for (const unit of want) {
-            if (vectors.has(unit.id)) continue;
-            const stored = await db.get(vecKey(embedder.id, unit));
-            if (stored) { vectors.set(unit.id, stored instanceof Float32Array ? stored : Float32Array.from(stored)); stats.reused += 1; }
-            else missing.push(unit);
+        const need = want.filter(unit => !vectors.has(unit.id));
+        if (need.length && typeof db.getMany === 'function') {
+            const keys = need.map(unit => vecKey(embedder.id, unit));
+            const storedList = await db.getMany(keys);
+            if (gen !== syncGen) return 0;
+            for (let i = 0; i < need.length; i++) {
+                const stored = storedList[i];
+                if (stored) { vectors.set(need[i].id, stored instanceof Float32Array ? stored : Float32Array.from(stored)); stats.reused += 1; }
+                else missing.push(need[i]);
+            }
+        } else {
+            for (const unit of need) {
+                if (gen !== syncGen) return 0;
+                const stored = await db.get(vecKey(embedder.id, unit));
+                if (stored) { vectors.set(unit.id, stored instanceof Float32Array ? stored : Float32Array.from(stored)); stats.reused += 1; }
+                else missing.push(unit);
+            }
         }
         for (let i = 0; i < missing.length; i += 16) {
+            if (gen !== syncGen) return 0;
             const batch = missing.slice(i, i + 16);
             const out = await embedder.embed(batch.map(u => u.text));
+            if (gen !== syncGen) return 0;
+            const puts = [];
             for (let k = 0; k < batch.length; k++) {
                 if (!units.has(batch[k].id)) continue;
                 vectors.set(batch[k].id, out[k]);
-                await db.put(vecKey(embedder.id, batch[k]), out[k]);
+                puts.push([vecKey(embedder.id, batch[k]), out[k]]);
                 stats.built += 1;
+            }
+            if (puts.length) {
+                if (typeof db.putMany === 'function') await db.putMany(puts);
+                else for (const [k, v] of puts) await db.put(k, v);
             }
         }
         return missing.length;
@@ -144,12 +164,26 @@ export function createSearchIndex({ embedder, booster = null, db = deviceDb(), n
         units, vectors, boosterVectors, word, stats,
         get records() { return recordMap; },
 
+        /** Drop all in-memory index state and cancel any superseded background embedding work. */
+        clear() {
+            syncGen += 1;
+            units.clear();
+            vectors.clear();
+            boosterVectors.clear();
+            split.clear();
+            recordMap.clear();
+            groups = [];
+            word.clear?.();
+        },
+
         /**
          * Bring the index in line with the chat. `embed`: 'wait' embeds what is missing before returning, 'background'
          * returns at once and embeds behind it (await `idle()` to see the end), 'none' leaves vectors alone.
          */
         async sync(sources, { embed = 'wait' } = {}) {
+            const gen = ++syncGen;
             if (embedder?.isReady?.()) await checkModel();
+            if (gen !== syncGen) return api;
             stats.modelId = embedder?.id || ''; stats.counterId = embedder?.counterId || 'approx';
             recordMap = new Map(sources.records.map(r => [r.id, r]));
             groups = [...aliasGroups(sources.records), ...(sources.groups || [])];
@@ -163,10 +197,11 @@ export function createSearchIndex({ embedder, booster = null, db = deviceDb(), n
                 word.add(unit);
             }
             if (split.size > 4 * (next.size + 50)) { const live = new Set(); for (const category of ['records', 'chapters', 'exchanges', 'entries']) for (const item of sources[category] || []) live.add(`${category}:${item.id ?? `${item.book}:${item.uid}`}:${hashText(canonical(item))}:${stats.counterId}`); for (const key of split.keys()) if (!live.has(key)) split.delete(key); }
+            if (embed === 'none' || !embedder?.isReady?.()) return api;
             const want = [...units.values()];
-            if (embed === 'none') return api;
-            const run = () => embedMissing(want).catch(error => { stats.error = String(error?.message || error); });
-            if (embed === 'wait') { embedding = embedding.then(run); await embedding; } else embedding = embedding.then(run);
+            const run = () => embedMissing(want, gen).catch(error => { stats.error = String(error?.message || error); });
+            embedding = embedding.then(run);
+            if (embed === 'wait') await embedding;
             return api;
         },
         idle: () => Promise.all([embedding, boosting]).then(() => undefined),
@@ -176,18 +211,36 @@ export function createSearchIndex({ embedder, booster = null, db = deviceDb(), n
         /** Fill the desktop booster's vectors for every unit that has none, in the background. Returns how many it added. */
         async fillBooster() {
             if (!booster?.available?.()) return 0;
+            const gen = syncGen;
             const missing = [];
-            for (const unit of units.values()) {
-                if (boosterVectors.has(unit.id)) continue;
-                const stored = await db.get(`bvec:${booster.id}:${textKey(unit.text)}`);
-                if (stored) boosterVectors.set(unit.id, stored); else missing.push(unit);
+            const need = [...units.values()].filter(unit => !boosterVectors.has(unit.id));
+            if (need.length && typeof db.getMany === 'function') {
+                const keys = need.map(unit => `bvec:${booster.id}:${textKey(unit.text)}`);
+                const storedList = await db.getMany(keys);
+                if (gen !== syncGen) return 0;
+                for (let i = 0; i < need.length; i++) {
+                    if (storedList[i]) boosterVectors.set(need[i].id, storedList[i]);
+                    else missing.push(need[i]);
+                }
+            } else {
+                for (const unit of need) {
+                    if (gen !== syncGen) return 0;
+                    const stored = await db.get(`bvec:${booster.id}:${textKey(unit.text)}`);
+                    if (stored) boosterVectors.set(unit.id, stored); else missing.push(unit);
+                }
             }
             let added = 0;
             for (let i = 0; i < missing.length; i += 16) {
+                if (gen !== syncGen) break;
                 const batch = missing.slice(i, i + 16);
                 const rows = await booster.passages(batch.map(u => u.text));
-                if (!rows) break;
-                for (let k = 0; k < batch.length; k++) { boosterVectors.set(batch[k].id, rows[k]); await db.put(`bvec:${booster.id}:${textKey(batch[k].text)}`, rows[k]); added++; }
+                if (!rows || gen !== syncGen) break;
+                const puts = [];
+                for (let k = 0; k < batch.length; k++) { boosterVectors.set(batch[k].id, rows[k]); puts.push([`bvec:${booster.id}:${textKey(batch[k].text)}`, rows[k]]); added++; }
+                if (puts.length) {
+                    if (typeof db.putMany === 'function') await db.putMany(puts);
+                    else for (const [k, v] of puts) await db.put(k, v);
+                }
             }
             return added;
         },

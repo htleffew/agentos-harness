@@ -137,10 +137,16 @@ export function lineAt(synced, progressMs) {
     return line;
 }
 
+const MAX_LYRICS_CACHE = 40;
 const lyricsCache = new Map();
 /** { plain, synced, instrumental } for a song, or null when LRCLIB has none. Kept per song for the session. */
 export async function lyricsOf(song, { fetchImpl = globalThis.fetch } = {}) {
-    if (lyricsCache.has(song.id)) return lyricsCache.get(song.id);
+    if (lyricsCache.has(song.id)) {
+        const hit = lyricsCache.get(song.id);
+        lyricsCache.delete(song.id);
+        lyricsCache.set(song.id, hit);
+        return hit;
+    }
     const q = new URLSearchParams({ artist_name: song.artist.split(', ')[0], track_name: song.song, album_name: song.album, duration: String(Math.round(song.durationMs / 1000)) });
     let res = await fetchImpl(`${LRCLIB}/get?${q}`);
     let row = res.ok ? await res.json() : null;
@@ -149,6 +155,7 @@ export async function lyricsOf(song, { fetchImpl = globalThis.fetch } = {}) {
         row = res.ok ? (await res.json())?.[0] || null : null;
     }
     const value = row ? { plain: row.plainLyrics || '', synced: row.syncedLyrics || '', instrumental: !!row.instrumental } : null;
+    if (lyricsCache.size >= MAX_LYRICS_CACHE) lyricsCache.delete(lyricsCache.keys().next().value);
     lyricsCache.set(song.id, value);
     return value;
 }

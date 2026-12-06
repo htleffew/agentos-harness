@@ -25,7 +25,7 @@ test('the dock can scroll its intact labels without clipping More, and Story now
     assert.match(source('panel.js'), /class:'ri-feature-primary'[^\n]*primary\.map\(buttonFor\)\),more/);
     assert.match(css, /\.ri-feature-primary\s*\{[^}]*overflow-x:\s*auto/);
     assert.match(css, /\.ri-feature-dock :is\(\.ri-feature-pill,summary\)\s*\{[^}]*min-height:\s*max\(44px,[^}]*overflow-wrap:\s*normal;\s*word-break:\s*normal;\s*hyphens:\s*none/);
-    assert.match(css, /\.ri-shell \.ri-feature-pages\s*\{[^}]*flex-flow:\s*row wrap/);
+    assert.match(css, /\.ri-shell \.ri-feature-pages\s*\{[^}]*flex-flow:\s*row nowrap;\s*overflow-x:\s*auto/);
     assert.match(css, /\.ri-shell \.ri-feature-pages \.ri-shell-section\s*\{[^}]*flex:\s*0 0 auto;\s*width:\s*auto/);
     assert.match(css, /\.ri-shell-section\s*\{[^}]*display:\s*inline-flex;\s*flex-direction:\s*row;\s*align-items:\s*center;\s*gap:\s*8px/);
     assert.match(css, /\.ri-shell-section-icon\s*\{[^}]*color:\s*var\(--ri-fam\);\s*font-size:\s*var\(--ri-icon-size\)/);

@@ -565,10 +565,32 @@ function zAbove(blockers) {
  * moves sideways, in 8 px steps, to the nearest spot with no control from another extension under it, and
  * takes a z-index above whatever plain surface still covers that spot. With no free spot it stays put.
  */
+let lastFoldCheck = { sig: '', at: 0 };
+
+/** Keep the folded bar handle clear of host buttons without hiding clickable controls. */
 export function clearFoldHandle() {
     const root = state.root;
     const fold = root?.querySelector('.ri-bar-fold');
-    if (!fold || root.hidden || !fold.getClientRects().length) return;
+    if (!fold || root.hidden || !fold.getClientRects().length) {
+        lastFoldCheck.sig = '';
+        return;
+    }
+    const sheld = document.getElementById('sheld');
+    const blockers = document.querySelectorAll('.drawer-content:not([style*="display: none"]), .popup').length;
+    const sig = [
+        Math.round(root.offsetWidth),
+        Math.round(fold.offsetWidth),
+        root.className,
+        root.childElementCount,
+        sheld ? `${Math.round(sheld.offsetLeft)}:${Math.round(sheld.offsetWidth)}:${Math.round(sheld.offsetHeight)}` : '',
+        document.documentElement?.clientWidth || 0,
+        document.documentElement?.clientHeight || 0,
+        blockers,
+        fold.style.getPropertyValue('--ri-fold-shift') || '0',
+    ].join('|');
+    const now = Date.now();
+    if (sig === lastFoldCheck.sig && now - lastFoldCheck.at < 250) return;
+    lastFoldCheck = { sig, at: now };
     const set = (shift, z) => {
         fold.style.setProperty('--ri-fold-shift', `${shift}px`);
         if (z) fold.style.setProperty('--ri-fold-z', String(z)); else fold.style.removeProperty('--ri-fold-z');
@@ -582,6 +604,7 @@ export function clearFoldHandle() {
             const covering = handleBlockers(fold);
             if (covering.some(clickable)) continue;
             if (covering.length) set(shift, zAbove(covering));
+            lastFoldCheck.sig = sig.replace(/[^|]+$/, fold.style.getPropertyValue('--ri-fold-shift') || '0');
             return;
         }
     }

@@ -103,9 +103,21 @@ export function ensureMarks(chat) {
     return added;
 }
 
+const proseHashCache = new WeakMap();
+/** Memoized hash of a message's prose, invalidated whenever `message.mes` changes. */
+export function messageProseHash(message) {
+    if (!message || typeof message !== 'object') return hashText('');
+    const mes = message.mes;
+    const hit = proseHashCache.get(message);
+    if (hit && hit.mes === mes) return hit.hash;
+    const hash = hashText(proseOf(message));
+    proseHashCache.set(message, { mes, hash });
+    return hash;
+}
+
 /** The revision of the swipe a message shows: { mark, swipe, hash }. */
 export function revisionOf(message) {
-    return { mark: storedMark(message), swipe: swipeOf(message), hash: hashText(proseOf(message)) };
+    return { mark: storedMark(message), swipe: swipeOf(message), hash: messageProseHash(message) };
 }
 
 /** The per-reply entries of one swipe of a message. */
@@ -196,7 +208,7 @@ const where = new WeakMap();   // the cache: meta object -> { key, value }
 
 /** The key a fold is cached under: every message's mark, swipe, text hash and entry count, and the log's length. */
 export function foldKey(chat, meta, before = Infinity) {
-    const parts = (chat || []).map(message => `${storedMark(message)}:${swipeOf(message)}:${hashText(proseOf(message))}:${swipeEntries(message).length}`);
+    const parts = (chat || []).map(message => `${storedMark(message)}:${swipeOf(message)}:${messageProseHash(message)}:${swipeEntries(message).length}`);
     return `${hashText(parts.join('|'))}#${(meta?.[MEMORY]?.log || []).length}#${Number.isFinite(before) ? before : 'all'}`;
 }
 
@@ -232,7 +244,7 @@ export function fold(chat, meta, { before = Infinity, cache = true } = {}) {
         if (i === undefined) return 'gone';
         const message = chat[i];
         if (Number.isInteger(source.swipe) && source.swipe !== swipeOf(message)) return 'swipe';
-        if (source.hash && source.hash !== hashText(proseOf(message))) return 'edited';
+        if (source.hash && source.hash !== messageProseHash(message)) return 'edited';
         return '';
     };
 

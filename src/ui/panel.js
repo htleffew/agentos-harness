@@ -18,7 +18,7 @@ import { renderContext } from './context-dashboard.js';
 import { renderCorrections } from './corrections.js';
 import { renderLog } from './log.js';
 import { onLog } from '../log.js';
-import { confirmBox, isChatOpen, on } from '../st.js';
+import { confirmBox, ctx, isChatOpen, on } from '../st.js';
 import { buildTree, destinationId, locate, startingPage } from './destinations.js';
 import { registeredPages, renderRegistered } from './page-registry.js';
 import { buildDock, featurePath, groupOf } from './feature-dock.js';
@@ -723,6 +723,16 @@ export function render() {
                         h('i',{class:`fa-solid ${feature.icon} ri-shell-pageicon`,'aria-hidden':'true'}),heading),
                     h('div',{class:'ri-shell-page-actions'},
                         h('span',{class:`ri-shell-pill${pill.tone ? ` ri-shell-pill-${pill.tone}` : ''}`},pill.text),
+                        page.explain && h('button',{type:'button',class:'ri-shell-helplink ri-shell-howbtn','aria-expanded':'false',
+                            onclick:event=>{
+                                const guide = event.currentTarget.closest('.ri-shell-page')?.querySelector(':scope > .ri-explainer');
+                                if (!guide) return;
+                                const next = guide.dataset.open !== 'true';
+                                if (next) guide.dataset.open = 'true'; else delete guide.dataset.open;
+                                event.currentTarget.setAttribute('aria-expanded', String(next));
+                            }},
+                            h('i',{class:'fa-solid fa-diagram-project','aria-hidden':'true'}),
+                            h('span',{},'How it works')),
                         h('button',{type:'button',class:'ri-shell-helplink','data-ri-help-link':'',
                             'aria-label':page.id===HELP_PAGE ? null : `Help for ${pathName(current,page.id)}`,
                             onclick:()=>{
@@ -880,6 +890,7 @@ export function mount(missing) {
             // chat. The reopen rule keeps arrivedByLink, so closing and opening the menu still returns to the tab page.
             if (!settings().menuPage && !app.userNavigated) app.tab=initialPage();
         }
+        if (['messages', 'sent', 'checked'].includes(what) && (ctx().chat?.length || 0) > 12) held.opening = true;
         held.trays = true;
         flush();
         // Setup controls save immediately and their handlers belong to the displayed preset.

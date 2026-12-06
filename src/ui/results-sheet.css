@@ -21,7 +21,7 @@
 .ri-results-live { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; margin: 0; }
 
 /* The Cost chip of 1.9: amber outline, microchip glyph and the amber dot. */
-.ri-bar-btn.ri-cost-chip { --ri-ink: var(--ri-call); border-color: var(--ri-call); color: var(--ri-call); position: relative; }
+.ri-bar-btn.ri-cost-chip { --ri-ink: var(--ri-call); border-color: var(--ri-call); border-radius: var(--ri-pill); color: var(--ri-call); position: relative; }
 .ri-cost-chip .ri-bar-dot { top: 3px; right: 3px; }
 
 .ri-gsheet .ri-option-card {
@@ -30,7 +30,9 @@
     gap: 6px;
     padding: var(--ri-pad);
     background: var(--ri-surface);
-    border-left: 2px solid var(--ri-direction-line);
+    border: 1px solid var(--ri-line-faint);
+    border-left: 3px solid var(--ri-direction-line);
+    border-radius: var(--ri-radius);
 }
 .ri-option-card[data-incomplete="true"] { border-left-color: var(--ri-line); }
 .ri-option-title {

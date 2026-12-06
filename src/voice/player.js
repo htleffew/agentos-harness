@@ -14,7 +14,24 @@ import { FADE_S, LEVEL, RATE, prepareLine, rmsGain } from './audio.js';
 import { canStreamSpeech, ensureReach, forgetReach, readingMode, speak, voiceSettings } from './client.js';
 import { DELIVERY_DEFAULT, applyDelivery, deliveryOf, dropMoments, knobsFor, momentFor, momentWords, pauseFactor } from './delivery.js';
 
+const MAX_CACHE_BYTES = 20 * 1024 * 1024;
 const cache = new Map();
+let cacheBytes = 0;
+function cacheSet(key, entry) {
+    if (cache.has(key)) {
+        const old = cache.get(key);
+        cacheBytes -= old?.samples?.byteLength || 0;
+        cache.delete(key);
+    }
+    const size = entry?.samples?.byteLength || 0;
+    while (cache.size > 0 && cacheBytes + size > MAX_CACHE_BYTES) {
+        const [oldestKey, oldestVal] = cache.entries().next().value;
+        cache.delete(oldestKey);
+        cacheBytes -= oldestVal?.samples?.byteLength || 0;
+    }
+    cache.set(key, entry);
+    cacheBytes += size;
+}
 const listeners = new Set();
 let audio = null;
 let current = null;
@@ -72,7 +89,14 @@ export const lineKey = (replyKey, line, verify) => `${replyKey}|${line.voice}|${
 
 /** Drop the cached lines and moment changes of one reply, or of every reply. */
 export function dropReply(mesId) {
-    for (const key of [...cache.keys()]) if (mesId === undefined || key.split('|')[1] === String(mesId)) cache.delete(key);
+    for (const key of [...cache.keys()]) {
+        if (mesId === undefined || key.split('|')[1] === String(mesId)) {
+            const old = cache.get(key);
+            cacheBytes -= old?.samples?.byteLength || 0;
+            cache.delete(key);
+        }
+    }
+    if (cacheBytes < 0) cacheBytes = 0;
     dropMoments(mesId === undefined ? undefined : `${chatId(ctx())}|${mesId}|`);
     if (current && (mesId === undefined || current.mesId === Number(mesId))) stopReading();
 }
@@ -119,7 +143,11 @@ export function stopReading() {
 }
 
 function stopSources(reading) {
-    for (const source of reading.sources) { try { source.stop(); } catch { /* already ended */ } }
+    for (const source of reading.sources) {
+        try { source.stop(); } catch { /* already ended */ }
+        try { source.disconnect(); } catch { /* already disconnected */ }
+    }
+    reading.sources.length = 0;
 }
 
 function schedule(reading, samples, pause, contiguous = false) {
@@ -323,7 +351,7 @@ export async function readReply(mesId, { host = ctx(), fetcher, moment } = {}) {
             line.streamed = info.streamed;
             line.samples = info.streamed ? stream.finish() : prepareLine(samples);
             if (signal.aborted) return finish('stopped');
-            cache.set(plan.keys[index], { samples: line.samples, streamed: line.streamed });
+            cacheSet(plan.keys[index], { samples: line.samples, streamed: line.streamed });
             if (!info.streamed) {
                 schedule(reading, line.samples, line.pause);
                 startSound();

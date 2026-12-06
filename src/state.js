@@ -491,6 +491,92 @@ export function snapshotScene(id) {
     const edits = message?.extra?.[KEY]?.sceneSnapshotEdits || {};
     return normalizeScene({ ...scene, ...edits });
 }
+/**
+ * snapshotScene for many replies in one O(N) forward pass over the chat, returning `id -> scene`.
+ * Matches `snapshotScene(id)` while avoiding O(N^2) backward walks when drawing a long chat.
+ */
+export function snapshotScenes() {
+    const chat = ctx().chat || [];
+    const root = metadata();
+    const seed = sceneUpdate(root?.sceneSeed);
+    const results = new Array(chat.length);
+    let lastKnownDate = seed.date || seed.lastKnownDate || '';
+    let hasKnownDate = !!lastKnownDate;
+    let currentScene = { ...seed };
+    let anySaved = false;
+
+    for (let i = 0; i < chat.length; i++) {
+        const message = chat[i], record = message?.extra?.[KEY];
+        const complete = replySceneTracked(message, KEY);
+        if (!isReply(message) || (record?.stateStale && !complete)) {
+            results[i] = null;
+            continue;
+        }
+        const saved = sceneUpdate(record?.scene);
+        const inline = historicalHeader(message);
+        const tracked = trackedScene(record?.tracker?.scene, complete);
+        if (saved.lastKnownDate && !saved.date) delete inline.date;
+        const values = { ...inline, ...saved, ...tracked, ...sceneUpdate(record?.sceneSnapshotEdits) };
+        const stepHasSaved = !!record?.scene || !!record?.tracker?.scene;
+
+        if (values.date) {
+            if (currentScene.date && sameStoryDay(currentScene.date, values.date) === false && !Object.hasOwn(values, 'weather')) {
+                delete currentScene.weather;
+            }
+            lastKnownDate = values.date;
+            hasKnownDate = true;
+        } else if (values.lastKnownDate && !hasKnownDate) {
+            lastKnownDate = values.lastKnownDate;
+            hasKnownDate = true;
+        }
+
+        const next = {};
+        for (const [k, v] of Object.entries(values)) next[k] = v;
+        if (!next.date && !next.lastKnownDate) {
+            if (currentScene.date) next.date = currentScene.date;
+            else if (currentScene.lastKnownDate) {
+                next.lastKnownDate = currentScene.lastKnownDate;
+                if (Object.hasOwn(currentScene, 'daysAfterKnownDate')) next.daysAfterKnownDate = currentScene.daysAfterKnownDate;
+            } else if (seed.date) next.date = seed.date;
+            else if (seed.lastKnownDate) next.lastKnownDate = seed.lastKnownDate;
+        }
+        if (!Object.hasOwn(next, 'where')) {
+            if (currentScene.where !== undefined) next.where = currentScene.where;
+            else if (!anySaved && seed.where !== undefined) next.where = seed.where;
+        }
+        if (!Object.hasOwn(next, 'weather')) {
+            const curDay = next.date;
+            const prevDay = currentScene.date ?? lastKnownDate;
+            if (currentScene.weather !== undefined && (!curDay || !prevDay || sameStoryDay(curDay, prevDay) !== false)) {
+                next.weather = currentScene.weather;
+            } else if (!anySaved && seed.weather !== undefined) {
+                next.weather = seed.weather;
+            }
+        }
+        if (!stepHasSaved) {
+            for (const [k, v] of Object.entries(currentScene)) {
+                if (!['date', 'lastKnownDate', 'daysAfterKnownDate', 'where', 'weather'].includes(k) && !Object.hasOwn(next, k)) {
+                    next[k] = v;
+                }
+            }
+            for (const [k, v] of Object.entries(seed)) {
+                if (!['date', 'lastKnownDate', 'daysAfterKnownDate', 'where', 'weather'].includes(k) && !Object.hasOwn(next, k)) {
+                    next[k] = v;
+                }
+            }
+        }
+        anySaved ||= stepHasSaved;
+        currentScene = next;
+        const dated = recoverSceneDate({ ...next });
+        const edits = message?.extra?.[KEY]?.sceneSnapshotEdits || {};
+        results[i] = normalizeScene({ ...dated, ...edits });
+    }
+
+    return id => {
+        if (id < 0 || id >= results.length) return snapshotScene(id);
+        return results[id] ? { ...results[id] } : snapshotScene(id);
+    };
+}
 export function editSceneSnapshot(id, field, value) {
     if (!SCENE_FIELDS.some(([k]) => k === field)) return false;
     const m = ctx().chat?.[id], rec = m?.extra?.[KEY];

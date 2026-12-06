@@ -164,10 +164,12 @@
     display: flex;
     flex-direction: column;
     gap: var(--ri-pad);
-    margin: 0;
-    border: 1px solid var(--ri-fam-line);
-    background: var(--ri-fam-tint);
-    padding: max(12px, var(--ri-pad));
+    margin: 0 0 var(--ri-pad);
+    border: 1px solid var(--ri-line-faint);
+    border-left: 3px solid var(--ri-fam-line);
+    border-radius: var(--ri-radius);
+    background: var(--ri-surface);
+    padding: 8px 12px;
 }
 .ri-explainer-steps {
     list-style: none;
@@ -176,6 +178,7 @@
     padding: 0;
     margin: 0;
 }
+.ri-explainer:not([data-open="true"]) > .ri-explainer-steps { display: none; }
 .ri-explainer-step {
     position: relative;
     min-width: 0;
@@ -184,7 +187,8 @@
     gap: 12px;
     padding: 10px 12px;
     border: 1px solid var(--ri-fam-line);
-    background: var(--ri-surface);
+    border-radius: var(--ri-radius-sm);
+    background: var(--ri-raised);
     font: var(--ri-type-body)/1.35 var(--ri-font-read);
 }
 .ri-explainer-words { display: grid; gap: 2px; min-width: 0; }
@@ -282,16 +286,16 @@
     appearance: none; position: relative; flex: none; padding: 0; cursor: pointer;
     width: calc(var(--ri-hit-size) * 1.5); min-width: calc(var(--ri-hit-size) * 1.5);
     height: var(--ri-hit-size); min-height: var(--ri-hit-min);
-    border: 1px solid var(--ri-line); border-radius: var(--ri-radius); background: var(--ri-raised);
+    border: 1px solid var(--ri-line); border-radius: var(--ri-pill); background: var(--ri-raised);
     transition: border-color var(--ri-step) linear, background-color var(--ri-step) linear;
 }
 .ri-switch-knob {
-    position: absolute; top: 4px; left: 4px; width: calc(50% - 4px); height: calc(100% - 8px);
-    border-radius: var(--ri-radius); background: var(--ri-text-muted);
+    position: absolute; top: 3px; left: 3px; width: calc(var(--ri-hit-size) - 8px); height: calc(var(--ri-hit-size) - 8px);
+    border-radius: 50%; background: var(--ri-text-muted);
     transition: transform var(--ri-step) linear, background-color var(--ri-step) linear;
 }
-.ri-switch[aria-checked="true"] { background: var(--ri-fam-tint); border-color: var(--ri-fam); }
-.ri-switch[aria-checked="true"] .ri-switch-knob { transform: translateX(100%); background: var(--ri-fam); }
+.ri-switch[aria-checked="true"] { background: var(--ri-fam-tint); border-color: var(--ri-fam); box-shadow: inset 0 0 8px color-mix(in srgb, var(--ri-fam) 18%, transparent); }
+.ri-switch[aria-checked="true"] .ri-switch-knob { transform: translateX(calc(var(--ri-hit-size) * 0.5)); background: var(--ri-fam); }
 .ri-switch-row { display: flex; align-items: center; gap: var(--ri-pad); min-height: var(--ri-hit-size); color: var(--ri-text); cursor: pointer; }
 
 /* ---------------------------------------------------------------- Field */
@@ -331,7 +335,9 @@
 .ri-card, .ri-section { padding: var(--ri-pad); margin: var(--ri-pad) 0; }
 .ri-section {
     border-top: 3px solid var(--ri-fam);
+    border-radius: var(--ri-radius-lg);
     background: color-mix(in srgb, var(--ri-fam) 5%, var(--ri-surface));
+    box-shadow: 0 2px 10px color-mix(in srgb, var(--ri-void) 35%, transparent);
     margin-block: calc(2 * var(--ri-pad));
     padding: max(12px, var(--ri-pad));
 }
@@ -356,7 +362,7 @@
 /* ---------------------------------------------------------------- Chip */
 .ri-chip, .ri-prompt-badge, .ri-module-status, .ri-reply-chip, .ri-token, .ri-flag {
     display: inline-flex; align-items: center; gap: var(--ri-gap); max-width: 100%;
-    border: 1px solid var(--ri-line); border-radius: var(--ri-radius); padding: 0 var(--ri-pad);
+    border: 1px solid var(--ri-line); border-radius: var(--ri-pill); padding: 0 calc(var(--ri-pad) * 1.2);
     min-height: calc(var(--ri-hit-min) - 4px);
     font-size: var(--ri-type-label); font-weight: 700; letter-spacing: var(--ri-track-label); line-height: 1.3; text-transform: uppercase;
     color: var(--ri-text-muted); background: transparent; overflow-wrap: anywhere;
@@ -448,10 +454,10 @@
 /* ---------------------------------------------------------------- Sheet, popover and toast */
 .ri-sheet, .ri-quick-sheet {
     font-family: var(--ri-font-read);
-    background: var(--ri-raised); border: 1px solid var(--ri-line); border-bottom: 0; border-radius: var(--ri-radius);
+    background: var(--ri-raised); border: 1px solid var(--ri-line); border-bottom: 0; border-radius: var(--ri-radius-lg) var(--ri-radius-lg) 0 0;
     box-shadow: 0 -4px 24px color-mix(in srgb, var(--ri-void) 50%, transparent);
 }
-.ri-sheet-handle { display: block; width: var(--ri-handle-w); height: var(--ri-handle-h); margin: var(--ri-gap) auto; background: var(--ri-line); border: 0; padding: 0; }
+.ri-sheet-handle { display: block; width: var(--ri-handle-w); height: var(--ri-handle-h); margin: var(--ri-gap) auto; background: var(--ri-line); border: 0; border-radius: var(--ri-pill); padding: 0; }
 .ri-popover { background: var(--ri-raised); border: 1px solid var(--ri-line); border-radius: var(--ri-radius); padding: var(--ri-pad); box-shadow: 0 4px 16px color-mix(in srgb, var(--ri-void) 60%, transparent); }
 .ri-toast { background: var(--ri-raised); border: 1px solid var(--ri-line); border-left: 2px solid var(--ri-fam-line); border-radius: var(--ri-radius); padding: var(--ri-pad); color: var(--ri-text); }
 .ri-toast-error { border-left-color: var(--ri-problem); }

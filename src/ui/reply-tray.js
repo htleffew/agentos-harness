@@ -399,7 +399,7 @@ function expandedPanel(cards, selectedId, select) {
     if (!selected) return null;
     const panel = h('div', { class: 'ri-root ri-tray-panel', role: 'tabpanel', 'data-family': selected.family || 'story', 'aria-label': selected.label });
     const chips = h('div', { class: 'ri-tray-chips', role: 'tablist', 'aria-label': 'Cards', onkeydown: moveCardFocus }, cards.map(card => h('button', {
-        type: 'button', role: 'tab', class: 'ri-tray-chip', 'data-family': card.family || 'story', 'aria-selected': String(card === selected),
+        type: 'button', role: 'tab', class: 'ri-tray-chip', 'data-card': card.id, 'data-family': card.family || 'story', 'aria-selected': String(card === selected),
         'data-empty': card.first ? undefined : 'true', onclick: event => select(card.id, event.currentTarget === document.activeElement) },
         icon(card.icon || 'fa-circle'), h('span', {}, card.label))));
     const fill = async () => {

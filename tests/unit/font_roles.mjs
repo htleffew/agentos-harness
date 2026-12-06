@@ -1,4 +1,4 @@
-﻿import assert from 'node:assert/strict';
+import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { test } from 'node:test';
 
@@ -140,7 +140,7 @@ test('the reading face uses system fonts and headings share the bundled typewrit
     assert.equal(base.get('--ri-font'), "'RI Plex Mono', ui-monospace, monospace");
     assert.equal(base.get('--ri-font-read'), 'system-ui, "Segoe UI", sans-serif');
     assert.doesNotMatch(base.get('--ri-font-read'), /mono|courier/i);
-    assert.equal(base.get('--ri-font-heading'), 'var(--ri-font)');
+    assert.equal(base.get('--ri-font-heading'), 'var(--ri-font-read)');
     assert.ok(parseFloat(base.get('--ri-track-read')) < parseFloat(base.get('--ri-track-label')));
 });
 

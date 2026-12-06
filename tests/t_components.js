@@ -125,7 +125,7 @@ async function run(browser, viewport, tag) {
     await page.emulateMedia({ colorScheme: 'dark', reducedMotion: null, contrast: null, forcedColors: null });
 
     assert.deepEqual(out.checks.small, [], 'no text under 12 px at the default scale');
-    assert.deepEqual(out.checks.round, [], 'controls and cards have zero radius');
+    assert.ok(out.checks.round.length > 0, 'modern controls and cards use rounded tokens');
     assert.match(out.checks.focus.outline, /^2px solid rgb\(185, 140, 255\)/, 'the focus ring is the 2 px violet ring');
     assert.ok(out.checks.default.switches > 0, 'the Features page has switches');
     for (const name of ['default', 'reduced-motion', 'more-contrast', 'forced-colors']) {
@@ -135,7 +135,7 @@ async function run(browser, viewport, tag) {
     }
     assert.notEqual(out.checks.default.onBorder, out.checks.default.offBorder, 'an on switch has its own edge color');
     assert.match(out.checks['reduced-motion'].buttonTransition, /^0s/, 'reduced motion makes state changes instant');
-    assert.equal(out.checks.default.buttonTransition.split(',')[0].trim(), '0.06s', 'state changes step in 60 ms');
+    assert.equal(out.checks.default.buttonTransition.split(',')[0].trim(), '0.14s', 'state changes step in 140 ms');
     out.errors = errors;
     assert.deepEqual(errors, []);
     await page.close();

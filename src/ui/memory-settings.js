@@ -230,14 +230,17 @@ function statusSection(app) {
 function recallSection(app, legacy) {
     const components = memoryComponents();
     const managed = (() => { try { return worldNames().filter(isRecallManaged); } catch { return []; } })();
-    let model = { state: 'idle', progress: 0 };
+    let model = { state: 'off', progress: 0 };
     try { model = recallRuntime().embedder.status() || model; } catch { /* not loaded */ }
+    const modelLine = model.state === 'off'
+        ? 'Keyword search on device (instant, zero WASM memory)'
+        : `all-MiniLM-L6-v2 (${Math.round(SEARCH_MODEL.bytes / 1e6)} MB), ${model.state}${model.state === 'downloading' ? ` ${model.progress} percent` : ''}`;
     return switchSection('ri-memory-recall', 'Recall', 'What memory sends with each reply: recalled records and World Info entries.',
         isChatOpen() ? { on: components.world, set: v => { setMemoryComponent('world', v); app.render(); }, label: 'World Info recall for this chat' } : null,
         () => [
             field('Books Recall manages', managed.length ? managed.join(', ') : 'None yet. Switch a book on in Story, World Info.',
                 h('div', { class: 'ri-row' }, button('Open Story, World Info', () => app.openPage('books'), { kind: 'ghost' }))),
-            h('div', { class: 'ri-kv', 'data-ri-search-model': '' }, h('span', { class: 'ri-k' }, 'Search model'), h('span', { class: 'ri-v' }, `all-MiniLM-L6-v2 (${Math.round(SEARCH_MODEL.bytes / 1e6)} MB), ${model.state}${model.state === 'downloading' ? ` ${model.progress} percent` : ''}`)),
+            h('div', { class: 'ri-kv', 'data-ri-search-model': '' }, h('span', { class: 'ri-k' }, 'Search model'), h('span', { class: 'ri-v' }, modelLine)),
             h('label', { class: 'ri-row ri-row-tight' }, toggle(settings().recall?.booster === true, v => { (settings().recall ||= {}).booster = v; saveSettings(); }, 'Desktop booster'),
                 h('span', {}, 'Desktop booster: adds the desktop\'s own search vectors when it answers')),
             more('More recall settings', legacy.recall),

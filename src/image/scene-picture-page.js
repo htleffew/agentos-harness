@@ -417,12 +417,35 @@ function loadStyle() {
 
 const btn = (label, onclick, attrs = {}) => h('button', { type: 'button', class: 'ri-picture-btn', onclick, ...attrs }, label);
 
+const MAX_URL_CACHE = 24;
+
+/** Revoke cached ObjectURLs and drop transient UI state when leaving a chat or deleting a picture. */
+export function revokePictureUrls(onlyUrl = null) {
+    if (onlyUrl) {
+        const local = state.urls.get(onlyUrl);
+        if (local) { try { URL.revokeObjectURL(local); } catch {} state.urls.delete(onlyUrl); }
+        return;
+    }
+    for (const local of state.urls.values()) { try { URL.revokeObjectURL(local); } catch {} }
+    state.urls.clear();
+    notes.clear();
+}
+
 /** The picture itself, fetched from the desk (the phone keeps only its address, O10). */
 async function pictureUrl(url) {
-    if (state.urls.has(url)) return state.urls.get(url);
+    if (state.urls.has(url)) {
+        const hit = state.urls.get(url);
+        state.urls.delete(url);
+        state.urls.set(url, hit);
+        return hit;
+    }
     const res = await fetch(url);
     if (!res.ok) throw new Error(`the desk answered ${res.status}`);
     const local = URL.createObjectURL(await res.blob());
+    if (state.urls.size >= MAX_URL_CACHE) {
+        const oldestKey = state.urls.keys().next().value;
+        revokePictureUrls(oldestKey);
+    }
     state.urls.set(url, local);
     return local;
 }
@@ -478,7 +501,11 @@ async function deletePicture(index, number) {
     if (!record) return;
     if (!await confirmBox(`Delete picture ${record.number} from this reply? Any redraws and edits of it go too. The image desk keeps its copy.`)) return;
     const at = liveFor(message)(message) || message;
-    if (removePicture(at, record.number)) { renderCards(); save(); }
+    if (removePicture(at, record.number)) {
+        if (record.pictureUrl) revokePictureUrls(record.pictureUrl);
+        renderCards();
+        save();
+    }
 }
 
 /** Bring every rendered reply's picture cards in line with its showing swipe's records: one card per picture, in number order. */
@@ -949,6 +976,7 @@ export function mountPictures() {
         if (waitingPictures(ctx().chat || []).length) { startRetry(); retryWaiting(); }
     }, 60);
     for (const name of ['CHAT_CHANGED', 'MESSAGE_SWIPED', 'MESSAGE_DELETED', 'MESSAGE_RECEIVED', 'MESSAGE_UPDATED', 'MESSAGE_EDITED', 'CHARACTER_MESSAGE_RENDERED', 'MORE_MESSAGES_LOADED']) on(name, refresh);
+    on('CHAT_CHANGED', () => { revokePictureUrls(); if (state.viewer) { try { state.viewer.remove(); } catch {} state.viewer = null; } });
     on('GENERATION_STARTED', wrapInterceptor);
     // The desktop manages the graphics card. Background text jobs wait while the desk draws so their request timers start when they can run.
     let card = { at: 0, drawing: false };

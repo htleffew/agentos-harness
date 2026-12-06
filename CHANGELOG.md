@@ -1,5 +1,15 @@
 # Changelog
 
+## 10.0.111
+
+- Fixed memory leaks, freezes, and crashes on mobile and desktop:
+  - Removed the on-device WASM embedding model (`all-MiniLM-L6-v2`). Device search uses instant keyword matching with zero WASM memory, and desktop Ollama embeddings assist when your PC is reachable. Legacy cached model storage is removed on startup.
+  - Batched IndexedDB reads and writes into single transactions, memoized unchanged message hashes, replaced full-chat scene and tray redraw loops with single-pass snapshots and compact 16-character stamps, and deferred chat redraws while menu drawers are open.
+  - Bounded picture Blob URLs (revoking evicted, deleted, and previous-chat URLs), voice audio cache (`20 MB` cap with source node disconnect), lyrics, composer options, drafts, and UI caches, and added change guards on theme and fold-handle observers.
+- Updated the extension menu with rounded dark-neon cards, pill switches with circular knobs, sans-serif headings, a single scrollable row of sub-page pills, and a collapsible "How it works" diagram toggle so page controls stay visible at the top.
+- Updated the in-chat reply tray cards with distinct cool-neon accent colors per card, word-boundary title clipping, wrapped multi-line notes, single-column layout on narrow phones, and GPU-composited loading bars.
+- Updated the composer bar and quick-action sheets with rounded fold handles, pill status and cost chips, elevated sheets, and rounded option cards.
+
 ## 10.0.110
 
 - Fixed Music losing the song before the reply arrived. The extension's own background calls run during a reply, and each one cleared the song, so the Music card stayed empty and the model sometimes never got the song. Now the song stays until the reply is done.

@@ -121,7 +121,12 @@ export function createEmbedder({ model = SEARCH_MODEL, loadLibrary = () => impor
         };
         const options = { dtype: model.dtype, progress_callback };
         if (device) options.device = device;
-        pipe = await pipeline('feature-extraction', model.repo, options);
+        try {
+            pipe = await pipeline('feature-extraction', model.repo, options);
+        } finally {
+            // Release the uncompressed WASM buffer reference once ONNX Runtime has compiled it.
+            if (wasm) wasm.wasmBinary = null;
+        }
         // the model was trained on 256 tokens; the tokenizer's own limit is 512, so the length is set where it reads it from
         if (pipe.tokenizer?._tokenizerConfig) pipe.tokenizer._tokenizerConfig.model_max_length = model.maxTokens;
         set({ state: 'ready', progress: 100, loadedAt: now(), fromCache: downloaded.size === 0 });
@@ -149,7 +154,7 @@ export function createEmbedder({ model = SEARCH_MODEL, loadLibrary = () => impor
             const tokenizer = pipe?.tokenizer;
             if (!tokenizer) return approxTokens(text);
             const encoded = tokenizer(String(text ?? ''), { padding: false, truncation: false });
-            return encoded.input_ids.dims.at(-1);
+            try { return encoded.input_ids.dims.at(-1); } finally { encoded.dispose?.(); }
         },
         async embed(texts) {
             if (!(await api.load())) throw new Error('The search model is not loaded.');
@@ -157,14 +162,38 @@ export function createEmbedder({ model = SEARCH_MODEL, loadLibrary = () => impor
             for (let i = 0; i < texts.length; i += 16) {
                 const batch = texts.slice(i, i + 16).map(text => String(text ?? ''));
                 const tensor = await pipe(batch, { pooling: 'mean', normalize: true });
-                const dim = tensor.dims.at(-1);
-                for (let k = 0; k < batch.length; k++) out.push(Float32Array.from(tensor.data.subarray(k * dim, (k + 1) * dim)));
+                try {
+                    const dim = tensor.dims.at(-1);
+                    for (let k = 0; k < batch.length; k++) out.push(Float32Array.from(tensor.data.subarray(k * dim, (k + 1) * dim)));
+                } finally {
+                    tensor?.dispose?.();
+                }
             }
             return out;
         },
         async dispose() { try { await pipe?.dispose?.(); } catch { /* nothing to free */ } pipe = null; library = null; set({ state: 'idle' }); },
     };
     return api;
+}
+
+/**
+ * Zero-RAM embedder used on devices (phone/desktop WebView) so MiniSearch keyword search + optional desktop Ollama
+ * booster run without loading any WASM runtime or ONNX model into WebView memory.
+ */
+export function disabledEmbedder() {
+    const state = { state: 'off', progress: 0, error: '', loadedAt: 0, fromCache: null, files: 0 };
+    return {
+        id: 'none',
+        dim: 0,
+        counterId: 'approx',
+        status: () => ({ ...state }),
+        onStatus: () => () => {},
+        isReady: () => false,
+        load: async () => false,
+        count: approxTokens,
+        embed: async () => [],
+        dispose: async () => {},
+    };
 }
 
 // ---------------------------------------------------------------- a deterministic embedder for tests and for a build with no model

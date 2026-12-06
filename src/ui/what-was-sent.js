@@ -148,9 +148,15 @@ async function host() {
     return H;
 }
 
+const MAX_KEPT = 10;
 const turn = { active: false, at: 0, type: 'normal', tracker: [], pending: null };
 let previous = null;
 const kept = new Map();
+function keepSentRecord(key, saved) {
+    if (kept.has(key)) kept.delete(key);
+    else if (kept.size >= MAX_KEPT) kept.delete(kept.keys().next().value);
+    kept.set(key, saved);
+}
 
 const chatIdOf = c => String(c.getCurrentChatId?.() || '');
 
@@ -206,7 +212,7 @@ export async function onReplyLanded(index) {
     if (!mark) return null;
     const saved = { ...record, mark, swipe, index: at };
     const key = dbKey(record.chatId, mark, swipe);
-    kept.set(key, saved);
+    keepSentRecord(key, saved);
     stampSent(message, saved, swipe);
     await Hx.db.put(key, saved).catch(() => {});
     try { (c.saveChatDebounced || c.saveChat)?.call(c); } catch { /* the next save carries it */ }
@@ -278,7 +284,7 @@ export async function startWhatWasSent() {
     on('CHAT_COMPLETION_PROMPT_READY', data => { onSendReady(data).catch(error => console.warn(Hx.st.LOG, 'what was sent', error)); });
     on('MESSAGE_RECEIVED', index => { onReplyLanded(index).catch(error => console.warn(Hx.st.LOG, 'what was sent', error)); });
     for (const name of ['GENERATION_ENDED', 'GENERATION_STOPPED']) on(name, () => { turn.active = false; });
-    on('CHAT_CHANGED', () => { turn.active = false; turn.pending = null; previous = null; });
+    on('CHAT_CHANGED', () => { turn.active = false; turn.pending = null; previous = null; kept.clear(); });
 }
 
 // ---------------------------------------------------------------- the view

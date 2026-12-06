@@ -78,11 +78,12 @@ const runKey = (chatId, index, hash) => `${chatId}:${index}:${hash}`;
 
 function chatId() { try { return String(ctx().getCurrentChatId?.() || ''); } catch { return ''; } }
 
-async function redrawTrays() {
+async function redrawTrays(index = null) {
     if (!globalThis.document?.querySelector?.('#chat')) return;
     try {
-        for (const tray of document.querySelectorAll('.ri-tray')) tray.dataset.stamp = '';
-        (await import('../sent.js')).refreshUnderReplies();
+        const selector = Number.isInteger(index) ? `#chat .mes[mesid="${index}"] .ri-tray` : '.ri-tray';
+        for (const tray of document.querySelectorAll(selector)) tray.dataset.stamp = '';
+        (await import('../sent.js')).refreshUnderRepliesSoon(0);
     } catch (error) { console.warn(LOG, 'choices redraw', error); }
 }
 
@@ -129,8 +130,8 @@ export async function runChoices(index, { force = false, run } = {}) {
         return result;
     })();
     running.set(key, work);
-    redrawTrays();
-    try { return await work; } finally { running.delete(key); redrawTrays(); }
+    redrawTrays(index);
+    try { return await work; } finally { running.delete(key); redrawTrays(index); }
 }
 
 const isRunning = index => [...running.keys()].some(key => key.startsWith(`${chatId()}:${index}:`));

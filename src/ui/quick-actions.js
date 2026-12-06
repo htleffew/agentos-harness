@@ -141,8 +141,11 @@ export function openQuickActions(family, index, trigger = document.activeElement
     session = sessions.get(knownChat);
     if (!session) {
         session = {chat:knownChat, view:'root', editors:{}};
-        sessions.set(knownChat, session);
+    } else {
+        sessions.delete(knownChat);
     }
+    sessions.set(knownChat, session);
+    while (sessions.size > 20) sessions.delete(sessions.keys().next().value);
     const drafts = session.editors.draft;
     if (drafts) saveDraftBatches(drafts,session);
     opener = trigger;
@@ -1225,7 +1228,9 @@ function attachToHost() {
         const capture = () => {
             if (!knownChat || knownChat !== quickChatIdentity()) return;
             const held = !input.value && heldGroupContinuationComposer();
+            if (composerDrafts.has(knownChat)) composerDrafts.delete(knownChat);
             composerDrafts.set(knownChat, held ? { value: held.text, start: held.start, end: held.end, direction: held.direction } : snapshot(input));
+            while (composerDrafts.size > 20) composerDrafts.delete(composerDrafts.keys().next().value);
         };
         input.addEventListener('input',capture);
         input.addEventListener('select',capture);
@@ -1270,6 +1275,8 @@ export function mountQuickActions() {
             restoreHeldRetryDraft();
             if (bar.job?.running && bar.job.chat!==next) barRunner.stop();
             setBarStatus({state:'idle'});
+            while (bar.drafts.size > 15) bar.drafts.delete(bar.drafts.keys().next().value);
+            while (bar.promptDrafts.size > 15) bar.promptDrafts.delete(bar.promptDrafts.keys().next().value);
         }
         attachToHost();
     });

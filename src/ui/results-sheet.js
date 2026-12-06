@@ -37,6 +37,7 @@ export function optionsCacheKey({ chat = '', target = null, action = {} }) {
 }
 
 const cache = new Map();
+const MAX_OPTIONS_CACHE = 24;
 const slot = (chat, action) => JSON.stringify([String(chat), action?.id || '']);
 
 /** The key for the open chat and its latest reply, as it stands now. */
@@ -45,7 +46,10 @@ export const currentOptionsKey = action => optionsCacheKey({ chat: quickChatIden
 /** Save options under the key taken when their request started. */
 export function rememberOptions(action, options, key = currentOptionsKey(action)) {
     const chat = JSON.parse(key)[0];
-    cache.set(slot(chat, action), { key, options: options.map(option => ({ ...option })) });
+    const keySlot = slot(chat, action);
+    if (cache.has(keySlot)) cache.delete(keySlot);
+    cache.set(keySlot, { key, options: options.map(option => ({ ...option })) });
+    while (cache.size > MAX_OPTIONS_CACHE) cache.delete(cache.keys().next().value);
 }
 
 /** Saved options for this action when they still match the chat, reply and settings; otherwise null. */

@@ -11,7 +11,14 @@ import { ctx, KEY, isReply } from '../../st.js';
 const icon = (name, extra = '') => h('i', { class: `fa-solid ${name} ${extra}`.trim(), 'aria-hidden': 'true' });
 const words = value => String(value || '').replace(/[-_]+/g, ' ').trim();
 const fold = value => String(value ?? '').toLocaleLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
-const clip = (text, at = 64) => { const value = String(text ?? '').replace(/\s+/g, ' ').trim(); return value.length > at ? `${value.slice(0, at - 1).trimEnd()}…` : value; };
+export const clip = (text, at = 64) => {
+    const value = String(text ?? '').replace(/\s+/g, ' ').trim();
+    if (value.length <= at) return value;
+    const slice = value.slice(0, Math.max(1, at - 1));
+    const cut = slice.lastIndexOf(' ');
+    const head = (cut >= Math.floor(at * 0.55) ? slice.slice(0, cut) : slice).replace(/[\s,.;:!?-]+$/, '');
+    return `${head || slice.trimEnd()}…`;
+};
 const safeChat = () => { try { return ctx().chat || []; } catch { return []; } };
 const BODY = new Set(METERS.filter(m => m.group === 'Body').map(m => m.id));
 const meterOf = id => METERS.find(m => m.id === id);

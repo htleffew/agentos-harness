@@ -39,6 +39,7 @@ export function firedRulesSection(index) {
 // ---------------------------------------------------------------- event items for the item picker
 
 const itemCache = new Map();
+const MAX_ITEM_CACHE = 30;
 /** The items of a story event set as [{ value: "cat|item", label, cat, item, text }], loaded once per page draw. */
 async function setItems(id) {
     if (itemCache.has(id)) return itemCache.get(id);
@@ -52,7 +53,9 @@ async function setItems(id) {
             }
         }
     } catch (error) { console.warn('[Roleplay Instructions] story rules items', error); }
+    if (itemCache.has(id)) itemCache.delete(id);
     itemCache.set(id, out);
+    while (itemCache.size > MAX_ITEM_CACHE) itemCache.delete(itemCache.keys().next().value);
     return out;
 }
 

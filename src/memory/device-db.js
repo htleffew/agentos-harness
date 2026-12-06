@@ -17,6 +17,8 @@ export function memoryItems() {
         async remove(key) { items.delete(key); },
         async clear() { items.clear(); },
         async count() { return items.size; },
+        async getMany(keys) { return (keys || []).map(k => (items.has(k) ? structuredClone(items.get(k)) : null)); },
+        async putMany(entries) { for (const [k, v] of entries || []) items.set(k, structuredClone(v)); },
     };
 }
 
@@ -39,9 +41,25 @@ export function deviceItems({ name = NAME, idb = globalThis.indexedDB } = {}) {
             tx.onerror = () => reject(tx.error);
         });
     };
+    const batch = async (mode, act) => {
+        const base = await db();
+        return new Promise((resolve, reject) => {
+            const tx = base.transaction(TABLE, mode);
+            const out = act(tx.objectStore(TABLE));
+            tx.oncomplete = () => resolve(typeof out === 'function' ? out() : out);
+            tx.onerror = () => reject(tx.error);
+        });
+    };
     return {
         get: key => step('readonly', table => table.get(key)).then(value => value ?? null),
-        put: (key, value) => step('readwrite', table => table.put(structuredClone(value), key)),
+        put: (key, value) => step('readwrite', table => table.put(value, key)),
+        getMany: keys => !keys?.length ? Promise.resolve([]) : batch('readonly', table => {
+            const reqs = keys.map(key => table.get(key));
+            return () => reqs.map(r => r.result ?? null);
+        }),
+        putMany: entries => !entries?.length ? Promise.resolve() : batch('readwrite', table => {
+            for (const [key, value] of entries) table.put(value, key);
+        }),
         keys: prefix => step('readonly', table => table.getAllKeys()).then(list => (list || []).map(String).filter(key => key.startsWith(prefix || ''))),
         remove: key => step('readwrite', table => table.delete(key)),
         clear: () => step('readwrite', table => table.clear()),

@@ -218,7 +218,7 @@ const queryTerms = text => {
 
 /** A word index over units. Each unit is a document of its text and, for a record, its aliases. */
 export function createWordIndex() {
-    if (!MiniSearch) return { has: () => false, add() {}, remove() {}, size: () => 0, search: () => [], vacuum() {} };
+    if (!MiniSearch) return { has: () => false, add() {}, remove() {}, clear() {}, size: () => 0, search: () => [], vacuum() {} };
     const mini = new MiniSearch({
         fields: ['text'], idField: 'id', processTerm,
         searchOptions: { combineWith: 'OR', prefix: false, fuzzy: false, bm25: { k: 1.2, b: 0.75, d: 0 } },
@@ -228,6 +228,7 @@ export function createWordIndex() {
         has: id => have.has(id),
         add(unit) { if (have.has(unit.id)) return; have.set(unit.id, true); mini.add({ id: unit.id, text: unit.extra ? `${unit.text} ${unit.extra}` : unit.text }); },
         remove(id) { if (!have.has(id)) return; have.delete(id); mini.discard(id); },
+        clear() { have.clear(); mini.removeAll?.(); },
         size: () => have.size,
         /** Ranked ids with their scores. */
         search(query, limit = SEARCH.pool) {

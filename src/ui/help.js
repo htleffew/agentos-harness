@@ -353,7 +353,9 @@ export function openHelpSheet(returnFocus) {
     const doc = globalThis.document;
     const key = chatKey();
     const turns = transcripts.get(key) || [];
+    if (transcripts.has(key)) transcripts.delete(key);
     transcripts.set(key, turns);
+    while (transcripts.size > 10) transcripts.delete(transcripts.keys().next().value);
     const chain = helpChain();
     const first = chain[0] ? stepName(chain[0]) : 'no route';
     const titleId = `ri-help-sheet-${Date.now().toString(36)}`;

@@ -4,7 +4,7 @@ import { settings } from './store.js';
 import { resolveRoute } from './routing.js';
 import { MEMORY, fold } from './memory/fold.js';
 import { createSearchIndex, hiddenQuotesFor, sourcesFromChat } from './memory/index.js';
-import { createEmbedder, modelCache, ollamaBooster } from './memory/embed.js';
+import { disabledEmbedder, ollamaBooster } from './memory/embed.js';
 import { RECALL_TOKEN_CAP, SEARCH, aliasGroups, holderAllows, renderBlock } from './memory/search.js';
 import { RECALL_PROMPT_KEY, dropOverridden, heldOut, hostTheirs, trackerCarries, trackerCardsOf } from './memory/inject.js';
 import { memorySize } from './context-budget.js';
@@ -119,11 +119,11 @@ function desktopBooster(resolve) {
 }
 
 let runtime = null;
-/** The page's one search model and index. Tests pass their own embedder, booster and store. */
+/** The page's one search index (keyword MiniSearch on device + optional desktop Ollama booster; no on-phone WASM model). */
 export function recallRuntime(parts = null) {
     if (parts) runtime = null;
     if (runtime) return runtime;
-    const embedder = parts?.embedder || createEmbedder({ cache: modelCache() });
+    const embedder = parts?.embedder || disabledEmbedder();
     const booster = parts && 'booster' in parts ? parts.booster : desktopBooster(() => resolveRoute({ route: 'desktop' }));
     runtime = { embedder, booster, index: createSearchIndex({ embedder, booster, ...(parts?.db ? { db: parts.db } : {}) }) };
     return runtime;
@@ -242,6 +242,7 @@ function onScanDone(args) {
 export function startRecall() {
     if (turn.started) return;
     turn.started = true;
+    try { globalThis.indexedDB?.deleteDatabase?.('roleplay_instructions_search_model'); } catch { /* best-effort cleanup */ }
     on('GENERATION_STARTED', (type, opts, dryRun) => {
         if (dryRun) return;
         const quiet = type === 'quiet' || !!opts?.quiet_prompt;
@@ -252,7 +253,11 @@ export function startRecall() {
     on('WORLDINFO_SCAN_DONE', onScanDone);
     on('GENERATION_ENDED', () => { turn.active = false; });
     on('GENERATION_STOPPED', () => { turn.active = false; });
-    on('CHAT_CHANGED', () => { turn.active = false; turn.result = null; publish(''); setTimeout(() => warmRecall().catch(() => {}), 0); });
+    on('CHAT_CHANGED', () => {
+        turn.active = false; turn.result = null; publish('');
+        try { runtime?.index?.clear?.(); } catch { /* ignore */ }
+        setTimeout(() => warmRecall().catch(() => {}), 0);
+    });
     for (const name of ['MESSAGE_RECEIVED', 'MESSAGE_SWIPED', 'MESSAGE_EDITED', 'MESSAGE_DELETED']) on(name, () => { clearTimeout(turn.timer); turn.timer = setTimeout(() => warmRecall().catch(() => {}), 400); });
 }
 

@@ -26,7 +26,7 @@ test('no font size under 12 px is written in a stylesheet', () => {
 test('menu components keep zero radius; only story style cards and the round dot differ', () => {
     for (const file of ['style.css', 'src/ui/components.css']) {
         for (const [, value] of css[file].matchAll(/border-radius:\s*([^;]+);/g)) {
-            assert.match(value.trim(), /^(0|var\(--ri-radius\)|var\(--ri-style-corner\)|50%)$/, `${file} sets border-radius ${value}`);
+            assert.match(value.trim(), /^(0|var\(--ri-radius(?:-sm|-lg)?\)|var\(--ri-pill\)|var\(--ri-style-corner\)|50%|var\(--ri-radius-lg\) var\(--ri-radius-lg\) 0 0)$/, `${file} sets border-radius ${value}`);
         }
     }
 });

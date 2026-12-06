@@ -13,7 +13,7 @@ import { captureStatus } from '../memory/capture.js';
 import { chatStoryStyle, effectiveStoryStyle } from '../story-style.js';
 import { chatWorld } from '../world.js';
 import { refreshMessageMenu } from './message-menu.js';
-import { snapshotStates, snapshotScene, sceneDateLabel } from '../state.js';
+import { snapshotStates, snapshotScene, snapshotScenes, sceneDateLabel } from '../state.js';
 import { slicedPass } from './sliced-pass.js';
 // What Was Sent tab, and the optional section under each reply.
 import { h, button, foldCard, chip } from './dom.js';
@@ -350,6 +350,18 @@ function trayCardsFor(id, msg, rec, view) {
     return buildTrayCards({id,rec,modules,snapshot,showState,people,profiles,records,planning,roast,strip,presentNames:names,saved,latest,redraw,extras,capture});
 }
 
+/** Compact 16-char hash so DOM `data-stamp` attributes stay tiny instead of pinning huge JSON strings. */
+export function stampHash(text) {
+    let h1 = 0x811c9dc5, h2 = 0x9e3779b9;
+    const str = String(text ?? '');
+    for (let i = 0; i < str.length; i++) {
+        const c = str.charCodeAt(i);
+        h1 = Math.imul(h1 ^ c, 0x01000193) >>> 0;
+        h2 = Math.imul(h2 ^ (c + i), 0x85ebca6b) >>> 0;
+    }
+    return h1.toString(16).padStart(8, '0') + h2.toString(16).padStart(8, '0');
+}
+
 /** What every tray of one pass shares, read once. The function it returns draws or keeps the tray of one message. */
 function trayPass(chat) {
     const enabled=settings().enabled;
@@ -367,7 +379,8 @@ function trayPass(chat) {
     const latestReply=chat.findLastIndex(isReply);
     // The picker also changes when a chat starts or stops following the Setup default.
     const look=[traySettings(),chatTray(),headerMode(),headerState()?.fallback || null,settings().showUnder,trayCardConfig(),effectiveStoryStyle(),chatStoryStyle()];
-    return (mes,stateOf) => {
+    const sharedStamp=stampHash(JSON.stringify([enabled,native,modules,world,manualVersion,memoryVersion,look]));
+    return (mes,stateOf,sceneOf = snapshotScene) => {
         const id=Number(mes.getAttribute('mesid'));
         const msg=chat[id];
         const rec=msg?.extra?.[KEY] || (native && id===0 && root?.chapterOf && world ? {time:'chapter-opening'} : null);
@@ -384,7 +397,7 @@ function trayPass(chat) {
         const showConsole=showHeader;
         // With the preset's tracker on Theirs, modules.state is off and the tray shows none of the state cards (DESIGN 6.6).
         const showState=showConsole && modules.state;
-        const snapshot=showState ? snapshotScene(id) : null;
+        const snapshot=showState ? sceneOf(id) : null;
         const profiles=showState ? rec.v10Profiles || [] : [];
         const aliases=name=>profiles.find(profile=>profile.subject===name)?.aliases || [];
         const header=showState && headerMode()==='reply' ? parseSceneHeader(msg.mes) : null;
@@ -395,10 +408,10 @@ function trayPass(chat) {
         const roast=showHeader && local.showRoast!==false ? rec.roast : '';
         const lore=showHeader && local.showLore!==false ? rec.v10Lore || [] : [];
         const responseKey=`${rec.time}:${msg.swipe_id ?? 0}`;
-        const stamp=JSON.stringify([responseKey,showConsole,showState,modules,world,manualVersion,memoryVersion,latest,snapshot,people,profiles,records,planning,roast,lore,diagnostics,
-            diagnosticsStamp(msg),rec.v10Check,rec.v10Offer,rec.v10Plot,rec.v10Invalid,rec.v10Issues,rec.v10Diagnostics,rec.cardIssues,rec.stateOutdated,rec.items?.map(item=>item.status),msg.mes,look]);
+        const stamp=stampHash(JSON.stringify([sharedStamp,responseKey,showConsole,showState,latest,snapshot,people,profiles,records,planning,roast,lore,diagnostics,
+            diagnosticsStamp(msg),rec.v10Check,rec.v10Offer,rec.v10Plot,rec.v10Invalid,rec.v10Issues,rec.v10Diagnostics,rec.cardIssues,rec.stateOutdated,rec.items?.map(item=>item.status),msg.mes]));
         if (old?.dataset.responseKey===responseKey && (old.dataset.stamp===stamp || old.querySelector('.ri-state-editor'))) return;
-        const redraw=()=>{const tray=block.querySelector(':scope > .ri-tray:not(.ri-tray-loading)');if(tray) tray.dataset.stamp='';refreshUnderReplies();};
+        const redraw=()=>{const tray=block.querySelector(':scope > .ri-tray:not(.ri-tray-loading)');if(tray) tray.dataset.stamp='';refreshUnderRepliesSoon(0);};
         const notes = [
             rec.v10Check && h('p',{},checkText(rec.v10Check)),
             rec.v10Offer && h('p',{},`Offered plot development: ${rec.v10Offer}`),
@@ -436,24 +449,42 @@ function trayPass(chat) {
 }
 
 function refreshV10Replies(chat) {
-    const draw=trayPass(chat), stateOf=snapshotStates();
-    for (const mes of document.querySelectorAll('#chat .mes')) draw(mes,stateOf);
+    const draw=trayPass(chat), stateOf=snapshotStates(), sceneOf=snapshotScenes();
+    for (const mes of document.querySelectorAll('#chat .mes')) draw(mes,stateOf,sceneOf);
     refreshDialogue();
 }
 
-const TRAY_CHUNK = 6;       // replies drawn before the pass looks at the clock again
+const TRAY_CHUNK = 2;       // replies drawn before the pass looks at the clock again
 /**
  * The same work as refreshUnderReplies in pieces, newest replies first, so the cards she can see arrive at once and
- * a long chat's older cards follow without holding a frame. Each piece reads the chat afresh.
+ * a long chat's older cards follow without holding a frame. State and scene walks run once per chat revision.
  */
 function* underRepliesInPieces() {
     try { refreshReplyProgress(); } catch (e) { console.warn('[Roleplay Instructions] reply progress',e); }
     try { refreshMessageMenu(); } catch (e) { console.warn('[Roleplay Instructions] message menu', e); }
     const all=[...document.querySelectorAll('#chat .mes')];
+    let chat=ctx().chat || [], chatLen=chat.length;
+    let draw=trayPass(chat), stateOf=snapshotStates(), sceneOf=snapshotScenes();
+    // Pre-populate state cache in ascending chat order once so newest-first slices never trigger O(N^2) re-walks.
+    const states=new Map();
+    for (let i=0; i<all.length; i++) {
+        const id=Number(all[i].getAttribute('mesid'));
+        if (Number.isInteger(id) && id>=0) states.set(id, stateOf(id));
+    }
+    const cachedState = id => states.get(id) || stateOf(id);
     for (let end=all.length; end>0; end-=TRAY_CHUNK) {
         try {
-            const draw=trayPass(ctx().chat || []), stateOf=snapshotStates();
-            for (const mes of all.slice(Math.max(0,end-TRAY_CHUNK),end)) if (mes.isConnected) draw(mes,stateOf);
+            const currentChat=ctx().chat || [];
+            if (currentChat!==chat || currentChat.length!==chatLen) {
+                chat=currentChat; chatLen=chat.length;
+                draw=trayPass(chat); stateOf=snapshotStates(); sceneOf=snapshotScenes();
+                states.clear();
+                for (let i=0; i<all.length; i++) {
+                    const id=Number(all[i].getAttribute('mesid'));
+                    if (Number.isInteger(id) && id>=0) states.set(id, stateOf(id));
+                }
+            }
+            for (const mes of all.slice(Math.max(0,end-TRAY_CHUNK),end)) if (mes.isConnected) draw(mes,cachedState,sceneOf);
             if (end===all.length) refreshDialogue();
         } catch (e) { console.warn('[Roleplay Instructions] story state', e); }
         if (end>TRAY_CHUNK) yield;
@@ -489,7 +520,7 @@ function refreshUnderBlocks() {
                 if (!(rec?.items?.length || rec?.v10Lore?.length || rec?.v10Request || rec?.v10Check || rec?.v10Offer) || !block) continue;
                 // Under a reply with a tray, What was sent is the tray's Sent card.
                 if (block.querySelector(':scope > .ri-tray:not(.ri-tray-loading)')) continue;
-                const stamp = JSON.stringify([rec.time, rec.checking, rec.items.map(i => [i.status, i.quote]), rec.agency?.quote]);
+                const stamp = stampHash(JSON.stringify([rec.time, rec.checking, rec.items.map(i => [i.status, i.quote]), rec.agency?.quote]));
                 const old = block.querySelector(':scope > .ri-under');
                 seen.add(mes);
                 if (old && old.dataset.stamp === stamp) continue;

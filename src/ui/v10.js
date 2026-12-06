@@ -1,4 +1,4 @@
-﻿import { DEFAULT_NPC_AVOID } from '../npc-names.js';
+import { DEFAULT_NPC_AVOID } from '../npc-names.js';
 import { DEFAULT_STORY_AVOID } from '../defaults.js';
 import { executionAction, executionDetails, functionExecution } from './execution.js';
 import { executionPreview, executionReceipt, executionScope } from '../execution.js';
@@ -537,7 +537,7 @@ export function renderV10(body, app, page) {
     const local = prefs();
     const redraw = () => {
         app.render();
-        import('./sent.js').then(module=>module.refreshUnderReplies());
+        import('./sent.js').then(module=>module.refreshUnderRepliesSoon(0));
     };
     const preset = activePreset();
     const modules = effectiveModules();
@@ -731,7 +731,26 @@ function colorDialogue(span,saved,area) {
 }
 
 let refreshTimer;
+const themeSignature = () => {
+    const html = document.documentElement;
+    const body = document.body;
+    const cs = body ? getComputedStyle(body) : null;
+    return [
+        html?.dataset?.theme || '',
+        body?.dataset?.theme || '',
+        cs?.backgroundColor || '',
+        cs?.color || '',
+        cs?.getPropertyValue('--SmartThemeBodyColor') || '',
+        cs?.getPropertyValue('--SmartThemeEmColor') || '',
+        cs?.getPropertyValue('--SmartThemeQuoteColor') || '',
+    ].join('|');
+};
+let lastThemeSig = typeof document !== 'undefined' ? themeSignature() : '';
 const themeObserver = new MutationObserver(()=>{
+    if (!enabledV10() || !effectiveModules().colors) return;
+    const sig = themeSignature();
+    if (sig === lastThemeSig) return;
+    lastThemeSig = sig;
     clearTimeout(refreshTimer);
     refreshTimer = setTimeout(refreshDialogue,100);
 });

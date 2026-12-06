@@ -276,7 +276,7 @@ export async function startDiagnosticsLog() {
         if (!message || message.is_user || !log) return;
         storeLog(message, log, { append: turn.type === 'continue' });
         st.ctx().saveChat?.().catch?.(() => {});
-        import('./ui/sent.js').then(m => m.refreshUnderReplies()).catch(() => {});
+        import('./ui/sent.js').then(m => m.refreshUnderRepliesSoon(0)).catch(() => {});
     });
 }
 

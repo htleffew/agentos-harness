@@ -17,7 +17,7 @@ export function trayCardConfig(st = settings()) {
 }
 
 async function redrawTrays() {
-    try { (await import('./sent.js')).refreshUnderReplies(); } catch (error) { console.warn('[Roleplay Instructions] reply cards', error); }
+    try { (await import('./sent.js')).refreshUnderRepliesSoon(0); } catch (error) { console.warn('[Roleplay Instructions] reply cards', error); }
 }
 
 export function saveCardConfig(next) {
