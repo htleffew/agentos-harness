@@ -257,14 +257,18 @@ div.ri-tray-banner { cursor: default; }
     overflow-wrap: anywhere;
 }
 
-/* Each card is a drawn panel in its family colour: a tinted surface, a coloured edge and border, icon and label in that colour. */
+/* Each card is a drawn panel in its family colour: a gradient surface with a coloured rail and edge, a corner
+   rule, icon and label in that colour, and a soft neon glow. One coherent look across every family. */
 .ri-tray-lines li {
     --ri-card-accent: var(--ri-style-accent);
+    position: relative;
     border: 1px solid color-mix(in srgb, var(--ri-card-accent) 34%, var(--ri-style-rule));
     border-left: 3px solid var(--ri-card-accent);
     border-radius: var(--ri-style-corner);
-    background: color-mix(in srgb, var(--ri-card-accent) 8%, var(--ri-style-surface));
+    background: linear-gradient(135deg, color-mix(in srgb, var(--ri-card-accent) 13%, var(--ri-style-surface)) 0%, color-mix(in srgb, var(--ri-card-accent) 4%, var(--ri-style-surface)) 100%);
+    box-shadow: inset 0 1px 0 color-mix(in srgb, var(--ri-card-accent) 16%, transparent), 0 0 12px color-mix(in srgb, var(--ri-card-accent) 9%, transparent);
 }
+.ri-tray-lines li::before { content: ""; position: absolute; top: -1px; left: -1px; width: 38px; height: 2px; border-radius: 1px; background: linear-gradient(90deg, var(--ri-card-accent), color-mix(in srgb, var(--ri-card-accent) 0%, transparent)); box-shadow: 0 0 6px color-mix(in srgb, var(--ri-card-accent) 55%, transparent); }
 .ri-tray-lines li[data-family="story"] { --ri-card-accent: var(--ri-story); }
 .ri-tray-lines li[data-family="direction"] { --ri-card-accent: var(--ri-direction); }
 .ri-tray-lines li[data-family="review"] { --ri-card-accent: var(--ri-review); }
@@ -316,7 +320,7 @@ div.ri-tray-banner { cursor: default; }
     display: block;
     height: 100%;
     border-radius: inherit;
-    background: linear-gradient(90deg, color-mix(in srgb, var(--ri-style-fill, var(--ri-style-accent)) 55%, var(--ri-style-track, var(--ri-style-rule))), var(--ri-style-fill, var(--ri-style-accent)));
+    background: var(--ri-style-fill, var(--ri-style-accent));
     box-shadow: var(--ri-style-glow, none);
 }
 .ri-tray .ri-c-bar::after { content: ""; position: absolute; inset: 0; background: var(--ri-style-segments, none); pointer-events: none; }
@@ -331,7 +335,7 @@ div.ri-tray-banner { cursor: default; }
 .ri-tray .ri-c-gauge { display: inline-flex; align-items: center; gap: 6px; }
 .ri-tray .ri-c-rail { display: inline-block; width: 6.5em; height: 16px; border-radius: var(--ri-style-corner); background: var(--ri-style-track, var(--ri-style-rule)); overflow: hidden; position: relative; }
 .ri-tray .ri-c-rail::after { content: ""; position: absolute; inset: 0; background: var(--ri-style-segments, none); pointer-events: none; }
-.ri-tray .ri-c-fill { display: block; height: 100%; background: linear-gradient(90deg, color-mix(in srgb, var(--ri-style-fill, var(--ri-style-accent)) 55%, var(--ri-style-track, var(--ri-style-rule))), var(--ri-style-fill, var(--ri-style-accent))); box-shadow: var(--ri-style-glow, none); }
+.ri-tray .ri-c-fill { display: block; height: 100%; background: var(--ri-style-fill, var(--ri-style-accent)); box-shadow: var(--ri-style-glow, none); }
 .ri-tray .ri-c-personchip { display: inline-flex; align-items: center; gap: 5px; min-width: 0; padding: 1px 8px 1px 1px; border: 1px solid color-mix(in srgb, var(--ri-style-rule) 70%, transparent); border-radius: calc(var(--ri-style-corner) * 2); background: var(--ri-style-chip, transparent); }
 .ri-tray .ri-c-personchip .ri-c-avatar { display: inline-grid; place-items: center; flex: none; width: 20px; height: 20px; overflow: hidden; border-radius: var(--ri-style-corner); background: color-mix(in srgb, var(--ri-person, var(--ri-style-accent)) 22%, transparent); color: var(--ri-person, var(--ri-style-accent)); font-size: var(--ri-card-label); font-weight: 700; }
 .ri-tray .ri-c-personchip .ri-c-avatar img { width: 100%; height: 100%; object-fit: cover; display: block; }
@@ -562,3 +566,87 @@ div.ri-tray-banner { cursor: default; }
 .ri-blend-panels .ri-tray-line-value { grid-column:1 / -1; grid-row:2; min-width:0; }
 .ri-blend-person > summary:focus-visible { outline:2px solid var(--ri-focus); outline-offset:-2px; }
 @container ri-blend (max-width:390px) { .ri-blend-panels { grid-template-columns:minmax(0,1fr); } }
+
+/* HUD art layer (5 December, her ruling: one unified, thematic, HTML-drawn look for every tray and card). Line-drawn
+   corner brackets, double rules with a centre diamond, ringed glowing icon badges, lit meter caps with a tick scale,
+   and gradient panel surfaces. Drawn with CSS only, over the active style's tokens, so it reads the same in every chat. */
+.ri-tray { --ri-hud: var(--ri-style-accent); --ri-hud-dim: color-mix(in srgb, var(--ri-hud) 38%, transparent); }
+.ri-tray-sheet, .ri-tray .ri-tray-panel.ri-root { position: relative; }
+.ri-tray-sheet::before, .ri-tray .ri-tray-panel.ri-root::before {
+    content: ""; position: absolute; inset: 3px; pointer-events: none; z-index: 0;
+    background:
+        linear-gradient(var(--ri-hud), var(--ri-hud)) top left / 14px 1px no-repeat,
+        linear-gradient(var(--ri-hud), var(--ri-hud)) top left / 1px 14px no-repeat,
+        linear-gradient(var(--ri-hud), var(--ri-hud)) top right / 14px 1px no-repeat,
+        linear-gradient(var(--ri-hud), var(--ri-hud)) top right / 1px 14px no-repeat,
+        linear-gradient(var(--ri-hud), var(--ri-hud)) bottom left / 14px 1px no-repeat,
+        linear-gradient(var(--ri-hud), var(--ri-hud)) bottom left / 1px 14px no-repeat,
+        linear-gradient(var(--ri-hud), var(--ri-hud)) bottom right / 14px 1px no-repeat,
+        linear-gradient(var(--ri-hud), var(--ri-hud)) bottom right / 1px 14px no-repeat,
+        repeating-linear-gradient(0deg, color-mix(in srgb, var(--ri-hud) 4%, transparent) 0 1px, transparent 1px 4px);
+    filter: drop-shadow(0 0 3px var(--ri-hud-dim));
+}
+.ri-tray-sheet > *, .ri-tray .ri-tray-panel.ri-root > * { position: relative; z-index: 1; }
+.ri-tray-sheet > .ri-tray-lines { padding: 6px 10px 12px; }
+.ri-tray .ri-tray-panel.ri-root { padding: 12px; }
+
+/* Scene banner: a double rule with a lit diamond at its centre. */
+.ri-tray-banner { padding-bottom: 13px; }
+.ri-tray-banner::after {
+    height: 5px; bottom: 2px;
+    background:
+        linear-gradient(90deg, transparent, var(--ri-hud-dim) 20%, var(--ri-hud) 50%, var(--ri-hud-dim) 80%, transparent) top / 100% 1px no-repeat,
+        linear-gradient(90deg, transparent 10%, color-mix(in srgb, var(--ri-hud) 22%, transparent) 50%, transparent 90%) bottom / 100% 1px no-repeat;
+}
+.ri-tray-banner::before {
+    content: ""; position: absolute; left: 50%; bottom: 0; width: 9px; height: 9px; z-index: 2;
+    transform: translateX(-50%) rotate(45deg);
+    border: 1px solid var(--ri-hud); background: var(--ri-style-surface);
+    box-shadow: 0 0 8px var(--ri-hud-dim), inset 0 0 0 2px var(--ri-style-surface), inset 0 0 0 4px var(--ri-hud-dim);
+}
+.ri-tray-banner-mark { text-shadow: 0 0 8px var(--ri-hud-dim); }
+
+/* Icon badges: each card icon sits in a ringed, glowing circle in its family colour. */
+.ri-tray-line-icon, .ri-tray-card-title i {
+    display: inline-grid; place-items: center; width: 22px; height: 22px; box-sizing: border-box;
+    border: 1px solid var(--ri-card-accent, var(--ri-hud)); border-radius: 50%;
+    background: radial-gradient(circle, color-mix(in srgb, var(--ri-card-accent, var(--ri-hud)) 22%, transparent) 0%, transparent 72%);
+    box-shadow: 0 0 6px color-mix(in srgb, var(--ri-card-accent, var(--ri-hud)) 40%, transparent);
+    font-size: var(--ri-card-label);
+}
+.ri-tray-line { grid-template-columns: 24px minmax(5.5em, 8.5em) minmax(0, 1fr) 12px; }
+@container (max-width: 420px) { .ri-tray-line { grid-template-columns: 24px minmax(0, 1fr) 12px; } }
+
+/* Open card title: a lit underline that fades out to the right. */
+.ri-tray-card-title { position: relative; border-bottom-color: transparent; }
+.ri-tray-card-title::after { content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; background: linear-gradient(90deg, var(--ri-hud), var(--ri-hud-dim) 45%, transparent); box-shadow: 0 0 6px var(--ri-hud-dim); }
+
+/* Section heads inside a card: a diamond, then a rule that fades. */
+.ri-tray .ri-tray-panel .ri-c-head { position: relative; padding-left: 14px; border-bottom: 0; background: linear-gradient(90deg, var(--ri-hud-dim), transparent 85%) bottom / 100% 1px no-repeat; }
+.ri-tray .ri-tray-panel .ri-c-head::before { content: ""; position: absolute; left: 1px; top: 50%; width: 6px; height: 6px; transform: translateY(-60%) rotate(45deg); background: var(--ri-hud); box-shadow: 0 0 5px var(--ri-hud-dim); }
+
+/* People panels: a gradient surface with a rail in the person's own colour. */
+.ri-tray .ri-tray-panel .ri-c-person {
+    border-left: 3px solid var(--ri-person, var(--ri-hud));
+    background: linear-gradient(135deg, color-mix(in srgb, var(--ri-person, var(--ri-hud)) 10%, var(--ri-style-surface)), var(--ri-style-surface) 70%);
+}
+.ri-tray .ri-c-personchip .ri-c-avatar, .ri-tray .ri-tray-panel .ri-c-avatar {
+    border-radius: 50%;
+    box-shadow: 0 0 0 1px var(--ri-person, var(--ri-hud)), 0 0 7px color-mix(in srgb, var(--ri-person, var(--ri-hud)) 45%, transparent);
+}
+.ri-blend-person { background: linear-gradient(180deg, color-mix(in srgb, var(--ri-person) 16%, var(--ri-style-surface)) 0%, color-mix(in srgb, var(--ri-person) 4%, var(--ri-style-surface)) 60%); box-shadow: 0 -2px 10px -4px color-mix(in srgb, var(--ri-person) 60%, transparent); }
+.ri-blend-panels > li { background: linear-gradient(135deg, color-mix(in srgb, var(--ri-style-accent) 9%, var(--ri-style-surface)), var(--ri-style-surface) 70%); }
+
+/* Meters: a tick scale under the track, a framed track, and a lit cap on the leading edge of the fill. */
+.ri-tray :is(.ri-c-bar, .ri-c-rail, .ri-blend-track) { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ri-hud) 30%, transparent), inset 0 2px 3px color-mix(in srgb, var(--ri-void) 45%, transparent); }
+.ri-tray :is(.ri-c-bar-fill, .ri-c-fill, .ri-blend-track i) { position: relative; }
+.ri-tray :is(.ri-c-bar-fill, .ri-c-fill, .ri-blend-track i)::after { content: ""; position: absolute; top: 0; right: 0; bottom: 0; width: 2px; background: var(--ri-text-bright); opacity: 0.85; box-shadow: 0 0 6px 1px var(--ri-person, var(--ri-hud)); }
+.ri-tray :is(.ri-c-bar-fill, .ri-c-fill, .ri-blend-track i)[style*="width: 0%"]::after { display: none; }
+.ri-tray .ri-c-meter, .ri-tray .ri-c-gauge { position: relative; padding-bottom: 4px; }
+.ri-tray :is(.ri-c-bar, .ri-c-rail) { overflow: visible; }
+.ri-tray :is(.ri-c-bar, .ri-c-rail) > :is(.ri-c-bar-fill, .ri-c-fill) { border-radius: inherit; }
+.ri-tray :is(.ri-c-bar, .ri-c-rail)::before { content: ""; position: absolute; left: 0; right: 0; bottom: -4px; height: 3px; pointer-events: none; background: repeating-linear-gradient(90deg, var(--ri-hud-dim) 0 1px, transparent 1px 10%); }
+
+/* Chips: soft gradient pills with a faint edge glow. */
+.ri-tray :is(.ri-tray-line-value .ri-c-chip, .ri-tray-panel .ri-c-chip, .ri-c-personchip) { background: linear-gradient(180deg, color-mix(in srgb, var(--ri-hud) 10%, var(--ri-style-chip, var(--ri-style-surface))), var(--ri-style-chip, var(--ri-style-surface))); }
+.ri-tray .ri-tray-chip[aria-selected="true"] { box-shadow: inset 0 -2px 0 var(--ri-select-line), 0 0 8px color-mix(in srgb, var(--ri-select-line) 35%, transparent); }

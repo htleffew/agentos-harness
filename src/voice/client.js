@@ -11,7 +11,7 @@ import { pcm16ToFloat } from './audio.js';
 export const PROBE_MS = 4000;
 const SPEAK_MS = 180 * 1000;
 /** Server defaults. The client sends a setting when its value differs from the default. */
-export const KING_COUNTY = Object.freeze({ exaggeration: 0.65, cfg_weight: 0.5, temperature: 0.8, steps: 24 });
+export const VOICE_DEFAULTS = Object.freeze({ exaggeration: 0.65, cfg_weight: 0.5, temperature: 0.8, steps: 24 });
 /**
  * The saved voice settings: { url, key, verify, lift, presets, voices: { [castKey]: { id, name, seconds, at, delivery } } }.
  * delivery holds the three settings from delivery.js. deliveryOf also reads legacy raw values.
@@ -178,7 +178,7 @@ export async function speak({ text, voice = 'default', seed, whole = false, knob
     if (stream) body.stream = true;
     if (!whole) {
         Object.assign(body, { verify, names, ...(eq === false ? { eq: false } : {}) });
-        for (const [name, value] of Object.entries(knobs || {})) if (Number.isFinite(value) && value !== KING_COUNTY[name]) body[name] = value;
+        for (const [name, value] of Object.entries(knobs || {})) if (Number.isFinite(value) && value !== VOICE_DEFAULTS[name]) body[name] = value;
     }
     const started = Date.now();
     const read = async (response, requestSignal, arrived) => {

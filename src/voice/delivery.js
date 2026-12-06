@@ -6,10 +6,10 @@
 // Steadiness moves temperature and cfg_weight together: steadier is a lower temperature (less variety from take to take)
 // and a slightly higher cfg_weight (closer to the clip). Pace adjusts cfg_weight, which Chatterbox documents as changing pacing (lower
 // is slower and more deliberate, chatterbox-tts 0.1.7 README), and the pauses RI sets between lines.
-import { KING_COUNTY } from './client.js';
+import { VOICE_DEFAULTS } from './client.js';
 
 /** A character's starting delivery settings. */
-export const DELIVERY_DEFAULT = Object.freeze({ expressiveness: KING_COUNTY.exaggeration, steadiness: 0, pace: 0 });
+export const DELIVERY_DEFAULT = Object.freeze({ expressiveness: VOICE_DEFAULTS.exaggeration, steadiness: 0, pace: 0 });
 
 /** The three sliders on a character's card. Steadiness and Pace start in the middle. */
 export const SLIDERS = Object.freeze({
@@ -68,8 +68,8 @@ export function deliveryOf(saved) {
     }
     const knobs = saved?.knobs || {};
     if (Number.isFinite(knobs.exaggeration)) out.expressiveness = fit(knobs.exaggeration, SLIDERS.expressiveness);
-    if (Number.isFinite(knobs.temperature)) out.steadiness = fit((knobs.temperature - KING_COUNTY.temperature) / STEP.temperature, SLIDERS.steadiness);
-    if (Number.isFinite(knobs.cfg_weight)) out.pace = fit((knobs.cfg_weight - KING_COUNTY.cfg_weight - out.steadiness * STEP.steadyCfg) / STEP.paceCfg, SLIDERS.pace);
+    if (Number.isFinite(knobs.temperature)) out.steadiness = fit((knobs.temperature - VOICE_DEFAULTS.temperature) / STEP.temperature, SLIDERS.steadiness);
+    if (Number.isFinite(knobs.cfg_weight)) out.pace = fit((knobs.cfg_weight - VOICE_DEFAULTS.cfg_weight - out.steadiness * STEP.steadyCfg) / STEP.paceCfg, SLIDERS.pace);
     return out;
 }
 
@@ -96,8 +96,8 @@ export function knobsFor(delivery = DELIVERY_DEFAULT, moment = {}, lift = 0) {
     const pace = (delivery.pace || 0) + change.pace;
     return {
         exaggeration: round(clamp((delivery.expressiveness ?? DELIVERY_DEFAULT.expressiveness) + change.expressiveness + lift, LIMITS.exaggeration)),
-        cfg_weight: round(clamp(KING_COUNTY.cfg_weight + steady * STEP.steadyCfg + pace * STEP.paceCfg, LIMITS.cfg_weight)),
-        temperature: round(clamp(KING_COUNTY.temperature + steady * STEP.temperature, LIMITS.temperature)),
+        cfg_weight: round(clamp(VOICE_DEFAULTS.cfg_weight + steady * STEP.steadyCfg + pace * STEP.paceCfg, LIMITS.cfg_weight)),
+        temperature: round(clamp(VOICE_DEFAULTS.temperature + steady * STEP.temperature, LIMITS.temperature)),
     };
 }
 

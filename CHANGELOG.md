@@ -1,5 +1,12 @@
 # Changelog
 
+## 10.0.107
+
+- The meters and gauges in the reply cards fill again. The fill colour was written in a form the browser threw away, so every bar showed an empty track except the Energy and body meters.
+- The reply tray and its cards share one drawn look: line corner brackets on each panel, a double rule with a diamond under the scene, each card's icon in a lit ring, a bright cap on each meter's fill with a tick scale under it, and soft glowing panel surfaces.
+- The voice defaults are named for what they are, and the Delivery buttons read A: Default delivery and Reset to default delivery.
+- You don't need to do anything after updating.
+
 ## 10.0.106
 
 - The Emotions and Relationships cards under a reply now show the records capture filed for them. They were reading from a field the new capture never wrote, so they stayed empty. The meters and gauges are also taller now, so they read as drawn bars.
