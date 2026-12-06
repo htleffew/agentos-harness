@@ -18,6 +18,7 @@ import { sceneEditor, stateEditor } from './state.js';
 import { JOB_LABELS, restoreRecord, storyChanges, undoChange } from '../memory/upkeep.js';
 import { installParityCards } from './cards/index.js';
 import { installDiceCards } from './cards/roll.js';
+import { installMusicCard } from './cards/music.js';
 import { castMeters, changesHeadline, charactersHeadline, emotionsHeadline, knowledgeHeadline, loreHeadline, plotHeadline, relationshipsHeadline } from './cards/headlines.js';
 import { readSecret } from './cards/knowledge.js';
 import { itemsOf } from './cards/shared.js';
@@ -420,6 +421,8 @@ const CARD_FIELD = { lore: 'entries', sent: 'sent', notes: 'notes' };
 installParityCards({ register: registerCardRenderer, core: id => RENDERERS.get(id), openSwitch, config: () => trayCardConfig() });
 // Roll, Stats and the dice section of the Sent card (src/ui/cards/roll.js), after the Sent card the parity cards wrap.
 installDiceCards({ register: registerCardRenderer, core: id => RENDERERS.get(id) });
+// Music: the song playing when the reply was written (src/ui/cards/music.js).
+installMusicCard({ register: registerCardRenderer });
 
 // ---------- the builder ----------
 

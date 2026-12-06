@@ -1,5 +1,13 @@
 # Changelog
 
+## 10.0.109
+
+- New Music page under Setup, Connections. When you turn it on, the extension checks what you're playing on Spotify before each reply. It tells the model the song, the artist, the line playing now and the lyrics, and asks the model to treat the song as part of the scene. The song shapes the reply's mood and pacing, and the characters react to its lyrics, sound and rhythm in their own taste, including whether they like it and how it fits the moment. When no character could hear it, the model treats it as the scene's soundtrack and adds a few sentences about it at the end.
+- Lyrics come from LRCLIB, which is free and needs no key. You can turn lyrics off and send only the song's name and artist.
+- To use it, you create your own app on the Spotify developer dashboard, and the account that owns it needs Spotify Premium. The page walks you through the login once.
+- Turning Music on also puts a Music card in the tray. It shows the song, the artist, the album and the line that was playing when each reply was written.
+- Nothing changes until you turn Music on.
+
 ## 10.0.108
 
 - In an adult picture, the shot call now names the sex act, the position and where the bodies touch in plain words, which is how the image model was trained to read them. That action now leads over the Characters card's wording, which is written for the tray.

@@ -8,6 +8,7 @@ const groups = [
     ['quick','Quick actions','fa-bolt','reply',['quick-bar','quick-library','bridge-bar','bridge-library']],
     ['memory','Memory and World Info','fa-book-atlas','story',['world','memory','books','tracker-book','books-memory','facts','plots','bridge-memory']],
     ['voice','Voice','fa-volume-high','story',['voices']],
+    ['music','Music','fa-music','story',['music']],
     ['review','Review','fa-magnifying-glass','review',['sent','context','what-was-sent','diagnostics-log','log','tracker-book-size']],
     ['connections','Connections and models','fa-plug','setup',['settings','background-jobs','spend']],
     ['presets','Prompts and presets','fa-layer-group','setup',['presets','prompts','preset-cleanup','bridge-presets','bridge-prompts']],

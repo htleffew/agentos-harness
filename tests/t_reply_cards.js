@@ -171,7 +171,7 @@ function presetRows() {
 
 test('the catalog lists every card of 6.2 in its order, with its family and icon', designFixture, () => {
     const table = cardTable();
-    assert.equal(table.length, 22, 'the 6.2 table has 22 cards');
+    assert.equal(table.length, 23, 'the 6.2 table has 23 cards');
     assert.deepEqual(catalog.CARDS.map(card => card.label), table.map(row => row.card));
     for (const [index, row] of table.entries()) {
         const card = catalog.CARDS[index];

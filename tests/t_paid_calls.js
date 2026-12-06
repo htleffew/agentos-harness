@@ -71,6 +71,7 @@ const INVENTORY = {
     'src/memory/decide.js': { counts: { askFull: 1, runChain: 1, fetchImpl: 1 }, how: ['local', 'chain', 'reserve'], note: 'Judgment calls: desktop, Jev router, Jev decisions' },
     'src/memory/embed.js': { counts: { fetchImpl: 2 }, how: ['noModel'], note: 'Search runtime download and the desktop embedding booster' },
     'src/memory/phone-model.js': { counts: { fetchImpl: 1 }, how: ['noModel'], note: 'On-phone model download' },
+    'src/music.js': { counts: { fetchImpl: 4 }, how: ['noModel'], note: 'Spotify login and the song playing now, and LRCLIB lyrics; no model call' },
     'src/memory/queue.js': { counts: { askFull: 1 }, how: ['local'], note: 'Desktop warm-up' },
     'src/memory/upkeep.js': { counts: { runChain: 1 }, how: ['chain'], note: 'Tidy' },
     'src/preset-conflicts.js': { counts: { aiRequest: 1 }, how: ['ai'], note: 'Check conflicts' },

@@ -195,6 +195,11 @@ export const CARDS = Object.freeze([
             from: [D('Fate Outcomes'), P('CYOA Choices with Skill Checks (the checks)')] })], { owner: 'B22' }),
     ], { owner: 'B22' }),
 
+    // Filled by Music (src/music.js) from Spotify and LRCLIB when the reply was written, never by capture.
+    c('music', 'Music', 'fa-music', 'story', 'The song you were playing when this reply was written, with the line playing then.', [
+        s('song', 'Song', [f('song', 'Song', 'one-line', { owner: 'music', derived: true })], { owner: 'music' }),
+    ], { owner: 'music', module: '' }),
+
     c('notebook', 'Notebook', 'fa-book-bookmark', 'review', 'Narrator notes and private diary entries.', [
         s('narrator', 'Narrator notes', [f('narrator', 'Narrator notes', 'list', { owner: 'B20', from: [V('Notebook')] })], { owner: 'B20' }),
         s('diaries', 'Diaries', [f('diaries', 'Diaries', 'quote', { owner: 'B20', from: [D('Diaries')] })], { owner: 'B20' }),

@@ -55,6 +55,8 @@ const DEFAULTS = {
         ],
     },
     cards: { stateBudget: 350 },   // room in tokens for the current story state sent with a reply (Setup, Memory, Budgets)
+    // Music (src/music.js): the song playing on her Spotify account, with its lyrics, sent with each reply when on.
+    music: { on: false, lyrics: true, clientId: '', token: null, login: null },
     dice: { on: true, stats: ['Strength', 'Agility', 'Wits', 'Charm', 'Will', 'Senses'], sheets: {} },   // sheets: stat modifiers saved per character card and persona before per-chat sheets
     words: { on: true, list: DEFAULT_WORDS },   // words to flag locally in AI-written text
     writer: { count: 10, moreRoom: false, eventScene: false, rules: DEFAULT_WRITER_RULES, context: { card: false, scenario: false, persona: false, summary: false, recent: false, recentCount: 10 } },

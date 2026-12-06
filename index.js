@@ -22,6 +22,8 @@ import './src/ui/connections-spend.js';
 import { loadShipped, readBankBook } from './src/banks.js';
 import './src/ui/touch-layout.js';
 import { startDice } from './src/dice-judge.js';
+import { startMusic } from './src/music.js';
+import './src/ui/music.js';
 import './src/ui/stat-sheet.js';
 import './src/voice/ui.js';
 import { startLegacyRetirement } from './src/legacy-retire.js';
@@ -54,6 +56,7 @@ import './src/image/scene-picture-page.js';
         startInject().catch(e => console.warn(LOG, 'request layout did not start', e));
         startBehaviorBooks().catch(e => console.warn(LOG, 'behavior books did not start', e));
         startDice().catch(e => console.warn(LOG, 'dice did not start', e));
+try { startMusic(); } catch (e) { console.warn(LOG, 'music did not start', e); }
         console.log(LOG, 'loaded', missing.length ? `missing events: ${missing.join(', ')}` : '');
     } catch (e) {
         console.error(LOG, 'failed to start', e);
