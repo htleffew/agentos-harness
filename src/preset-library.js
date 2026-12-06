@@ -1,5 +1,5 @@
 // Runtime recognition of the selected preset against the P1 preset library (DESIGN.md 7).
-// The map in presets/preset-families.json is a compact copy of docs/ux-overhaul/presets/preset-families.json,
+// The map in presets/preset-families.json is a compact copy of presets/preset-families.json,
 // written by compactFamilies(); tests/t_preset_switch.js fails when the two drift apart.
 
 export const LIBRARY_SCHEMA = 'roleplay-instructions/preset-library@1';
@@ -101,7 +101,7 @@ export function compactFamilies(full) {
             profiles: (edition.model_profiles || []).map(profileSummary), overrides: (edition.overrides || []).map(profileSummary),
         });
     }
-    return { schema: LIBRARY_SCHEMA, source: 'docs/ux-overhaul/presets/preset-families.json', generated: full.generated, editions };
+    return { schema: LIBRARY_SCHEMA, source: 'presets/preset-families.json', generated: full.generated, editions };
 }
 
 /** JSON with every character past ASCII escaped, so the shipped map holds no literal emoji. */
