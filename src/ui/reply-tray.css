@@ -71,6 +71,7 @@ span.ri-tray-summary { cursor: default; }
     font-size: 12px;
     line-height: 1;
 }
+.ri-tray-person { border-color: var(--ri-person, var(--ri-story-line)); color: var(--ri-person, var(--ri-story)); }
 .ri-tray-count { flex: none; color: var(--ri-text-muted); }
 .ri-tray-call { flex: none; width: var(--ri-dot); height: var(--ri-dot); border-radius: 50%; background: var(--ri-call); }
 .ri-tray-only {
@@ -532,7 +533,7 @@ div.ri-tray-banner { cursor: default; }
 .ri-blend-cast-head .ri-tray-line-value { font-size:var(--ri-card-label); }
 .ri-blend-key,.ri-blend-outfit { margin:0 0 8px; color:var(--ri-style-ink); font:inherit; font-size:max(12px,.88em); }
 .ri-blend-people { display:flex; align-items:flex-start; flex-wrap:wrap; gap:7px; }
-.ri-blend-person { --ri-person: var(--ri-style-accent); flex:1 1 145px; min-width:0; overflow-wrap:anywhere; border:1px solid var(--ri-style-rule); border-top:3px solid var(--ri-person); border-radius:var(--ri-style-corner); background:var(--ri-style-surface); }
+.ri-blend-person { --ri-person: var(--ri-style-accent); flex:1 1 145px; min-width:0; overflow-wrap:anywhere; border:1px solid color-mix(in srgb, var(--ri-person) 34%, var(--ri-style-rule)); border-top:3px solid var(--ri-person); border-radius:var(--ri-style-corner); background:color-mix(in srgb, var(--ri-person) 7%, var(--ri-style-surface)); }
 .ri-blend-person > summary { position:relative; display:grid; gap:2px; padding:7px 23px 7px 8px; min-height:44px; box-sizing:border-box; list-style:none; cursor:pointer; color:var(--ri-style-ink); }
 .ri-blend-person > summary::-webkit-details-marker { display:none; }
 .ri-blend-person > summary::after { content:'+'; position:absolute; right:8px; top:9px; color:var(--ri-person); }

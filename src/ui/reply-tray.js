@@ -250,7 +250,10 @@ function sceneLine(scene) {
 function peopleMarks(names) {
     if (!names.length) return null;
     return h('span', { class: 'ri-tray-people', 'aria-label': `Present: ${names.join(', ')}` },
-        names.slice(0, 4).map(name => h('span', { class: 'ri-tray-person', title: name, 'aria-hidden': 'true' }, Array.from(name.trim())[0] || '?')),
+        names.slice(0, 4).map(name => {
+            const color = speakerColorFor(name);
+            return h('span', { class: 'ri-tray-person', title: name, 'aria-hidden': 'true', style: color ? { '--ri-person': color } : null }, Array.from(name.trim())[0] || '?');
+        }),
         names.length > 4 ? h('span', { class: 'ri-tray-more', 'aria-hidden': 'true' }, `+${names.length - 4}`) : null);
 }
 
