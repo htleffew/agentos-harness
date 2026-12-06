@@ -1,6 +1,7 @@
 // The Music page (Setup, Connections): the Spotify login, the switches, and the song the last check found.
 import { h, field, textInput, toggle } from './dom.js';
 import { registerPage } from './page-registry.js';
+import { mirroredPrompt } from './prompt-mirror.js';
 import { settings, saveSettings } from '../store.js';
 import { REDIRECT_URI, finishLogin, lastMusic, loggedIn, loginUrl, logOut, publish, refreshMusic } from '../music.js';
 
@@ -69,7 +70,9 @@ registerPage({ id: 'music', group: 'setup', tab: 'connections', subgroup: 'Conne
                 field('Music', 'Before each reply, the extension checks what you\'re playing on Spotify and tells the model the song, the artist and the line playing now. The Music card under the reply shows the song too.',
                     toggle(m.on, value => { m.on = value; saveSettings(); if (value) showMusicCard().catch(error => console.warn('[Roleplay Instructions] Music card', error)); }, 'Music')),
                 field('Lyrics', 'Adds the song\'s lyrics from LRCLIB, up to about 700 tokens per reply. Without them, the model gets the song\'s name and artist only.',
-                    toggle(m.lyrics !== false, value => { m.lyrics = value; saveSettings(); }, 'Lyrics'))),
+                    toggle(m.lyrics !== false, value => { m.lyrics = value; saveSettings(); }, 'Lyrics')),
+                field('How the model engages with the song', 'Sent after the song and its lyrics with each reply. You can change the wording here or in Setup, Prompts.',
+                    mirroredPrompt('musicEngagement', { open: true }))),
             loggedIn()
                 ? h('div', { class: 'ri-section' }, h('p', { class: 'ri-help' }, 'Logged in to Spotify.'), status,
                     h('div', { class: 'ri-look-choices' },

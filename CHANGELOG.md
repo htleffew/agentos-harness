@@ -1,5 +1,13 @@
 # Changelog
 
+## 10.0.110
+
+- Fixed Music losing the song before the reply arrived. The extension's own background calls run during a reply, and each one cleared the song, so the Music card stayed empty and the model sometimes never got the song. Now the song stays until the reply is done.
+- The guidance on how the model engages with the song is now a prompt you can read and edit. It's on the Music page and in Setup, Prompts.
+- The Sent card has a Music section showing the song, whether its lyrics went, and the guidance sent with that reply.
+- A swipe keeps its own song when you swipe back to it.
+- Replies written before this update have no song saved, so the Music card shows from your next reply on.
+
 ## 10.0.109
 
 - New Music page under Setup, Connections. When you turn it on, the extension checks what you're playing on Spotify before each reply. It tells the model the song, the artist, the line playing now and the lyrics, and asks the model to treat the song as part of the scene. The song shapes the reply's mood and pacing, and the characters react to its lyrics, sound and rhythm in their own taste, including whether they like it and how it fits the moment. When no character could hear it, the model treats it as the scene's soundtrack and adds a few sentences about it at the end.

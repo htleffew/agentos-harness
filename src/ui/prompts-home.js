@@ -33,6 +33,7 @@ const PAGE_PROMPTS = {
     goals: ['goalOrder', 'goalOngoing', 'goalWriterRules', 'systemGoal'],
     writing: ['proseReview', 'groundedRealism', 'heightenedRealism', 'sceneSolo', 'sceneEnsemble', 'sceneUnknown', 'sceneContinue',
         'checkPhysical', 'checkSocial', 'checkCraft', 'checkContinuity'],
+    music: ['musicEngagement'],
     v10: ['playerDraft', 'playerChoices', 'playerExpansion', 'planGuidance', 'proseFirst', 'conflictCheck', 'resolvedActionGuidance'],
     display: ['structuredRoast', 'roastFeedback', ...Object.keys(VOICES)],
     settings: ['guided', 'guidedContinue', 'historicalSwipe', 'historicalContinue', 'freshStart', 'checker', 'systemCheck'],
@@ -43,7 +44,7 @@ const PAGE_PROMPTS = {
 export const FAMILIES = [
     { id: 'story', label: 'Story', pages: ['state', 'opening', 'corrections', 'portrayal', 'emotion', 'speakers', 'facts', 'plots', 'world', 'books', 'context'] },
     { id: 'direction', label: 'Story controls', pages: ['sets', 'goals', 'writing'] },
-    { id: 'reply', label: 'Reply', pages: ['v10', 'display'] },
+    { id: 'reply', label: 'Reply', pages: ['music', 'v10', 'display'] },
     { id: 'setup', label: 'Setup', pages: ['settings'] },
 ];
 // A prompt that sits on a page of one family but belongs to another by what it does.

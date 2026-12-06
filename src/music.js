@@ -5,6 +5,7 @@
 // here. No server takes part, so the same steps work on the phone and on the desktop.
 import { ctx, LOG, names, on } from './st.js';
 import { settings, saveSettings } from './store.js';
+import { promptText } from './prompts.js';
 
 export const MUSIC_PROMPT_KEY = 'RI_MUSIC';
 export const REDIRECT_URI = 'http://127.0.0.1:8765/callback';
@@ -154,15 +155,8 @@ export async function lyricsOf(song, { fetchImpl = globalThis.fetch } = {}) {
 
 // ---------------------------------------------------------------- what the reply is told
 
-// Her requests of 5 December: the model attends to the song and engages with it in a way that means something; for her,
-// a song playing is highly important and relevant to the scene, so the reply gives it real weight.
-export const MUSIC_RULE = [
-    'This song matters to the user right now and is part of the scene. Give it real weight in your reply and engage with it specifically: the lyrics or a line of them, the sound, the rhythm or the tempo, the mood, the genre or the era, and how it fits the scene or pulls against it.',
-    'Let it shape the reply\'s mood, pacing and imagery, and what the characters feel, say and do.',
-    'A character who could hear it reacts in their own voice and taste: whether they like it and why, what it stirs up in them, and how it changes what they do next.',
-    'If no character could hear it, treat it as the scene\'s soundtrack that sets the tone of the whole reply, and add a few sentences about it at the end, out of character and in parentheses.',
-    'If it was already playing at the last reply, go further with it or take a new angle.',
-].join(' ');
+// The guidance after the song is the editable prompt musicEngagement (src/prompts.js; Setup, Prompts and the Music page).
+export const musicRule = () => promptText('musicEngagement');
 
 /** The text sent with the reply, or '' when nothing plays. */
 export function musicText(song, lyrics, { user = 'The user', changed = false } = {}) {
@@ -176,7 +170,7 @@ export function musicText(song, lyrics, { user = 'The user', changed = false } =
         const plain = lyrics.plain.trim();
         if (plain) out.push(`Lyrics:\n${plain.length > LYRICS_CAP ? `${plain.slice(0, LYRICS_CAP).replace(/\s+\S*$/, '')}\n[lyrics cut here]` : plain}`);
     }
-    out.push(MUSIC_RULE);
+    out.push(musicRule());
     return out.join('\n');
 }
 
@@ -200,6 +194,9 @@ export function keepOnReply(message) {
     if (!pending || !message || message.is_user) return false;
     message.extra = message.extra && typeof message.extra === 'object' ? message.extra : {};
     message.extra[REPLY_KEY] = pending;
+    // ST restores a swipe's extra from swipe_info when she swipes back, so the swipe keeps its own song there too.
+    const swipe = message.swipe_info?.[Number(message.swipe_id) || 0];
+    if (swipe && typeof swipe === 'object') { swipe.extra = swipe.extra && typeof swipe.extra === 'object' ? swipe.extra : {}; swipe.extra[REPLY_KEY] = pending; }
     pending = null;
     return true;
 }
@@ -216,7 +213,7 @@ export async function refreshMusic({ fetchImpl = globalThis.fetch, timeoutMs = T
         const lyrics = song && m.lyrics !== false ? await withTimeout(lyricsOf(song, { fetchImpl }).catch(() => null), timeoutMs) : null;
         const text = musicText(song, lyrics || null, { user: names().user || 'The user', changed: !!song && song.id !== lastId });
         if (song) lastId = song.id;
-        pending = song ? { song: song.song, artist: song.artist, album: song.album, year: song.year, line: lyrics ? lineAt(lyrics.synced, song.progressMs) : '' } : null;
+        pending = song ? { song: song.song, artist: song.artist, album: song.album, year: song.year, line: lyrics ? lineAt(lyrics.synced, song.progressMs) : '', lyrics: text.includes('\nLyrics:\n') } : null;
         publish(text);
         last = { at: Date.now(), song, text, error: '' };
         return song;
@@ -236,7 +233,10 @@ export function startMusic() {
     started = true;
     on('GENERATION_STARTED', async (type, options, dryRun) => {
         if (dryRun) return;
-        if (type === 'quiet' || options?.quiet_prompt) { pending = null; publish(''); return; }
+        // Quiet calls (the extension's background jobs) run inside a reply's generation and leave the song alone; clearing it
+        // there lost the song before the reply arrived (her report of 6 December). ST fires GENERATION_ENDED only when the
+        // stop button hides, so it ends the reply's own generation.
+        if (type === 'quiet' || options?.quiet_prompt) return;
         await refreshMusic();
     });
     on('MESSAGE_RECEIVED', (id, type) => { if (type !== 'quiet' && type !== 'impersonate') keepOnReply(ctx().chat?.[Number(id)]); });

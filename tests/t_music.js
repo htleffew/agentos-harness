@@ -5,8 +5,13 @@ import { test } from 'node:test';
 
 const extensionSettings = {};
 const prompts = {};
-globalThis.SillyTavern = { getContext: () => ({ extensionSettings, name1: 'Rowan', name2: 'Hale', chat: [], saveSettingsDebounced() {},
+const handlers = {};
+const chat = [];
+const event_types = { GENERATION_STARTED: 'gs', MESSAGE_RECEIVED: 'mr', GENERATION_ENDED: 'ge', GENERATION_STOPPED: 'gx' };
+globalThis.SillyTavern = { getContext: () => ({ extensionSettings, name1: 'Rowan', name2: 'Hale', chat, saveSettingsDebounced() {}, event_types,
+    eventSource: { on(type, fn) { (handlers[type] ||= []).push(fn); } },
     setExtensionPrompt(key, text) { prompts[key] = text; } }) };
+const emit = async (type, ...args) => { for (const fn of handlers[type] || []) await fn(...args); };
 
 const M = await import('../src/music.js');
 const { settings } = await import('../src/store.js');
@@ -73,9 +78,9 @@ test('with music on, the reply gets the song, the line playing now, the lyrics a
     assert.match(text, /Rowan is listening to "Dreams" by Fleetwood Mac, from the album Rumours \(1977\)\. The song started since the last reply\./);
     assert.match(text, /The line playing right now: "You say you want your freedom"/);
     assert.match(text, /Lyrics:\nNow here you go again/);
-    assert.ok(text.endsWith(M.MUSIC_RULE));
-    assert.match(M.MUSIC_RULE, /part of the scene.*shape the reply's mood/s);
-    assert.match(M.MUSIC_RULE, /lyrics.*rhythm.*whether they like it.*fits the scene|lyrics.*rhythm.*fits the scene.*whether they like it/s);
+    assert.ok(text.endsWith(M.musicRule()));
+    assert.match(M.musicRule(), /part of the scene.*shape the reply's mood/s);
+    assert.match(M.musicRule(), /lyrics.*rhythm.*whether they like it.*fits the scene|lyrics.*rhythm.*fits the scene.*whether they like it/s);
     await M.refreshMusic({ fetchImpl: fakeFetch(log) });
     assert.match(prompts[M.MUSIC_PROMPT_KEY], /already playing at the last reply/);
     assert.equal(log.filter(u => u.startsWith('https://lrclib.net')).length, 1, 'lyrics are looked up once per song');
@@ -104,8 +109,27 @@ test('the reply written after a check keeps its song and the line playing then, 
     const user = { is_user: true, mes: 'hi' }, reply = { is_user: false, mes: 'hello' };
     assert.equal(M.keepOnReply(user), false);
     assert.equal(M.keepOnReply(reply), true);
-    assert.deepEqual(M.songOfReply(reply), { song: 'Dreams', artist: 'Fleetwood Mac', album: 'Rumours', year: '1977', line: 'You say you want your freedom' });
+    assert.deepEqual(M.songOfReply(reply), { song: 'Dreams', artist: 'Fleetwood Mac', album: 'Rumours', year: '1977', line: 'You say you want your freedom', lyrics: true });
     assert.equal(M.keepOnReply({ is_user: false }), false, 'one check, one reply');
+});
+
+test('a quiet background call during the reply keeps the song, and the reply and its swipe both keep it', async () => {
+    settings().music.on = true;
+    M.startMusic();
+    const realFetch = globalThis.fetch;
+    globalThis.fetch = fakeFetch([]);
+    try {
+        await emit('gs', 'normal', {}, false);
+        await emit('gs', 'quiet', { quiet_prompt: 'check' }, false);
+        assert.match(prompts[M.MUSIC_PROMPT_KEY], /Dreams/, 'a quiet call leaves the prompt in place');
+        const reply = { is_user: false, mes: 'hello', swipe_id: 0, swipe_info: [{ extra: {} }] };
+        chat.push(reply);
+        await emit('mr', 0, 'normal');
+        assert.equal(M.songOfReply(reply)?.song, 'Dreams');
+        assert.equal(reply.swipe_info[0].extra.ri_music.song, 'Dreams');
+        await emit('ge');
+        assert.equal(prompts[M.MUSIC_PROMPT_KEY], '');
+    } finally { globalThis.fetch = realFetch; }
 });
 
 test('long lyrics are cut at a word near the cap', () => {

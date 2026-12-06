@@ -422,7 +422,7 @@ installParityCards({ register: registerCardRenderer, core: id => RENDERERS.get(i
 // Roll, Stats and the dice section of the Sent card (src/ui/cards/roll.js), after the Sent card the parity cards wrap.
 installDiceCards({ register: registerCardRenderer, core: id => RENDERERS.get(id) });
 // Music: the song playing when the reply was written (src/ui/cards/music.js).
-installMusicCard({ register: registerCardRenderer });
+installMusicCard({ register: registerCardRenderer, core: id => RENDERERS.get(id) });
 
 // ---------- the builder ----------
 
