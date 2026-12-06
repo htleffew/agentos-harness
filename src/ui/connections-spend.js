@@ -19,7 +19,7 @@ import { lastAnswers, onRouteLog, passedOver, routeAttempts, startRouteLog } fro
 
 export const SPEND_PAGE = 'spend';
 export const JOBS_PAGE = 'background-jobs';
-export const GUIDE_URL = 'https://github.com/htleffew/agentos-harness/blob/roleplay-instructions-v10/docs/desktop-memory-guide.md';
+export const GUIDE_URL = 'https://github.com/htleffew/agentos-harness/blob/roleplay-instructions-v10/DESKTOP_GUIDE.md';
 export const PAUSED_TEXT = 'Paused, monthly ceiling reached';
 
 const usd = (value, digits = 2) => `US$${Number(value || 0).toFixed(digits)}`;

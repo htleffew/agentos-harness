@@ -18,6 +18,7 @@ The Node suites run without a browser. The automated browser suites launch headl
 - A suite counts the requests it made itself. `L.requests()` in `lib.js` leaves out the background memory calls that follow each reply (`capture`, `chapter`, `condensed`); pass a kind, a list of kinds or `'all'` to read others.
 - `t_memory_store.js`, `t_memory_import.js`, `t_capture.js` and `t_generated_books.js` write their evidence JSON only when `RI_WRITE_EVIDENCE` is set.
 - Suites that read fixtures from `docs/ux-overhaul` (`t_generated_books.js`, `t_memory_store.js`, `t_memory_scenarios.js`, `t_preset_switch.js`, `t_reply_cards.js`) print one SKIP line and pass when `docs/` is missing, because a release ships `tests/` without `docs/`. Browser suites write screenshots into `docs/ux-overhaul` only when `RI_EVIDENCE` is unset, so set `RI_EVIDENCE` on a machine without `docs/`.
+- The published checkout ships no private character adapters, so `t_image_pov.js`, `t_scene_picture.js`, `t_picture_contact_tap.js` and `t_picture_scene_facts.js` print one SKIP line and pass. Those suites run in the working checkout that holds the adapters.
 
 ## Every suite
 

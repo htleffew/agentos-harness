@@ -375,7 +375,7 @@ function prepare(people, { names, strict, refModel, profile, practice, profiles,
         p.where = (POSITIONS[prepped.length] || [])[i] || `number ${i + 1} from the left`;
         if (p.gaze) p.gaze = gazePhrase(p.gaze, p.handle, targets.filter((_, j) => j !== i), names);
         const look = refModel && p.known ? p.lookShort : p.look;
-        // Her ruling of 27 November: the LoRA trigger opens the person's block. It goes with its noun ("zkc7 woman"), as every
+        // Her ruling of 27 November: the LoRA trigger opens the person's block. It goes with its noun ("abcd7 woman"), as every
         // training caption of her LoRAs opens (practice.loras.character_loras, caption form).
         // A nude person (the scene's adult flag, DECISIONS 30 November) wears nothing, and her nude wording follows: only the
         // words for parts the shot shows, which the caller chose (DECISIONS 1 December, rear views).

@@ -315,11 +315,11 @@ test('the job for three people sends each person\'s region data: LoRA id, file a
     assert.deepEqual([body.function, body.variations, body.request.model], ['group', 'all', 'zimage_turbo_bf16']);
     const people = body.request.scene.people;
     assert.deepEqual(people.map(x => [x.character, x.lora, x.loraTrigger]), [
-        ['character-a', profiles.models.zimage_base.loras['character-a'].file, 'zka7'],
-        ['character-c', profiles.models.zimage_base.loras['character-c'].file, 'zkc7'],
+        ['character-a', profiles.models.zimage_base.loras['character-a'].file, 'inventeda'],
+        ['character-c', profiles.models.zimage_base.loras['character-c'].file, 'inventedc'],
         [null, null, null]]);
     assert.match(people[2].look, /shaved head/, 'the person with no LoRA goes by his look words');
-    assert.match(body.request.prompt, /zka7 man.*zkc7 woman.*shaved head/s, 'left to right, each LoRA person opening with their trigger');
+    assert.match(body.request.prompt, /inventeda man.*inventedc woman.*shaved head/s, 'left to right, each LoRA person opening with their trigger');
     for (const s of sheets) assert.ok(!body.request.prompt.includes(s.name), s.name);
 });
 
@@ -507,12 +507,12 @@ test('her edit of the words the desk writes itself goes to the desk as the job p
 
 test('a redraw of a picture whose words the Desk wrote starts from those words and sends an edit as the job prompt', () => {
     const body = { source: 'ri', function: 'one_known', seed: 7, prompt: 'an earlier edit', variations: 'all',
-        request: { model: 'zimage_base', prompt: 'zkc7 woman, reading by the window', scene: { people: [{ handle: 'the woman' }] } } };
-    const asSent = 'This person, zkc7 woman, reading by the window, from the waist up. She is wearing a grey sweater.';
+        request: { model: 'zimage_base', prompt: 'inventedc woman, reading by the window', scene: { people: [{ handle: 'the woman' }] } } };
+    const asSent = 'This person, inventedc woman, reading by the window, from the waist up. She is wearing a grey sweater.';
     const record = { body, seed: 7, sceneRecipe: 'character-c-solo', receipt: { promptAsSent: asSent } };
     assert.equal(redrawWords(record), asSent);
-    const edited = recoveryRedraw(record, 'This person, zkc7 woman, laughing by the window.', 99);
-    assert.equal(edited.prompt, 'This person, zkc7 woman, laughing by the window.');
+    const edited = recoveryRedraw(record, 'This person, inventedc woman, laughing by the window.', 99);
+    assert.equal(edited.prompt, 'This person, inventedc woman, laughing by the window.');
     assert.equal(edited.seed, 7);
     assert.equal(edited.request.prompt, body.request.prompt);
     assert.equal(edited.recipe, 'character-c-solo');
@@ -523,7 +523,7 @@ test('a redraw of a picture whose words the Desk wrote starts from those words a
     // Where the Desk drew the request's own words, the box shows them and an edit replaces the request prompt as before.
     const same = { body, receipt: { promptAsSent: body.request.prompt } };
     assert.equal(redrawWords(same), body.request.prompt);
-    assert.equal(recoveryRedraw(same, 'zkc7 woman, laughing', 99).request.prompt, 'zkc7 woman, laughing');
+    assert.equal(recoveryRedraw(same, 'inventedc woman, laughing', 99).request.prompt, 'inventedc woman, laughing');
 });
 
 test('the picture receipt shows a note from the Desk about wider framing', () => {

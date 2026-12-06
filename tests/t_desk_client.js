@@ -268,7 +268,7 @@ test('a phone job sends the structured scene in the shape LoRA routing reads, wi
 
 test('the phone reads the picture profile from the desk, keeps it ten minutes, and keeps the saved one when the desk has none', async () => {
     const profile = { version: 1, held: { B: { noun: 'man', sex: 'male', look: 'a man in his thirties', lora: 'character-b' } }, body: {}, adultMale: [],
-        adapters: { krea2_turbo: { 'character-b': { file: 'krea_char\\b_v2.safetensors', strength: 1, trigger: 'zkb7' } } } };
+        adapters: { krea2_turbo: { 'character-b': { file: 'invented_b.safetensors', strength: 1, trigger: 'inventedb' } } } };
     const calls = [];
     let answer = () => new Response(JSON.stringify(profile), { status: 200, headers: { 'content-type': 'application/json' } });
     const fetchImpl = async url => { calls.push(String(url)); return answer(); };
@@ -279,7 +279,7 @@ test('the phone reads the picture profile from the desk, keeps it ten minutes, a
     assert.equal(first.fetched, true);
     assert.deepEqual(calls, ['http://100.64.0.1:8295/api/desk/picture-profile']);
     assert.equal(settings.imagePrivateProfile.held.B.look, 'a man in his thirties');
-    assert.equal(settings.imagePrivateProfile.adapters.krea2_turbo['character-b'].trigger, 'zkb7');
+    assert.equal(settings.imagePrivateProfile.adapters.krea2_turbo['character-b'].trigger, 'inventedb');
     assert.equal(saves, 1);
     const again = await syncDeskProfile('100.64.0.1', { settings, fetchImpl, now: 1000 + 60000 });
     assert.equal(again.fetched, false);

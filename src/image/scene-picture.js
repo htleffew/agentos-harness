@@ -317,7 +317,7 @@ export const touching = shot => (shot?.people || []).some(p => p.contact === 'to
 
 const letterOf = lora => String(lora || '').match(/^character-([abc])$/i)?.[1]?.toUpperCase() || null;
 
-// The casts no desk function draws today (C:\image-bench\desk\lib\recipes.mjs FUNCTIONS and deskFunctionFor, read 1 December,
+// The casts no desk function draws today (the desk's function list, read 1 December,
 // with the regions workflow of 1 December). A request these cannot take is not sent; the panel says in plain words what was
 // not drawn and why. Remove an entry when the desk gains a workflow for it.
 export const DESK_GAPS = Object.freeze({

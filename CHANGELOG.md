@@ -1,5 +1,9 @@
 # Changelog
 
+## 10.0.113
+
+- The Spend page's desktop setup guide link opens the guide that ships with the extension. The README no longer links to internal developer documents.
+
 ## 10.0.112
 
 - Each picture request carries the POV fields the viewer reads (`pose`, `touches` and `viewerParts`), and the picture viewer retries cleanly after a failed load (B84).
