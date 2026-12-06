@@ -194,7 +194,9 @@ let wired = false;
 function wire() {
     if (wired) return;
     wired = true;
-    for (const name of ['CHARACTER_MESSAGE_RENDERED', 'USER_MESSAGE_RENDERED', 'MORE_MESSAGES_LOADED']) on(name, () => setTimeout(decorate, 60));
+    let decorateTimer = 0;
+    const decorateSoon = () => { clearTimeout(decorateTimer); decorateTimer = setTimeout(decorate, 60); };
+    for (const name of ['CHARACTER_MESSAGE_RENDERED', 'USER_MESSAGE_RENDERED', 'MORE_MESSAGES_LOADED']) on(name, decorateSoon);
     // Indexes shift when a message is deleted and mean nothing in another chat, so either ends selection.
     for (const name of ['CHAT_CHANGED', 'MESSAGE_DELETED']) on(name, () => endSelection());
 }

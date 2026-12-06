@@ -142,7 +142,7 @@ const REPLY = 'Vesk pushes the door open and the hall beyond is dark. "Stay clos
         results.styles[id] = read;
         assert.equal(read.style, id);
         assert.equal(read.chipFont, read.stripFont, `${id}: the tray's own controls keep one face`);
-        assert.match(read.chipFont, /RI Plex Mono/, `${id}: the controls keep the terminal face`);
+        assert.match(read.chipFont, /system-ui|Segoe UI/, `${id}: the controls keep the reading face`);
         await shot(`style-${id}`, '#chat .last_mes');
         mark(`style ${id} drawn`, { panelBg: read.panelBg, panelFont: read.panelFont });
     }

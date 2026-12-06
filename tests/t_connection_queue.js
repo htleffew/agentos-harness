@@ -422,6 +422,10 @@ test('switched off while a background job stands in line: it sends nothing when 
     assert.equal(tapped.ok, true);
     // Off after a first try failed: the next route in the chain is not tried.
     reset({ rateLimit: { times: 9, model: 'mock-a', message: 'Too many requests.' } });
+    // A clock that jumps two minutes on every read: the 30 s rest is already over when it is set, so the receipt still
+    // says 30 s and the job does not wait it out.
+    let ticks = 0;
+    Q.resetConnectionQueues({ clock: () => Date.now() + (++ticks) * 120000 });
     const seen = [];
     const falling = runChain([DESKTOP, CLOUD], { job: 'capture', user: 'ORDER fallback', onAttempt: a => { seen.push(a.route); host.extensionSettings[KEY].enabled = false; } });
     const stopped = await falling;

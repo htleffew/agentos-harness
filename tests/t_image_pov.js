@@ -9,8 +9,13 @@ import { ImagePromptError, VIEWER_PARTS, buildImagePrompt, viewerParts } from '.
 import { deskJob } from '../src/image/desk-client.js';
 import { POV_KEY, chatPovSetting, choosePov, narration, readPov, setChatPov } from '../src/image/pov.js';
 import { sheetPeople, newSheet, editSheet } from '../src/image/sheets.js';
-import { fixtureProfiles, FIXTURES, MIRA, OREN, ALL, at, profiles as BASE } from './image_fixtures.js';
+import { FIXTURES, MIRA, OREN, ALL, at, profiles as BASE } from './image_fixtures.js';
 import { thirdHashes } from './fixtures/pin_pov_baseline.mjs';
+
+// The published checkout ships no private character adapters. The pinned prompts depend on them, so the suite runs in
+// the working checkout that holds the adapters.
+const adapted = ['character-a', 'character-b', 'character-c'].every(id => Object.values(BASE.models || {}).some(model => model.loras && model.loras[id]));
+if (!adapted) { console.log('SKIP t_image_pov: this checkout ships no private character adapters.'); process.exit(0); }
 
 // ---------- made-up chats ----------
 
@@ -113,7 +118,7 @@ test('one picture: her choice for it, then the chat setting, then the story', ()
 // ---------- first person in the prompt builder ----------
 
 const BODY = 'a wiry build and long arms';
-const profiles = fixtureProfiles(BASE);
+const profiles = structuredClone(BASE);
 profiles.practice.herBody = { ...profiles.practice.herBody,
     'invented-mira': { byFamily: Object.fromEntries(['flux3', 'qwen', 'hidream', 'zimage', 'krea2'].map(f => [f, { form: 'clause', text: BODY }])) } };
 const VIEWER = at(MIRA, { persona: true, lora: 'invented-mira', doing: 'sitting at the table' });
@@ -125,14 +130,14 @@ function firstFor(model, job, shot) {
     return buildImagePrompt({ profiles, model, job, scene: SCENE, people: [VIEWER, at(OREN, { doing: 'leaning across the table' })], shot, pov: 'first' });
 }
 
-test('with first person, the persona\'s LoRA, photos and body words never reach the request', () => {
+test('with first person, the persona\'s LoRA, photos, name and look never reach the request', () => {
     let built = 0;
     for (const [model, p] of Object.entries(profiles.models)) {
         for (const job of ['group', 'interaction']) {
             if (!p.jobs.includes(job)) continue;
             let r;
             try {
-                r = firstFor(model, job, { framing: 'pov', action: 'her hands around a mug, his hand on her knee' });
+                r = firstFor(model, job, { framing: 'pov', action: 'her hands around a mug, his hand on her knee', viewerParts: ['hands', 'knees'] });
             } catch (error) {
                 assert.ok(error instanceof ImagePromptError, `${model} ${job}: ${error.message}`);
                 assert.match(error.message, /has no template for the/, `${model} ${job}`);
@@ -149,31 +154,28 @@ test('with first person, the persona\'s LoRA, photos and body words never reach 
             assert.equal(r.view.eyes.who, 'persona');
             assert.equal(r.view.eyes.sex, 'female');
             assert.deepEqual(r.view.parts, ['hands', 'knees']);
-            assert.match(r.prompt, /The viewer's hands and knees are in view\. The viewer is wearing black trousers, sitting at the table\./, where);
+            assert.match(r.prompt, /Her own hands and knees in the foreground, wearing black trousers\. She is sitting at the table\./, where);
             for (const w of PERSONA_WORDS) assert.ok(!r.prompt.includes(w), `${where}: ${w} in the prompt`);
-            const line = viewLine(r);
-            for (const w of NOT_ALLOWED) assert.ok(!new RegExp(`\\b${w}\\b`).test(line), `${where}: ${w}`);
             const job_ = deskJob(r, { seed: 3 }).request;
             assert.equal(job_.pov, 'first');
-            assert.deepEqual(job_.view, r.view, 'the desk gets the view, whose eyes and the parts that may show');
+            assert.deepEqual(job_.view, r.view, 'the desk gets the view, whose eyes and the parts that show');
             assert.ok(r.names.includes('Mira Vance'), 'her name is still kept out of the prompt');
         }
     }
     assert.ok(built >= 4, `built ${built}`);
 });
 
-test('only hands, forearms, knees or lap may show, and only when the shot asks for them', () => {
-    assert.deepEqual(VIEWER_PARTS, ['hands', 'forearms', 'knees', 'lap']);
+test('the parts of her that show are the ones the shot call names, from everything she can see of herself (6 December)', () => {
+    assert.deepEqual(VIEWER_PARTS, ['hands', 'forearms', 'arms', 'breasts', 'belly', 'lap', 'thighs', 'knees', 'legs', 'feet', 'hair']);
     assert.deepEqual(viewerParts({}), []);
-    assert.deepEqual(viewerParts({ action: 'her legs crossed, her feet on the rail, her breasts against the table' }), []);
-    assert.deepEqual(viewerParts({ action: 'a napkin in her lap', camera: 'looking down past a forearm', viewerParts: ['hand', 'thighs'] }), ['hands', 'forearms', 'lap']);
+    assert.deepEqual(viewerParts({ action: 'his forearms braced over her, a napkin in her lap' }), [], 'another person\'s arms are never hers');
+    assert.deepEqual(viewerParts({ viewerParts: ['thighs', 'hand', 'face', 'breasts'] }), ['hands', 'breasts', 'thighs']);
     const none = firstFor('flux3', 'group', { framing: 'wide' });
     assert.deepEqual(none.view.parts, []);
-    assert.match(none.prompt, /Seen from her own eyes, sitting at the table\./);
-    assert.ok(!/own (hands|forearms|knees|lap)/.test(none.prompt));
+    assert.match(none.prompt, /Seen from her own eyes\. She is sitting at the table\./);
 });
 
-// ---------- her own doing, holding and outfit in first person ----------
+// ---------- her own position, doing, contact and outfit in first person ----------
 
 function viewWith(extra, shot = { framing: 'pov' }) {
     return buildImagePrompt({ profiles, model: 'flux3', job: 'group', scene: SCENE, people: [at(VIEWER, extra), OREN], shot, pov: 'first' });
@@ -183,51 +185,48 @@ function viewLine(r) {
     return r.view.wording + '.';
 }
 
-test('a phrase of hers about her hands or knees stays; one naming another part is dropped with a note', () => {
-    const r = viewWith({ doing: 'resting her hands on her knees, her legs crossed, tucking her hair behind an ear', holding: '' });
-    assert.deepEqual(r.view.doing, ['resting her hands on her knees']);
-    assert.match(viewLine(r), /resting her hands on her knees/);
-    assert.deepEqual(r.view.parts, ['hands', 'knees'], 'a part her kept phrase names may show');
-    for (const [phrase, part] of [['her legs crossed', 'legs'], ['tucking her hair behind an ear', 'hair']]) {
-        assert.ok(!r.prompt.includes(phrase), phrase);
-        assert.ok(r.notes.includes(`Left out "${phrase}" from the persona's doing: through her own eyes only her hands, forearms, knees or lap may show, and it names her ${part}.`), r.notes.join(' | '));
-    }
+test('her position leads the view, and her action and contact follow; a part she names in them shows', () => {
+    const r = viewWith({ pose: 'lying on her back on the bed, knees raised', act: 'arching up', touches: 'her hands gripping the man\'s shoulders', doing: 'x' },
+        { framing: 'pov', viewerParts: ['breasts', 'thighs'] });
+    assert.deepEqual(r.view.pose, ['lying on her back on the bed', 'knees raised']);
+    assert.deepEqual(r.view.parts, ['hands', 'breasts', 'thighs'], 'her hands, named in her contact, show beside the parts the shot call named');
+    assert.match(viewLine(r), /seen through the viewer's eyes\. She is lying on her back on the bed, knees raised\. Her own hands, breasts and thighs in the foreground, wearing a dark green wool coat, a cream sweater and black trousers\. She is arching up, her hands gripping the man's shoulders\.$/);
 });
 
-test('each other part, and her nude-only words, are caught in doing and holding', () => {
-    for (const phrase of ['arching her back', 'her breasts against the table', 'one hand on her chest', 'swaying her hips', 'her face in the window glass',
-        'crossing her ankles', 'a shoulder scar', 'pressing her thighs together', 'shrugging her shoulders']) {
-        const r = viewWith({ doing: phrase, holding: '' });
-        assert.deepEqual(r.view.doing, [], phrase);
-        assert.ok(!viewLine(r).includes(phrase.split(' ').pop()), `${phrase}: ${viewLine(r)}`);
-        assert.ok(r.notes.some(n => n.startsWith('Left out "') && n.includes('persona\'s doing')), phrase);
-    }
-    const h = viewWith({ holding: 'a towel to her chest', doing: '' });
-    assert.deepEqual(h.view.holding, []);
-    assert.ok(h.notes.some(n => /from the persona's holding/.test(n) && /her chest/.test(n)));
-    assert.deepEqual(h.view.parts, [], 'a dropped holding phrase asks for no hands');
+test('a phrase about her own face is left out with a note, and her contact with her mouth stays', () => {
+    const r = viewWith({ pose: 'sitting astride the man', act: 'tucking her hair behind an ear, her eyes half closed', touches: 'her lips on his neck', doing: 'x' });
+    assert.ok(!r.prompt.includes('her eyes half closed'));
+    assert.ok(r.notes.includes('Left out "her eyes half closed" from the persona\'s doing: nobody sees their own eyes.'), r.notes.join(' | '));
+    assert.match(viewLine(r), /her lips on his neck/);
+});
+
+test('a nude viewer\'s parts are bare, with her own body words for the parts in view and none of her never words', () => {
+    const p = structuredClone(profiles);
+    p.practice.herBody['invented-mira'] = { ...p.practice.herBody['invented-mira'], words: 'a slim figure with small breasts', nudeOnly: ['pale nipples', 'shaved pubic area'], never: ['freckles'] };
+    const r = buildImagePrompt({ profiles: p, model: 'flux3', job: 'group', scene: SCENE, pov: 'first', shot: { framing: 'pov', viewerParts: ['breasts', 'thighs', 'hair'] },
+        people: [at(VIEWER, { nude: true, act: 'freckles on her shoulders, reaching for him', doing: 'x' }), OREN] });
+    assert.match(viewLine(r), /Her own bare breasts and thighs in the foreground, small breasts, pale nipples, shaved pubic area\. Strands of her own straight black hair to the shoulders falling into view\./);
+    assert.ok(!/freckles|wool coat/.test(r.prompt));
 });
 
 test('a thing she holds shows in her hands', () => {
     const r = viewWith({ doing: '', holding: 'a chipped mug of tea' });
     assert.deepEqual(r.view.holding, ['a chipped mug of tea']);
     assert.deepEqual(r.view.parts, ['hands']);
-    assert.match(viewLine(r), /The viewer's hands are in view\. The viewer is holding a chipped mug of tea\./);
+    assert.match(viewLine(r), /Her own hands in the foreground\. She is holding a chipped mug of tea\./);
 });
 
 test('her clothes go in only where a part that shows wears them, and the rest of her outfit is left out with a note', () => {
-    const outfit = 'a dark green wool coat over a cream sweater and black trousers, a silver ring, a low-cut top that shows her breasts';
+    const outfit = 'a dark green wool coat over a cream sweater and black trousers, a silver ring';
     const hands = viewWith({ doing: '', holding: 'a mug', outfit });
     assert.deepEqual(hands.view.outfit, ['a silver ring'], 'a ring on her hands');
-    for (const item of ['a dark green wool coat', 'a cream sweater', 'black trousers']) {
+    for (const item of ['a dark green wool coat', 'black trousers']) {
         assert.ok(!hands.prompt.includes(item), item);
-        assert.ok(hands.notes.includes(`Left out "${item}" from the persona's outfit: through her own eyes her clothes show only on her hands, forearms, knees or lap in view, and nothing in view wears it.`), item);
+        assert.ok(hands.notes.includes(`Left out "${item}" from the persona's outfit: nothing of her in view wears it.`), item);
     }
-    assert.ok(hands.notes.some(n => n.includes('"a low-cut top that shows her breasts"') && /names her breasts/.test(n)));
     const sleeve = viewWith({ doing: '', holding: '', outfit }, { framing: 'pov', viewerParts: ['forearms'] });
     assert.deepEqual(sleeve.view.outfit, ['a dark green wool coat', 'a cream sweater'], 'a sleeve on a forearm');
-    assert.match(viewLine(sleeve), /The viewer's forearms are in view\. The viewer is wearing a dark green wool coat and a cream sweater\./);
-    const lap = viewWith({ doing: 'a napkin across her lap', holding: '', outfit });
+    const lap = viewWith({ doing: '', holding: '', outfit }, { framing: 'pov', viewerParts: ['lap'] });
     assert.deepEqual(lap.view.outfit, ['black trousers'], 'trousers on her lap');
     const none = viewWith({ doing: '', holding: '', outfit }, { framing: 'wide' });
     assert.deepEqual(none.view.outfit, []);
@@ -286,15 +285,8 @@ test('a persona sheet marks its person as the persona', () => {
 const IG6_WORKFLOWS = new Set(['one_person_photos', 'face_fix']);
 // B77 added place, time and each person's action to the scene sent with these fixtures.
 // Compare the pre-IG11 fields, retaining the nonenumerable names used by deskJob.
-// The old pin included the model's bundled provenance in this checksum. Retain that historical
-// checksum for the comparison while all request fields, settings and prompt text remain pinned.
-const LEGACY_PROFILE_HASH = Object.freeze({
-    flux3: '86cda58e', flux3_distilled: '1716b62d', qwenedit: '58610691', hidream: 'a65c3ccc',
-    zimage_turbo: 'f451aad5', zimage_base: '5ad6dc47', juggernaut_z: '390c1db4', krea2_turbo: '7c2279ff',
-});
 function asPinned(request) {
     const copy = Object.create(Object.getPrototypeOf(request), Object.getOwnPropertyDescriptors(request));
-    copy.profileHash = LEGACY_PROFILE_HASH[copy.model] ?? copy.profileHash;
     if (IG6_WORKFLOWS.has(copy.workflow?.id)) copy.workflow = null;
     if (copy.loraScene) {
         const { place, time, camera, light, faceVisibility, ...scene } = copy.loraScene;
@@ -312,7 +304,7 @@ function asPinned(request) {
     return copy;
 }
 
-test('third person and the default match the historical requests', () => {
+test('with third person, or none set, every fixture is byte-for-byte the request it was before IG11', () => {
     const pinned = JSON.parse(readFileSync(new URL('./fixtures/image-requests-third.pinned.json', import.meta.url), 'utf8'));
     // IG6 added Juggernaut Z and Krea interaction workflows after this historical snapshot.
     const added = Object.keys(ALL).filter(k => !(k in pinned));

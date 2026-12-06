@@ -1,8 +1,11 @@
-// Picture and See prompt first in a reply's menu (and Picture on the composer bar), the prompt panel, the
+// IG6 on the page: Picture and See prompt first in a reply's menu (and Picture on the composer bar), the prompt panel, the
 // picture card under the reply, the full-screen viewer and its buttons, the retry loop, the token in later requests and
 // the Scene pictures section of Setup. The rules are in scene-picture.js and run in node.
 //
-// A Picture tap starts the draw. The prompt-first option opens the review panel before submitting the job.
+// One tap on Picture draws at once (her words of 1 December: "I want it to just be one click"; DECISIONS 30 November, a
+// tap draws straight away): the shot call, the prompt and the desk job run with no panel, and a card under the reply says
+// so at once. See prompt first opens the panel before anything is sent; with "Show the prompt before drawing" on, Picture
+// opens the panel itself. The finished picture shows under that reply, on the swipe it was drawn for, with no reload.
 import { confirmBox, ctx, isChatOpen, KEY, on, toast } from '../st.js';
 import { chatState, saveChatState, saveSettings, settings } from '../store.js';
 import { snapshotScene, sceneFromReplyHeader } from '../state.js';
@@ -16,15 +19,15 @@ import { selectPictureRegion } from './region-editor.js';
 import { registerPage } from '../ui/page-registry.js';
 import { INTERCEPTOR } from '../hide.js';
 import { indoorsOf, loadProfiles } from './prompt-builder.js';
-import { newSheet, resolve, sheetFor, sheetStore } from './sheets.js';
-import { POV_SETTINGS, choosePov, chatPovSetting, setChatPov } from './pov.js';
 import { withPrivatePictureProfile } from './private-profile.js';
-import { cancelDeskJob, deskCard, drawOnDesk, followOnDesk, getDeskJob, previewOnDesk, syncDeskProfile, trainOnDesk } from './desk-client.js';
+import { isPersonaSheet, newSheet, resolve, sheetFor, sheetId, sheetStore } from './sheets.js';
+import { POV_SETTINGS, choosePov, chatPovSetting, setChatPov } from './pov.js';
+import { cancelDeskJob, deskCard, drawOnDesk, followOnDesk, getDeskJob, previewOnDesk, trainOnDesk } from './desk-client.js';
 import {
     EARLIER_MESSAGES, POV_WORDS, PictureError, RETRY_MS, SHOT_JOB, addPictureTokens, buildPicture, builderPeople, cardFacts, ADULT_SETTINGS, ADULT_WORDS, adultShot, chatAdultSetting, setChatAdult, everyVariationOn, faceFixJob, fixablePeople, nextNumber, trainLetter,
     comparePictures, ownScene, pendingComparison, peopleSources, pictureBackground, pictureReceipt, pictureScene, pictureVersions, recoveryRedraw, removePicture, redrawWords, savePictureComparison, setPendingComparison,
     pictureJob, pictureOf, picturesOf, planPerson, planPicture, promptFirstOn, readShot, receiptLines, recordFromBuilt, revisePicture,
-    sendPicture, shotRequest, storePicture, targetOf, waitNote, waitingPictures,
+    sendPicture, shotRequest, storePicture, targetOf, waitNote, waitingPictures, peopleCodes, spellShot,
 } from './scene-picture.js';
 
 const CARD = 'ri-picture-card';
@@ -38,12 +41,7 @@ const save = async () => { try { await ctx().saveChat?.(); } catch { /* saved wi
 const foldName = s => String(s ?? '').toLocaleLowerCase().normalize('NFKD').replace(/[̀-ͯ]/g, '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 const value = v => (v && typeof v === 'object' && !Array.isArray(v) && Object.hasOwn(v, 'v') ? v.v : v);
 const sceneReads = new WeakMap();
-const profiles = async () => {
-    // The character looks and LoRAs come from the desk (her choice of 5 December); a fresh copy is kept for ten minutes.
-    const address = settings().imageDesk?.address;
-    if (address) await syncDeskProfile(address, { settings: settings(), save: saveSettings }).catch(() => {});
-    return withPrivatePictureProfile(state.profiles ||= await loadProfiles());
-};
+const profiles = async () => withPrivatePictureProfile(state.profiles ||= await loadProfiles());
 const keyOf = message => `${message?.send_date || ''}|${String(message?.mes || '').slice(0, 40)}`;
 // A reply can hold several pictures, each drawing on its own: running jobs, job entries and notes are kept per picture.
 const pictureKey = (message, number) => `${keyOf(message)}#${number ?? ''}`;
@@ -53,7 +51,7 @@ const COMPARISON_WORDS = {
     area: { keep: 'Keep the area edit', resume: 'Resume area edit' },
 };
 
-/** The chat's point of view: the chat's own setting when one exists, else the story's wording read by code. */
+/** The chat's point of view (IG11): the chat's own setting when she set one, else the story's wording read by code. */
 export const chatPov = () => {
     const c = ctx();
     return choosePov({ setting: chatPovSetting(c.chatMetadata), messages: c.chat || [], persona: { name: c.name1 } }).pov;
@@ -101,11 +99,13 @@ function castAt(index, number = null) {
     const savedCast = tracked ? null : pictureOf(message, number)?.castNames;
     const names = presentList(savedCast?.length ? savedCast : scene.present);
     const sheets = names.map(name => resolve(sheetFor(store, name, { story, card, persona }) || newSheet({ kind: 'side', name, story })));
-    const isPersona = s => persona && foldName(s.name) === foldName(persona.name);
-    const people = sheets.map(s => planPerson(s, { persona: isPersona(s) }));
+    // The persona sheet carries the letter she linked (Character C for Persona A), so a story name that resolves to a
+    // side sheet still counts as her. Her answer of 6 December: C and Persona A are one character.
+    const personaSheet = persona ? store.sheets?.[sheetId({ kind: 'persona', avatar: persona.avatar, name: persona.name })] || null : null;
+    const people = sheets.map(s => planPerson(s, { persona: isPersonaSheet(s, { persona, personaSheet }) }));
     const characters = record?.tracker?.characters;
     const facts = cardFacts(characters);
-    // The place and time this reply's own record holds, and what the shot call reads from the reply when it lacks them.
+    // B77: the place and time this reply's own record holds, and what the shot call reads from the reply when it lacks them.
     let header = {};
     try { header = message ? sceneFromReplyHeader(message.mes) : {}; } catch { /* no header */ }
     const own = ownScene(message?.extra?.[KEY], header);
@@ -139,8 +139,8 @@ async function readReplyScene(index, message, revision, chat) {
     });
     if (!r.ok) {
         const skipped = r.attempts?.length && r.attempts.every(a => a.outcome === 'skipped');
-        if (skipped) throw new PictureError('Set the Picture shot route in Background jobs, then tap Try again.');
-        throw Object.assign(new Error(r.reason || 'The text model has not read this reply yet.'), { waitingShot: true });
+        if (skipped) throw new PictureError('Set up the desktop connection in Setup, Connections, then tap Try again.');
+        throw Object.assign(new Error(r.reason || 'The desktop did not read this reply yet.'), { waitingShot: true });
     }
     if (!current()) throw new PictureError('The reply changed. Open Picture on the reply you want to draw.');
     if (replySceneTracked(message, KEY, revision.hash)) return;
@@ -168,23 +168,25 @@ async function castForPicture(index, number = null) {
     return castAt(index, number);
 }
 
-/** The shot call uses the desktop decision route and waits for it by default. */
+/** One shot call, on the shot job's chain (the desktop's decision model; her answer of 30 November: it waits, no cloud). */
 async function askShot(cast, index) {
     if (!cast.people.length) throw new PictureError('Nobody is present in this reply.');
-    // Give the shot call the previous three exchanges and current clothing from the Characters card.
+    // The three exchanges before this reply (her answer of 1 December), and what each person wears now from the card.
     const earlier = (ctx().chat || []).slice(0, index).filter(m => m && !m.is_system && String(m.mes || '').trim()).slice(-EARLIER_MESSAGES)
         .map(m => ({ user: !!m.is_user, text: String(m.mes) }));
     const piece = o => (o && typeof o === 'object' ? o.item || o.name || o.text || '' : String(o || ''));
     const personFacts = cast.sheets.map(s => cast.facts[foldName(s.name)] || s.aliases?.map(n => cast.facts[foldName(n)]).find(Boolean) || {});
     const outfits = personFacts.map(({ outfit }) => Array.isArray(outfit) ? outfit.map(piece).filter(Boolean).join(', ') : piece(outfit));
-    const { system, user, schema, codes, tokens } = shotRequest({ people: cast.sheets, reply: cast.message?.mes || '', scene: cast.scene, otherNames: cast.otherNames, earlier, outfits, personFacts });
+    const viewer = cast.people.findIndex(person => person.kind === 'persona');
+    const { system, user, schema, codes, tokens } = shotRequest({ people: cast.sheets, reply: cast.message?.mes || '', scene: cast.scene, otherNames: cast.otherNames, earlier, outfits, personFacts, viewer });
     const routing = await import('../routing.js');
     const res = await routing.runChain(routing.chainFor(SHOT_JOB), { job: SHOT_JOB, system, user, schema, tokens, background: false, tap: true, busy: 'wait',
         label: 'Picture shot', replies: [index] });
-    // Show the route settings when no configured connection can make the shot call.
+    // No connection on this device carries any route in the shot chain: waiting would never end (found in the desktop app,
+    // 1 December), so the card says what to set up.
     const tried = res.attempts || [];
     if (!res.ok && tried.length && tried.every(a => a.outcome === 'skipped')) {
-        throw new PictureError(`No connection on this device reaches ${tried.map(a => a.label || a.route).join(' or ')}, which frames the picture. Set the Picture shot route in Background jobs, then tap Try again.`);
+        throw new PictureError(`No connection on this device reaches ${tried.map(a => a.label || a.route).join(' or ')}, which frames the picture. Set it up in Setup, Connections, then tap Try again.`);
     }
     if (!res.ok) throw Object.assign(new Error(res.reason || 'The desktop\'s decision model did not answer.'), { waitingShot: true });
     return { shot: readShot(res.value, codes), codes, route: res.route, model: res.model };
@@ -193,14 +195,17 @@ async function askShot(cast, index) {
 /** The request for a cast and a shot: the plan, the builder's people and the built prompt. */
 async function compose(cast, shotInfo, pov, { seed = Math.floor(Math.random() * 2 ** 31), adult = null } = {}) {
     const p = await profiles();
-    // Use the picture override, then the chat setting, then the shot call for the adult flag.
-    const shot = adultShot(shotInfo.shot, { setting: chatAdultSetting(ctx().chatMetadata), override: adult });
+    // Adult or not: her choice for this picture, else the chat's setting, else the shot call's reading (her answer of 1 December).
+    // Through her eyes the other people's words call her "the viewer" (6 December); the shot keeps its codes for either view.
+    const personaAt = cast.people.findIndex(person => person.kind === 'persona');
+    const spelled = pov === 'first' && personaAt >= 0 ? spellShot(shotInfo.shot, peopleCodes(cast.sheets), `P${personaAt + 1}`) : shotInfo.shot;
+    const shot = adultShot(spelled, { setting: chatAdultSetting(ctx().chatMetadata), override: adult });
     const plan = planPicture({ people: cast.people, shot, pov, profiles: p });
-    const inputs = { facts: cast.facts, shot, codes: shotInfo.codes, profiles: p };
+    const inputs = { facts: cast.facts, shot, codes: shotInfo.codes, profiles: p, pov };
     const people = builderPeople(plan, cast.sheets, inputs);
     const persona = pov === 'first' && cast.people.find(person => person.kind === 'persona');
     const viewer = persona ? builderPeople({ people: [persona] }, cast.sheets, inputs)[0] : null;
-    // The reply's own place and time, else what the shot call read from it, else what earlier replies carry.
+    // The reply's own place and time, else what the shot call read from it, else what earlier replies carry (B77).
     const sc = pictureScene({ scene: cast.scene, own: cast.own || {}, shot });
     const background = pictureBackground(sc.place, cast.scene.environment, cast.otherNames);
     // Indoors the light is a lamp's and the sky stays out, as on a backdrop.
@@ -267,7 +272,7 @@ export async function tapPicture(index, { pov = null, panel = promptFirst(), fir
     const message = replyAt(index);
     if (!message) { toast('warning', 'Pictures are drawn for a reply.'); return null; }
     if (number != null && state.running.has(pictureKey(message, number))) { toast('info', `Picture ${number} is already on its way.`); return null; }
-    if (!address()) { toast('warning', 'Set the image desk\'s address in Setup, Connections, Image desk.'); return null; }
+    if (!address()) { toast('warning', 'Set the image desk\'s address in Pictures › Image desk.'); return null; }
     const view = pov || chatPov();
     const chat = ctx().chat || [];
     const own = number != null ? pictureOf(message, number) : null;
@@ -339,13 +344,22 @@ export async function redrawPicture(index, { pov = null, prompt = null, number =
 function startRetry() {
     if (state.timer) return;
     state.timer = setInterval(retryWaiting, RETRY_MS);
+    // A Node test run stays alive for any interval left behind; the browser timer has no unref and ignores this.
+    state.timer.unref?.();
+}
+
+/** Stop the retry loop when the chat it belonged to is gone or nothing is waiting. */
+function stopRetry() {
+    if (!state.timer) return;
+    clearInterval(state.timer);
+    state.timer = null;
 }
 
 /** Every minute while a picture waits: the desk job again, unchanged, or the shot call when the decision model was away. */
 export async function retryWaiting() {
     if (settings().enabled === false) return;  // off: a waiting picture keeps waiting and nothing is sent until the switch is on again
     const waiting = waitingPictures(ctx().chat || []);
-    if (!waiting.length) { clearInterval(state.timer); state.timer = null; return; }
+    if (!waiting.length) { stopRetry(); return; }
     if (!address()) return;
     let framed = false;
     for (const { index, record } of waiting) {
@@ -355,10 +369,10 @@ export async function retryWaiting() {
         if (record.state === 'waiting_shot' || record.state === 'framing') {
             if (!pictureOf(message, record.number)) continue;
             // A picture stops waiting on the shot call after SHOT_GIVE_UP_MS, and one picture is framed again per pass:
-            // each try reads the whole chat and sends a request, which can overload a phone when several jobs are waiting.
+            // each try reads the whole chat and sends a request, which froze her phone with many waiting (1 December).
             const since = record.firstAskedAt || record.askedAt || 0;
             if (Date.now() - since > SHOT_GIVE_UP_MS) {
-                keep(message, { ...record, state: 'failed', error: `The text model did not answer for ${Math.round(SHOT_GIVE_UP_MS / 60000)} minutes, so this picture stopped waiting. Tap Try again.` });
+                keep(message, { ...record, state: 'failed', error: `The desktop's decision model did not answer for ${Math.round(SHOT_GIVE_UP_MS / 60000)} minutes, so this picture stopped waiting. Tap Try again.` });
                 continue;
             }
             if (!framed) { framed = true; await tapPicture(index, { pov: record.pov, panel: false, firstAskedAt: since || Date.now(), number: record.number }); }
@@ -616,7 +630,7 @@ export async function openPicturePanel(index, { fromRecord = false, number = nul
     closePanel();
     const old = pictureOf(message, fromRecord ? number : null);
     let pov = (fromRecord && old?.pov) || chatPov();
-    // The picture override can follow the chat setting or supply a yes or no.
+    // Adult for this picture: as the chat says, or her yes or no (her answer of 1 December).
     let adult = (fromRecord && old?.adultChoice) || null;
     let shotInfo = old?.shotAnswer ? { shot: old.shotAnswer } : null;
     let built = null;
@@ -627,7 +641,7 @@ export async function openPicturePanel(index, { fromRecord = false, number = nul
     // from the same shot call, on the Picture pin.
     const framing = shotInfo ? null : frame(index);
     framing?.catch(() => {});
-    const status = h('p', { role: 'status', 'aria-live': 'polite', class: 'ri-picture-note' }, shotInfo ? '' : 'Working out the shot. You can tap Draw now, and the picture starts as soon as the shot is ready.');
+    const status = h('p', { role: 'status', 'aria-live': 'polite', class: 'ri-picture-note' }, shotInfo ? '' : 'Working out the shot on your desktop. You can tap Draw now, and the picture starts as soon as the shot is ready.');
     const about = h('p', { class: 'ri-picture-note' });
     const marks = h('div', { class: 'ri-picture-row' });
     const warn = h('div', { class: 'ri-picture-warn' });
@@ -758,7 +772,7 @@ export async function openViewer(index, number = null) {
         try { const m = await import('./sheets-page.js'); await m.keepFaceFromPicture(name, { job: record.jobId, index: 0 }); note.textContent = `${name}'s sheet starts from this face.`; }
         catch (err) { note.textContent = err.message; }
     };
-    // Keep for training adds the picture to the linked identity training list, where
+    // Keep for training puts the picture on that character's training list on the rating page (her ask of 1 December), where
     // the Train on it tick decides the next training set. A picture of two people trains nobody's LoRA.
     const letter = trainLetter(record, castAt(index, record.number).sheets);
     const train = btn(record.keepForTraining ? 'Kept for training' : 'Keep for training', async () => {
@@ -773,7 +787,7 @@ export async function openViewer(index, number = null) {
         save();
         train.textContent = on ? 'Kept for training' : 'Keep for training';
         train.setAttribute('aria-pressed', String(on));
-        note.textContent = on ? `On Character ${letter}'s training list on the Image Desk, with Train on it ticked.` : `Taken off Character ${letter}'s training list.`;
+        note.textContent = on ? `On Character ${letter}'s training list on your rating page, with Train on it ticked.` : `Taken off Character ${letter}'s training list.`;
     }, { 'aria-pressed': String(!!record.keepForTraining) });
     const choose = h('div', { class: 'ri-picture-row' });
     const live = liveFor(message);
@@ -892,7 +906,7 @@ export async function openViewer(index, number = null) {
                 }),
                 btn('See the prompt', () => { closeViewer(); openPicturePanel(index, { fromRecord: true, number: record.number }); }),
                 !pending && btn('Fix a face', () => {
-                    // A tap starts the face fix. Show both results before the user chooses one.
+                    // Her ruling of 28 November: only on her tap, the result beside the original before either is kept.
                     const who = fixablePeople(record, castAt(index, record.number).sheets);
                     if (!who.length) { note.textContent = 'Nobody in this picture has a face pick or a face view yet, so there is no face to fix from.'; return; }
                     if (who.length === 1) { fixFace(who[0]); return; }
@@ -945,7 +959,7 @@ function renderSetup(body) {
         import('../ui/message-menu.js').then(m => m.refreshMessageMenu()).catch(() => {});
     } }, [['device', 'Use the setting above'], ['show', 'Show the prompt first'], ['draw', 'Draw at once']].map(([v, t]) => h('option', { value: v, selected: (cs.imagePicture?.promptFirst === true ? 'show' : cs.imagePicture?.promptFirst === false ? 'draw' : 'device') === v }, t))) : null;
     body.append(
-        h('p', { class: 'ri-help' }, 'Picture in a reply\'s menu draws that moment on your Image Desk. Your configured text model frames the shot and can recover missing scene facts first. The picture appears under the reply when the Desk finishes.'),
+        h('p', { class: 'ri-help' }, 'Picture in a reply\'s menu draws that moment on your image desk with one tap. It makes one short call to your desktop\'s decision model for the framing, then sends one job to the desk. The picture shows under the reply when the desk finishes.'),
         h('label', { class: 'ri-row' }, device, ' Show the prompt before drawing'),
         h('p', { class: 'ri-help' }, 'Off: Picture draws at once, and See prompt first beside it opens the prompt to read or edit before it goes. On: Picture opens the prompt every time.'),
         chatChoice ? h('label', { class: 'ri-row' }, 'In this chat: ', chatChoice) : h('p', { class: 'ri-help' }, 'Open a chat to choose for that chat alone.'),
@@ -960,8 +974,8 @@ function renderSetup(body) {
             st.imagePicture = { ...(st.imagePicture || {}), everyVariation: e.target.checked };
             saveSettings();
         } }), ' Also draw every variation, for testing'),
-        h('p', { class: 'ri-help' }, 'On: each picture is also drawn with every saved variation of its workflow (SNOFS, the two-pass redraw, other settings), on the same seed. The chat shows the usual picture. The desk keeps the others for comparison. Each tap takes a few minutes of the graphics card. Turn it off when testing is done.'),
-        h('p', { class: 'ri-help' }, 'Choose the text model for Picture shot in Background jobs. The default route waits for your desktop. Image Desk draws up to four people in one picture.'));
+        h('p', { class: 'ri-help' }, 'On: each picture is also drawn with every saved variation of its workflow (SNOFS, the two-pass redraw, other settings), on the same seed. The chat shows the usual picture; the rest go to your rating page beside it. Each tap takes a few minutes of the graphics card. Turn it off when testing is done.'),
+        h('p', { class: 'ri-help' }, 'The shot call is listed in Background jobs as Picture shot, and waits for your desktop with no cloud route. The image desk draws up to four people in one picture.'));
 }
 
 export function mountPictures() {
@@ -971,14 +985,29 @@ export function mountPictures() {
     registerPage({ id: 'scene-pictures', group: 'setup', tab: 'connections', subgroup: 'Connections', label: 'Scene pictures', withoutChat: true, order: 4,
         help: 'Choose whether to review the image prompt first, and set how this chat frames its images.',
         aliases: 'picture pictures scene picture image prompt draw shot see prompt first point of view', render: renderSetup });
-    const refresh = () => setTimeout(() => {
-        renderCards();
-        if (waitingPictures(ctx().chat || []).length) { startRetry(); retryWaiting(); }
-    }, 60);
+    let refreshTimer = null;
+    const refresh = () => {
+        clearTimeout(refreshTimer);
+        refreshTimer = setTimeout(() => {
+            refreshTimer = null;
+            renderCards();
+            if (waitingPictures(ctx().chat || []).length) { startRetry(); retryWaiting(); }
+        }, 60);
+    };
     for (const name of ['CHAT_CHANGED', 'MESSAGE_SWIPED', 'MESSAGE_DELETED', 'MESSAGE_RECEIVED', 'MESSAGE_UPDATED', 'MESSAGE_EDITED', 'CHARACTER_MESSAGE_RENDERED', 'MORE_MESSAGES_LOADED']) on(name, refresh);
-    on('CHAT_CHANGED', () => { revokePictureUrls(); if (state.viewer) { try { state.viewer.remove(); } catch {} state.viewer = null; } });
+    // One chat change closes the old chat's viewer, stops its retry loop, drops its picture URLs, and renders the new chat once.
+    on('CHAT_CHANGED', () => {
+        clearTimeout(refreshTimer);
+        refreshTimer = null;
+        stopRetry();
+        revokePictureUrls();
+        closeViewer();
+        refresh();
+    });
     on('GENERATION_STARTED', wrapInterceptor);
-    // The desktop manages the graphics card. Background text jobs wait while the desk draws so their request timers start when they can run.
+    // The desktop's GPU manager decides who has the graphics card (her rules of 3 December: chat, voice, pictures, background
+    // text, training). The extension no longer asks the desk to hold for a reply. A background job's desktop step still waits
+    // here while the desk draws (routing.js setDesktopGate), so it does not spend its time limit in the manager's line.
     let card = { at: 0, drawing: false };
     import('../routing.js').then(r => r.setDesktopGate(async () => {
         if (!address()) return false;

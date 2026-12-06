@@ -17,7 +17,7 @@ One line per route (a route is one place a model call can go, such as your deskt
 Recall is the set of records and World Info entries chosen for one reply ([Words this guide uses](help:glossary)). The section switch is **World Info recall for this chat**, On to start; turning it off stops Recall from sending World Info entries and Memory book in this chat.
 
 - **Books Recall manages** lists the World Info books switched to Recall on [Story, World Info](page:books).
-- The search model line names the small model that finds related records and whether it has downloaded.
+- **Search model** reads Keyword search on device, the instant search that runs inside the extension.
 - **Desktop booster** (Off) adds your desktop's own search when it answers.
 
 **More recall settings** holds:

@@ -14,6 +14,7 @@ import { chatStoryStyle, effectiveStoryStyle } from '../story-style.js';
 import { chatWorld } from '../world.js';
 import { refreshMessageMenu } from './message-menu.js';
 import { snapshotStates, snapshotScene, snapshotScenes, sceneDateLabel } from '../state.js';
+import { messageProseHash } from '../memory/fold.js';
 import { slicedPass } from './sliced-pass.js';
 // What Was Sent tab, and the optional section under each reply.
 import { h, button, foldCard, chip } from './dom.js';
@@ -388,11 +389,13 @@ function trayPass(chat) {
         if (!block) return;
         const old=block.querySelector(':scope > .ri-tray:not(.ri-tray-loading)');
         const latest=id===latestReply;
+        // No tray is drawn without a record that shows here, so the prose review is not run for the rest of the chat.
+        if (!rec || !trayShows(latest)) {old?.remove();return;}
         const showHeader = native && isReply(msg);
         const diagnostics = enabled && isReply(msg)
             ? proseDiagnosticsNotes(chat,id,{avoid:local.avoidPhrases,metrics:local.proseMetrics===true}) : null;
         const hasDiagnostics = !!(diagnostics?.notes.length || diagnostics?.details.length || diagnostics?.metrics || diagnostics?.auditRequested);
-        const show = (showHeader || hasDiagnostics) && !!rec && trayShows(latest);
+        const show = showHeader || hasDiagnostics;
         if (!show) {old?.remove();return;}
         const showConsole=showHeader;
         // With the preset's tracker on Theirs, modules.state is off and the tray shows none of the state cards (DESIGN 6.6).
@@ -409,7 +412,7 @@ function trayPass(chat) {
         const lore=showHeader && local.showLore!==false ? rec.v10Lore || [] : [];
         const responseKey=`${rec.time}:${msg.swipe_id ?? 0}`;
         const stamp=stampHash(JSON.stringify([sharedStamp,responseKey,showConsole,showState,latest,snapshot,people,profiles,records,planning,roast,lore,diagnostics,
-            diagnosticsStamp(msg),rec.v10Check,rec.v10Offer,rec.v10Plot,rec.v10Invalid,rec.v10Issues,rec.v10Diagnostics,rec.cardIssues,rec.stateOutdated,rec.items?.map(item=>item.status),msg.mes]));
+            diagnosticsStamp(msg),rec.v10Check,rec.v10Offer,rec.v10Plot,rec.v10Invalid,rec.v10Issues,rec.v10Diagnostics,rec.cardIssues,rec.stateOutdated,rec.items?.map(item=>item.status),messageProseHash(msg)]));
         if (old?.dataset.responseKey===responseKey && (old.dataset.stamp===stamp || old.querySelector('.ri-state-editor'))) return;
         const redraw=()=>{const tray=block.querySelector(':scope > .ri-tray:not(.ri-tray-loading)');if(tray) tray.dataset.stamp='';refreshUnderRepliesSoon(0);};
         const notes = [
@@ -465,12 +468,18 @@ function* underRepliesInPieces() {
     const all=[...document.querySelectorAll('#chat .mes')];
     let chat=ctx().chat || [], chatLen=chat.length;
     let draw=trayPass(chat), stateOf=snapshotStates(), sceneOf=snapshotScenes();
-    // Pre-populate state cache in ascending chat order once so newest-first slices never trigger O(N^2) re-walks.
+    // Replay the chat forward once, a short piece at a time: newest-first slices never re-walk it, and the frame is
+    // not held for the whole chat before the first yield.
     const states=new Map();
-    for (let i=0; i<all.length; i++) {
-        const id=Number(all[i].getAttribute('mesid'));
-        if (Number.isInteger(id) && id>=0) states.set(id, stateOf(id));
-    }
+    let built=0;
+    const fillStates=function* () {
+        for (; built<all.length; built++) {
+            const id=Number(all[built].getAttribute('mesid'));
+            if (Number.isInteger(id) && id>=0) states.set(id, stateOf(id));
+            if (built % (TRAY_CHUNK * 4) === TRAY_CHUNK * 4 - 1 && built < all.length - 1) yield;
+        }
+    };
+    yield* fillStates();
     const cachedState = id => states.get(id) || stateOf(id);
     for (let end=all.length; end>0; end-=TRAY_CHUNK) {
         try {
@@ -478,11 +487,8 @@ function* underRepliesInPieces() {
             if (currentChat!==chat || currentChat.length!==chatLen) {
                 chat=currentChat; chatLen=chat.length;
                 draw=trayPass(chat); stateOf=snapshotStates(); sceneOf=snapshotScenes();
-                states.clear();
-                for (let i=0; i<all.length; i++) {
-                    const id=Number(all[i].getAttribute('mesid'));
-                    if (Number.isInteger(id) && id>=0) states.set(id, stateOf(id));
-                }
+                states.clear(); built=0;
+                yield* fillStates();
             }
             for (const mes of all.slice(Math.max(0,end-TRAY_CHUNK),end)) if (mes.isConnected) draw(mes,cachedState,sceneOf);
             if (end===all.length) refreshDialogue();

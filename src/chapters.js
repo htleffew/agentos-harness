@@ -1160,8 +1160,15 @@ export function startChapters() {
         afterChapterChange();
         queueChapterWork();
     };
-    on('CHAT_CHANGED', () => setTimeout(opened, 50));
-    for (const name of ['MESSAGE_SWIPED', 'MESSAGE_EDITED', 'MESSAGE_DELETED']) on(name, () => setTimeout(() => { afterChapterChange(); queueChapterWork(); }, 50));
+    let openTimer = 0;
+    const openSoon = () => { clearTimeout(openTimer); openTimer = setTimeout(opened, 50); };
+    let changedTimer = 0;
+    const changedSoon = () => {
+        clearTimeout(changedTimer);
+        changedTimer = setTimeout(() => { afterChapterChange(); queueChapterWork(); }, 50);
+    };
+    on('CHAT_CHANGED', openSoon);
+    for (const name of ['MESSAGE_SWIPED', 'MESSAGE_EDITED', 'MESSAGE_DELETED']) on(name, changedSoon);
     for (const name of ['CHARACTER_MESSAGE_RENDERED', 'USER_MESSAGE_RENDERED', 'MORE_MESSAGES_LOADED']) on(name, soon);
-    if (ctx().getCurrentChatId?.()) setTimeout(opened, 50);
+    if (ctx().getCurrentChatId?.()) openSoon();
 }

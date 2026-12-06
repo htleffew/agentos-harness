@@ -167,10 +167,14 @@ export async function retryWaiting() {
 export function mountBackdrop() {
     if (state.mounted) return;
     state.mounted = true;
-    const refresh = () => setTimeout(() => {
-        renderBackdrop();
-        if (waitingBackdrops(ctx().chat || []).length) { startRetry(); retryWaiting(); }
-    }, 60);
+    let refreshTimer = 0;
+    const refresh = () => {
+        clearTimeout(refreshTimer);
+        refreshTimer = setTimeout(() => {
+            renderBackdrop();
+            if (waitingBackdrops(ctx().chat || []).length) { startRetry(); retryWaiting(); }
+        }, 60);
+    };
     for (const name of ['CHAT_CHANGED', 'MESSAGE_SWIPED', 'MESSAGE_DELETED', 'MESSAGE_RECEIVED', 'CHAT_DELETED']) on(name, refresh);
     refresh();
 }

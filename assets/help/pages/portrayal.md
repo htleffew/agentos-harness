@@ -15,7 +15,7 @@ A choice is saved for this chat and remembered for that character and persona in
 
 The records of this chat. **Search portrayal & knowledge** matches names, wording, status and the word Protected. **Add record** opens an empty record, and **Edit** opens an existing one.
 
-- **Record type** is Portrayal or Knowledge; each shows while its [Feature](help:glossary) is on in [Setup, Features](page:v10).
+- **Record type** is Portrayal or Knowledge; each shows while its [Feature](help:glossary) is on in [Setup, Advanced](page:v10).
 - **Record ID** is an optional short name for the record.
 - **Subject** is the character's name and is required.
 - **Record** is the text.
@@ -50,7 +50,7 @@ New NPC names to avoid, a list of names new characters should not get, lives in 
 No control on this page makes a model call; pronouns and record edits [run in code](help:model-calls).
 
 - The records that fit the scene go out in [Recall](help:glossary) inside SillyTavern's reply request.
-- The Character knowledge check rides the same request while [Continuity guidance](help:glossary) and Character knowledge are both on in [Setup, Features](page:v10).
+- The Character knowledge check rides the same request while [Continuity guidance](help:glossary) and Character knowledge are both on in [Setup, Advanced](page:v10).
 - Recording portrayal and growth and Recording character knowledge are sent with Draft or read an opening on [Story, First message](page:opening), which is 1 model call on the connection set for it in [Setup, Connections](page:settings).
 
 ## Why it works this way

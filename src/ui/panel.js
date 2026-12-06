@@ -245,6 +245,7 @@ export const app = {
     anchor: '',
     external: null,
     interruptedDrafts: new Map(),
+    pageDirty: false,          // a page update arrived while the Extensions drawer was closed
     route: { view: 'sets' },   // inside Random Instructions: sets | set | edit
     eroute: { view: 'list' },  // inside Random Story Events: list | edit
     sroute: { view: 'list' },  // inside Random Writing Style: list | edit
@@ -591,7 +592,7 @@ function currentCrumb(after) {
 
 function breadcrumbs(slot, nested) {
     const backs=[...app.body.querySelectorAll('button')].filter(node=>!node.closest('[data-ri-shell]') && IN_PAGE_BACK.test(node.textContent));
-    if (!backs.length) return;
+    if (!backs.length) return false;
     for (const node of backs) {
         node.hidden=true;
         node.dataset.riReplacedBack='';
@@ -618,6 +619,39 @@ function breadcrumbs(slot, nested) {
         index>0 && h('span',{class:'ri-shell-crumb-sep','aria-hidden':'true'},'›'),
         item.go ? h('button',{type:'button',class:'ri-shell-crumb',onclick:item.go},item.label)
             : h('span',{class:'ri-shell-crumb','aria-current':'page'},item.label)))));
+    return true;
+}
+
+let crumbWatch = null;
+/** Drop the watcher a render started, so an older page can never draw crumbs over a later one. */
+function stopCrumbs() {
+    if (!crumbWatch) return;
+    crumbWatch.observer?.disconnect?.();
+    clearTimeout(crumbWatch.timer);
+    crumbWatch = null;
+}
+
+/**
+ * Draw the crumbs again once a page adds its back button after its own check resolves. The instruction editor is
+ * one: its book access check finishes after the render, and only then does it append "‹ Back to <list>".
+ */
+function crumbsWhenReady(body, slot, nested) {
+    if (typeof MutationObserver !== 'function' || typeof body?.contains !== 'function') return;
+    stopCrumbs();
+    const watch = { observer: null, timer: 0 };
+    const finish = () => {
+        watch.observer?.disconnect?.();
+        clearTimeout(watch.timer);
+        if (crumbWatch === watch) crumbWatch = null;
+    };
+    watch.observer = new MutationObserver(() => {
+        if (app.body !== body || !body.contains(slot)) { finish(); return; }
+        if (breadcrumbs(slot, nested)) finish();
+    });
+    watch.observer.observe(body, { childList: true, subtree: true });
+    // A page that never appends a back button leaves no watcher behind.
+    watch.timer = setTimeout(finish, 5000);
+    crumbWatch = watch;
 }
 
 function backLabel() {
@@ -664,7 +698,9 @@ function keepActiveInView(row) {
 
 export function render() {
     if (!app.root) return;
+    stopCrumbs();
     app.chatPending=false;
+    app.pageDirty=false;
     held.page=false;
     app.displayScope=draftScope();
     const st = settings();
@@ -754,7 +790,7 @@ export function render() {
         ['v10','display'].includes(app.tab) ? 'Open a chat to change its workflow, feature switches and display settings.' : 'Open a character chat to use the '+page.label+' controls.'));
 
     renderPage(app.tab, app.body, app);
-    breadcrumbs(crumbs, nested);
+    if (!breadcrumbs(crumbs, nested)) crumbsWhenReady(app.body, crumbs, nested);
     const foot=promptsFoot(app.tab, app.body);
     if (foot) app.body.append(foot);
     const editorKey=SET_EDITORS[app.tab];
@@ -851,9 +887,12 @@ export function mount(missing) {
 
     let timer = null;
     const focusInField = () => app.root?.contains(document.activeElement) && /INPUT|SELECT|TEXTAREA/.test(document.activeElement?.tagName || '');
+    // The menu is drawn where a person can see it: full screen, or its Extensions drawer is open.
+    const panelShown = () => Boolean(app.root?.classList.contains('ri-expanded') || app.home?.getClientRects().length);
     // A background update redraws the open page and the trays under the replies once her finger is up (B63).
     const flush = () => {
         clearTimeout(held.timer);
+        if (app.pageDirty) held.page = true;
         if (!held.page && !held.trays) return;
         if (pressing()) { held.timer = setTimeout(flush, 100); return; }
         // A chat that has just opened gets its cards in pieces, newest first, and updates that land meanwhile join that pass.
@@ -864,6 +903,8 @@ export function mount(missing) {
         }
         if (!held.page || !app.chatPending && typingInMenu()) return;
         held.page = false;
+        // A closed Extensions drawer keeps the update; the page is drawn when the drawer is opened.
+        if (!panelShown()) { app.pageDirty = true; return; }
         if (app.chatPending || !app.root?.querySelector('[data-ri-dirty]') && !(V10_PAGES.has(app.tab) && focusInField())) render();
     };
     watchPresses(flush);

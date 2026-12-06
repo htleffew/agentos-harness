@@ -1,7 +1,29 @@
-// A picture starts from the selected reply and swipe. Picture shot reads the saved scene, picks framing and action,
-// and returns the shot facts. The extension selects a workflow and builds its prompt from the scene and character sheets.
-// Image Desk stores the finished file. The swipe keeps the request and receipt so redraws and retries can reuse them.
-import { buildImagePrompt, plainWords, pictureToken, reviseImagePrompt } from './prompt-builder.js';
+// IG6: a scene picture on her tap. She taps Picture on a reply; one short call to her desktop's decision model (the shot
+// call) returns the framing, the shape, each person's action, place and contact, one camera choice and whether it is an
+// adult scene; code picks the extension function and model from who is present, builds the prompt (prompt-builder.js) from
+// the scene, the Characters card and the character sheets (IG4), and sends one job to the image desk. The picture stays on
+// the desk; the reply keeps its record on the swipe it was drawn for, beside any pictures drawn for it before. Nothing
+// draws by itself.
+//
+// Her rulings this file follows (DECISIONS): pictures only on her tap and only on her desktop, waiting while it is off
+// (25, 26 and 27 November); story names stay out of image prompts (27 November); the shot comes from one short call on her
+// tap and capture gains no picture field (25 and 28 November, O6); her answers of 30 November: the shot call waits for the
+// desktop's decision model with no cloud fallback, a pairing with no workflow draws with the nearest method marked
+// untested, and the shot call decides whether a picture is an adult scene; a tap draws straight away and the prompt is
+// hers to open and edit (30 November correction); no check judges a picture and no receipt carries a score (30 November);
+// point of view, third person or the persona's own eyes (1 December, IG11).
+//
+// Paths considered (AGENTS.md): code alone has who is present, the place, time, weather, outfits and holding, but no
+// framing and no action for a picture; a capture field after every reply would add picture work to every reply, which her
+// 25 November ruling rules out; the ordinary reply request is not open at the moment she taps. So the framing comes from
+// one extra call per tap (the shot call), listed with her background jobs as "Picture shot" (routing.js JOBS.shot), and
+// everything else (the people codes, the function and model, the prompt, the record, the token) is code. Two requests per
+// picture: the shot call and the desk job. A desk that is off makes the desk job wait; the shot is kept, so the call is
+// not made again. The shot reads the scene saved on the reply. A reply from before per-reply capture gets a record first.
+//
+// Pure: runs in node (tests/t_shot_call.js, tests/t_scene_picture.js). The page is scene-picture-page.js.
+import { VIEWER_PARTS, buildImagePrompt, plainWords, pictureToken, reviseImagePrompt } from './prompt-builder.js';
+export { VIEWER_PARTS };
 import { workflowFor } from './template-resolve.js';
 import { deskJob, drawOnDesk, followOnDesk } from './desk-client.js';
 import { revisionOf, swipeOf } from '../memory/fold.js';
@@ -10,30 +32,35 @@ export const PICTURE_KEY = 'ri_picture';
 /** The routing job the shot call runs under (routing.js JOBS and RECOMMENDED_CHAINS). */
 export const SHOT_JOB = 'shot';
 export const RETRY_MS = 60 * 1000;
-/** The comparison set used by the desk for phone pictures. */
+/** The set every phone picture joins on her rating page (DECISIONS 29 November, every picture to her page). The desk reads it once its rating set exists. */
 export const RATING_SET = 'phone-pictures';
 
 export class PictureError extends Error {}
 
 // ---------- the fixed vocabulary of the shot call ----------
 
-// The framing and shape vocabulary shared with model-profiles.json.
+// The five shots and four shapes of model-profiles.json (DECISIONS 27 November, fixed framing vocabulary).
 export const SHOTS = Object.freeze(['close', 'medium', 'wide', 'full_body', 'pov']);
 export const SHAPES = Object.freeze(['portrait', 'square', 'landscape', 'cinema']);
-// Camera choices for scene pictures and character sheets.
+// One camera choice from a fixed list (design 5.2 and O6). The list is Claude's call: eye level plus the high, low, side
+// and rear angles her 30 November row asks sheets for, worded as plain camera words every model's practice accepts.
 export const CAMERAS = Object.freeze(['eye level', 'slightly from above', 'from above', 'slightly from below', 'from below', 'from the side', 'over the shoulder', 'from behind']);
 export const PLACES = Object.freeze(['left', 'middle', 'right']);
 export const CONTACTS = Object.freeze(['apart', 'touching']);
 export const SHOT_DEFAULTS = Object.freeze({ shot: 'medium', camera: 'eye level', adult: false, action: '', place: 'middle', contact: 'apart' });
 
-// ---------- point of view ----------
+// ---------- point of view (IG11) ----------
 
-/** The words the Picture panel's switch shows. */
+/** The words the Picture panel's switch shows (IG11 design item 3). */
 export const POV_WORDS = Object.freeze({ third: 'Third person', first: 'Your eyes' });
 
 // ---------- one tap, or the prompt first ----------
 
-/** The current chat can override the default setting for opening the prompt before drawing. */
+/**
+ * Whether Picture opens the prompt panel before it draws: her "Show the prompt before drawing" setting (off by default;
+ * her words of 1 December: "I want it to just be one click"), with this chat's own choice over it when she set one.
+ * st: RI's settings; cs: this chat's state (store.js chatState) or null.
+ */
 export function promptFirstOn(st = {}, cs = null) {
     const chat = cs?.imagePicture?.promptFirst;
     if (chat === true || chat === false) return chat;
@@ -46,7 +73,7 @@ const NOUNS = { female: 'woman', male: 'man' };
 const escapeRe = s => String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const tidy = s => String(s ?? '').replace(/\s+/g, ' ').replace(/\s+([,.;])/g, '$1').trim();
 
-/** Identify each subject with a code and a noun such as "P1, woman". */
+/** Each person the picture draws as a code and a noun ("P1, woman"); the shot call sees nothing else of them. */
 export function peopleCodes(people = []) {
     return people.map((p, i) => ({ code: `P${i + 1}`, noun: String(p.noun || NOUNS[p.sex] || 'person').toLowerCase(), name: p.name, aliases: p.aliases || [] }));
 }
@@ -70,11 +97,11 @@ export function codedText(text, codes = [], otherNames = []) {
 // ---------- the shot call ----------
 
 const REPLY_CHARS = 3000;
-// Take six messages from the preceding three exchanges, trimmed to 1,200 characters each.
+// The three exchanges before the tapped reply (her answer of 1 December): six messages, each cut to its last 1,200 characters.
 export const EARLIER_MESSAGES = 6;
 const EARLIER_CHARS = 1200;
 
-// ---------- what the reply's own record lacks ----------
+// ---------- what the reply's own record lacks (B77) ----------
 
 const filledText = v => { const u = v && typeof v === 'object' && !Array.isArray(v) && Object.hasOwn(v, 'v') ? v.v : v; return typeof u === 'string' ? u.trim() : Array.isArray(u) ? u.join(', ').trim() : ''; };
 
@@ -92,7 +119,7 @@ export function ownScene(record = {}, header = {}) {
     };
 }
 
-/** Replace each shot person code with its noun, including possessives. */
+/** A text from the shot call with each person code put back as that person's noun ("P2's coat" as "the man's coat"). */
 function uncode(text, codes = [], keepUnknown = false) {
     let s = String(text ?? '');
     for (const c of [...codes].sort((a, b) => b.code.length - a.code.length)) {
@@ -102,63 +129,73 @@ function uncode(text, codes = [], keepUnknown = false) {
     return (keepUnknown ? s : s.replace(/\b[Pp]\d+\b/g, '')).replace(/\s+/g, ' ').trim();
 }
 
-// The shot call's answer budget. routing.js adds room for reasoning.
-export const SHOT_TOKENS = 400;
+// The shot call's answer budget. routing.js adds room for reasoning. Her ask of 6 December wants each body's position and
+// every point of contact written out, so the answer has room for them.
+export const SHOT_TOKENS = 900;
 
-/** The answer's schema: every field required, so strict providers accept it; readShot() still gives a default for anything missing. */
-export function shotSchema(codes = []) {
-    const person = { type: 'object', additionalProperties: false, required: ['code', 'action', 'expression', 'gaze', 'place', 'contact'], properties: {
+/**
+ * The answer's schema: every field required, so strict providers accept it; readShot() still gives a default for anything
+ * missing. With a persona among the people (viewer: her code), the answer also says which of her own parts she would see
+ * through her own eyes (her ask of 6 December: in first person her hands, arms, legs and hair can show).
+ */
+export function shotSchema(codes = [], { viewer = null } = {}) {
+    const text = description => ({ type: 'string', description });
+    const person = { type: 'object', additionalProperties: false, required: ['code', 'pose', 'action', 'touches', 'expression', 'gaze', 'place'], properties: {
         code: { type: 'string', enum: codes.length ? codes.map(c => c.code) : ['P1'] },
-        action: { type: 'string', description: 'What this person is doing, as a few words that follow "is", such as "handing her a mug"; in an adult moment, the sex act, position and contact in plain words.' },
-        expression: { type: 'string', description: 'The look on the face of this person in this moment, as the expression and what the face does, such as "an angry expression, brows drawn together and jaw clenched" or "laughing hard with his mouth wide open", or an empty string when the face is not shown.' },
-        gaze: { type: 'string', description: 'Where this person looks, such as "looking straight into the camera", "looking up into the camera", "looking down at the table" or "looking at the woman beside him", or an empty string when the eyes are not shown.' },
+        pose: text('The body position in plain physical words, as words that follow "is": posture, which way the body faces, where it is relative to the others, and where the arms and legs are.'),
+        action: text('What this person is doing in this moment, as a few words that follow "is", such as "pouring wine".'),
+        touches: text('Every point where this person\'s body touches another person, as their body part on or in the other\'s body part, or an empty string when they touch no one.'),
+        expression: text('The look on the face and what the face does, or an empty string when the face is not shown.'),
+        gaze: text('Where this person looks, or an empty string when the eyes are closed or hidden.'),
         place: { type: 'string', enum: [...PLACES] },
-        contact: { type: 'string', enum: [...CONTACTS] },
     } };
-    const value = { type: 'object', additionalProperties: false, required: ['shot', 'shape', 'camera', 'action', 'contactAction', 'adult', 'people'], properties: {
-        shot: { type: 'string', enum: [...SHOTS] },
-        shape: { type: 'string', enum: [...SHAPES] },
+    const properties = {
+        shot: { type: 'string', enum: SHOTS.filter(s => s !== 'pov') },
         camera: { type: 'string', enum: [...CAMERAS] },
-        action: { type: 'string', description: 'What the people do together, as a few words that follow "are", such as "talking across the table", or an empty string; in an adult moment, the sex act and position in plain words.' },
-        contactAction: { type: 'string', enum: ['hug', 'other', 'none', 'unknown'], description: 'Use hug for two clothed people embracing each other in this frame, other for another kind of contact, none when apart, and unknown when the action or clothing is unclear.' },
+        action: text('What the people do together, as a few words that follow "are", or an empty string; in an adult moment, the sex act and the named position.'),
+        contactAction: { type: 'string', enum: ['hug', 'other', 'none', 'unknown'] },
         adult: { type: 'boolean' },
         people: { type: 'array', items: person },
-    } };
+    };
+    if (viewer) properties.viewerParts = { type: 'array', items: { type: 'string', enum: [...VIEWER_PARTS] }, description: `The parts of ${viewer}'s own body ${viewer} would see through ${viewer}'s own eyes in this moment.` };
+    const value = { type: 'object', additionalProperties: false, required: Object.keys(properties), properties };
     return { name: 'picture_shot', strict: true, value };
 }
 
 // The standing instructions stay the same on every tap (prompt assembly standard: a stable opening); the people, scene
-// and reply follow in the user turn.
+// and reply follow in the user turn. Her ask of 6 December: less on the camera, and the attention on each body's exact
+// position and contact.
 export const SHOT_SYSTEM = [
-    'You choose the camera for one still picture of a moment in a story.',
-    'Frame the moment the reply ends on. The scene record gives the people and their current situation. The people listed for the picture are its only subjects. Read the newest reply and the earlier messages for context and expression.',
-    `shot is one of: close (head and shoulders), medium (half body), wide (the whole setting), full_body (head to feet), pov (through the eyes of someone in the scene).`,
-    'shape is portrait, square, landscape or cinema; pick what the shot needs.',
-    `camera is one of: ${CAMERAS.join(', ')}.`,
-    'For each person code, give what that person is doing as a few words that follow "is" (such as "handing her a mug"), where they stand in the frame (left, middle or right), and contact: touching when their body touches another person in this moment, else apart.',
-    'For each person code, give the look on their face, read from what the reply says they feel, as the expression and what the face does (such as "an angry expression, brows drawn together and jaw clenched", "a drowsy, weary expression, heavy-lidded eyes half closed" or "laughing hard with his mouth wide open"), or an empty string when the face is not shown.',
-    'For each person code, give a gaze action and target, such as "looking up into the camera", "looking down at the table" or "looking toward P2". Use the target person code when looking at someone in the scene. Keep a visible face distinct from looking into the camera. In first person the camera is the viewer. Give an empty string when the eyes are closed or hidden.',
-    'Use the shared action only when the visible people are doing it together. Give a few words that follow "are", such as "talking across the table". Use an empty string if the action belongs to one person. Put that action on the corresponding person instead.',
-    'Set contactAction to hug when the picture shows two clothed people embracing each other. Use other for different contact, none for people apart, and unknown when clothing or contact is unclear.',
-    'adult is true only when the moment shows sex or nudity between adults.',
-    'When adult is true, write the shared action and each person\'s action as an explicit photo caption would, the way the image model was trained: name the sex act, the position and where the bodies touch in plain words, such as "having sex in the missionary position", "his penis penetrating her from behind", "riding him in the cowgirl position" or "his hands gripping her hips". Never soften it to words like "being intimate" or "making love".',
-    'Use the person codes exactly as given. Write no names.',
-    'Answer with the JSON the schema asks for.',
+    'You plan one still picture of the moment the newest reply ends on. An image model draws only what you write, so put your words into the bodies: how each person is positioned and exactly where they touch.',
+    'The people listed for the picture are its only subjects. The scene tracker gives their current situation; the reply and the earlier messages give the moment and the feeling.',
+    'shot is close (head and shoulders), medium (half body), wide (the whole setting) or full_body (head to feet). camera is one of: ' + CAMERAS.join(', ') + '.',
+    'For each person code:',
+    '- pose: the body position in plain physical words: posture, which way the body faces, where it is relative to the others, and where the arms and legs are. Such as "lying on her back on the bed, knees raised and apart", "kneeling behind P1, upright, hands on her hips" or "sitting on the sofa turned toward P2, one leg tucked under her".',
+    '- action: what they are doing in this moment, as words that follow "is", such as "pouring wine" or "kissing P2\'s neck".',
+    '- touches: every point where their body touches another person, as their body part on or in the other\'s body part, such as "his right hand on P1\'s lower back, his chest against her breasts". Give an empty string when they touch no one.',
+    '- expression: the look on the face and what the face does, such as "a tense look, jaw clenched", or an empty string when the face is not shown.',
+    '- gaze: where they look, such as "looking at P2" or "looking into the camera", or an empty string when the eyes are closed or hidden.',
+    '- place: left, middle or right in the frame.',
+    'action is what the people do together, as words that follow "are", or an empty string. contactAction is hug for two clothed people embracing, other for any other contact, none when nobody touches, and unknown when it is unclear.',
+    'adult is true only when the moment shows sex or nudity between adults. Then write it as an explicit photo caption would: name the sex act and the position in action, and in each pose and touches say exactly which body parts meet, such as "his penis inside her vagina", "her mouth on his penis" or "her thighs straddling his hips". Never soften it to words like "being intimate" or "making love".',
+    'Use the person codes exactly as given. Write no names. Answer with the JSON the schema asks for.',
 ].join('\n');
 
 /**
- * The shot call gets the subject codes and nouns, scene facts and newest reply with
- * every name replaced by its code. Returns { system, user, schema, codes }.
+ * The shot call's request: the people only as codes and nouns ("P1, woman"), the scene facts, and the newest reply with
+ * every name replaced by its code. viewer: the persona's index in people, when she is present. Returns { system, user,
+ * schema, codes, viewer }.
  */
-export function shotRequest({ people = [], reply = '', scene = {}, otherNames = [], earlier = [], outfits = [], personFacts = [] } = {}) {
+export function shotRequest({ people = [], reply = '', scene = {}, otherNames = [], earlier = [], outfits = [], personFacts = [], viewer = -1 } = {}) {
     const codes = peopleCodes(people);
+    const viewerCode = codes[viewer]?.code || null;
     const coded = t => codedText(t, codes, otherNames);
     const facts = [['Place', scene.where || scene.place], ['Time', scene.time || scene.when], ['Weather', scene.weather], ['Surroundings', scene.environment]]
         .map(([k, v]) => [k, coded(Array.isArray(v) ? v.join(', ') : typeof v === 'object' && v ? v.v : v)]).filter(([, v]) => v);
     const last = (t, max) => (t.length > max ? `...${t.slice(-max).replace(/^\S*\s/, '')}` : t);
     const text = last(coded(reply), REPLY_CHARS);
-    // Include three prior exchanges in order and replace names with person codes.
-    const before = earlier.slice(-EARLIER_MESSAGES).map(m => `${m.user ? 'Your message' : 'Reply'}: ${last(coded(m.text), EARLIER_CHARS)}`).filter(l => !/:\s*$/.test(l));
+    // Her answer of 1 December: the last three exchanges before the reply, oldest first, each trimmed, names as codes.
+    const before = earlier.slice(-EARLIER_MESSAGES).map(m => `${m.user ? 'Her message' : 'Reply'}: ${last(coded(m.text), EARLIER_CHARS)}`).filter(l => !/:\s*$/.test(l));
     const wearing = codes.map((c, i) => [c.code, coded(String(outfits[i] || '').trim())]).filter(([, o]) => o);
     const positions = codes.map((c, i) => {
         const facts = personFacts[i] || {};
@@ -168,23 +205,50 @@ export function shotRequest({ people = [], reply = '', scene = {}, otherNames = 
     }).filter(Boolean);
     const user = [
         `People in the picture: ${codes.length ? codes.map(c => `${c.code}, ${c.noun}`).join('; ') : 'none'}.`,
+        viewerCode ? `${viewerCode} is the player. The picture may be drawn through ${viewerCode}'s own eyes, so also give viewerParts: the parts of ${viewerCode}'s own body ${viewerCode} would see in this moment, looking ahead and down (${VIEWER_PARTS.join(', ')}). Give an empty list when none would show. Describe ${viewerCode}'s pose, action and touches as fully as anyone else's.` : '',
         wearing.length ? `Wearing now: ${wearing.map(([c, o]) => `${c}, ${o}`).join('; ')}.` : '',
         facts.length ? `Scene: ${facts.map(([k, v]) => `${k}: ${v}`).join('. ')}.` : '',
         before.length ? `Earlier messages, oldest first:\n${before.join('\n')}` : '',
         `Newest reply:\n${text}`,
-        positions.length ? `At the end of this reply, the scene tracker recorded:\n${positions.join('\n')}\nFrame the people listed above and use their recorded positions and actions for the shot.` : '',
+        positions.length ? `At the end of this reply, the scene tracker recorded:\n${positions.join('\n')}\nUse these positions and actions where the reply does not change them.` : '',
     ].filter(Boolean).join('\n\n');
-    return { system: SHOT_SYSTEM, user, schema: shotSchema(codes), codes, tokens: SHOT_TOKENS };
+    return { system: SHOT_SYSTEM, user, schema: shotSchema(codes, { viewer: viewerCode }), codes, tokens: SHOT_TOKENS, viewer: viewerCode };
 }
 
 const oneOf = (list, v, fallback) => (list.includes(v) ? v : fallback);
 // A place left out: one person in the middle, two left and right, three left, middle and right, then the middle.
 const placeByOrder = (i, n) => (n === 1 ? 'middle' : n === 2 ? ['left', 'right'][i] : PLACES[i] || 'middle');
-const words = (v, max = 120) => tidy(typeof v === 'string' ? v : '').slice(0, max);
+const words = (v, max = 240) => tidy(typeof v === 'string' ? v : '').slice(0, max).replace(/[,;\s]+$/, '');
+const NO_TEXT = /^(none|nothing|n\/?a|unknown|no one|nobody|not applicable|no shared action)\.?$/i;
+const said = v => (NO_TEXT.test(words(v)) ? '' : words(v));
 
 /**
- * Read the shot call's answer against its schema. A missing or out-of-list field takes its default, and
- * `defaults` names every field that did. Each person code the request sent gets an entry, in that order.
+ * The shot's texts in plain nouns: each person code becomes "the woman" or "the man", and in first person the viewer's
+ * code becomes "the viewer" (her ask of 6 December), so a man drawn through her eyes is "on top of the viewer". Reads the
+ * coded texts readShot keeps; a shot saved before them keeps its own texts.
+ */
+export function spellShot(shot, codes = [], viewerCode = null) {
+    if (!shot?.coded) return shot;
+    const named = codes.map(c => (c.code === viewerCode ? { ...c, noun: 'viewer' } : c));
+    const gazeTargets = named.map((c, i) => {
+        if (c.code === viewerCode || !named.some(other => other !== c && other.noun === c.noun)) return c;
+        const place = shot.people?.find(p => p.code === c.code)?.place || placeByOrder(i, named.length);
+        return { ...c, noun: `${c.noun} ${place === 'middle' ? 'in the middle' : 'on the ' + place}` };
+    });
+    const people = (shot.people || []).map(p => {
+        const raw = shot.coded.people?.[p.code];
+        if (!raw) return p;
+        const pose = uncode(raw.pose, named), act = uncode(raw.act, named), touches = uncode(raw.touches, named);
+        return { ...p, pose, act, touches, action: tidy([pose, act, touches].filter(Boolean).join(', ')), expression: uncode(raw.expression, named), gaze: uncode(raw.gaze, gazeTargets, true) };
+    });
+    return { ...shot, action: uncode(shot.coded.action, named), people, viewer: viewerCode };
+}
+
+/**
+ * Read the shot call's answer against its schema. A missing or out-of-list field takes its default (Claude's call), and
+ * `defaults` names every field that did. Each person code the request sent gets an entry, in that order. Each person's
+ * `action` is their pose, what they do and where they touch, in that order, for the builder; `coded` keeps the texts with
+ * their codes for spellShot.
  */
 export function readShot(answer, codes = []) {
     const a = answer && typeof answer === 'object' ? answer : {};
@@ -192,40 +256,35 @@ export function readShot(answer, codes = []) {
     const pick = (key, list, fallback) => { const v = oneOf(list, a[key], null); if (v === null) { defaults.push(key); return fallback; } return v; };
     const shot = pick('shot', SHOTS, SHOT_DEFAULTS.shot);
     const shape = oneOf(SHAPES, a.shape, null);
-    if (!shape) defaults.push('shape');
     const camera = pick('camera', CAMERAS, SHOT_DEFAULTS.camera);
     const adult = typeof a.adult === 'boolean' ? a.adult : (defaults.push('adult'), SHOT_DEFAULTS.adult);
     if (typeof a.action !== 'string') defaults.push('action');
     const given = Array.isArray(a.people) ? a.people : [];
     if (!Array.isArray(a.people)) defaults.push('people');
-    const gazeTargets = codes.map((c, i) => {
-        if (!codes.some(other => other !== c && other.noun === c.noun)) return c;
-        const place = oneOf(PLACES, given.find(p => p?.code === c.code)?.place, placeByOrder(i, codes.length));
-        return { ...c, noun: `${c.noun} ${place === 'middle' ? 'in the middle' : 'on the ' + place}` };
-    });
+    const contactAction = pick('contactAction', ['hug', 'other', 'none', 'unknown'], 'unknown');
+    const coded = { action: said(a.action), people: {} };
     const people = codes.map((c, i) => {
         const p = given.find(x => x && x.code === c.code) || {};
         const place = oneOf(PLACES, p.place, null);
-        const contact = oneOf(CONTACTS, p.contact, null);
         if (!place) defaults.push(`${c.code}.place`);
-        if (!contact) defaults.push(`${c.code}.contact`);
-        if (typeof p.action !== 'string') defaults.push(`${c.code}.action`);
-        if (typeof p.expression !== 'string') defaults.push(`${c.code}.expression`);
-        if (typeof p.gaze !== 'string') defaults.push(`${c.code}.gaze`);
-        return { code: c.code, action: words(uncode(p.action, codes)), expression: words(uncode(p.expression, codes)), gaze: words(uncode(p.gaze, gazeTargets, true)), place: place || placeByOrder(i, codes.length), contact: contact || SHOT_DEFAULTS.contact };
+        for (const f of ['pose', 'action', 'touches', 'expression', 'gaze']) if (typeof p[f] !== 'string' && !(f === 'touches' && p.contact)) defaults.push(`${c.code}.${f}`);
+        const touches = said(p.touches);
+        coded.people[c.code] = { pose: said(p.pose), act: said(p.action), touches, expression: words(p.expression), gaze: words(p.gaze) };
+        // Touching when they name a point of contact; an answer of the older form says so itself.
+        const contact = touches ? 'touching' : oneOf(CONTACTS, p.contact, null) || (contactAction === 'hug' || (contactAction === 'other' && codes.length === 2) ? 'touching' : SHOT_DEFAULTS.contact);
+        return { code: c.code, place: place || placeByOrder(i, codes.length), contact };
     });
-    // Replace person codes in the shot response with the corresponding nouns.
-    const contactAction = pick('contactAction', ['hug', 'other', 'none', 'unknown'], 'unknown');
-    // The shared action follows "The two people are". A model that means "no shared action" sometimes writes the word instead of
-    // leaving it empty.
-    const shared = words(uncode(a.action, codes));
-    const action = /^(none|nothing|n\/?a|unknown|no shared action|not applicable)\.?$/i.test(shared) ? '' : shared;
-    return { shot, shape, camera, adult, action, contactAction, people, defaults };
+    const viewerParts = Array.isArray(a.viewerParts) ? [...new Set(a.viewerParts.filter(p => VIEWER_PARTS.includes(p)))] : [];
+    // Every text the shot call writes has its person codes put back as nouns; "looking down at P2" reached a real prompt (1 December).
+    // The shared action follows "The two people are"; "The two people are none." reached a real prompt (3 December).
+    const out = spellShot({ shot, shape, camera, adult, contactAction, people, viewerParts, coded }, codes);
+    const { viewer: _none, ...rest } = out;
+    return { ...rest, defaults };
 }
 
 // ---------- adult or not: her override ----------
 
-/** Read the chat setting for automatic, always-on or always-off adult routing. */
+/** The chat's adult setting (her answer of 1 December, like the point of view): the shot call decides, or always, or never. */
 export const ADULT_SETTINGS = Object.freeze(['auto', 'always', 'never']);
 export const ADULT_WORDS = Object.freeze({ auto: 'The agent decides from the reply', always: 'Always an adult scene', never: 'Never an adult scene' });
 export function chatAdultSetting(meta) {
@@ -258,37 +317,39 @@ export const touching = shot => (shot?.people || []).some(p => p.contact === 'to
 
 const letterOf = lora => String(lora || '').match(/^character-([abc])$/i)?.[1]?.toUpperCase() || null;
 
-// Show a setup gap before sending a cast the desk cannot draw.
+// The casts no desk function draws today (C:\image-bench\desk\lib\recipes.mjs FUNCTIONS and deskFunctionFor, read 1 December,
+// with the regions workflow of 1 December). A request these cannot take is not sent; the panel says in plain words what was
+// not drawn and why. Remove an entry when the desk gains a workflow for it.
 export const DESK_GAPS = Object.freeze({
     tooMany: 'Nothing was drawn: the image desk draws at most four people in one picture, and this reply has more than four.',
     noLikeness: 'Nothing was drawn: nobody in this reply has a LoRA, and not everyone has a face photo and a full-body photo, so the image desk has no way to draw them as they look.',
 });
 
 const RULES = {
-    names: { text: 'The shot call reads recent messages and scene facts with character names replaced by codes. The image prompt uses descriptions.', source: 'Image prompt builder' },
-    tap: { text: 'Nothing draws by itself; a picture draws on your tap, on your desktop only.', source: 'Picture action' },
-    shotWait: { text: 'Picture shot uses your configured text model. The default route waits for the desktop.', source: 'Shot routing settings' },
-    loraAlone: { text: 'With a matching LoRA and face photo, the desk can draw one character on Krea 2 Turbo when that workflow is configured. The default prompt uses Z-Image Base.', source: 'Single character adapter workflow' },
-    regional: { text: 'Two people with their own LoRAs, standing apart, draw by Regional LoRA QKV on Z-Image Turbo.', source: 'Two-person regional workflow' },
-    regions: { text: 'Three or four people, or two where one has no LoRA, draw by Regional LoRA QKV on Z-Image Turbo in one region each from the left: each LoRA in its own person\'s region, and anyone without one from their look line in theirs. This workflow is marked untested.', source: 'Mixed-cast regional workflow' },
-    touchingPair: { text: 'Two people touching draw on FLUX 3 full with layout boxes, then the face repaint.', source: 'Reference-based contact workflow' },
-    bcHug: { text: 'A clothed hug between these two people draws from their approved face photos on Krea.', source: 'Configured two-face Krea contact workflow' },
-    acHug: { text: 'This pair uses the contact workflow with separate face references.', source: 'Configured two-person contact workflow' },
-    groupPhotos: { text: 'FLUX 3 full places each person from their face and full-body photos. The next pass repaints each face from their own photo.', source: 'Reference-based group workflow' },
-    adult: { text: 'The shot call identified an adult scene and selected the configured adult workflow for two.', source: 'Adult pair workflow' },
-    adultNone: { text: 'The selected cast uses the closest available workflow for this adult scene.', source: 'Adult scene routing' },
-    nearest: { text: 'No workflow covers this pairing yet, so it draws with the nearest method and is marked untested.', source: 'Picture workflow selection' },
-    beforeLora: { text: 'A persona or main character with photos and no LoRA draws from their photos on FLUX 3 fast, marked before LoRA, until a LoRA exists.', source: 'Reference-based single character workflow' },
-    keptFace: { text: 'A side character with a kept face draws from their photos on FLUX 3 fast.', source: 'Saved face workflow' },
-    words: { text: 'A side character with no photos draws from their look line on Z-Image Turbo.', source: 'Description-based character workflow' },
-    outfit: { text: 'Each person wears what the Characters card says for this reply, with hidden clothes left out; with no outfit on this reply, what the reply states as the shot call read it, else the sheet\'s outfit.', source: 'Reply and character sheet' },
-    povFirst: { text: 'Your eyes: the picture is what your persona sees, so your persona is not one of the people drawn.', source: 'Point of view' },
-    noScore: { text: 'The image desk keeps the finished picture for review.', source: 'Picture review' },
+    names: { text: 'Story names stay out of image prompts; the shot call sees each person only as a code and a noun.', source: 'DECISIONS 27 November, image prompt builder; design 5.2' },
+    tap: { text: 'Nothing draws by itself; a picture draws on your tap, on your desktop only.', source: 'DECISIONS 25, 26 and 27 November' },
+    shotWait: { text: 'The shot call waits for your desktop\'s decision model, with no cloud fallback.', source: 'your answer of 30 November (IG6 question 1)' },
+    loraAlone: { text: 'Character A, B or C alone draws on the desk\'s Krea 2 Turbo workflow from their own LoRA and face photo. The desk writes the words from the scene sent here; its previous default on Z-Image Base uses the prompt as sent.', source: 'DECISIONS 3 December: your 24 pair answers and "I think we should be going LoRA all the way"' },
+    regional: { text: 'Two people with their own LoRAs, standing apart, draw by Regional LoRA QKV on Z-Image Turbo.', source: 'DECISIONS 30 November, your untU14b ranking' },
+    regions: { text: 'Three or four people, or two where one has no LoRA, draw by Regional LoRA QKV on Z-Image Turbo in one region each from the left: each LoRA in its own person\'s region, and anyone without one from their look line in theirs. Your ratings have not covered it yet, so it is marked untested.', source: 'your answer of 1 December ("Regional, 3 regions (Recommended)"), after a picture with someone who has no photos and no LoRA could not be drawn' },
+    touchingPair: { text: 'Two people touching draw on FLUX 3 full with layout boxes, then the face repaint.', source: 'DECISIONS 29 November, your ranking (first in 6 of 8)' },
+    bcHug: { text: 'A clothed hug between these two people draws from their approved face photos on Krea.', source: 'Your B/C hug comparison, 2 December' },
+    acHug: { text: 'For this pair, the FLUX comparison kept both likenesses in a side hug. Regional captured the embrace and lost their likenesses.', source: 'Your A/C hug comparison, 2 December' },
+    groupPhotos: { text: 'FLUX 3 full places each person from their face and full-body photos. The next pass repaints each face from their own photo.', source: 'Your answer of 30 November (IG6 question 2), the nearest method when everyone has photos.' },
+    adult: { text: 'The shot call said this is an adult scene, so it draws with the desk\'s adult workflow for two (Juggernaut Z with C\'s LoRA).', source: 'your answer of 30 November (IG6 question 3); the desk\'s adult function' },
+    adultNone: { text: 'The shot call said this is an adult scene, and the adult workflow draws two people one of whom is C, so this picture draws with the nearest method.', source: 'your answers of 30 November (IG6 questions 2 and 3)' },
+    nearest: { text: 'No workflow covers this pairing yet, so it draws with the nearest method and is marked untested.', source: 'your answer of 30 November (IG6 question 2); DECISIONS 1 December' },
+    beforeLora: { text: 'A persona or main character with photos and no LoRA draws from their photos on FLUX 3 fast, marked before LoRA, until a LoRA exists.', source: 'DECISIONS 28 November, O5' },
+    keptFace: { text: 'A side character with a kept face draws from their photos on FLUX 3 fast.', source: 'model-profiles.json, your ratings; DECISIONS 26 November review item 8' },
+    words: { text: 'A side character with no photos draws from their look line on Z-Image Turbo.', source: 'model-profiles.json choice.new_person, your ratings' },
+    outfit: { text: 'Each person wears what the Characters card says for this reply, with hidden clothes left out; with no outfit on this reply, what the reply states as the shot call read it, else the sheet\'s outfit.', source: 'design 9.2; the reply\'s reading follows your question of 1 December (B77); the sheet fallback is Claude\'s call (adapted from A18 Part 2)' },
+    povFirst: { text: 'Your eyes: the picture is what your persona sees, so your persona is not one of the people drawn.', source: 'DECISIONS 1 December, point of view (IG11)' },
+    noScore: { text: 'No check judges the picture; you are the one who judges it, on your rating page.', source: 'DECISIONS 30 November' },
 };
 
 /**
  * The people a plan reads, from resolved sheets (sheets.js resolve): name, kind, LoRA id, photo count and whether the
- * sheet is the persona. `photos` counts the face and body photos the builder sends.
+ * sheet is her persona. `photos` counts the face and body photos the builder sends.
  */
 export function planPerson(sheet, { persona = false } = {}) {
     const photos = ['face', 'body'].filter(v => sheet?.photos?.[v]?.file).length;
@@ -298,7 +359,7 @@ export function planPerson(sheet, { persona = false } = {}) {
 /**
  * Which extension function, job and model draw this picture, from who is present, the shot call's contact and adult
  * flag, and the point of view. Returns { functionId, job, model, people, untested, beforeLora, gap, rules: [{ text, source }] }.
- * people is the planned people in order (with the persona left out in first person).
+ * people is the planned people in order (with her persona left out in first person).
  */
 export function planPicture({ people = [], shot = {}, pov = 'third', profiles }) {
     const rules = [RULES.tap, RULES.names];
@@ -336,18 +397,20 @@ export function planPicture({ people = [], shot = {}, pov = 'third', profiles })
     }
     if (clothedHug && pairLetters === 'AC') rules.push(RULES.acHug);
     if (drawn.length > 4) return plan({ functionId: 'group', job: touch ? 'interaction' : 'group', model: 'zimage_turbo', untested: true, gap: DESK_GAPS.tooMany });
-    // A cast of at least three with an identity LoRA uses one region per person.
+    // Her answer of 1 December: three or four people with at least one LoRA draw one region each (the desk's regions workflow).
     const regions = () => plan({ functionId: 'group', job: touch ? 'interaction' : 'group', model: 'zimage_turbo_bf16', untested: true }, RULES.regions, RULES.nearest);
     if (drawn.length >= 3 && drawn.some(hasBase)) return regions();
     if (drawn.length === 2 && !touch && drawn.every(hasBase) && !shot.adult) {
-        const matched = pairLetters === 'AC' || pairLetters === 'BC';
-        return plan({ functionId: 'group', job: 'group', model: 'zimage_turbo_bf16', untested: !matched }, RULES.regional, ...(matched ? [] : [RULES.nearest]));
+        const rated = pairLetters === 'AC' || pairLetters === 'BC';
+        return plan({ functionId: 'group', job: 'group', model: 'zimage_turbo_bf16', untested: !rated }, RULES.regional, ...(rated ? [] : [RULES.nearest]));
     }
     if (drawn.length === 2 && touch && everyonePhotos && !shot.adult) {
-        const matched = pairLetters === 'AC';
-        return plan({ functionId: 'interaction', job: 'interaction', model: 'flux3', untested: !matched }, RULES.touchingPair, ...(matched ? [] : [RULES.nearest]));
+        const rated = pairLetters === 'AC';
+        return plan({ functionId: 'interaction', job: 'interaction', model: 'flux3', untested: !rated }, RULES.touchingPair, ...(rated ? [] : [RULES.nearest]));
     }
-    // The fallback uses boxed references when everyone has photos and a regional recipe when a Base adapter is available.
+    // The nearest method (her answer to question 2): with everyone's photos, FLUX 3 full with layout boxes, on the desk's
+    // touching workflow. Two people where someone has no photos: both with LoRAs, the two-person Regional QKV workflow; one
+    // with a LoRA, one region each (her answer of 1 December). Nobody with a LoRA and someone with no photos: nothing draws them.
     if (everyonePhotos) return plan({ functionId: 'interaction', job: touch ? 'interaction' : 'group', model: 'flux3', untested: true }, RULES.groupPhotos, RULES.nearest);
     if (drawn.length === 2 && drawn.every(hasBase)) return plan({ functionId: 'group', job: touch ? 'interaction' : 'group', model: 'zimage_turbo_bf16', untested: true }, RULES.regional, RULES.nearest);
     if (drawn.some(hasBase)) return regions();
@@ -396,21 +459,29 @@ export function cardFacts(tracked = []) {
 // The builder's left-to-right order of places (prompt-builder.js prepare).
 const RANK = { left: 0, 'far left': 0, middle: 1, centre: 1, center: 1, right: 2, 'far right': 2 };
 
-// Each framing includes only the body parts it can show.
-const SHOWS = { close: [], medium: ['chest'], pov: ['chest'], wide: ['chest', 'groin'], full_body: ['chest', 'groin'] };
+// Her nude wording for A and B (DECISIONS 30 November, after the anatomy samples).
+// The words of every nude of A or B she rated well on 4 and 5 December (her answer of 5 December: use what she rated highly).
+// Her answers of 5 December evening added Diverse penis's trigger words for both men: circumcised, and always erect.
+const MALE_NUDE = 'a man with a large, erect, circumcised penis';
+// Which body parts a shot shows from the front (DECISIONS 1 December: a part's words go in only when the view can show it).
+// Through her eyes (pov) a man facing her shows his chest and groin; leaving his groin words out made his half of a sex act vague (6 December).
+const SHOWS = { close: [], medium: ['chest'], pov: ['chest', 'groin'], wide: ['chest', 'groin'], full_body: ['chest', 'groin'] };
 const partOf = w => (/nipple|breast/i.test(w) ? 'chest' : /pubic|penis|vulva|labia/i.test(w) ? 'groin' : null);
 
 /**
- * Include configured anatomy wording for the parts visible in this shot.
+ * A nude person's words for the parts this shot shows: a man's from her 30 November wording, a woman with her own body
+ * words (practice.herBody nudeOnly, Character C and Persona A) from those. A view from behind and a head-and-shoulders
+ * view carry none.
  */
 export function nudeWordsFor(person, shot = {}, profiles = null) {
     const shows = shot.camera === 'from behind' ? [] : SHOWS[shot.shot] || [];
-    const practice = profiles?.practice;
-    const words = (person.sex === 'male' ? practice?.adultMale : practice?.herBody?.[person.lora]?.nudeOnly) || [];
+    const words = person.sex === 'male' ? [MALE_NUDE] : (profiles?.practice?.herBody?.[person.lora]?.nudeOnly || []);
     return words.filter(w => shows.includes(partOf(w))).join(', ');
 }
 
-export function builderPeople(plan, sheets = [], { facts = {}, shot = {}, codes = [], profiles = null } = {}) {
+export function builderPeople(plan, sheets = [], { facts = {}, shot = {}, codes = [], profiles = null, pov = 'third' } = {}) {
+    // Through her eyes the framing is the point of view, whatever shot the call chose for third person.
+    const seen = pov === 'first' ? { ...shot, shot: 'pov', camera: '' } : shot;
     return plan.people.map(p => {
         const at = sheets.findIndex(s => fold(s?.name) === fold(p.name));
         const r = sheets[at] || { name: p.name };
@@ -418,15 +489,17 @@ export function builderPeople(plan, sheets = [], { facts = {}, shot = {}, codes 
         const said = (shot.people || []).find(x => x.code === code) || {};
         const card = facts[fold(r.name)] || Object.entries(facts).find(([k]) => (r.aliases || []).some(a => fold(a) === k))?.[1] || {};
         const refs = ['face', 'body'].filter(v => r.photos?.[v]?.file).map(view => ({ view, file: r.photos[view].file }));
-        // This reply's Characters card first, then what the shot call read from the reply when the card had none,
+        // This reply's Characters card first, then what the shot call read from the reply when the card had none (B77),
         // then the sheet's outfit.
         const onCard = Array.isArray(card.outfit) ? card.outfit.length : card.outfit;
         const outfit = onCard ? card.outfit : said.outfit || r.outfit || '';
         const outfitFrom = onCard ? (card.outfitCarried ? 'earlier' : 'card') : said.outfit ? 'reply' : r.outfit ? 'sheet' : '';
         const person = { name: r.name, aliases: r.aliases || [], noun: r.noun || NOUNS[r.sex] || 'person', sex: r.sex || 'unknown', look: r.look || '', lookShort: r.lookShort || '', outfitFrom,
             heightCm: r.heightCm ?? null, heightBand: r.heightBand ?? null, toneTag: r.toneTag || '', outfit,
-            // In an adult moment the shot call's explicit action leads; the Characters card is written for the tray and stays mild.
-            doing: (shot.adult ? said.action || card.doing : card.doing || said.action) || '', expression: said.expression || '', gaze: said.gaze || '',
+            // In an adult moment, or when bodies touch, the shot call's pose and contact lead (her ask of 6 December: exact body
+            // position and contact); the Characters card is written for the tray and stays mild.
+            doing: (shot.adult || said.touches ? said.action || card.doing : card.doing || said.action) || '', expression: said.expression || '', gaze: said.gaze || '',
+            pose: said.pose || '', act: said.act || '', touches: said.touches || '',
             holding: card.holding || '', location: card.location || '', condition: card.condition || said.condition || '', position: said.place === 'middle' ? 'centre' : said.place, refs };
         if (r.lora) person.lora = r.lora;
         // Her ruling of 5 December: when the shot call reads nudity in this reply, the picture is drawn nude, over any outfit the
@@ -436,7 +509,7 @@ export function builderPeople(plan, sheets = [], { facts = {}, shot = {}, codes 
         if (shot.adult) {
             if (clearWardrobe) person.outfitLeftOut = trackedOutfit;
             person.nude = true;
-            person.nudeWords = nudeWordsFor({ sex: person.sex, lora: r.lora }, shot, profiles);
+            person.nudeWords = nudeWordsFor({ sex: person.sex, lora: r.lora }, seen, profiles);
             person.outfit = '';
         }
         return person;
@@ -444,7 +517,7 @@ export function builderPeople(plan, sheets = [], { facts = {}, shot = {}, codes 
 }
 
 /**
- * The builder's scene for a reply: the place and time of the reply's own record, else what the shot call read from
+ * The builder's scene for a reply (B77): the place and time of the reply's own record, else what the shot call read from
  * the reply, else what the scene carries from earlier replies. `sources` says where each came from ({ text, from }, from
  * 'record', 'reply', 'earlier' or '') for the receipt. scene: sceneAt for the reply; own: ownScene; shot: readShot's answer.
  */
@@ -468,7 +541,7 @@ export function pictureBackground(place, environment, names) {
 }
 
 /**
- * Where a picture's people and their clothes came from, for the receipt: who is present (the scene record, or names
+ * Where a picture's people and their clothes came from, for the receipt (B77): who is present (the scene record, or names
  * the reply uses), and each drawn person's outfit (this reply's card, the reply as the shot call read it, or the sheet)
  * with the condition the shot call read.
  */
@@ -486,12 +559,13 @@ export function peopleSources(people = [], shot = {}, codes = [], presentFrom = 
 /** The builder's shot from the shot call's answer: framing, shape, the joint action and the camera; in first person the framing is the point of view. */
 export function builderShot(shot = {}, pov = 'third') {
     let framing = SHOTS.includes(shot.shot) ? shot.shot : SHOT_DEFAULTS.shot;
-    // First person frames the picture through the eyes of the persona.
+    // The switch decides the view (IG11): first person frames through her eyes, third person never does.
     if (pov === 'first') framing = 'pov';
     else if (framing === 'pov') framing = SHOT_DEFAULTS.shot;
-    const camera = shot.defaults?.includes('camera') || (pov === 'first' && shot.camera === 'over the shoulder') ? '' : shot.camera;
+    // Through her eyes the camera is where her eyes are; the shot call's angle is for third person only (6 December).
+    const camera = shot.defaults?.includes('camera') || pov === 'first' ? '' : shot.camera;
     const cameraWords = camera === 'eye level' ? 'shot at eye level' : camera ? `shot ${camera}` : '';
-    return { framing, shape: SHAPES.includes(shot.shape) ? shot.shape : undefined, action: shot.action || '', camera: cameraWords };
+    return { framing, shape: SHAPES.includes(shot.shape) ? shot.shape : undefined, action: shot.action || '', camera: cameraWords, viewerParts: Array.isArray(shot.viewerParts) ? shot.viewerParts : [] };
 }
 
 /**
@@ -523,7 +597,7 @@ export function buildPicture({ profiles, plan, people, viewer = null, scene = {}
     return built;
 }
 
-/** Apply an edited prompt while preserving the plan and point of view. */
+/** Her edit of the prompt, through reviseImagePrompt (warnings, never a refusal of her words); the plan and view stay. */
 export function revisePicture(built, text) {
     const out = reviseImagePrompt(built, text);
     out.pov = built.pov;
@@ -541,7 +615,8 @@ export function pictureJob(built, { profiles, seed = built.seed, everyVariation 
     // Her edit of the words the desk writes itself (the panel shows them from the desk's preview) goes as the job's prompt.
     if (built.deskPrompt) body.prompt = built.deskPrompt;
     body.ratingSet = RATING_SET;
-    // When comparisons are enabled, the desk also draws saved variations for the comparison set.
+    // While she is testing (her answer of 1 December), the desk also draws every saved variation of the workflow beside
+    // this picture, for her rating page; the chat shows this one.
     if (everyVariation === true) {
         body.variations = 'all';
         body.comparisonRequested = true;
@@ -549,7 +624,7 @@ export function pictureJob(built, { profiles, seed = built.seed, everyVariation 
     return body;
 }
 
-/** Whether the user enabled comparison draws in Scene pictures setup. */
+/** Whether the user enabled comparison variations in Setup, Scene pictures. */
 export const everyVariationOn = st => st?.imagePicture?.everyVariation === true;
 
 // ---------- the records on the reply, per swipe ----------
@@ -662,12 +737,12 @@ export const nextNumber = (chat = []) => 1 + Math.max(0, ...allPictures(chat).ma
 
 /** The note the bar and the card show while a picture waits. */
 export function waitNote(address, { shot = false, reason = '' } = {}) {
-    if (shot) return `Waiting for the text model to frame the picture${reason ? `: ${reason}` : ''}. Drawing starts when the model answers`;
+    if (shot) return `Waiting for your desktop's decision model to frame the picture${reason ? `: ${reason}` : ''}. It goes when the desktop answers`;
     const where = String(address || '').replace(/^https?:\/\//, '');
     return `Waiting for the image desk${where ? ` at ${where}` : ''}${reason ? `: ${reason}` : ''}. It draws when the desk answers`;
 }
 
-/** Capture the receipt facts from the submitted request. */
+/** The record's receipt facts from the request as sent (design 6.1; DECISIONS 28 November, O10). */
 export function recordFromBuilt(built, body) {
     return {
         shot: built.shot, shape: built.shape, model: built.model, modelLabel: built.modelLabel, functionId: built.plan?.functionId || built.functionId,
@@ -690,7 +765,11 @@ export function fixablePeople(record, sheets = []) {
     }).filter(p => p.photo);
 }
 
-/** Build a job that redraws one selected face from its approved reference. */
+/**
+ * The desk job that redraws one face of a drawn picture from that person's photo (design 6.5; her ruling of 28 November:
+ * only on her tap, and the result shows beside the original before either is kept). face is the face's place from the
+ * left, left out for one person so the desk takes the largest face.
+ */
 export function faceFixJob(record, { photo, face = null, names = [], seed = Math.floor(Math.random() * 2 ** 31) }) {
     if (!record?.jobId || record.state !== 'done') throw new PictureError('This picture is not finished on the desk, so there is no face to fix yet.');
     if (!photo) throw new PictureError('That person has no face pick or face view yet, so there is no face to fix from.');
@@ -701,7 +780,8 @@ export function faceFixJob(record, { photo, face = null, names = [], seed = Math
 }
 
 /**
- * Return the linked identity slot for a finished picture of one character.
+ * Which of her characters a picture can train, 'A', 'B' or 'C', or null: a LoRA's training set is one person, so only a
+ * finished picture of exactly one person linked to one of her characters (a persona linked to C trains C).
  */
 export function trainLetter(record, sheets = []) {
     const drawn = record?.plan?.people || [];
@@ -710,7 +790,7 @@ export function trainLetter(record, sheets = []) {
     return s?.letter || String(s?.lora || '').match(/^character-([abc])$/i)?.[1]?.toUpperCase() || null;
 }
 
-/** Apply the selected version and keep the original available in the record. */
+/** Her choice after a face fix: the fixed picture replaces the shown one and the original stays named on the record, or the original stays. */
 export function keepFaceFix(record, fix, { fixed }) {
     if (!fixed) return record;
     return { ...record, pictureUrl: fix.pictureUrl, jobId: fix.jobId, fixedFrom: { jobId: record.jobId, pictureUrl: record.pictureUrl, name: fix.name } };
@@ -883,7 +963,7 @@ export async function sendPicture({ address, message, record, draw = drawOnDesk,
 
 // ---------- the token in later requests ----------
 
-/** The text token sent in later replies for a shown picture. */
+/** The token one shown picture sends in later requests (DECISIONS 27 November): "[Picture <n>: <summary>]". */
 export const tokenOf = record => pictureToken({ id: record?.number ?? null, summary: record?.summary || '' });
 
 /**
@@ -925,18 +1005,19 @@ export function receiptLines(record = {}) {
     const shot = [record.shot, record.shape, record.size?.join(' by ')].filter(Boolean).join(', ');
     if (shot) lines.push(['Shot', shot]);
     lines.push(['View', POV_WORDS[record.pov] || POV_WORDS.third]);
-    // Show the shot facts and where the adult flag came from.
+    // What the shot call read from the reply, and who decided adult or not (her ask of 1 December: the variables on the receipt).
     const sa = record.shotAnswer;
     if (sa) {
         lines.push(['Camera', [sa.shot, sa.camera].filter(Boolean).join(', ')]);
         if (sa.action) lines.push(['Together', sa.action]);
+        if (record.pov === 'first' && sa.viewerParts?.length) lines.push(['You see of yourself', sa.viewerParts.join(', ')]);
         (sa.people || []).forEach((p, i) => {
             const who = record.castNames?.[i] || `Person ${i + 1}`;
             const said = [p.action, p.expression, p.gaze, [p.place, p.contact].filter(Boolean).join(', ')].filter(Boolean).join('; ');
             if (said) lines.push([who, said]);
         });
     }
-    // Where the scene's facts came from when the reply's record lacked them.
+    // Where the scene's facts came from when the reply's record lacked them (B77).
     const src = record.sources;
     if (src) {
         if (src.people === 'reply') lines.push(['People', `named in the reply, which has no scene record of who is present`]);
@@ -953,7 +1034,7 @@ export function receiptLines(record = {}) {
         }
     }
     if (record.adult) lines.push(['Adult scene', `${record.adult.on ? 'yes' : 'no'}, ${ADULT_DECIDED[record.adult.source] || ADULT_DECIDED.agent}`]);
-    if (plan.untested || record.receipt?.untested) lines.push(['Untested', 'This pairing uses an untested workflow.']);
+    if (plan.untested || record.receipt?.untested) lines.push(['Untested', 'Your ratings have not covered this pairing on this method yet.']);
     if (plan.beforeLora) lines.push(['Before LoRA', 'Drawn from photos until a LoRA exists.']);
     const loras = rc.stack?.loras || record.loras;
     if (loras?.length) lines.push(['LoRAs', loras.map(l => `${l.file || l.trigger}${l.strength != null ? ` at ${l.strength}` : ''}`).join('; ')]);

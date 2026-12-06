@@ -196,22 +196,22 @@ const PAGES = [
         explain: {
             caption: 'The quick action bar is the row above the message box where you can keep quick actions such as Continue.',
             steps: [
-                { icon: 'fa-bars-staggered', label: 'Find the settings', description: 'You can tap Open Setup, Features below and find Quick action bar.' },
+                { icon: 'fa-bars-staggered', label: 'Find the settings', description: 'You can tap Open Setup, Advanced below and find Quick action bar.' },
                 { icon: 'fa-thumbtack', label: 'Pin a quick action', description: 'Under Quick action bar, you can open Library and pin the quick actions you want to use in chat.' },
                 { icon: 'fa-comment', label: 'Generate reply suggestions', description: 'You can open a pinned Reply suggestions quick action to see its prompt, then tap Generate to send a separate model call.' },
             ],
         },
-        bridge:{ page:'v10', anchor:'#ri-composer-settings', text:'The bar’s pins are set in Setup, Features, Quick action bar until this page is built.' } },
+        bridge:{ page:'v10', anchor:'#ri-composer-settings', text:'The bar’s pins are set in Setup, Advanced, Quick action bar until this page is built.' } },
     { id:'bridge-library', tab:'library', label:'Library', help:'Find a quick action you can copy, edit and pin above the message box.', withoutChat:true, aliases:'manage quick actions saved actions Options Reply suggestions',
         explain: {
             caption: 'A quick action is a saved way to do something like continuing a reply or sending an instruction with it.',
             steps: [
-                { icon: 'fa-layer-group', label: 'Quick actions by task', description: 'You can tap Open Setup, Features below to find the Library link under Quick action bar.' },
+                { icon: 'fa-layer-group', label: 'Quick actions by task', description: 'You can tap Open Setup, Advanced below to find the Library link under Quick action bar.' },
                 { icon: 'fa-pen', label: 'Your own wording', description: 'You can tap Duplicate to make a separate quick action, then change the instruction to send under Next-reply guidance.' },
                 { icon: 'fa-thumbtack', label: 'Keep it nearby', description: 'You can pin the quick action to the bar above the message box.' },
             ],
         },
-        bridge:{ page:'v10', anchor:'#ri-composer-library', text:'The library opens from Setup, Features, Quick action bar until this page is built.' } },
+        bridge:{ page:'v10', anchor:'#ri-composer-library', text:'The library opens from Setup, Advanced, Quick action bar until this page is built.' } },
     { id:'sent', tab:'replies', label:'Reply guidance history', help:'Look up what you asked the model to do and queue an instruction to send again.', legacyLabel:'What was sent', aliases:'receipt review reply notes swipe alternate version',
         explain: {
             caption: 'A reply receipt is the saved record of the instructions sent with one reply and any checks that ran.',
@@ -308,7 +308,7 @@ const PAGES = [
                 { icon: 'fa-pen', label: 'Save the wording', description: 'You can tap Update to save the wording for every chat using that prompt, or every chat using the version you edited if it has several.' },
             ],
         },
-        bridge:{ page:'v10', anchor:'#ri-planning-prompts', text:'Each page lists its own prompts at its foot. The advanced prompts sit in Setup, Features until this page is built.' } },
+        bridge:{ page:'v10', anchor:'#ri-planning-prompts', text:'Each page lists its own prompts at its foot. The advanced prompts sit in Setup, Advanced until this page is built.' } },
 ];
 
 // Registered modules keep their renderers. Their menu explanations are keyed by the same page IDs.

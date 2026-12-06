@@ -113,7 +113,13 @@ const { askFull } = await import('../src/st.js');
 const routing = await import('../src/routing.js');
 const spend = await import('../src/spend.js');
 const { resolveChain, setExecutionSetting } = await import('../src/execution.js');
+const Q = await import('../src/connection-queue.js');
 const { runChain, runJob, chainFor, RECOMMENDED_CHAINS, ROUTES, resetRouteHealth, registerPhoneModel, setRouteBinding, DOWN_MS, PROBE_MS } = routing;
+
+// A clock that jumps two minutes on every read: a 30 s or 60 s rate-limit rest is already over the moment it is set,
+// so the job waits out none of it, while every receipt, count and stated wait still reads the documented values.
+let clockTicks = 0;
+const FAST_CLOCK = () => Date.now() + (++clockTicks) * 120000;
 
 const schema = { name: 'capture', value: { type: 'object', required: ['facts'], properties: { facts: { type: 'array', items: { type: 'string' } } } } };
 const last = () => requests.at(-1).body;
@@ -126,6 +132,7 @@ function reset() {
     probeUp = true;
     probeHang = false;
     resetRouteHealth();
+    Q.resetConnectionQueues();
     spend.resetSpendReservations();
     host.extensionSettings[KEY] = {};
     host.chatCompletionSettings = { chat_completion_source: 'openrouter', custom_include_body: '' };
@@ -194,6 +201,7 @@ test('a paid route is skipped at the ceiling, for a Fixed pick and for Automatic
     await assert.rejects(ask(), error => error.message === spend.CEILING_LINE);
     assert.deepEqual(models(), [NANO_MODEL, 'openrouter/free'], 'only the plan and free routes were tried');
     resetRouteHealth();
+    Q.resetConnectionQueues({ clock: FAST_CLOCK });
     setExecutionSetting('instructionCheck', { automatic: true });
     await assert.rejects(ask('automatic'), error => /Paused, monthly ceiling reached/.test(error.message));
     replies.clear();

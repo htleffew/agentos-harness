@@ -1,0 +1,64 @@
+{
+  "note": "The on-phone judgment model runtime, kept inside the extension so no library comes from a CDN at run time (B89). The wasm is gzipped to stay under the repository 10 MB file limit and expanded in the page before the runtime loads it. Only the JSPI builds ship: a browser without WebAssembly JSPI reports the model unsupported.",
+  "library": {
+    "name": "@litert-lm/core",
+    "version": "0.19.0",
+    "license": "Apache-2.0",
+    "source": "https://registry.npmjs.org/@litert-lm/core/-/core-0.19.0.tgz",
+    "dependency": {
+      "name": "@litertjs/wasm-utils",
+      "version": "2.6.0",
+      "source": "https://registry.npmjs.org/@litertjs/wasm-utils/-/wasm-utils-2.6.0.tgz"
+    }
+  },
+  "files": [
+    {
+      "path": "litert-lm/core.js",
+      "role": "The @litert-lm/core 0.19.0 browser ESM, its wasm-utils import rewritten to ./wasm-utils.js.",
+      "bytes": 38488,
+      "sha256": "bdcd0b0e3a30511fcf02bee9c9f05c967b22bdaf65ae2b622ccb29774c59f926"
+    },
+    {
+      "path": "litert-lm/wasm-utils.js",
+      "role": "The @litertjs/wasm-utils 2.6.0 ESM that loads the wasm module.",
+      "bytes": 1125,
+      "sha256": "b17a6f741a11d75bf1520689747e3b7bc254ad58ca17bb1b3bcb45ff2e6e37e7"
+    },
+    {
+      "path": "litert-lm/wasm/litertlm_wasm_internal.js",
+      "role": "Glue for litertlm_wasm_internal.wasm (relaxed SIMD and JSPI).",
+      "bytes": 294520,
+      "sha256": "8321869658bc057ea60efe5ec8434f04a7fc73f8c4a8bc5227b10e0b6cf01b60"
+    },
+    {
+      "path": "litert-lm/wasm/litertlm_wasm_compat_internal.js",
+      "role": "Glue for litertlm_wasm_compat_internal.wasm (JSPI, no relaxed SIMD).",
+      "bytes": 294760,
+      "sha256": "39319049578f30d0e6abaff32734e7c938179a6840a8dd4b0c2fc984ca70e433"
+    },
+    {
+      "path": "litert-lm/wasm/litertlm_wasm_internal.wasm.gz",
+      "role": "The relaxed SIMD and JSPI wasm, gzipped.",
+      "uncompressed": "litertlm_wasm_internal.wasm",
+      "uncompressedBytes": 23955905,
+      "uncompressedSha256": "1ee8e196c237bf75713df477da6701ab8c55028577ce017eb13cbbae92cc10dd",
+      "bytes": 7603192,
+      "sha256": "faa9b3b7960b2a70a53266caf34cdf6babf67e710d913b446f6feef36eac1833"
+    },
+    {
+      "path": "litert-lm/wasm/litertlm_wasm_compat_internal.wasm.gz",
+      "role": "The JSPI, no relaxed SIMD wasm, gzipped.",
+      "uncompressed": "litertlm_wasm_compat_internal.wasm",
+      "uncompressedBytes": 23773537,
+      "uncompressedSha256": "4e70ba9621c0e8b7096bc2866703d2206eaa799b9ace7a8fa787807653c13a4b",
+      "bytes": 7568775,
+      "sha256": "26a9aff81ae657e75d1e813197c2a4339a60dcd03e244333f805e60b08006d75"
+    },
+    {
+      "path": "litert-lm/LICENSE.txt",
+      "role": "Apache-2.0 licence for @litert-lm/core and @litertjs/wasm-utils.",
+      "bytes": 11357,
+      "sha256": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4"
+    }
+  ]
+}

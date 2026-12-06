@@ -417,11 +417,23 @@ export function previousMeter(chat, index, key, card, name, field, axis = '') {
     return null;
 }
 
-/** The chat's starting value for a subject's meter, from chat data (`ri_memory.meterStart[card][name][axis]`), else 5. */
+/**
+ * The chat's starting value for a subject's meter, from chat data (`ri_memory.meterStart[card][name][axis]`), else 5.
+ * The first capture pins the value it starts from, so a later rebuild of the first reply and the reply's other swipes
+ * begin at the same number. A starting inference (or a saved sheet) may fill the field before capture; this keeps it.
+ */
 export function meterStart(meta, card, name, field, axis = '') {
-    const starts = meta?.[MEMORY]?.meterStart?.[card]?.[foldName(name)];
-    const at = axis ? axisCell(starts, axis) : starts?.[field];
-    return finite(at) === null ? METER_START : clampMeter(finite(at));
+    const stored = meta?.[MEMORY]?.meterStart?.[card]?.[foldName(name)];
+    const at = axis ? axisCell(stored, axis) : stored?.[field];
+    const value = finite(at) === null ? METER_START : clampMeter(finite(at));
+    if (finite(at) === null && meta && typeof meta === 'object') {
+        const mem = meta[MEMORY] ||= {};
+        const starts = mem.meterStart ||= {};
+        const subject = starts[card] ||= {};
+        const slot = subject[foldName(name)] ||= {};
+        slot[axis || field] = value;
+    }
+    return value;
 }
 
 const lockId = (card, name, field, axis) => [card, foldName(name), field, axis].join('|');

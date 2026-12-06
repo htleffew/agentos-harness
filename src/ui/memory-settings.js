@@ -16,12 +16,10 @@ import { ROUTES, detectRoutes, routeHealth, chainFor } from '../routing.js';
 import { spendState } from '../spend.js';
 import { SIZE_CAPS } from '../memory/inject.js';
 import { CLOSE_DEFAULTS } from '../memory/story-so-far.js';
-import { SEARCH_MODEL } from '../memory/embed.js';
 import { fold, chatMemory } from '../memory/fold.js';
 import { retireModelMade, modelMadeIds } from '../memory/catchup.js';
 import { memoryStore, memoryIsOn } from '../memory/store.js';
 import { desktopQueue } from '../memory/queue.js';
-import { recallRuntime } from '../recall.js';
 import { THRESHOLDS } from '../memory/similarity.js';
 import { EVERY, clearOwnFlags } from '../memory/upkeep.js';
 import { lastRunLine, whenText } from '../job-activity.js';
@@ -230,11 +228,7 @@ function statusSection(app) {
 function recallSection(app, legacy) {
     const components = memoryComponents();
     const managed = (() => { try { return worldNames().filter(isRecallManaged); } catch { return []; } })();
-    let model = { state: 'off', progress: 0 };
-    try { model = recallRuntime().embedder.status() || model; } catch { /* not loaded */ }
-    const modelLine = model.state === 'off'
-        ? 'Keyword search on device (instant, zero WASM memory)'
-        : `all-MiniLM-L6-v2 (${Math.round(SEARCH_MODEL.bytes / 1e6)} MB), ${model.state}${model.state === 'downloading' ? ` ${model.progress} percent` : ''}`;
+    const modelLine = 'Keyword search on device (instant, zero WASM memory)';
     return switchSection('ri-memory-recall', 'Recall', 'What memory sends with each reply: recalled records and World Info entries.',
         isChatOpen() ? { on: components.world, set: v => { setMemoryComponent('world', v); app.render(); }, label: 'World Info recall for this chat' } : null,
         () => [

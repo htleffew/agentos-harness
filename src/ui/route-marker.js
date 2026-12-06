@@ -120,7 +120,11 @@ let started = false;
 export function startRouteMarkers() {
     if (started || typeof globalThis.document?.querySelectorAll !== 'function') return;
     started = true;
-    const later = () => setTimeout(() => { try { refreshRouteMarkers(); } catch (error) { console.warn('Roleplay Instructions reply route marker', error); } }, 60);
+    let armed = null;
+    const later = () => {
+        clearTimeout(armed);
+        armed = setTimeout(() => { armed = null; try { refreshRouteMarkers(); } catch (error) { console.warn('Roleplay Instructions reply route marker', error); } }, 60);
+    };
     for (const name of ['CHARACTER_MESSAGE_RENDERED', 'MORE_MESSAGES_LOADED', 'CHAT_CHANGED', 'MESSAGE_SWIPED', 'MESSAGE_DELETED', 'MESSAGE_EDITED', 'MESSAGE_UPDATED']) on(name, later);
     on('CHAT_CHANGED', () => closePopover({ focus: false }));
     onRouteLog(later);

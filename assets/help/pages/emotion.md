@@ -24,7 +24,7 @@ The Emotions card lists the same meanings under **What the meters mean**. In a c
 
 ### Emotion tuning
 
-Shown while the Emotions [Feature](help:glossary) is on in [Setup, Features](page:v10). The values are saved for this chat.
+Shown while the Emotions [Feature](help:glossary) is on in [Setup, Advanced](page:v10). The values are saved for this chat.
 
 - **Baseline** is the resting level each meter eases back toward, from 0 to 10. It starts at 3.
 - **Persistence in replies** is how many replies a recorded feeling holds at full strength, from 0 to 40. It starts at 3.

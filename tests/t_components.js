@@ -1,6 +1,6 @@
 // B8 touch pass: components and type across the menu on a real SillyTavern 1.19.0 host with the mock model, at 523 x 1021
 // (cover screen, mobile layout) and 1006 x 909 (inner screen, desktop layout) with touch input.
-// Visits every nested tab, checks the 12 px type floor, zero radius on controls and the violet focus ring, then
+// Visits every nested tab, checks the 12 px type floor, rounded tokens on controls and the violet focus ring, then
 // repeats a page under reduced motion, more contrast and forced colors with a screenshot of each and a check that
 // switch, tab and focus states stay distinguishable.
 //

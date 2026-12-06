@@ -24,7 +24,7 @@ import { acceptV10Opening } from '../engine.js';
 import {
     MODULES, KIND_MODULE, PLOT_KINDS, AXES, defaultWritingGuidance, OPENING, PREFLIGHT, WRITING_PROFILES, writingProfileText, SCENE_CHECKS, sceneCheckId, hostSceneChecks, avoidPhrases,
     isCompanionPreset, activePreset, activeHostPrompts, moduleOwnership, prefs, enabledV10, effectiveModules, reusableAssignments, reusableBookRoles, assignReusableBook, unassignReusableBook, reusableBookNames,
-    greetings, draftOpening, setSpeakerColor, chooseAutomaticSpeakerColor, displayColor, baseWorld,
+    greetings, draftOpening, setSpeakerColor, chooseAutomaticSpeakerColor, displayColor, backgroundLuminance, readableColor, baseWorld,
 } from '../v10.js';
 
 const options = names => names.map(name => ({ value:name, label:name }));
@@ -663,19 +663,28 @@ export function refreshDialogue() {
     const speakers = new Map(Object.values(local?.speakers || {}).flatMap(person=>person.aliases.map(alias=>[alias,person])));
     const owner = active ? moduleOwnership().colors : null;
     const hideLabels = active && (!owner || owner.usesExtension);
+    const mark = `${on?1:0}${hideLabels?1:0}`;
+    // Read each message's surface once, before any span is written, so a write does not make the browser lay out per span.
+    const shown = [];
+    const colored = on && speakers.size;
     for (const mes of document.querySelectorAll('#chat .mes')) {
         const area = mes.querySelector('.mes_text');
         const message = ctx().chat?.[Number(mes.getAttribute('mesid'))];
         if (!area || message?.is_user || message?.is_system) continue;
+        shown.push({ area, background: colored ? backgroundLuminance(area) : null });
+    }
+    for (const { area, background } of shown) {
         for (const span of area.querySelectorAll('.ri-speaker-label')) if (!hideLabels) span.replaceWith(...span.childNodes);
         for (const span of area.querySelectorAll('.ri-speaker-text')) {
             const speaker = speakers.get(span.dataset.speaker);
-            if (on && speaker) colorDialogue(span,speaker.color,area);
+            if (on && speaker) colorDialogue(span,speaker.color,background);
             else span.replaceWith(...span.childNodes);
         }
         if (!hideLabels && (!on || !speakers.size)) continue;
         for (const paragraph of area.querySelectorAll('p, li')) {
             if (paragraph.querySelector('.ri-speaker-text') || paragraph.closest('blockquote, pre')) continue;
+            // Narration an earlier pass found no dialogue in stays as it is until the reply or these switches change.
+            if (paragraph.dataset.riNarr === mark) continue;
             const labels = paragraph.querySelectorAll('.ri-speaker-label');
             if (!on && labels.length) continue;
             for (const label of labels) label.replaceWith(...label.childNodes);
@@ -701,12 +710,13 @@ export function refreshDialogue() {
                 const speaker = speakers.get(key);
                 if (on && speaker) {
                     const span = h('span',{class:`ri-speaker-text${match.thought ? ' ri-speaker-thought' : ''}`,'data-speaker':key,title:speaker.name});
-                    if (wrapTextRange(nodes,match.start,match.end,span,match.thought)) colorDialogue(span,speaker.color,area);
+                    if (wrapTextRange(nodes,match.start,match.end,span,match.thought)) colorDialogue(span,speaker.color,background);
                 }
                 if (hideLabels && match.labelStart !== undefined) {
                     wrapTextRange(nodes,match.labelStart,match.start,h('span',{class:'ri-speaker-label',hidden:true}));
                 }
             }
+            paragraph.dataset.riNarr = mark;
         }
     }
 }
@@ -724,16 +734,17 @@ function wrapTextRange(nodes, start, end, span, thought = false) {
     return true;
 }
 
-function colorDialogue(span,saved,area) {
-    const theme = displayColor(saved,area);
+function colorDialogue(span,saved,background) {
+    // The surface was read once for the whole message; only the colour is worked out here.
+    const theme = background === null ? null : readableColor(saved,background);
     span.classList.toggle('ri-speaker-panel',!theme);
     span.style.color = theme || displayColor(saved,null) || '';
 }
 
 let refreshTimer;
 const themeSignature = () => {
-    const html = document.documentElement;
-    const body = document.body;
+    const html = typeof document === 'undefined' ? null : document.documentElement;
+    const body = typeof document === 'undefined' ? null : document.body;
     const cs = body ? getComputedStyle(body) : null;
     return [
         html?.dataset?.theme || '',
@@ -746,12 +757,19 @@ const themeSignature = () => {
     ].join('|');
 };
 let lastThemeSig = typeof document !== 'undefined' ? themeSignature() : '';
-const themeObserver = new MutationObserver(()=>{
-    if (!enabledV10() || !effectiveModules().colors) return;
-    const sig = themeSignature();
-    if (sig === lastThemeSig) return;
-    lastThemeSig = sig;
-    clearTimeout(refreshTimer);
-    refreshTimer = setTimeout(refreshDialogue,100);
-});
-for (const root of [document.documentElement,document.body]) if (root) themeObserver.observe(root,{attributes:true,attributeFilter:['class','style','data-theme']});
+let themeCheck = 0;
+const themeObserver = typeof MutationObserver === 'function' && typeof document !== 'undefined' ? new MutationObserver(()=>{
+    // A burst of class and style changes makes one read, after the browser has applied them.
+    if (themeCheck) return;
+    const check = () => {
+        themeCheck = 0;
+        if (!enabledV10() || !effectiveModules().colors) return;
+        const sig = themeSignature();
+        if (sig === lastThemeSig) return;
+        lastThemeSig = sig;
+        clearTimeout(refreshTimer);
+        refreshTimer = setTimeout(refreshDialogue,100);
+    };
+    themeCheck = typeof requestAnimationFrame === 'function' ? requestAnimationFrame(check) : setTimeout(check,16);
+}) : null;
+if (themeObserver) for (const root of [document.documentElement,document.body]) if (root) themeObserver.observe(root,{attributes:true,attributeFilter:['class','style','data-theme']});

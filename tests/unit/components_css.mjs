@@ -1,4 +1,4 @@
-// B8: the stylesheets draw from tokens only, keep zero radius on menu components, hold the 12 px type floor
+// B8: the stylesheets draw from tokens only, take their radius from the shared tokens, hold the 12 px type floor
 // and carry the reduced-motion, more-contrast and forced-colors blocks. The accent picker is gone.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -23,7 +23,7 @@ test('no font size under 12 px is written in a stylesheet', () => {
     }
 });
 
-test('menu components keep zero radius; only story style cards and the round dot differ', () => {
+test('menu components take their radius from the shared tokens; the square corners, pills and the round dot are named', () => {
     for (const file of ['style.css', 'src/ui/components.css']) {
         for (const [, value] of css[file].matchAll(/border-radius:\s*([^;]+);/g)) {
             assert.match(value.trim(), /^(0|var\(--ri-radius(?:-sm|-lg)?\)|var\(--ri-pill\)|var\(--ri-style-corner\)|50%|var\(--ri-radius-lg\) var\(--ri-radius-lg\) 0 0)$/, `${file} sets border-radius ${value}`);

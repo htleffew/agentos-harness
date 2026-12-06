@@ -26,7 +26,7 @@ A fold with the same buttons, for the continuity guidance that goes with a norma
 
 ### Continuity guidance for this chat
 
-One tick for each scene check, all ticked to start with; Physical realism, Social realism and character fidelity, Pacing and prose, and Information and continuity. A check your preset already sends shows ticked and locked, marked Theirs with the preset block's name, and the extension leaves its own copy out. **Open feature settings** opens [Setup, Features](page:v10), where the Continuity guidance feature is switched for the chat.
+One tick for each scene check, all ticked to start with; Physical realism, Social realism and character fidelity, Pacing and prose, and Information and continuity. A check your preset already sends shows ticked and locked, marked Theirs with the preset block's name, and the extension leaves its own copy out. **Open feature settings** opens [Setup, Advanced](page:v10), where the Continuity guidance feature is switched for the chat.
 
 **Customize individual scene checks** holds:
 

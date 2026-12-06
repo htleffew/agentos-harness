@@ -7,14 +7,18 @@ import { linkSheet, sheetStore } from '../src/image/sheets.js';
 import { REPLY_SCENE_SCHEMA, sceneTracker, storeReplyTracker } from '../src/memory/capture.js';
 import { setJobChain } from '../src/routing.js';
 import { settings } from '../src/store.js';
-import { seedPictureFixture } from './image_fixtures.js';
+
+// The published checkout ships no private character adapters. This suite picks a LoRA recipe for each tap, so it runs
+// in the working checkout that holds the adapters.
+const shippedProfiles = JSON.parse(readFileSync(new URL('../src/image/model-profiles.json', import.meta.url), 'utf8'));
+if (!Object.values(shippedProfiles.models || {}).some(model => Object.keys(model.loras || {}).length)) { console.log('SKIP t_picture_contact_tap: this checkout ships no private character adapters.'); process.exit(0); }
 
 test('Picture on a tracked reply posts the chosen hug workflow and saves the result to its swipe', async t => {
     const text = 'The man in the green coat and the woman in the linen jacket embrace on the station platform.';
     const message = { mes: text, send_date: 'tap-fixture', swipes: [text], swipe_id: 0, swipe_info: [{}], extra: {} };
-    const shot = { shot: 'medium', shape: 'landscape', camera: 'eye level', adult: false, action: 'hugging each other', contactAction: 'hug',
-        people: [{ code: 'P1', action: 'hugging the woman', place: 'left', contact: 'touching', expression: 'smiling', gaze: 'toward her' },
-            { code: 'P2', action: 'hugging the man', place: 'right', contact: 'touching', expression: 'smiling', gaze: 'toward him' }] };
+    const shot = { shot: 'medium', camera: 'eye level', adult: false, action: 'hugging each other', contactAction: 'hug', viewerParts: ['hands', 'arms'],
+        people: [{ code: 'P1', pose: 'standing on the platform facing P2, both arms around her back', action: 'holding her close', touches: 'his chest against her chest, his arms around her back', expression: 'smiling', gaze: 'toward her', place: 'left' },
+            { code: 'P2', pose: 'standing on the platform facing P1, both arms around his back', action: 'holding him close', touches: 'her chest against his chest, her arms around his back', expression: 'smiling', gaze: 'toward him', place: 'right' }] };
     const posts = [], shots = [], saves = [];
     const host = {
         name1: 'Rowan', name2: 'Mira', characterId: 0, characters: [{ name: 'Mira', avatar: 'mira.png' }], userAvatar: 'rowan.png',
@@ -26,7 +30,7 @@ test('Picture on a tracked reply posts the chosen hug workflow and saves the res
     globalThis.SillyTavern = { getContext: () => host };
     globalThis.document = { getElementById: () => ({}), querySelector: () => null, querySelectorAll: () => [] };
     t.after(() => { delete globalThis.document; delete globalThis.SillyTavern; });
-    const st = seedPictureFixture(settings());
+    const st = settings();
     st.imageDesk = { address: '127.0.0.1:8295' };
     st.imagePicture = {};
     setJobChain('shot', [{ route: 'main' }]);
@@ -58,8 +62,13 @@ test('Picture on a tracked reply posts the chosen hug workflow and saves the res
         assert.match(shots.at(-1).prompt[0].content, /P2,[^\n]*Holding: a paper ticket/);
         assert.equal(request.scene.people.at(-1).holding, 'a paper ticket');
         assert.match(request.prompt, /holding a paper ticket/i);
-        assert.equal(request.scene.camera, 'shot at eye level');
-        assert.equal(request.prompt.match(/shot at eye level/gi)?.length, 1, request.prompt);
+        if (pov === 'first') {
+            assert.ok(!request.scene.camera, 'the camera is blank through her eyes');
+            assert.doesNotMatch(request.prompt, /shot at eye level/i);
+        } else {
+            assert.equal(request.scene.camera, 'shot at eye level');
+            assert.equal(request.prompt.match(/shot at eye level/gi)?.length, 1, request.prompt);
+        }
         assert.equal(variations, comparisons ? 'all' : undefined);
         assert.equal(comparisonRequested, comparisons ? true : undefined);
         assert.equal(request.model, model);
@@ -69,7 +78,7 @@ test('Picture on a tracked reply posts the chosen hug workflow and saves the res
             assert.match(request.prompt, /The woman is looking toward the man\b/);
             assert.equal(request.scene.action, 'hugging each other');
             assert.equal((request.prompt.match(/\bhugging\b/gi) || []).length, 1, request.prompt);
-            assert.ok(request.scene.people.every(person => !person.doing));
+            assert.ok(request.scene.people.every(person => /standing on the platform/.test(person.doing || '')), 'each person carries the shot call\'s pose');
             assert.equal(request.scene.faceVisibility, 'Both faces are visible.');
             assert.match(request.prompt, /Both faces are visible\./);
             assert.doesNotMatch(request.prompt, /smiling, toward|looking (?:at|into) the camera/i);

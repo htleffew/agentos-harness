@@ -1,6 +1,6 @@
 # Reply tray cards
 
-The reply tray sits above the message box and shows cards about the newest reply. You choose which cards appear and how in [Setup, Reply tray](page:reply-tray), and which commentator voice the Roast uses in [Setup, Features](page:v10).
+The reply tray sits above the message box and shows cards about the newest reply. You choose which cards appear and how in [Setup, Reply tray](page:reply-tray), and which commentator voice the Roast uses in [Setup, Advanced](page:v10).
 
 ## What it does
 
@@ -22,6 +22,7 @@ Each card is Off, Strip only (a one-line chip in the strip) or In the tray. Card
 - **Achievements**: a title, how hard it was to earn and what earned it.
 - **Story changes**: what this reply filed into the story and which threads it closed.
 - **World Info**: the World Info entries used for this reply, each linking to its entry.
+- **Music**: the song you were playing when this reply was written, with the line playing then.
 
 ### Story controls cards
 

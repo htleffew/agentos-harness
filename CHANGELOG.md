@@ -1,5 +1,13 @@
 # Changelog
 
+## 10.0.112
+
+- Each picture request carries the POV fields the viewer reads (`pose`, `touches` and `viewerParts`), and the picture viewer retries cleanly after a failed load (B84).
+- Dialogue colouring reads each message surface once, redraw timers coalesce, and a closed Extensions drawer holds its page update until it opens (B85).
+- The instruction editor draws its breadcrumbs when it adds its own back button. The Music guide page and card are in the help guide, and the labels match the pages (B86).
+- A saved connection profile that points at this device, the home network or the tailnet reads Local on Spend, in the fallback notes and on the meter, so it stays off the ceiling (B88, B64). The on-phone model runtime ships in `vendor/litert-lm/`, so no library comes from a CDN. Each meter records its starting value the first time it is used (B89).
+- The unused on-device WASM search model and its vendored transformers.js runtime are gone. Search runs on the keyword index and the optional desktop booster (B89).
+
 ## 10.0.111
 
 - Fixed memory leaks, freezes, and crashes on mobile and desktop:

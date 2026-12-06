@@ -50,8 +50,18 @@ const shell = page => page.evaluate(() => {
 });
 
 async function tap(page, selector) {
-    await page.locator(selector).first().scrollIntoViewIfNeeded();
-    await page.tap(selector);
+    // A background redraw can replace the page while the row is scrolled into view, which detaches the target
+    // before the tap. Re-query the selector once the redraw settles, then tap the attached element.
+    for (let attempt = 0; ; attempt++) {
+        try {
+            await page.locator(selector).first().scrollIntoViewIfNeeded();
+            break;
+        } catch (error) {
+            if (attempt >= 5) throw error;
+            await page.waitForTimeout(200);
+        }
+    }
+    await page.locator(selector).first().tap();
     await page.waitForTimeout(250);
 }
 
@@ -67,6 +77,8 @@ async function run(browser, viewport, tag) {
         await app.setExpanded(true);
     }, BASE);
     await page.waitForTimeout(400);
+    // Measure the pages once the bundled faces have loaded, so a late font swap cannot read as a sideways scroll.
+    await page.evaluate(() => document.fonts?.ready);
 
     await feature(page,'story');
     out.compact = await shell(page);
@@ -113,21 +125,39 @@ async function run(browser, viewport, tag) {
             const anatomy = await page.locator('#ri_panel_page').evaluate(node => {
                 const figures = node.querySelectorAll('.ri-explainer');
                 const figure = figures[0];
+                const band = node.querySelector('.ri-shell-band');
+                const box = node.getBoundingClientRect();
+                const over = [...node.querySelectorAll('*')].map(el => ({ el, r: el.getBoundingClientRect() }))
+                    .filter(x => x.r.width && x.r.right > box.right + 2)
+                    .slice(0, 3).map(x => `${x.el.tagName}.${x.el.className?.baseVal || x.el.className || ''} +${Math.round(x.r.right - box.right)}px`);
+                const wide = [...node.querySelectorAll('*')]
+                    .filter(el => el.scrollWidth > el.clientWidth + 2 && el.clientWidth > 0)
+                    .slice(0, 4).map(el => `${el.tagName}.${el.className?.baseVal || el.className || ''} ${el.scrollWidth}>${el.clientWidth}`);
                 return {
                     fit: node.scrollWidth <= node.clientWidth + 2,
+                    width: node.scrollWidth, client: node.clientWidth, over, wide,
                     count: figures.length,
-                    afterBand: figure?.previousElementSibling?.classList.contains('ri-shell-band'),
+                    hasHow: !!band?.querySelector('.ri-shell-howbtn'),
+                    afterBand: !!figure && !!band && (band.compareDocumentPosition(figure) & Node.DOCUMENT_POSITION_FOLLOWING) === Node.DOCUMENT_POSITION_FOLLOWING,
                     steps: figure?.querySelectorAll('ol > li').length,
                     role: figure?.getAttribute('role'),
                     named: !!figure?.getAttribute('aria-label'),
                     hidden: [...(figure?.children || [])].every(child => child.getAttribute('aria-hidden') === 'true'),
                 };
             });
-            assert.ok(anatomy.fit, `${group}/${id} overflows at ${viewport.width}`);
-            assert.equal(anatomy.count, 1, id);
-            assert.ok(anatomy.afterBand && anatomy.named && anatomy.hidden, id);
-            assert.equal(anatomy.role, 'img', id);
-            assert.ok(anatomy.steps === 3 || anatomy.steps === 4, id);
+            if (!anatomy.fit) await shot(`overflow-${id}`);
+            assert.ok(anatomy.fit, `${group}/${id} overflows at ${viewport.width} (${anatomy.width} > ${anatomy.client}: ${anatomy.over.join('; ')}${anatomy.wide.length ? ` | wide: ${anatomy.wide.join('; ')}` : ''})`);
+            // The How it works button and the explainer render together. A page with the button has exactly one
+            // explainer with its steps; a page that explains itself inline (Music and its login steps) has neither.
+            assert.ok(anatomy.count <= 1, `${group}/${id} shows at most one explainer`);
+            if (anatomy.hasHow) {
+                assert.equal(anatomy.count, 1, id);
+                assert.ok(anatomy.afterBand && anatomy.named && anatomy.hidden, id);
+                assert.equal(anatomy.role, 'img', id);
+                assert.ok(anatomy.steps === 3 || anatomy.steps === 4, id);
+            } else {
+                assert.equal(anatomy.count, 0, `${id} has no How it works button and no explainer`);
+            }
             out.pages.push({group,id});
         }
         await shot('feature-'+group);
@@ -151,7 +181,13 @@ async function run(browser, viewport, tag) {
     assert.equal(out.anatomy.title, 'Random instructions');
     assert.ok(out.anatomy.pill);
     assert.equal(out.anatomy.help, 'Help');
-    assert.equal(out.anatomy.description, 'Give the model occasional instructions for its next reply.');
+    // The band shows the page's own help line, whatever its wording. The copy itself is checked by t_labels.
+    const pageHelp = await page.evaluate(async BASE => {
+        const D = await import(`${BASE}/src/ui/destinations.js`);
+        return (D.pages || []).find(page => page.id === 'instructions')?.help || '';
+    }, BASE);
+    assert.ok(pageHelp, 'the Random instructions page has a help line');
+    assert.equal(out.anatomy.description, pageHelp);
     assert.match(out.anatomy.foot, /^Prompts for this page \(\d+ customized\)$/);
     await shot('page-anatomy');
     await tap(page, '.ri-shell-foot-link');
@@ -188,6 +224,61 @@ async function run(browser, viewport, tag) {
         const { unregisterPage } = await import(`${BASE}/src/ui/page-registry.js`);
         for (const id of ['b5-spend']) unregisterPage(id);
     }, BASE);
+
+    // B86: the page's How it works button folds and unfolds its explainer, and the sub-tab row scrolls sideways.
+    await feature(page, 'direction');
+    const guideState = () => page.evaluate(() => {
+        const button = document.querySelector('.ri-shell-howbtn');
+        const guide = document.querySelector('.ri-shell-page > .ri-explainer');
+        return { text: button?.textContent.trim() || '', expanded: button?.getAttribute('aria-expanded') || null,
+            open: guide?.dataset.open || null,
+            visibleSteps: guide ? [...guide.querySelectorAll('.ri-explainer-steps > li')].filter(li => li.getClientRects().length).length : -1 };
+    });
+    out.howItWorks = await guideState();
+    assert.equal(out.howItWorks.text, 'How it works');
+    assert.equal(out.howItWorks.expanded, 'false');
+    assert.equal(out.howItWorks.open, null, 'the guide starts folded');
+    assert.equal(out.howItWorks.visibleSteps, 0, 'no step is drawn while it is folded');
+    await tap(page, '.ri-shell-howbtn');
+    out.howItWorksOpen = await guideState();
+    assert.equal(out.howItWorksOpen.expanded, 'true');
+    assert.equal(out.howItWorksOpen.open, 'true');
+    assert.ok(out.howItWorksOpen.visibleSteps >= 3, `the steps show (${out.howItWorksOpen.visibleSteps})`);
+    await shot('how-it-works-open');
+    await tap(page, '.ri-shell-howbtn');
+    out.howItWorksFolded = await guideState();
+    assert.equal(out.howItWorksFolded.expanded, 'false', 'a second tap folds it again');
+    assert.equal(out.howItWorksFolded.visibleSteps, 0);
+
+    // The sub-tab row keeps its own sideways scroll, so a phone never scrolls the whole page to reach a tab.
+    await feature(page, 'direction');
+    out.subtabs = await page.evaluate(() => {
+        const row = document.querySelector('.ri-feature-pages');
+        const shellPage = document.querySelector('.ri-shell-page');
+        const style = row && getComputedStyle(row);
+        const tabs = [...(row?.querySelectorAll('[data-ri-page]') || [])];
+        const height = node => Math.round(node.getBoundingClientRect().height);
+        const before = row?.scrollLeft || 0;
+        if (row) row.scrollLeft = row.scrollWidth;
+        return { count: tabs.length, overflowX: style?.overflowX, wrap: style?.flexWrap, direction: style?.flexDirection,
+            scrolls: !!row && row.scrollWidth > row.clientWidth + 2, moved: (row?.scrollLeft || 0) - before,
+            minHeight: tabs.length ? Math.min(...tabs.map(height)) : 0,
+            rowFits: !!row && row.getBoundingClientRect().right <= shellPage.getBoundingClientRect().right + 2 };
+    });
+    assert.ok(out.subtabs.count >= 5, 'Story controls shows its nested tabs');
+    assert.equal(out.subtabs.overflowX, 'auto');
+    assert.equal(out.subtabs.wrap, 'nowrap');
+    assert.equal(out.subtabs.direction, 'row');
+    assert.ok(out.subtabs.minHeight >= 36, `tabs are at least 36 px tall (${out.subtabs.minHeight})`);
+    assert.ok(out.subtabs.rowFits, 'the tab row stays inside the page');
+    if (out.subtabs.scrolls) assert.ok(out.subtabs.moved > 0, 'the tab row scrolls sideways to the last tab');
+    await page.evaluate(() => { const row = document.querySelector('.ri-feature-pages'); if (row) row.scrollLeft = 0; });
+    const tabIds = await page.locator('.ri-feature-pages [data-ri-page]').evaluateAll(nodes => nodes.map(node => node.dataset.riPage));
+    const firstTab = page.locator('.ri-feature-pages [data-ri-page]').first();
+    await firstTab.focus();
+    await firstTab.press('ArrowRight');
+    out.subtabs.focusedAfterArrow = await page.evaluate(() => document.activeElement?.dataset?.riPage || null);
+    assert.equal(out.subtabs.focusedAfterArrow, tabIds[1], 'ArrowRight moves focus to the next tab');
 
     // Search: SillyTavern words, landing on the control with its folds open, and a Back that names its place.
     await feature(page, 'review');

@@ -46,10 +46,29 @@ const profileOf = key => {
     if (!String(key).startsWith(PROFILE)) return null;
     try { return profileDetails().find(p => p.id === String(key).slice(PROFILE.length)) || { id: String(key).slice(PROFILE.length), name: '', api: '', url: '' }; } catch { return null; }
 };
+// B88 (B64): a saved profile bills as local when its address stays on this device, the home network or the tailnet,
+// or its source is a local model server. profileCostClass in routing.js is the one place that reads it, and the
+// reserve, record and ceiling skip use the same function, so the Spend row and the meter never disagree.
+// The saved profiles a ledger key stands for. A `profile:<id>` key names one. A bare 'override' (the Fixed connection
+// path records its money under 'override' with no id) names the saved profiles it could be; when they all bill alike
+// that class holds, and a local-only set keeps a local call out of the Paid column.
+const savedProfilesFor = key => {
+    const profile = profileOf(key);
+    if (profile) return [profile];
+    return key === 'override' || key === 'profile' ? profileDetails() : [];
+};
+const classOfSaved = saved => {
+    const classes = [...new Set(saved.map(profileCostClass))];
+    return classes.length === 1 ? classes[0] : 'paid';
+};
 const nameOf = route => {
     const profile = profileOf(route);
     if (profile) return profile.name ? `Saved profile: ${profile.name}` : 'Saved profile';
-    return NAMES[route]?.name || ROUTES[route]?.label || (route === 'override' || route === 'profile' ? 'Connection Profile' : String(route));
+    if (route === 'override' || route === 'profile') {
+        const saved = profileDetails();
+        return saved.length === 1 ? `Saved profile: ${saved[0].name}` : 'Saved profile';
+    }
+    return NAMES[route]?.name || ROUTES[route]?.label || String(route);
 };
 const phraseOf = route => NAMES[route]?.phrase || nameOf(route);
 // The word after "Local:" on a local route's note: "desktop", or a local saved profile's own name.
@@ -308,8 +327,13 @@ export function spendRows(now = Date.now()) {
         const probe = Object.entries(probes).filter(([key]) => key === probeKey || (!id.startsWith(PROFILE) && key.startsWith(`${id}:`))).map(([, value]) => value);
         const health = v.health[id] || { ok: 0, fail: 0, reason: '' };
         const lastOk = lastWithin(health.ok, Math.max(0, ...probe.map(item => item.lastOk || 0)));
+        // B88 (B64): a saved profile's row is named and billed by the profile itself, so a local profile (a Custom
+        // address, Ollama or another server on this device, the home network or the tailnet) reads Local, never
+        // "Connection Profile", Paid. A bare override key resolves to the saved profiles it could be.
+        const saved = savedProfilesFor(id);
+        const kind = NAMES[id]?.kind || (saved.length ? COST_KIND[classOfSaved(saved)] : '') || (id.startsWith(PROFILE) ? COST_KIND[costClassOf(id)] : '') || 'Paid';
         return {
-            id, name: nameOf(id), kind: NAMES[id]?.kind || (id.startsWith(PROFILE) ? COST_KIND[costClassOf(id)] : '') || 'Paid',
+            id, name: saved.length === 1 && saved[0].name ? `Saved profile: ${saved[0].name}` : nameOf(id), kind,
             calls: meter ? meter.calls : (v.calls[id] || 0), usd: meter ? meter.usd : 0,
             lastAnswered: lastOk, lastFailure: health.fail, failureReason: health.reason,
             // The same time the Background jobs badge shows, read from one place.

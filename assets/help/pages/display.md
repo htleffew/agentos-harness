@@ -14,7 +14,7 @@ These switches show while a chat is open and Roleplay Instructions is on; each s
 - **Show Roast cards** (On) shows the saved Roast, a reader's comment on the reply, beneath it. Turning it off hides the card.
 - **Keep exact story guidance** (Off) saves the extension's guidance word for word so Reply guidance history can show it.
 
-Roast generation and Roast feedback are switched on in [Setup, Features](page:v10), where the commentator voice is edited too.
+Roast generation and Roast feedback are switched on in [Setup, Advanced](page:v10), where the commentator voice is edited too.
 
 ### Show what was sent under each reply
 
@@ -28,10 +28,10 @@ With no chat open, the page shows only this choice and the link to the commentat
 
 ## Model calls and cost
 
-Nothing on this page calls a model; it changes only what is shown and saved ([how model calls work](help:model-calls)). Whether a Roast or a reply plan is written at all is set in Setup, Features.
+Nothing on this page calls a model; it changes only what is shown and saved ([how model calls work](help:model-calls)). Whether a Roast or a reply plan is written at all is set in Setup, Advanced.
 
 ## Why it works this way
 
-- Showing and writing are separate. A switch here hides or shows a card; the feature switches live in Setup, Features, so hiding a card leaves the next reply unchanged.
+- Showing and writing are separate. A switch here hides or shows a card; the feature switches live in Setup, Advanced, so hiding a card leaves the next reply unchanged.
 - Saved directions stay in Reply guidance history, so the section under each reply is optional.
 - Saving the section in the message keeps the record with the chat file, and the script keeps it out of prompts even with the extension off.

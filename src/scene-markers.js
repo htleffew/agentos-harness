@@ -234,7 +234,14 @@ async function closeHere(closeChapter) {
         const close = closeChapter || (await import('./chapters.js')).closeChapterHere;
         const writing = Promise.resolve(close()).then(() => true);
         writing.catch(() => {});
-        return await Promise.race([writing, new Promise(resolve => setTimeout(() => resolve(false), CLOSE_WAIT_MS))]);
+        let timer;
+        try {
+            return await Promise.race([writing, new Promise(resolve => {
+                timer = setTimeout(() => resolve(false), CLOSE_WAIT_MS);
+                // A waiting close must not keep a Node process (or a test run) alive for its full wait.
+                timer?.unref?.();
+            })]);
+        } finally { clearTimeout(timer); }
     } catch (error) {
         // No open reply, a chapter already being written, or memory not in chat data: nothing to close here.
         console.warn('[Roleplay Instructions] scene break chapter', error?.message || error);

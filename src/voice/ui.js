@@ -68,10 +68,13 @@ function showState({ mesId, status, reason }) {
     // Past ten seconds without sound the entry shows how long it has waited (mobile standard, loading lifecycle).
     if (status === 'rendering') {
         const started = Date.now();
-        elapsed.set(mesId, setInterval(() => {
+        const tick = setInterval(() => {
+            // The entry left the chat (another chat, or its reply deleted): stop ticking and forget it.
+            if (!control.isConnected) { clearInterval(tick); if (elapsed.get(mesId) === tick) elapsed.delete(mesId); return; }
             const seconds = Math.round((Date.now() - started) / 1000);
             if (seconds >= 10) { control.dataset.riElapsed = `${seconds} s`; control.title = `Stop reading (${seconds} s)`; }
-        }, 1000));
+        }, 1000);
+        elapsed.set(mesId, tick);
     }
     live(status === 'failed' ? reason : status === 'playing' ? 'Reading aloud.' : status === 'done' ? 'Finished reading.' : '');
 }
@@ -379,9 +382,13 @@ export function mountVoice() {
     document.addEventListener('click', tapped, true);
     document.addEventListener('keydown', tapped, true);
     onVoiceState(showState);
-    for (const name of ['CHARACTER_MESSAGE_RENDERED', 'MORE_MESSAGES_LOADED', 'CHAT_CHANGED']) on(name, () => setTimeout(() => refreshVoiceButtons(), 60));
+    let buttonsTimer = 0;
+    const refreshButtonsSoon = () => { clearTimeout(buttonsTimer); buttonsTimer = setTimeout(() => refreshVoiceButtons(), 60); };
+    for (const name of ['CHARACTER_MESSAGE_RENDERED', 'MORE_MESSAGES_LOADED', 'CHAT_CHANGED']) on(name, refreshButtonsSoon);
     for (const name of ['MESSAGE_SWIPED', 'MESSAGE_EDITED', 'MESSAGE_UPDATED']) on(name, id => dropReply(Number.isInteger(Number(id)) ? Number(id) : undefined));
-    for (const name of ['MESSAGE_DELETED', 'CHAT_CHANGED']) on(name, () => dropReply());
+    on('MESSAGE_DELETED', () => dropReply());
+    // A chat change ends every wait and drops the notes left by the chat that closed.
+    on('CHAT_CHANGED', () => { for (const tick of elapsed.values()) clearInterval(tick); elapsed.clear(); notes.clear(); dropReply(); });
     setTimeout(() => refreshVoiceButtons(), 300);
 }
 try { mountVoice(); } catch (error) { console.warn('Roleplay Instructions could not add Voices.', error); }

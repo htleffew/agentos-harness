@@ -207,6 +207,21 @@ export function sheetFor(store, name, { story = '', card = null, persona = null 
     return all.find(s => s.kind === 'side' && s.story === story && named(s)) || all.find(s => s.kind !== 'side' && named(s)) || null;
 }
 
+/**
+ * Whether a resolved sheet is the chat's persona. The name matches, or the sheet is the persona's own sheet, or the
+ * sheet draws the character the persona links: Character C and Persona A are one character (her answer, t_sheets).
+ * A story that calls her by another name resolves to a side sheet, and the letter or the LoRA then says it is her.
+ */
+export function isPersonaSheet(sheet, { persona = null, personaSheet = null } = {}) {
+    if (!sheet || !persona) return false;
+    if (foldName(sheet.name) === foldName(persona.name)) return true;
+    if (sheet.kind === 'persona') return true;
+    const held = personaSheet ? resolve(personaSheet) : null;
+    if (held?.letter && sheet.letter === held.letter) return true;
+    if (held?.lora && sheet.lora && sheet.lora === held.lora) return true;
+    return false;
+}
+
 /** Link the story's card or her persona to its sheet once: a letter (A, B or C) or its own sheet ('' for its own). */
 export function linkSheet(store, { kind, avatar, name, letter = '', now = Date.now() }) {
     if (!['character', 'persona'].includes(kind)) throw new Error('Only a card or a persona is linked.');

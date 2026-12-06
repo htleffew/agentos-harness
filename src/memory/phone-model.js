@@ -1,9 +1,9 @@
 // The on-phone model for judgment calls (memory DESIGN 7.7 and 12.2): Gemma 4 E2B through the LiteRT-LM web runtime.
-// Routing is automatic: the 2.0 GB file downloads by itself the first time the phone is on
+// Routing is automatic (DECISIONS, the routing row): the 2.0 GB file downloads by itself the first time the phone is on
 // Wi-Fi, or, where the app cannot tell the network type, at the first idle moment with a visible progress note.
 // Setup, Connections, Background jobs states the size with Download and Delete; after Delete it stays off until
-// Download is tapped again. The weights are kept in the WebView Cache API store, and the runtime library loads from
-// jsDelivr at a pinned version, kept by the HTTP cache.
+// Download is tapped again. The weights are kept in the WebView Cache API store, and the runtime library loads from the
+// extension folder (vendor/litert-lm/), so no request goes to a CDN at run time.
 // It answers one-word items only (an attempt, a difficulty step, an aside, a changed fact); writing jobs never reach
 // it, because the route chains skip the phone for every job that is not a judgment call.
 import { registerPhoneModel } from '../routing.js';
@@ -17,10 +17,52 @@ export const PHONE_MODEL = Object.freeze({
     url: 'https://huggingface.co/litert-community/gemma-4-E2B-it-litert-lm/resolve/main/gemma-4-E2B-it-web.litertlm',
 });
 export const CACHE_NAME = 'roleplay_instructions_phone_model_v1';
-// ponytail: the runtime comes from jsDelivr at a pinned version and the WebView's HTTP cache
-// keeps it; an offline cold start fails until it has loaded once. Copy it into the Cache API if airplane-mode starts matter.
-export const RUNTIME_PATH = 'https://cdn.jsdelivr.net/npm/@litert-lm/core@0.19.0/+esm';
+// B89: the runtime ships in vendor/litert-lm/ (core.js, wasm-utils.js and the gzipped wasm), so no library is fetched
+// from a CDN at run time (t_search.js rule). `@litert-lm/core` 0.19.0 and `@litertjs/wasm-utils` 2.6.0 (Apache-2.0) are
+// pinned by sha256 in vendor/litert-lm/MANIFEST.json. Only the JSPI wasm builds ship; a browser without WebAssembly JSPI
+// reports the model unsupported, so no 2.0 GB of weights is fetched for a build that cannot run them (MB8, open items).
+export const VENDOR_URL = new URL('../../vendor/litert-lm/', import.meta.url).href;
+export const RUNTIME_PATH = `${VENDOR_URL}core.js`;
+export const WASM_URL = `${VENDOR_URL}wasm/`;
 const ITEM_TIMEOUT_MS = 4000;
+// The two wasm builds that ship: relaxed SIMD on and off, both with WebAssembly JSPI. The gzipped copy expands in the
+// page and Emscripten fetches it through Module.locateFile, so no request leaves the extension.
+const WASM_FILES = Object.freeze({ 'litertlm_wasm_internal.wasm': 'litertlm_wasm_internal', 'litertlm_wasm_compat_internal.wasm': 'litertlm_wasm_compat_internal' });
+
+async function inflateWasm(url) {
+    const res = await fetch(url);
+    if (!res.ok) throw new Error(`The on-phone runtime file did not load (HTTP ${res.status}).`);
+    // Read the stored bytes first, as expandRuntime in embed.js does, so a server that marks the file gzipped cannot
+    // hand back an already expanded body.
+    const bytes = new Uint8Array(await res.arrayBuffer());
+    if (typeof DecompressionStream === 'undefined') throw new Error('This browser cannot expand the on-phone model runtime.');
+    const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));
+    return new Uint8Array(await new Response(stream).arrayBuffer());
+}
+
+/** Point the runtime at the vendored wasm, expanded from its gzipped copy. Returns a cleanup that revokes the URLs. */
+async function prepareRuntime(runtime) {
+    if (!('Suspending' in globalThis.WebAssembly)) throw new Error('This browser does not support the on-phone model runtime.');
+    const created = [];
+    const map = {};
+    try {
+        for (const [file, stem] of Object.entries(WASM_FILES)) {
+            const blob = new Blob([await inflateWasm(`${WASM_URL}${stem}.wasm.gz`)], { type: 'application/wasm' });
+            map[file] = globalThis.URL.createObjectURL(blob);
+            created.push(map[file]);
+        }
+        globalThis.Module = { locateFile: path => map[String(path).split('/').pop()] || path };
+        await runtime.loadLiteRtLm(WASM_URL);
+    } catch (error) {
+        globalThis.Module = undefined;
+        for (const url of created) { try { globalThis.URL.revokeObjectURL?.(url); } catch { /* already gone */ } }
+        throw error;
+    }
+    return () => {
+        globalThis.Module = undefined;
+        for (const url of created) { try { globalThis.URL.revokeObjectURL?.(url); } catch { /* already gone */ } }
+    };
+}
 
 let runtimeLoader = () => import(RUNTIME_PATH);
 let cachesApi = () => globalThis.caches;
@@ -124,7 +166,7 @@ function setDeclined(on) {
     try { on ? globalThis.localStorage?.setItem(DECLINED, '1') : globalThis.localStorage?.removeItem(DECLINED); } catch { /* storage may be blocked */ }
 }
 
-/** Clear the deletion flag, fetch the model and make it available to the route chains. */
+/** Download Heather tapped: clears a Delete, fetches the file and offers it to the route chains. */
 export async function tapDownloadPhoneModel(options = {}) {
     setDeclined(false);
     await downloadPhoneModel(options);
@@ -143,6 +185,8 @@ export async function autoDownloadPhoneModel({ connection = globalThis.navigator
     if (!cachesApi()) return 'unsupported';
     // No 2.0 GB download for a model this build cannot run.
     try { await runtimeLoader(); } catch { return 'unsupported'; }
+    // The bundled wasm is the JSPI build; a browser without it cannot run the model, so no weights are fetched.
+    if (typeof document !== 'undefined' && !('Suspending' in globalThis.WebAssembly)) return 'unsupported';
     const start = async () => {
         // A download that was waiting for Wi-Fi or an idle moment does not start while the whole extension is off.
         if (state.status === 'downloading' || settings().enabled === false) return;
@@ -196,7 +240,7 @@ export async function phoneModelReady() {
     return !!await cached().catch(() => null);
 }
 
-/** Load the engine from the cached file. Never touches the network; returns null when the file is not cached. */
+/** Load the engine from the cached file. Reads the runtime from the extension folder; returns null when the file is not cached. */
 async function load() {
     if (engine) return engine;
     return loading ||= (async () => {
@@ -204,13 +248,19 @@ async function load() {
         if (!hit) { set({ status: 'absent' }); loading = null; return null; }
         let runtime;
         try { runtime = await runtimeLoader(); }
-        catch (error) { loading = null; set({ status: 'error', error: 'The LiteRT-LM runtime did not load (no network on first use?).' }); throw error; }
+        catch (error) { loading = null; set({ status: 'error', error: 'The LiteRT-LM runtime is missing from the extension.' }); throw error; }
+        let release = null;
+        if (typeof runtime.loadLiteRtLm === 'function') {
+            try { release = await prepareRuntime(runtime); }
+            catch (error) { loading = null; set({ status: 'error', error: String(error?.message || error) }); throw error; }
+        }
         const blob = await hit.blob();
         const url = globalThis.URL.createObjectURL(blob);
         try {
             engine = await runtime.Engine.create({ model: url, mainExecutorSettings: { maxNumTokens: 2048 } });
         } finally {
             globalThis.URL.revokeObjectURL?.(url);
+            release?.();
             loading = null;
         }
         set({ status: 'loaded' });

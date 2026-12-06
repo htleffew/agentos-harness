@@ -300,9 +300,9 @@
   },
   {
    "id": "v10",
-   "label": "Features",
+   "label": "Advanced",
    "top": "Setup",
-   "nested": "Features",
+   "nested": "Advanced",
    "sub": false,
    "lead": true,
    "help": "Turn extension features on or off for this chat, or set their defaults for chats using the same preset."
@@ -378,6 +378,15 @@
    "sub": false,
    "lead": false,
    "help": "Choose whether to review the image prompt first, and set how this chat frames its images."
+  },
+  {
+   "id": "music",
+   "label": "Music",
+   "top": "Setup",
+   "nested": "Connections",
+   "sub": false,
+   "lead": false,
+   "help": "Send the song you're playing on Spotify, with its lyrics, so the model can remark on it."
   },
   {
    "id": "look",
@@ -2028,6 +2037,29 @@
   ],
   "image-desk": [],
   "scene-pictures": [],
+  "music": [
+   {
+    "kind": "setting",
+    "label": "Music",
+    "help": "Before each reply, the extension checks what you're playing on Spotify and tells the model the song, the artist and the line playing now. The Music card under the reply shows the song too.",
+    "value": "off"
+   },
+   {
+    "kind": "setting",
+    "label": "Lyrics",
+    "help": "Adds the song's lyrics from LRCLIB, up to about 700 tokens per reply. Without them, the model gets the song's name and artist only.",
+    "value": "on"
+   },
+   {
+    "kind": "setting",
+    "label": "How the model engages with the song",
+    "help": "Sent after the song and its lyrics with each reply. You can change the wording here or in Setup, Prompts."
+   },
+   {
+    "kind": "prompt",
+    "label": "Engaging with the music playing"
+   }
+  ],
   "look": [],
   "display": [
    {
@@ -2649,6 +2681,11 @@
    "effect": "See the dice results used in this reply."
   },
   {
+   "id": "music",
+   "label": "Music",
+   "effect": "The song you were playing when this reply was written, with the line playing then."
+  },
+  {
    "id": "notebook",
    "label": "Notebook",
    "effect": "Narrator notes and private diary entries."
@@ -3241,6 +3278,10 @@
   {
    "id": "optionalOpportunity",
    "label": "Offering a plot development"
+  },
+  {
+   "id": "musicEngagement",
+   "label": "Engaging with the music playing"
   },
   {
    "id": "resolvedActionGuidance",

@@ -1025,8 +1025,8 @@ function luminance(rgb) {
     return rgb.map(v => v/255).reduce((sum,v,i) => sum + [0.2126,0.7152,0.0722][i]*(v <= 0.04045 ? v/12.92 : ((v+0.055)/1.055)**2.4),0);
 }
 function ratio(a,b) { return (Math.max(a,b)+0.05)/(Math.min(a,b)+0.05); }
-export function displayColor(saved, elements) {
-    if (!/^#[a-f0-9]{6}$/i.test(saved)) return null;
+/** The luminance of the first opaque surface behind `elements`, or null when a picture or no surface is found. */
+export function backgroundLuminance(elements) {
     let background = null;
     const blends = [];
     for (let el=elements; el; el=el.parentElement) {
@@ -1040,8 +1040,12 @@ export function displayColor(saved, elements) {
             break;
         }
     }
-    if (background === null && elements) return null;
-    if (background === null) background = luminance([16,14,28]);
+    return background;
+}
+
+/** A saved colour brought to 7:1 against a surface's luminance, or null when the saved colour is not a colour. */
+export function readableColor(saved, background) {
+    if (!/^#[a-f0-9]{6}$/i.test(saved)) return null;
     const rgb = [1,3,5].map(i => parseInt(saved.slice(i,i+2),16));
     if (ratio(luminance(rgb),background) >= 7) return saved;
     const target = ratio(1,background) >= ratio(0,background) ? 255 : 0;
@@ -1050,6 +1054,13 @@ export function displayColor(saved, elements) {
         if (ratio(luminance(values),background) >= 7) return '#'+values.map(v=>v.toString(16).padStart(2,'0')).join('').toUpperCase();
     }
     return null;
+}
+
+export function displayColor(saved, elements) {
+    if (!/^#[a-f0-9]{6}$/i.test(saved)) return null;
+    const background = elements ? backgroundLuminance(elements) : null;
+    if (background === null && elements) return null;
+    return readableColor(saved, background === null ? luminance([16,14,28]) : background);
 }
 
 export function greetings() {

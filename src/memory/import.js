@@ -419,8 +419,11 @@ export function startMemory() {
         } catch (error) { console.warn(LOG, 'chat memory import', error); }
         await settle();
     };
-    on('CHAT_CHANGED', () => setTimeout(open, 0));
-    for (const name of ['MESSAGE_RECEIVED', 'MESSAGE_SWIPED', 'MESSAGE_EDITED', 'MESSAGE_DELETED', 'MESSAGE_UPDATED', 'MESSAGE_SENT']) on(name, () => setTimeout(settle, 0));
+    let openTimer = 0, settleTimer = 0;
+    const openSoon = () => { clearTimeout(openTimer); openTimer = setTimeout(open, 0); };
+    const settleSoon = () => { clearTimeout(settleTimer); settleTimer = setTimeout(settle, 0); };
+    on('CHAT_CHANGED', openSoon);
+    for (const name of ['MESSAGE_RECEIVED', 'MESSAGE_SWIPED', 'MESSAGE_EDITED', 'MESSAGE_DELETED', 'MESSAGE_UPDATED', 'MESSAGE_SENT']) on(name, settleSoon);
     addRebuilder((chat, chatId) => chapterJobs(chat, chatId));
-    if (host().getCurrentChatId?.()) setTimeout(open, 0);
+    if (host().getCurrentChatId?.()) openSoon();
 }

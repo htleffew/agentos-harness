@@ -34,12 +34,12 @@ function loginSteps(m, redraw) {
     const copied = h('span', { class: 'ri-c-note' });
     let pasted = '';
     let link = null;
-    const steps = h('ol', { class: 'ri-help' },
+    const steps = h('ol', { class: 'ri-help', style: { overflowWrap: 'anywhere', wordBreak: 'break-word' } },
         h('li', {}, 'Open the Spotify developer dashboard at developer.spotify.com/dashboard, create an app, and tick Web API. The account that owns the app needs Spotify Premium.'),
-        h('li', {}, 'Add this redirect address to the app and save it. ', h('code', {}, REDIRECT_URI), ' ',
+        h('li', {}, 'Add this redirect address to the app and save it. ', h('code', { style: { overflowWrap: 'anywhere', wordBreak: 'break-all' } }, REDIRECT_URI), ' ',
             h('button', { type: 'button', class: 'ri-tray-link', onclick: () => copy(REDIRECT_URI, copied) }, 'Copy'), ' ', copied),
         h('li', {}, 'Paste the app\'s client ID below and tap Log in.'),
-        h('li', {}, 'After you approve, the browser opens a page that won\'t load. That\'s expected. Copy the full address of that page and paste it below.'));
+        h('li', {}, 'After you approve, the browser opens a page that won\'t load. That\'s expected, so copy that page\'s full address and paste it below.'));
     const linkHolder = h('div', {});
     return h('div', { class: 'ri-section' }, steps,
         field('Client ID', null, textInput(m.clientId, value => { m.clientId = value.trim(); saveSettings({ quiet: true }); }, { 'aria-label': 'Spotify client ID', autocomplete: 'off' })),

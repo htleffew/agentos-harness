@@ -1,6 +1,6 @@
 # Stats
 
-Stats holds this chat's stat sheets, one for your [Persona](help:glossary), one for the character and one for each NPC who has acted. Every [Action check](help:glossary), the die roll for an uncertain attempt, adds the actor's modifier for the stat it uses, from -10 to +10 with 0 as ordinary. The page also sets which stats the sheets use. While Dice is off in [Setup, Features](page:v10), the sheets are kept for when you turn it on.
+Stats holds this chat's stat sheets, one for your [Persona](help:glossary), one for the character and one for each NPC who has acted. Every [Action check](help:glossary), the die roll for an uncertain attempt, adds the actor's modifier for the stat it uses, from -10 to +10 with 0 as ordinary. The page also sets which stats the sheets use. While Dice is off in [Setup, Advanced](page:v10), the sheets are kept for when you turn it on.
 
 ## What it does
 

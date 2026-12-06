@@ -507,6 +507,7 @@ test('the story clock moves by the minutes capture reports; a reply with no time
 });
 
 test.after(() => {
+    if (!process.env.RI_WRITE_EVIDENCE) return;
     fs.mkdirSync(EVIDENCE, { recursive: true });
     fs.writeFileSync(path.join(EVIDENCE, 'capture-node.json'), JSON.stringify(out, null, 1));
 });

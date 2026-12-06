@@ -429,10 +429,14 @@ export function resolveRoute(entry) {
     return found.local ? { kind: 'direct', source: found.source, url: found.url, local: true, name: found.name } : { kind: found.kind, source: found.source };
 }
 
+/** Sources that run a model server on this device or the local network, so a saved profile on one bills as local. */
+const LOCAL_PROFILE_SOURCES = new Set(['ollama', 'koboldcpp', 'llamacpp', 'textgenerationwebui', 'oobabooga', 'tabby', 'vllm']);
+
 /** How a saved profile chosen for one operation is billed, read from its source and address. */
 export function profileCostClass(target) {
-    if (target?.api === 'custom' && isLocalUrl(target.url)) return 'local';
-    return target?.api === 'nanogpt' ? 'plan' : 'paid';
+    const api = String(target?.api || '').toLowerCase();
+    if (LOCAL_PROFILE_SOURCES.has(api) || (api === 'custom' && isLocalUrl(target?.url))) return 'local';
+    return api === 'nanogpt' ? 'plan' : 'paid';
 }
 
 /** How one chain step is billed once resolved: the Main API follows the chat model, a named route its own class, a profile its source. */

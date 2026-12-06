@@ -10,7 +10,7 @@ A quick action is a saved tap. The quick action bar above the message box holds 
 - **Swipe**, **Continue** and **Impersonate** run SillyTavern's reply request with the saved next-reply guidance inside it. A tap opens the Generate sheet first, where you can add words for this one run.
 - When a **Swipe** run from the Generate sheet saves its new version, the version it replaced is removed from the reply, so it stays out of the chat file and cannot be swiped back to by accident. **Old version removed** shows in the bar for about a minute; its **Undo** puts the old version back as an earlier swipe. The reply's receipt in [Review, Reply guidance history](page:sent) says when the old version was removed. **Continue** adds to the reply and removes nothing.
 - **Next-reply guidance** adds its saved words to the next reply and runs in code.
-- **Action check** rolls a die for an attempt and runs in code. It leaves the bar while the Dice feature is off in [Setup, Features](page:v10).
+- **Action check** rolls a die for an attempt and runs in code. It leaves the bar while the Dice feature is off in [Setup, Advanced](page:v10).
 - **Review** opens what was sent with the newest reply and runs in code.
 - **Picture** draws the newest reply's moment on your image desk ([Scene pictures](page:scene-pictures)); it is 1 model call, extra request (the Picture shot), and its icon carries the amber dot.
 - **Select messages** puts a tick box on every message so you can hide or show several at once, and runs in code. Each message's menu has Select messages too, which starts with that message ticked.

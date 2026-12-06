@@ -13,7 +13,7 @@ One card per character. With none yet, the page reads "Characters appear here as
 - A status line gives the saved color, the displayed color when the two differ, and "Contrast background applied" when the text needed a panel behind it.
 - **Use automatic color** picks the next palette color no other character in this chat uses.
 
-Colors show while Dialogue colors is on in [Setup, Features](page:v10). The speech tags that identify a quote (such as "Mira said") are hidden in the chat while the extension supplies this [Feature](help:glossary).
+Colors show while Dialogue colors is on in [Setup, Advanced](page:v10). The speech tags that identify a quote (such as "Mira said") are hidden in the chat while the extension supplies this [Feature](help:glossary).
 
 The saved color is checked against the chat's background. When it reaches a contrast of 7 to 1, it shows as saved. Below that, it is lightened or darkened step by step until it does. When the background is an image, or no step reaches 7 to 1, the text gets a small panel behind it. Changing SillyTavern's theme recolors the chat again.
 

@@ -1,51 +1,6 @@
 {
-  "note": "Runtime libraries of the search (memory DESIGN 4). Versions are pinned and each file is checked by tests/t_search.js. Downloads come from npm or jsDelivr only.",
+  "note": "Runtime libraries of the word search (memory DESIGN 4). Versions are pinned and each file is checked by tests/t_search.js. Downloads come from npm only.",
   "libraries": [
-    {
-      "name": "transformers.js",
-      "version": "4.3.2",
-      "license": "Apache-2.0",
-      "source": "https://registry.npmjs.org/@huggingface/transformers/-/transformers-4.3.2.tgz",
-      "use": "Runs the search model in the page (dist/transformers.min.js).",
-      "files": [
-        {
-          "path": "transformers/transformers.min.js",
-          "bytes": 587917,
-          "sha256": "8b5a3171f8876bab2b1820a7d65eb87628e3d30bb5ea85b9dd398e76eb34decb"
-        },
-        {
-          "path": "transformers/LICENSE",
-          "bytes": 11358,
-          "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
-        }
-      ]
-    },
-    {
-      "name": "onnxruntime-web",
-      "version": "1.31.0-dev.20260914-8d85527a0",
-      "license": "MIT",
-      "source": "https://registry.npmjs.org/onnxruntime-web/-/onnxruntime-web-1.31.0-dev.20260914-8d85527a0.tgz",
-      "use": "The WebAssembly runtime transformers.js 4.3.2 pins. The plain build is shipped (CPU, one thread), which is the file transformers.js asks for on a device without WebGPU. It is stored gzipped (3.7 MB against 14.3 MB, the repository limit for one file is 10 MB) and expanded in the page with the browser gunzip.",
-      "files": [
-        {
-          "path": "transformers/ort-wasm-simd-threaded.mjs",
-          "bytes": 24381,
-          "sha256": "c57ca56328877353a575e51bbca6f18450027d6c9bf2307a2cb2c41363b4de9f"
-        },
-        {
-          "path": "transformers/ort-wasm-simd-threaded.wasm.gz",
-          "bytes": 3695787,
-          "sha256": "604892b9aa1ca0ec7402313fab58b0f7bb13de702aa38a0cca7f9060137d9f7c",
-          "uncompressedSha256": "06ba057753da3847e4c24f02d91ab133455b0817c69a44993a9a53a2146df9e3",
-          "uncompressedBytes": 14264838
-        },
-        {
-          "path": "transformers/LICENSE-onnxruntime.txt",
-          "bytes": 1073,
-          "sha256": "2f07c72751aed99790b8a4869cf2311df85a860b22ded05fa22803587a48922c"
-        }
-      ]
-    },
     {
       "name": "minisearch",
       "version": "7.2.0",
@@ -84,13 +39,5 @@
         }
       ]
     }
-  ],
-  "model": {
-    "id": "Xenova/all-MiniLM-L6-v2",
-    "dtype": "q8",
-    "license": "Apache-2.0",
-    "bytes": 22434000,
-    "source": "https://huggingface.co/Xenova/all-MiniLM-L6-v2",
-    "note": "Not shipped. It downloads once from Hugging Face on first use and is cached in the page database (src/memory/embed.js)."
-  }
+  ]
 }

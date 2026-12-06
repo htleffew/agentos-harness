@@ -134,10 +134,10 @@ const tokenText = card => card.marker ? 'filled by SillyTavern' : `${card.raw ? 
  * that wording, but the wording itself is a stored prompt of the Prompts page. On a device whose Prompts page has no
  * saved wording for the feature, the card shows Source removed. Like any card whose source is gone it keeps sending the text
  * it came with, inserted at the end of the request by the working copy; the feature's own guidance, when the feature is on in
- * Setup, Features, is the shipped default, because riGroup reads the stored prompt.
+ * Setup, Advanced, is the shipped default, because riGroup reads the stored prompt.
  */
 const wordingFeature = item => item ? savedWordingOf(item) || (B.parseKey(item.key).source === B.SOURCE_MINE ? riFeatureOfVersion(B.parseKey(item.key).id) : '') : '';
-const wordingGone = feature => [`Your wording of ${FEATURES[feature]?.label || feature} came with this stack, but Setup, Prompts holds no saved wording for it. This card keeps sending the text below until you take it out.`, howItWorks('While the feature is on in Setup, Features, its guidance is the shipped default as well. Save this text on Setup, Prompts to make it the feature’s wording again.')];
+const wordingGone = feature => [`Your wording of ${FEATURES[feature]?.label || feature} came with this stack, but Setup, Prompts holds no saved wording for it. This card keeps sending the text below until you take it out.`, howItWorks('While the feature is on in Setup, Advanced, its guidance is the shipped default as well. Save this text on Setup, Prompts to make it the feature’s wording again.')];
 
 /** The chips a card carries for where it stands: Changed in source, Source removed, In another copy, Yours. */
 function statusChips(item, data) {
@@ -341,7 +341,7 @@ function riEditor(feature) {
     return h('div', { class: 'ri-bk-editor' },
         hint('This edits the stored prompt Setup, Prompts also shows. Saved wording goes in as its own card, on, and the shipped card turns off, one tap from back on.'),
         ids.length ? slot(ids, '', { bare: true, onChange: () => queueDraw() }) : hint('This feature has no stored prompt to edit here.'),
-        // The commentator voice has one home, in Setup, Features; this card edits only the Roast prompt, the same stored prompt that home shows.
+        // The commentator voice has one home, in Setup, Advanced; this card edits only the Roast prompt, the same stored prompt that home shows.
         feature === 'roast' ? homeLink(appRef, 'roast-voice', 'The commentator voice is set in {page}, beside this prompt.') : null);
 }
 
@@ -399,7 +399,7 @@ function stackPane(data) {
         h('div', { class: 'ri-bk-group' }, h('h4', { class: 'ri-ps-heading' }, 'Sent by Roleplay Instructions'),
             hint('The extension sends these cards at the end of the request, in this order. When you save your own wording on Setup, Prompts it goes in as its own card, on, and the shipped card turns off, one tap from back on.'),
             riList,
-            follows.length ? h('p', { class: 'ri-ps-meta', id: 'ri-bk-follows' }, `Follows Features: ${follows.map(key => FEATURES[key].label).join(', ')}. These features have no card in this stack, so their switch in Setup, Features decides.`) : null),
+            follows.length ? h('p', { class: 'ri-ps-meta', id: 'ri-bk-follows' }, `Follows Features: ${follows.map(key => FEATURES[key].label).join(', ')}. These features have no card in this stack, so their switch in Setup, Advanced decides.`) : null),
         checkSection(data),
         moving ? h('div', { class: 'ri-bk-placebar', role: 'status' }, h('span', {}, `Placing ${moving.keys.length === 1 ? label(data.byKey.get(moving.keys[0])) : `${moving.keys.length} cards`}. Tap Place here.`),
             button('Cancel', () => { ui.moving = null; draw(); }, { kind: 'primary' })) : null);

@@ -92,6 +92,7 @@ globalThis.fetch = async (url, init) => {
 globalThis.document ??= { createElement: () => ({ getContext: () => ({}) }), documentElement: {}, body: {} };
 globalThis.MutationObserver ??= class { observe() {} };
 const routing = await import('../src/routing.js');
+const Q = await import('../src/connection-queue.js');
 const spend = await import('../src/spend.js');
 const decide = await import('../src/memory/decide.js');
 const queueMod = await import('../src/memory/queue.js');
@@ -319,6 +320,11 @@ test('a fallback shows one note per outage, checks the route only when a job nee
 
 test('a fallback to a paid route says so', async () => {
     reset();
+    // A clock that jumps two minutes on every read: the 30 s and 60 s rests after the plain 429 are already over the
+    // moment they are set, so the route still backs off 30 s then 60 s (the receipt words say so) without the suite
+    // waiting them out.
+    let ticks = 0;
+    Q.resetConnectionQueues({ clock: () => Date.now() + (++ticks) * 120000 });
     probeUp = false;
     const nano = noNano();
     try {

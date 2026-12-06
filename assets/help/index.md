@@ -59,7 +59,7 @@ Choose a feature to find its pages. The Help button on an open page takes you to
 
 ## Settings
 
-- [Features](help:v10), Settings › Features
+- [Advanced](help:v10), Settings › Advanced
 
 ## Prompts and presets
 
@@ -72,6 +72,10 @@ Choose a feature to find its pages. The Help button on an open page takes you to
 - [Connections](help:settings), Connections and models › Connections
 - [Spend](help:spend), Connections and models › Spend
 - [Background jobs](help:background-jobs), Connections and models › Background jobs
+
+## Music
+
+- [Music](help:music), Music
 
 ## Appearance
 

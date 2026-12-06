@@ -16,7 +16,7 @@ The Node suites run without a browser. The automated browser suites launch headl
 - Node suites: `node --test tests/unit/*.mjs` and `node --test tests/t_routing.js tests/t_reply_tray.js tests/t_scene_header.js tests/t_message_menu.js` and the other node rows below. They need no host.
 - For manual bounded-area editing, serve `tests/fixtures/region-edit.html` and the required extension `src` modules on localhost. Open the fixture in the local Chrome session selected for QA. It uses the real viewer and saved versions with an in-page desk that paints the selected area. The swipe restoration and real desk route have separate Node tests.
 - A suite counts the requests it made itself. `L.requests()` in `lib.js` leaves out the background memory calls that follow each reply (`capture`, `chapter`, `condensed`); pass a kind, a list of kinds or `'all'` to read others.
-- `t_memory_store.js`, `t_memory_import.js` and `t_generated_books.js` write their evidence JSON only when `RI_WRITE_EVIDENCE` is set.
+- `t_memory_store.js`, `t_memory_import.js`, `t_capture.js` and `t_generated_books.js` write their evidence JSON only when `RI_WRITE_EVIDENCE` is set.
 - Suites that read fixtures from `docs/ux-overhaul` (`t_generated_books.js`, `t_memory_store.js`, `t_memory_scenarios.js`, `t_preset_switch.js`, `t_reply_cards.js`) print one SKIP line and pass when `docs/` is missing, because a release ships `tests/` without `docs/`. Browser suites write screenshots into `docs/ux-overhaul` only when `RI_EVIDENCE` is unset, so set `RI_EVIDENCE` on a machine without `docs/`.
 
 ## Every suite

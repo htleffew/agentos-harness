@@ -7,11 +7,15 @@ import { linkSheet, sheetStore } from '../src/image/sheets.js';
 import { sceneTracker, storeReplyTracker } from '../src/memory/capture.js';
 import { setJobChain } from '../src/routing.js';
 import { settings } from '../src/store.js';
-import { seedPictureFixture } from './image_fixtures.js';
 
-const SHOT = { shot: 'medium', shape: 'landscape', camera: 'eye level', adult: false, action: 'sitting close at the table', contactAction: 'other',
-    people: [{ code: 'P1', action: 'leaning on the table', place: 'left', contact: 'touching', expression: 'calm', gaze: 'toward her' },
-        { code: 'P2', action: 'holding a mug', place: 'right', contact: 'touching', expression: 'tired', gaze: 'toward him' }] };
+// The published checkout ships no private character adapters. This suite picks a LoRA recipe for each tap, so it runs
+// in the working checkout that holds the adapters.
+const shippedProfiles = JSON.parse(readFileSync(new URL('../src/image/model-profiles.json', import.meta.url), 'utf8'));
+if (!Object.values(shippedProfiles.models || {}).some(model => Object.keys(model.loras || {}).length)) { console.log('SKIP t_picture_scene_facts: this checkout ships no private character adapters.'); process.exit(0); }
+
+const SHOT = { shot: 'medium', camera: 'eye level', adult: false, action: 'sitting close at the table', contactAction: 'other', viewerParts: [],
+    people: [{ code: 'P1', pose: 'sitting at the kitchen table facing P2, forearms on the table', action: 'leaning on the table', touches: '', expression: 'calm', gaze: 'toward her', place: 'left' },
+        { code: 'P2', pose: 'sitting across the kitchen table from P1, one hand around a mug', action: 'holding a mug', touches: '', expression: 'tired', gaze: 'toward him', place: 'right' }] };
 
 async function tapWith(t, shot) {
     const text = 'Late at night the man and the woman talk across the kitchen table while rain beats on the window.';
@@ -27,7 +31,7 @@ async function tapWith(t, shot) {
     globalThis.SillyTavern = { getContext: () => host };
     globalThis.document = { getElementById: () => ({}), querySelector: () => null, querySelectorAll: () => [] };
     t.after(() => { delete globalThis.document; delete globalThis.SillyTavern; });
-    const st = seedPictureFixture(settings());
+    const st = settings();
     st.imageDesk = { address: '127.0.0.1:8295' };
     st.imagePicture = {};
     setJobChain('shot', [{ route: 'main' }]);

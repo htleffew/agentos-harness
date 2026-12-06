@@ -135,7 +135,7 @@ const expected = {
     },
 };
 
-test('the reading face uses system fonts and headings share the bundled typewriter face', () => {
+test('the reading face uses system fonts and headings follow the reading face', () => {
     const base = new Map(sheets.get('src/ui/theme/tokens.css').find(rule => rule.selector === ':root').declarations);
     assert.equal(base.get('--ri-font'), "'RI Plex Mono', ui-monospace, monospace");
     assert.equal(base.get('--ri-font-read'), 'system-ui, "Segoe UI", sans-serif');

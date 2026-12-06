@@ -1,7 +1,7 @@
-// MB4 on a real SillyTavern 1.19 host with touch and the mock model: the search model loads once and then from cache,
-// the library comes from the extension folder, a managed book's entries leave the host's request above the history and
-// join the recall block with the host's own scan still deciding what fires, a behavior book stays with the host, and a
-// secret only the persona holds never reaches the request. Set RI_MB4_EVIDENCE to save the observations.
+// MB4 on a real SillyTavern 1.19 host with touch and the mock model: the search runs on the device as keyword search with
+// no model download, a managed book's entries leave the host's request above the history and join the recall block with
+// the host's own scan still deciding what fires, a behavior book stays with the host, and a secret only the persona holds
+// never reaches the request. Set RI_MB4_EVIDENCE to save the observations.
 //
 // The extension folder must hold vendor/ (the helper suites in lib.js do not copy it); install it with the host's own sync.
 const fs = require('fs');
@@ -55,30 +55,38 @@ async function main() {
     await L.setupApi(page);
     await L.setSettings(page, { check: { mode: 'off' } });
 
-    // ------------------------------------------------------------ the search model: shipped library, one download, then the cache
+    // ------------------------------------------------------------ the search runtime: keyword on the device, no WASM model
     if (PARTS.includes('model')) {
         const probe = () => page.evaluate(async ext => {
             const R = await import(`${ext}/src/recall.js`);
+            const I = await import(`${ext}/src/memory/index.js`);
             const { embedder } = R.recallRuntime();
             const t0 = performance.now();
             const loaded = await embedder.load();
             const loadMs = performance.now() - t0;
             const status = embedder.status();
-            const vecs = loaded ? await embedder.embed(['Flint, the black stallion, has a loose left foreshoe.', 'The horse has a loose shoe.', 'The harbor fee at Fenbury is twenty silver.']) : [];
-            const dot = (a, b) => a.reduce((s, x, i) => s + x * b[i], 0);
+            const vecs = await embedder.embed(['Night, the black stallion, has a loose left foreshoe.']);
+            const tokens = embedder.count('Night, the black stallion, has a loose left foreshoe.');
+            const records = [
+                { id: 'fee', kind: 'fact', subject: 'Saltmar', text: 'The harbour fee at Saltmar is twenty silver.', srcTurn: 1, importance: 5 },
+                { id: 'horse', kind: 'fact', subject: 'Night', text: 'Night, the black stallion, has a loose left foreshoe.', srcTurn: 2, importance: 5 },
+                { id: 'gate', kind: 'fact', subject: 'Keep', text: 'The east gate sticks in the cold.', srcTurn: 3, importance: 5 },
+            ];
+            const index = I.createSearchIndex({ embedder });
+            await index.sync({ records, chapters: [], exchanges: [], entries: [], turn: 3 });
+            const word = await index.search({ message: 'How much is the harbour fee at Saltmar?', turn: 4 });
             const files = await indexedDB.databases?.().then(list => list.map(d => d.name)).catch(() => []);
-            return { loaded, loadMs: Math.round(loadMs), status, dim: vecs[0]?.length || 0, similar: vecs.length ? +dot(vecs[0], vecs[1]).toFixed(3) : 0, different: vecs.length ? +dot(vecs[0], vecs[2]).toFixed(3) : 0, tokens: embedder.count('Flint, the black stallion, has a loose left foreshoe.'), databases: files };
+            return { loaded, loadMs: Math.round(loadMs), status, dim: vecs[0]?.length || 0, vectors: vecs.length, tokens, mode: word.mode, found: word.items.map(item => item.rec.id), databases: files };
         }, EXT);
         const before = requests.length;
         const first = await probe();
         const firstRequests = requests.slice(before);
-        const hf = urls => urls.filter(u => /huggingface\.co|hf\.co/.test(new URL(u).host));
-        save('model-first-load', { ...first, requests: firstRequests.map(u => new URL(u).host + new URL(u).pathname).filter(u => !/\/api\//.test(u)).slice(0, 40) });
-        check('the search model loads in the page and embeds (384 dimensions)', first.loaded && first.dim === 384 && first.status.state === 'ready', JSON.stringify({ loadMs: first.loadMs, state: first.status.state, downloaded: !first.status.fromCache }));
-        check('the first load downloads the model files from Hugging Face', hf(firstRequests).some(u => /onnx\/model_quantized\.onnx/.test(u)) && first.status.fromCache === false, `${hf(firstRequests).length} requests to Hugging Face`);
-        check('similar sentences score higher than unrelated ones', first.similar > first.different + 0.2 && first.tokens >= 8, `similar ${first.similar}, different ${first.different}, ${first.tokens} tokens`);
-        check('the runtime library and the WebAssembly runtime come from the extension folder, not from a CDN', requests.some(u => /vendor\/transformers\/transformers\.min\.js/.test(u)) && requests.some(u => /vendor\/transformers\/ort-wasm-simd-threaded\.wasm/.test(u)) && !requests.some(u => /jsdelivr|unpkg|cdnjs/.test(u)), `hosts: ${[...new Set(requests.map(u => new URL(u).host))].join(", ")}`);
-        // a second load in the same page needs no download, and a reload of the page loads from the database
+        save('search-runtime', { ...first, requests: firstRequests.map(u => new URL(u).host + new URL(u).pathname).filter(u => !/\/api\//.test(u)).slice(0, 40) });
+        check('the search runtime is the zero-RAM keyword embedder: nothing loads and no vectors are made', first.loaded === false && first.status.state === 'off' && first.dim === 0 && first.vectors === 0 && first.tokens >= 8, JSON.stringify({ loaded: first.loaded, state: first.status.state, dim: first.dim, tokens: first.tokens }));
+        check('the first search downloads no model and asks Hugging Face for nothing', !firstRequests.some(u => /huggingface\.co|hf\.co/.test(new URL(u).host)), `${firstRequests.filter(u => /huggingface\.co|hf\.co/.test(new URL(u).host)).length} requests to Hugging Face`);
+        check('the keyword search finds the record her message is about, with no model', first.mode === 'word' && first.found[0] === 'fee', `mode ${first.mode}, found ${JSON.stringify(first.found)}`);
+        check('the WASM runtime and the transformer library are never fetched', !requests.some(u => /vendor\/transformers|ort-wasm|transformers\.min\.js/.test(u)), `hosts: ${[...new Set(requests.map(u => new URL(u).host))].join(", ")}`);
+        // a reload keeps the keyword path: nothing is downloaded or restored from a model cache
         await page.reload({ waitUntil: 'domcontentloaded' });
         await page.waitForFunction(() => globalThis.SillyTavern?.getContext && document.getElementById('send_textarea') && !document.getElementById('preloader'), null, { timeout: 90000 });
         await page.waitForTimeout(1500);
@@ -86,9 +94,8 @@ async function main() {
         const before2 = requests.length;
         const second = await probe();
         const secondRequests = requests.slice(before2);
-        save('model-second-load', { ...second, hfRequests: hf(secondRequests).length });
-        check('after a reload the model loads from the cache with no request to Hugging Face', second.loaded && second.status.fromCache === true && hf(secondRequests).length === 0, `${second.loadMs} ms, ${hf(secondRequests).length} requests to Hugging Face, ${secondRequests.filter(u => /vendor\//.test(u)).length} to the extension's vendor folder`);
-        check('the loaded vectors are the same as the first load', Math.abs(second.similar - first.similar) < 0.01, `${first.similar} then ${second.similar}`);
+        save('search-runtime-second-load', { ...second, modelRequests: secondRequests.filter(u => /huggingface\.co|hf\.co|vendor\/transformers/.test(u)).length });
+        check('after a reload the same keyword search runs with no download and the same answer', second.loaded === false && second.mode === 'word' && second.found[0] === 'fee' && !secondRequests.some(u => /huggingface\.co|hf\.co|vendor\/transformers/.test(u)), `${second.loadMs} ms, ${second.found.length} records found`);
     }
 
     // ------------------------------------------------------------ a managed book: the host's scan decides, the entries move into the recall block
@@ -102,12 +109,12 @@ async function main() {
             { key: ['castle'], group: 'castles', comment: 'Castle A', content: 'Castle Brenholt stands on the northern ridge with two towers.' },
             { key: ['castle'], group: 'castles', groupWeight: 100, comment: 'Castle B', content: 'Castle Dunmere stands on the southern shore with one tower.' },
             { key: [], constant: true, comment: 'Ostrem', content: 'The kingdom of Ostrem lies in the north and keeps four seasons.' },
-            { key: ['moon'], comment: 'Moon', content: 'The new moon is the night of the harbor market in Fenbury.' },
+            { key: ['moon'], comment: 'Moon', content: 'The new moon is the night of the harbor market in Saltmar.' },
         ];
         await makeBook(page, BOOK, entries);
         await L.setSettings(page, { recall: { books: {} } });
         const has = (text, snippet) => text.includes(snippet);
-        const FIRED = ['dragon Veyrath', 'river Alder', 'new moon is the flint'];
+        const FIRED = ['dragon Veyrath', 'river Alder', 'new moon is the night'];
         const CASTLES = ['Castle Brenholt', 'Castle Dunmere'];
         const messages = ['I ask about the dragon and the river by the castle.', 'I ask about the new moon and the river.', 'I talk about the dragon only.'];
 
@@ -179,18 +186,18 @@ async function main() {
             const { memoryStore } = await import(`${ext}/src/memory/store.js`);
             const store = memoryStore();
             await store.record([
-                { op: 'add', record: { id: 'persona-secret', kind: 'secret', subject: 'Selwyn', attribute: 'letter', text: 'Selwyn burned the copper letter in the forge before the vanguard arrived.', holders: [persona], status: 'current', importance: 8 }, origin: { type: 'you', route: 'test' } },
-                { op: 'add', record: { id: 'shared-secret', kind: 'secret', subject: 'Selwyn', attribute: 'debt', text: 'Selwyn owes Marlo forty silver for the stolen mule.', holders: [char, persona], status: 'current', importance: 8 }, origin: { type: 'you', route: 'test' } },
-                { op: 'add', record: { id: 'plain', kind: 'fact', subject: 'Selwyn', attribute: 'forge', text: 'Selwyn keeps the forge at the keep gate and shoes the vanguard horses.', status: 'current', importance: 5 }, origin: { type: 'you', route: 'test' } },
+                { op: 'add', record: { id: 'persona-secret', kind: 'secret', subject: 'Brannic', attribute: 'letter', text: 'Brannic burned the copper letter in the forge before the vanguard arrived.', holders: [persona], status: 'current', importance: 8 }, origin: { type: 'you', route: 'test' } },
+                { op: 'add', record: { id: 'shared-secret', kind: 'secret', subject: 'Brannic', attribute: 'debt', text: 'Brannic owes Darius forty silver for the stolen mule.', holders: [char, persona], status: 'current', importance: 8 }, origin: { type: 'you', route: 'test' } },
+                { op: 'add', record: { id: 'plain', kind: 'fact', subject: 'Brannic', attribute: 'forge', text: 'Brannic keeps the forge at the keep gate and shoes the vanguard horses.', status: 'current', importance: 5 }, origin: { type: 'you', route: 'test' } },
             ]);
         }, { ext: EXT, persona: names.persona, char: names.char });
         L.resetLog();
-        await L.send(page, 'I ask Selwyn what happened to the copper letter in the forge and whether he owes Marlo for the mule.');
+        await L.send(page, 'I ask Brannic what happened to the copper letter in the forge and whether he owes Darius for the mule.');
         const t = requestText(lastReply());
         const block = (t.match(/<recall>[\s\S]*?<\/recall>/) || [''])[0];
         save('secret-request-block', block);
         check('a secret held only by the persona stays out of the request (final payload)', !/burned the copper letter|before the vanguard arrived/.test(t), `block: ${block.replace(/\n/g, ' ').slice(0, 300)}`);
-        check('a secret the viewpoint character knows is sent, with its holders named', /owes Marlo forty silver/.test(block) && new RegExp(`known_by="[^"]*${names.char}`).test(block), '');
+        check('a secret the viewpoint character knows is sent, with its holders named', /owes Darius forty silver/.test(block) && new RegExp(`known_by="[^"]*${names.char}`).test(block), '');
         check('the plain fact is sent in the recall block', /shoes the vanguard horses/.test(block), '');
     }
 
@@ -201,22 +208,14 @@ async function main() {
         for (const rate of [1, 4, 6]) {
             await cdp.send('Emulation.setCPUThrottlingRate', { rate });
             rows.push({ cpuSlowdown: rate, ...await page.evaluate(async ext => {
-                const R = await import(`${ext}/src/recall.js`);
                 const S = await import(`${ext}/src/memory/search.js`);
                 const I = await import(`${ext}/src/memory/index.js`);
                 const D = await import(`${ext}/src/memory/device-db.js`);
                 const E = await import(`${ext}/src/memory/embed.js`);
                 const median = xs => xs.slice().sort((a, b) => a - b)[Math.floor(xs.length / 2)];
-                const { embedder } = R.recallRuntime();
-                await embedder.load();
-                const passage = 'Chapter 2 | Selka\'s room | Springtide 23 | Vesk, Selka\nI ask Vesk what he carries. He keeps his mother\'s wooden bird button in the inner pocket of his left saddlebag and turns it over while the column waits at the ford. '.repeat(3);
-                const tokens = embedder.count(passage);
-                const embedTimes = [];
-                for (let i = 0; i < 8; i++) { const t0 = performance.now(); await embedder.embed([`Who keeps the button ${i} in the saddlebag?`]); embedTimes.push(performance.now() - t0); }
-                const passTimes = [];
-                for (let i = 0; i < 6; i++) { const t0 = performance.now(); await embedder.embed([passage.slice(0, 700) + i]); passTimes.push(performance.now() - t0); }
                 const records = Array.from({ length: 2000 }, (_, i) => ({ id: `r${i}`, kind: 'fact', subject: `Subject ${i % 80}`, text: `Subject ${i % 80} did thing ${i} near place ${i % 37} with person ${i % 53} on day ${i % 90}.`, importance: 3 + (i % 7), srcTurn: (i % 400) + 1 }));
-                const index = I.createSearchIndex({ embedder: E.hashEmbedder(), db: D.memoryItems() });
+                // the shipped path: keyword only, the zero-RAM embedder
+                const index = I.createSearchIndex({ embedder: E.disabledEmbedder(), db: D.memoryItems() });
                 const t0 = performance.now();
                 await index.sync({ records, chapters: [], exchanges: [], entries: [], turn: 400 });
                 const buildMs = performance.now() - t0;
@@ -224,23 +223,21 @@ async function main() {
                 await index.sync({ records, chapters: [], exchanges: [], entries: [], turn: 400 }, { embed: 'wait' });
                 const resyncMs = performance.now() - t2;
                 const scoreTimes = [], totalTimes = [];
-                for (let i = 0; i < 20; i++) { const res = await index.search({ message: `What did subject ${i} do near place ${i % 37} with person ${i % 53}?`, turn: 401, scene: { place: 'Gatehouse', time: 'Dusk', present: ['Vesk'] } }); scoreTimes.push(res.time.score); totalTimes.push(res.time.total); }
+                for (let i = 0; i < 20; i++) { const res = await index.search({ message: `What did subject ${i} do near place ${i % 37} with person ${i % 53}?`, turn: 401, scene: { place: 'Gatehouse', time: 'Dusk', present: ['Hale'] } }); scoreTimes.push(res.time.score); totalTimes.push(res.time.total); }
                 const word = S.createWordIndex();
                 for (const u of S.buildUnits({ records })) word.add(u);
                 const wordTimes = [];
                 for (let i = 0; i < 20; i++) { const q = `subject ${i} place ${i % 37} person ${i % 53} day ${i}`; const t1 = performance.now(); word.search(q); wordTimes.push(performance.now() - t1); }
                 return {
-                    units: 2000, passageTokens: tokens,
-                    queryEmbedMs: +median(embedTimes).toFixed(1), passageEmbedMs: +median(passTimes).toFixed(1),
-                    miniSearchQueryMs: +median(wordTimes).toFixed(2), scoreAndAdmitMs: +median(scoreTimes).toFixed(2), searchWithMockEmbedderMs: +median(totalTimes).toFixed(2), buildIndexMs: Math.round(buildMs), resyncUnchangedMs: Math.round(resyncMs),
-                    queryCostWithRealModelMs: +(median(embedTimes) + median(scoreTimes)).toFixed(1),
+                    units: 2000,
+                    miniSearchQueryMs: +median(wordTimes).toFixed(2), scoreAndAdmitMs: +median(scoreTimes).toFixed(2), searchMs: +median(totalTimes).toFixed(2), buildIndexMs: Math.round(buildMs), resyncUnchangedMs: Math.round(resyncMs),
                 };
             }, EXT) });
         }
         await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
         save('timings-desktop-chrome', rows);
         for (const row of rows) console.log('timing', JSON.stringify(row));
-        check('a query costs 0.15 s or less at 2,000 units on this browser at 1x, 4x and 6x CPU slowdown', rows.every(r => r.queryCostWithRealModelMs <= 150), rows.map(r => `${r.cpuSlowdown}x ${r.queryCostWithRealModelMs} ms`).join(', '));
+        check('a keyword query costs 0.15 s or less at 2,000 units on this browser at 1x, 4x and 6x CPU slowdown', rows.every(r => r.searchMs <= 150), rows.map(r => `${r.cpuSlowdown}x ${r.searchMs} ms`).join(', '));
     }
 
     check('no page error', errors.length === 0, errors.slice(0, 3).join(' | '));
