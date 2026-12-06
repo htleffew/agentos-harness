@@ -514,6 +514,17 @@ test('a Strip only card keeps its Strip marks and draws no card in Compact or Ex
     assert.deepEqual(shown.filter(card => !card.stripOnly).map(card => card.id), ['characters'], 'the tray draws the rest');
 });
 
+test('a card without its own mark set to Strip only gets a mark on the Strip instead of vanishing', () => {
+    chatOf(reply());
+    const config = catalog.setMode(catalog.normalizeConfig(undefined), 'plan', 'strip');
+    const cards = buildTrayCards(view({ planning: 'Heather slips out at first light.' }), config);
+    const shown = tray.visibleCards(cards, {});
+    const marks = tray.stripMarks(shown);
+    assert.ok(shown.some(card => card.id === 'plan' && card.stripOnly), 'Director\'s desk is Strip only');
+    assert.ok(marks.only.some(item => item.id === 'plan'), 'the desk keeps a mark on the Strip');
+    assert.equal(marks.only.find(item => item.id === 'plan').label, "Director's desk");
+});
+
 test('Roll draws one line per live roll and nothing for a reply with none (B22, B73)', async () => {
     const dice = await import('../src/dice.js');
     let config = catalog.setMode(catalog.setMode(catalog.normalizeConfig(undefined), 'roll', 'tray'), 'stats', 'tray');

@@ -1008,6 +1008,19 @@ export function chooseAutomaticSpeakerColor(key) {
     return color;
 }
 
+/** The saved colour of a character by display name, matched on aliases, adjusted for a dark surface; null when none. */
+export function speakerColorFor(name) {
+    const speakers = prefs()?.speakers || {};
+    const wanted = normalize(String(name || ''));
+    if (!wanted) return null;
+    for (const speaker of Object.values(speakers)) {
+        if ((speaker?.aliases || []).some(alias => normalize(alias) === wanted)) {
+            return displayColor(speaker.color, null) || speaker.color;
+        }
+    }
+    return null;
+}
+
 function luminance(rgb) {
     return rgb.map(v => v/255).reduce((sum,v,i) => sum + [0.2126,0.7152,0.0722][i]*(v <= 0.04045 ? v/12.92 : ((v+0.055)/1.055)**2.4),0);
 }

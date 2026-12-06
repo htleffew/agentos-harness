@@ -1,12 +1,13 @@
 // Stat sheets on screen (DESIGN 6.9): the sheet editor the Stats card and Story, Characters, Stats share, and the Dice
 // display row of Setup, Look, Reply tray. A value she types is marked "yours", and no later inference changes it.
-import { h, field, textInput } from './dom.js';
+import { h, field, textInput, toggle } from './dom.js';
 import { home } from './homes.js';
-import { settings, saveSettings } from '../store.js';
+import { settings, saveSettings, saveChatState } from '../store.js';
 import { registerPage } from './page-registry.js';
 import { isChatOpen, names } from '../st.js';
 import { savedSheets, statNames, statsOf, setStatByHand, releaseStat, inferChatSheets, DEFAULT_STATS, MOD_MIN, MOD_MAX } from '../stat-sheets.js';
 import { DISPLAY, diceDisplay, setDiceDisplay, diceOn } from '../dice.js';
+import { effectiveModules, prefs } from '../v10.js';
 
 const icon = (name, extra = '') => h('i', { class: `fa-solid ${name} ${extra}`.trim(), 'aria-hidden': 'true' });
 const signed = n => `${n > 0 ? '+' : ''}${n}`;
@@ -123,7 +124,10 @@ registerPage({ id: 'stat-sheets', group: 'story', tab: 'characters', label: 'Sta
     help: 'Set the numbers added to dice rolls for your persona and other characters.',
     render(body, app) {
         const redraw = () => { app?.render?.(); redrawTrays(); };
+        const dice = () => prefs()?.modules?.dice ?? effectiveModules().dice;
         body.append(h('div', { class: 'ri-stat-page' },
+            isChatOpen() && h('div', { class: 'ri-section ri-feature-controls' },
+                field('Dice', null, toggle(dice(), value => { const p = prefs(); if (!p) return; const m = p.modules ||= {}; m.dice = value; saveChatState(); redraw(); }, 'Dice'))),
             h('p', { class: 'ri-help' }, diceOn() ? `Every roll adds the actor's modifier for its stat, from ${MOD_MIN} to +${MOD_MAX}. 0 is ordinary.` : 'Dice are off. The sheets are kept for when you turn them on.'),
             sheetEditor(redraw), isChatOpen() ? inferButton(redraw) : null, statList(redraw)));
     } });

@@ -13,8 +13,6 @@ export const HOMES = {
     'scene-checks':      { page:'writing', label:'Continuity guidance',          links:[] },
     'npc-avoid':         { page:'writing', label:'New NPC names to avoid',              links:['portrayal'] },
     'roast-voice':       { page:'v10',     label:'Roast commentator voice',             links:['display'] },
-    'roast-switches':    { page:'v10',     label:'Roast on or off',                     links:['display'] },
-    'module-switches':   { page:'v10',     label:'Extension features',                  links:[] },
     'dice-stats':        { page:'stat-sheets', label:'Stats in use',                    links:[] },
     'pronouns':          { page:'portrayal', label:'Pronouns',                          links:[] },
     'set-storage':       { page:'set-rules', label:'Where your lists are kept',          links:[] },

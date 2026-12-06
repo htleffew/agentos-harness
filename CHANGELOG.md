@@ -1,5 +1,14 @@
 # Changelog
 
+## 10.0.100
+
+- The cards under a reply are drawn cards. Each character keeps their own neon color in the cast and in their name chips, and each card shows in its own color.
+- The cards for Reply plan, Roast, Sent and Notes now show their icon beside the text, like the other cards.
+- Every character in the cast opens the same way.
+- Each feature's switch and its Show under replies choice now live on that feature's own page, and the page collapses to just the switch when the feature is off. There is no separate Features page anymore. Dice is on Stats, and Plot offers is with Plot.
+- The old Features page is now called Advanced. It holds the advanced prompts, the Roast voice and the version.
+- You don't need to do anything after updating. These changes have passed their tests, and nobody has yet seen them in the app.
+
 ## 10.0.99
 
 - With **See prompt first** on, **Draw** works while the shot is still being worked out. If you tap it before the prompt shows, the panel closes and the picture starts as soon as the shot is ready. The dot on the **Picture** button blinks until it's drawn.

@@ -26,7 +26,7 @@ test('Opening comes first on Scene only while the chat holds its first message',
     setTreeHints({openingFirst:()=>false});
     assert.deepEqual(scene(),['state','opening','corrections']);
     assert.equal(find('world').label,'Memory book');
-    assert.equal(find('v10').label,'Features');
+    assert.equal(find('v10').label,'Advanced');
     assert.equal(find('settings').label,'Connections');
 });
 

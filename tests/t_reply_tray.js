@@ -108,6 +108,16 @@ test('a feature on Theirs shows none of its cards or Strip marks; features on Ou
     assert.equal(tray.stripMarks(tray.visibleCards(cards, effectiveModules())).scene.place, 'Elerian Keep stables');
 });
 
+test('a character keeps their saved colour by name or alias, and none when no speaker is saved', async () => {
+    const { speakerColorFor } = await import('../src/v10.js');
+    host.chat = [{ is_user: false, mes: 'x', extra: {} }];
+    host.chatMetadata.roleplay_instructions = { v10: { speakers: { 'speaker:hale': { name: 'Hale', aliases: ['hale', 'hale of verath'], color: '#D9822B' } } } };
+    const hex = /^#[0-9a-f]{6}$/i;
+    assert.match(String(speakerColorFor('Hale of Verath') || ''), hex, 'matched by alias');
+    assert.match(String(speakerColorFor('hale') || ''), hex, 'matched by short alias');
+    assert.equal(speakerColorFor('Marten'), null, 'an unknown name has no colour');
+});
+
 const ON = { state: true, worldEvents: true, roast: true };
 const section = (id, value) => ({ id, value });
 

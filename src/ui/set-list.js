@@ -85,7 +85,7 @@ export function renderSetList(body, app, kind) {
     if (instruction) {
         const setup = !names.length && !knownSets('events').length && !knownSets('style').length && isChatOpen()
             && h('div', { class:'ri-note' },
-                button('Set up this chat', () => app.openSetting('v10', 'ri-story-workflow'), { kind:'ghost' }));
+                button('Set up this chat', () => app.openPage('v10'), { kind:'ghost' }));
         body.append(
             h('section', { class:'ri-section' },
                 h('h3', { class:'ri-section-title' }, config.title),
@@ -99,7 +99,7 @@ export function renderSetList(body, app, kind) {
         body.append(section(config.title,
             enabledV10() && h('div', { class:'ri-note' },
                 h('p', {}, `Plot offers are ${effectiveModules().worldEvents ? 'on' : 'off'} for this chat. They can suggest developments of their own.`),
-                button('Change plot offers', () => app.openSetting('v10', 'ri-module-worldEvents', 'chat'), { kind:'ghost' })),
+                button('Change plot offers', () => app.openPage('plots'), { kind:'ghost' })),
             home('event-wording', slot(['event'], 'Customize in-chat story event wording', { contextual:true })),
             slot(['eventWriterRules', 'anywhere', 'situationRules', 'complicationRules', 'driverRules', 'toneRules', 'stakeRules', 'rewriteRules', 'systemItems', 'systemRewrite'], 'Customize Write with AI prompts'),
             cards));

@@ -26,6 +26,7 @@ import { threadsAt } from './cards/plot.js';
 const fold = value => String(value ?? '').toLocaleLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 const words = value => String(value || '').replace(/[-_]+/g, ' ');
 const firstLine = text => String(text || '').split(/\r?\n/).map(line => line.trim()).find(Boolean) || '';
+const icon = (name, extra = '') => h('i', { class: `fa-solid ${name} ${extra}`.trim(), 'aria-hidden': 'true' });
 const asList = value => Array.isArray(value) ? value : String(value ?? '').split(/\s*[,;]\s*/).filter(Boolean);
 const present = value => value !== undefined && value !== null && value !== '' && !(Array.isArray(value) && !value.length);
 const sceneTime = scene => [sceneDateLabel(scene), scene.time ?? scene.when].filter(Boolean).join(', ');
@@ -375,7 +376,8 @@ function memoryChangesSection(changes, redraw) {
 registerCardRenderer('plan', env => {
     const text = env.view.planning;
     if (!text || !env.on('plan')) return null;
-    return { first: firstLine(text), body: () => [
+    return { first: firstLine(text), headline: () => [icon('fa-route', 'ri-h-icon'), h('span', { class: 'ri-h-text' }, firstLine(text))],
+        body: () => [
         h('details', { class: 'ri-c-fold ri-c-plan' }, h('summary', {}, h('span', { class: 'ri-c-clamp' }, firstLine(text))), quoteBlock(text)), footer(env)] };
 });
 
@@ -394,18 +396,22 @@ function emphasis(line) {
 registerCardRenderer('roast', env => {
     const text = env.view.roast;
     if (!text || !env.on('voice')) return null;
-    return { first: firstLine(text).replace(/\*+/g, ''), body: () => [quoteBlock(text, { format: emphasis }),
+    const line = firstLine(text).replace(/\*+/g, '');
+    return { first: line, headline: () => [icon('fa-fire', 'ri-h-icon'), h('span', { class: 'ri-h-text' }, line)],
+        body: () => [quoteBlock(text, { format: emphasis }),
         executionDetails({ label: 'Roast', stage: 'reply', connection: 'Original reply connection', attempts: 0, outcome: 'completed', result: 'Generated in the character reply.' }),
         footer(env)] };
 });
 
 // World Info, Sent and Notes come from the reply's own receipts; the caller builds their bodies.
+const EXTRA_ICON = { lore: 'fa-book', sent: 'fa-receipt', notes: 'fa-note-sticky' };
 for (const id of ['lore', 'sent', 'notes']) {
     registerCardRenderer(id, env => {
         const extra = env.view.extras?.[id];
         if (!extra || !env.on(CARD_FIELD[id])) return null;
         const line = id === 'lore' && Array.isArray(extra.titles) ? loreHeadline(extra.titles) : null;
-        return { first: extra.first, headline: line?.nodes, body: extra.body, warnings: extra.warnings, calls: extra.calls };
+        return { first: extra.first, headline: line?.nodes || (extra.first ? () => [icon(EXTRA_ICON[id], 'ri-h-icon'), h('span', { class: 'ri-h-text' }, firstLine(extra.first))] : undefined),
+            body: extra.body, warnings: extra.warnings, calls: extra.calls };
     });
 }
 const CARD_FIELD = { lore: 'entries', sent: 'sent', notes: 'notes' };

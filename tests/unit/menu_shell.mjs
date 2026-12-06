@@ -85,7 +85,7 @@ test('five top tabs with the nested tabs of DESIGN.md 3.1, in order',()=>{
         ['Random instructions','Random story events','Random writing style','Goal','Writing'],
         ['Bar','Library'],
         ['Reply guidance history','Context','Request log'],
-        ['Features','Preset prompts','Memory','Connections','Look','Prompts','Help'],
+        ['Advanced','Preset prompts','Memory','Connections','Look','Prompts','Help'],
     ]);
     assert.equal(tabs.flatMap(top=>top.nested).length,21);
     assert.deepEqual(tabs.map(top=>top.family),['story','direction','reply','review','setup']);

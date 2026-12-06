@@ -3,6 +3,7 @@
 // Card content comes from the caller (sent.js or the card catalog); this file draws the container.
 import { chatState, saveChatState, saveSettings, settings } from '../store.js';
 import { isChatOpen } from '../st.js';
+import { speakerColorFor } from '../v10.js';
 import { h } from './dom.js';
 import { registerPage } from './page-registry.js';
 import { renderCardSettings } from './tray-settings.js';
@@ -119,10 +120,15 @@ export function stripMarks(cards) {
     const scene = byId.get('scene');
     const people = byId.get('characters');
     const changes = byId.get('changes');
+    // A card set to Strip only has its mark on the Strip and no card. Scene, Characters, Story changes and Sent (calls)
+    // have their own marks; every other Strip-only card gets one chip of its own, tappable to open it.
+    const only = cards.filter(card => card.stripOnly && !['scene', 'characters', 'changes', 'sent'].includes(card.id))
+        .map(card => ({ id: card.id, label: card.label, icon: card.icon || 'fa-circle', first: card.first || '', card }));
     return {
         scene: scene?.strip || null,
         people: people?.names || [],
         changes: changes?.count || 0,
+        only,
         warnings: cards.flatMap(card => card.warnings || []),
         calls: cards.flatMap(card => card.calls || []),
     };
@@ -255,13 +261,16 @@ function viewSwitch(current, choose) {
             onclick: event => { event.stopPropagation(); choose(value, event.currentTarget === document.activeElement); } }, icon(VIEW_ICONS[value]))));
 }
 
-function stripRow(marks, { view, choose, open, banner, problemsId, problemsOpen, toggleProblems }) {
+function stripRow(marks, { view, choose, open, select, banner, problemsId, problemsOpen, toggleProblems }) {
     // B80: in Compact the scene banner below carries place, time and people, so the Strip keeps only its marks.
     const summary = [
         banner ? null : sceneLine(marks.scene),
         banner ? null : peopleMarks(marks.people),
         marks.changes ? h('span', { class: 'ri-tray-count' }, `${marks.changes} ${marks.changes === 1 ? 'change' : 'changes'}`) : null,
         marks.calls.length ? h('span', { class: 'ri-tray-call', title: marks.calls.join('; '), 'aria-label': marks.calls.join('; ') }) : null,
+        ...marks.only.map(item => h('button', { type: 'button', class: 'ri-tray-only', 'data-card': item.id,
+            title: item.first ? `${item.label}: ${item.first}` : item.label, 'aria-label': item.label,
+            onclick: event => { event.stopPropagation(); select(item.card); } }, icon(item.icon))),
     ].filter(Boolean);
     return h('div', { class: 'ri-tray-strip' },
         h('button', { type: 'button', class: 'ri-tray-summary', 'aria-label': view === 'strip' ? 'Open the reply tray' : 'Reply tray',
@@ -334,13 +343,15 @@ function castMeter({ id, label, value, delta }) {
 
 function castOverview(card, people, select, folds) {
     if (!people.length) return null;
-    const initial = folds || new Set([people[0].name]);
+    const initial = folds || new Set(people.map(person => person.name));
     const openCharacters = () => select('characters');
     const personTile = person => {
         const glance = ['energy', 'scared'].map(id => person.meters.find(meter => meter.id === id)).filter(Boolean)
             .map(meter => `${meter.label} ${meter.value}`).join(' · ');
         const empty = !person.outfit && !person.meters.length;
-        return h('details', { class: 'ri-blend-person', 'data-cast-name': person.name, open: initial.has(person.name) },
+        const color = speakerColorFor(person.name);
+        return h('details', { class: 'ri-blend-person', 'data-cast-name': person.name, open: initial.has(person.name),
+            style: color ? { '--ri-person': color } : null },
             h('summary', {}, h('span', { class: 'ri-blend-name' }, person.name),
                 person.absent && h('span', { class: 'ri-blend-mood' }, 'Not in this reply'),
                 person.mood && h('span', { class: 'ri-blend-mood' }, person.mood),
@@ -467,12 +478,14 @@ export function replyTray({ id, latest, cards, modules, previous, warnings = [] 
             problems.hidden = !state.problemsOpen;
             event.currentTarget.setAttribute('aria-expanded', String(state.problemsOpen));
         };
+        const openable = state.selected && drawn.every(card => card.id !== state.selected.id)
+            ? [...drawn, state.selected] : drawn;
         root.replaceChildren(...[
-            stripRow(marks, { view: state.view, choose, open, banner: !!compact?.querySelector?.('.ri-tray-banner'), problemsId, problemsOpen, toggleProblems }),
+            stripRow(marks, { view: state.view, choose, open, select, banner: !!compact?.querySelector?.('.ri-tray-banner'), problemsId, problemsOpen, toggleProblems }),
             problems,
             latest && headerMode() === 'tray' ? headerNote() : null,
             compact,
-            state.view === 'expanded' ? expandedPanel(drawn, state.selected, select) : null,
+            state.view === 'expanded' ? expandedPanel(openable, state.selected, select) : null,
         ].flat().filter(Boolean));
     };
     if (previous) {

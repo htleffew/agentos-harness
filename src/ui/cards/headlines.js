@@ -4,7 +4,7 @@
 // draws bond meters with the change since the last turn.
 import { h } from '../dom.js';
 import { changeChip, chipList, gauge, meterChip, personChip, unwrap } from '../card-templates.js';
-import { KIND_MODULE } from '../../v10.js';
+import { KIND_MODULE, speakerColorFor } from '../../v10.js';
 import { METERS, liveAxes } from '../../memory/meters.js';
 import { ctx, KEY, isReply } from '../../st.js';
 
@@ -186,7 +186,7 @@ export function charactersHeadline(index, { people = [], avatarOf = () => '', mo
     });
     const more = people.length - shown.length;
     const text = shown.map(p => p.mood ? `${p.name} (${p.mood})` : p.name).join(', ') + (more > 0 ? ` +${more}` : '');
-    return { text, nodes: () => [...shown.map(p => personChip(p.name, p.mood, avatarOf(p.name))), more > 0 ? h('span', { class: 'ri-h-note' }, `+${more}`) : null] };
+    return { text, nodes: () => [...shown.map(p => personChip(p.name, p.mood, avatarOf(p.name), speakerColorFor(p.name))), more > 0 ? h('span', { class: 'ri-h-note' }, `+${more}`) : null] };
 }
 
 /** World Info: the count and the first entries as chips. */

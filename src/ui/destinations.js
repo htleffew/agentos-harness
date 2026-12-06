@@ -35,7 +35,7 @@ export const tabs = [
         { id:'request-log', label:'Request log', icon:'fa-clock-rotate-left', help:'Every request the extension made and how it ended.' },
     ] },
     { id:'setup', label:'Setup', short:'Setup', family:'setup', icon:'fa-sliders', nested:[
-        { id:'features', label:'Features', icon:'fa-toggle-on', help:'Turn each feature on or off for this chat or preset.' },
+        { id:'features', label:'Advanced', icon:'fa-sliders', help:'Advanced prompts, the Roast commentator voice and the extension version.' },
         { id:'presets', label:'Preset prompts', icon:'fa-puzzle-piece', help:'Choose and reorder prompts for the active Chat Completion preset.' },
         { id:'memory', label:'Memory', icon:'fa-database', help:'How story memory is kept, recalled and budgeted.' },
         { id:'connections', label:'Connections', icon:'fa-plug', help:'Which connection each job uses and what the extension may do on its own.' },
@@ -240,25 +240,25 @@ const PAGES = [
                 { icon: 'fa-eye', label: 'Read an entry', description: 'You can open an entry to see any saved prompt, answer or error.' },
             ],
         } },
-    { id:'v10', tab:'features', label:'Features', help:'Turn features on or off for one chat or set defaults for chats using the same preset.', aliases:'preset prompt impersonation modules extensions workflow roast reply plan version', withoutChat:true,
+    { id:'v10', tab:'features', label:'Advanced', help:'Advanced prompts, the Roast commentator voice and the extension version.', aliases:'advanced prompts version roast voice impersonation planning reply plan', withoutChat:true,
         explain: {
-            caption: 'Features are jobs the extension can do for you, like tracking the scene or coloring dialogue.',
+            caption: 'The advanced prompts, the Roast commentator voice and the extension version.',
             steps: [
-                { icon: 'fa-sliders', label: 'Choose the scope', description: 'You can choose This chat or Extension defaults for this preset to see the switches for that choice.' },
-                { icon: 'fa-list-check', label: 'Pick what runs', description: 'You can turn the jobs you want on or off.' },
-                { icon: 'fa-comment', label: 'Use the chat settings', description: 'A chat’s own choice takes priority over the preset default.' },
+                { icon: 'fa-terminal', label: 'Edit advanced prompts', description: 'Planning, prose-first and impersonation prompts live here.' },
+                { icon: 'fa-fire', label: 'Pick the Roast voice', description: 'Choose the commentator voice and how Roast feedback is worded.' },
+                { icon: 'fa-circle-info', label: 'Find the version', description: 'The extension version, and links to the preset and the quick action bar.' },
             ],
         } },
-    { id:'bridge-presets', tab:'presets', label:'Preset prompts', help:'Find the feature switches for your active Chat Completion preset.', withoutChat:true, aliases:'Presets',
+    { id:'bridge-presets', tab:'presets', label:'Preset prompts', help:'Choose and reorder prompts for the active Chat Completion preset.', withoutChat:true, aliases:'Presets',
         explain: {
-            caption: 'You can set which extension features chats start with when they use the same preset.',
+            caption: 'You can choose and reorder the prompts for the active Chat Completion preset.',
             steps: [
                 { icon: 'fa-layer-group', label: 'Choose a preset', description: 'You can choose the active preset in SillyTavern’s Chat Completion settings.' },
-                { icon: 'fa-sliders', label: 'Find its switches', description: 'You can open Features below and choose Extension defaults for this preset to change which jobs start on.' },
-                { icon: 'fa-comment', label: 'Check this chat', description: 'Under This chat, you can see the chat’s own choices, which take priority over the preset defaults.' },
+                { icon: 'fa-terminal', label: 'Edit its prompts', description: 'You can edit the advanced prompts for that preset in Setup, Advanced.' },
+                { icon: 'fa-arrow-up-arrow-down', label: 'Reorder the blocks', description: 'You can set the order the preset’s blocks are sent in.' },
             ],
         },
-        bridge:{ page:'v10', match:'Active preset', text:'The active preset is shown in Setup, Features until this page is built.' } },
+        bridge:{ page:'v10', match:'Active preset', text:'The active preset is shown in Setup, Advanced until this page is built.' } },
     { id:'bridge-memory', tab:'memory', label:'Memory', help:'Find the settings for chapter summaries and looking up facts in World Info.', withoutChat:true, aliases:'budget recall',
         explain: {
             caption: 'The saved story record holds this chat’s details and the summaries you keep as you play.',
@@ -378,7 +378,7 @@ const REGISTERED_PAGES = {
             steps: [
                 { icon: 'fa-list-check', label: 'Name the stats', description: 'Under Stats in use, you can edit the shared list of names used on every stat sheet.' },
                 { icon: 'fa-pen', label: 'Set their numbers', description: 'You can give a character +2 to raise their roll or enter a negative number to lower it.' },
-                { icon: 'fa-dice', label: 'Use automatic rolls', description: 'With Dice on in Features, the extension can make a separate model call before the reply to spot actions that need a roll.' },
+                { icon: 'fa-dice', label: 'Use automatic rolls', description: 'With Dice on, the extension can make a separate model call before the reply to spot actions that need a roll.' },
                 { icon: 'fa-paper-plane', label: 'Queue your own roll', description: 'You can tap a pinned Action check quick action on the bar to queue a roll for the next reply and see it in the Roll card.' },
             ],
         },

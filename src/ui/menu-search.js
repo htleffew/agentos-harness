@@ -37,7 +37,7 @@ export const SILLYTAVERN_TERMS = [
     { words:['vector storage','vectors','data bank'], label:'Vector Storage and Data Bank', targets:[{ page:'memory' }] },
     { words:['prompt itemization','itemized prompt'], label:'Prompt itemization', targets:[{ page:'sent' }] },
     { words:['chat history','exclude from prompts','hide messages'], label:'Chat history', targets:[{ page:'context' }] },
-    { words:['extensions','modules'], label:'Features', targets:[{ page:'v10', anchor:'#ri-modules' }] },
+    { words:['extensions','modules'], label:'Features', targets:[{ page:'v10' }] },
 ];
 
 const fold = text => String(text ?? '').toLowerCase().replace(/[’‘`]/g,'\'').replace(/\s+/g,' ').trim();

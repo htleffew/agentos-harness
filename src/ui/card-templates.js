@@ -78,10 +78,10 @@ export function meterChip(label, value, { max = 10, delta, tone } = {}) {
     return h('span', { class: 'ri-c-meterchip', 'data-tone': tone ? String(tone) : undefined }, h('span', { class: 'ri-c-meterchip-label' }, label), meter, change);
 }
 
-/** A person at a glance: the avatar or initial, the name, and a short mood after it. */
-export function personChip(name, mood = '', src = '') {
+/** A person at a glance (B80): the avatar or initial, the name, and a short mood after it. Colour from the saved speaker. */
+export function personChip(name, mood = '', src = '', color = null) {
     if (!String(name || '').trim()) return null;
-    return h('span', { class: 'ri-c-personchip' }, avatar(name, src), h('span', { class: 'ri-c-personchip-name' }, name),
+    return h('span', { class: 'ri-c-personchip', style: color ? { '--ri-person': color } : null }, avatar(name, src), h('span', { class: 'ri-c-personchip-name' }, name),
         mood ? h('span', { class: 'ri-c-personchip-mood' }, mood) : null);
 }
 
