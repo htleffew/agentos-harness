@@ -1,5 +1,10 @@
 # Changelog
 
+## 10.0.106
+
+- The Emotions and Relationships cards under a reply now show the records capture filed for them. They were reading from a field the new capture never wrote, so they stayed empty. The meters and gauges are also taller now, so they read as drawn bars.
+- You don't need to do anything after updating.
+
 ## 10.0.105
 
 - The scene header under each reply now ends in a soft gradient accent line.

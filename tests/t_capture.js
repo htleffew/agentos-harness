@@ -14,11 +14,11 @@ const t0 = Date.parse('2026-11-23T10:00:00Z');
 
 function message(i, text, user = false) {
     const send_date = new Date(t0 + i * 60000).toISOString();
-    return { name: user ? 'Selka' : 'Vesk of Belmere', is_user: user, mes: text, send_date, swipe_id: 0, swipes: [text], swipe_info: [{ send_date, extra: {} }], extra: {} };
+    return { name: user ? 'Heather' : 'Hale of Verath', is_user: user, mes: text, send_date, swipe_id: 0, swipes: [text], swipe_info: [{ send_date, extra: {} }], extra: {} };
 }
 const host = {
-    chat: [message(0, 'Vesk waits at the gatehouse of Elerian Keep.')],
-    chatMetadata: {}, extensionSettings: {}, name1: 'Selka', name2: 'Vesk of Belmere', characters: [{ name: 'Vesk of Belmere' }], characterId: 0,
+    chat: [message(0, 'Hale waits at the gatehouse of Elerian Keep.')],
+    chatMetadata: {}, extensionSettings: {}, name1: 'Heather', name2: 'Hale of Verath', characters: [{ name: 'Hale of Verath' }], characterId: 0,
     saves: 0, getCurrentChatId: () => 'mb3-chat',
     saveChat: async () => { host.saves += 1; }, saveSettingsDebounced() {}, saveMetadataDebounced() {}, saveMetadata() {},
     eventSource: { on() {} }, eventTypes: {},
@@ -51,7 +51,7 @@ const op = (o) => ({ target: [], kind: 'fact', subject: '', ...o });
 // ---------------------------------------------------------------- the request
 
 test('the chat request carries no update-block instructions and the reply keeps prose and its header line', async () => {
-    const turn = V10.prepareTurn([], { where: 'Elerian Keep', present: 'Vesk' }, 'normal', { ...V10.DEFAULT_MODULES, roast: false }, null);
+    const turn = V10.prepareTurn([], { where: 'Elerian Keep', present: 'Hale' }, 'normal', { ...V10.DEFAULT_MODULES, roast: false }, null);
     assert.doesNotMatch(turn.text, /story_update|repairChanges|changes: an array/);
     assert.equal(turn.repair, null);
     const roast = V10.prepareTurn([], {}, 'normal', { ...V10.DEFAULT_MODULES, roast: true }, null);
@@ -64,7 +64,7 @@ test('the chat request carries no update-block instructions and the reply keeps 
 
 test('the capture request imports its field list from the card catalog; a field switched off is absent', () => {
     const today = K.captureFields(K.normalizeConfig({}));
-    const req = C.buildCaptureRequest({ exchanges: [{ player: 'I ask Brinton what he packs.', prose: 'Brinton packed two waterskins.', reply: 1 }], fields: today, cast: ['Vesk', 'Selka'] });
+    const req = C.buildCaptureRequest({ exchanges: [{ player: 'I ask Edren what he packs.', prose: 'Edren packed two waterskins.', reply: 1 }], fields: today, cast: ['Hale', 'Heather'] });
     for (const f of today) assert.ok(req.system.includes(`${f.card}.${f.field} `), `${f.key} asked`);
     const off = K.setOn(K.normalizeConfig({}), K.fieldKey('scene', 'weather'), false);
     const fewer = K.captureFields(off);
@@ -87,18 +87,18 @@ test('the capture request imports its field list from the card catalog; a field 
 
 // ---------------------------------------------------------------- the checks
 
-test('the quote check accepts a model ruling when the quote supplies indirect evidence of completion', () => {
-    // Three examples cover payment, purpose and arrival.
+test('the quote check replaces supportsClaim: the three M1a completions it rejected now pass with a model ruling', () => {
+    // The three scripted completions of the M1a run (memory/evidence/m1a/harness/turns.js), each rejected by supportsClaim (M1a W2).
     const cases = [
-        { claim: 'The survey crew paid the forty-crown mooring fee.', record: { id: 'mooring-fee', kind: 'thread', threadType: 'Seed', subject: 'Survey crew', text: 'The survey crew owes forty crowns for mooring at the quay.', status: 'current' },
-            prose: 'The survey crew gave the clerk four ten-crown notes. The clerk stamped the invoice and waved them through.',
-            op: { op: 'complete', id: 'mooring-fee', target: ['mooring-fee'], kind: 'thread', subject: 'Survey crew', text: 'The mooring fee was paid.', outcome: 'The survey crew paid the forty-crown mooring fee.', quote: 'The clerk stamped the invoice' } },
-        { claim: 'the eastern bend of the canal', record: { id: 'canal-launch', kind: 'thread', threadType: 'Plan', subject: 'Canal launch', text: 'A launch has followed the survey vessel since the eastern bend.', status: 'current' },
-            prose: 'The canal launch pulled alongside. Its pilot held up the dockmaster’s badge and called, "Follow my wake. I know the shallows."',
-            op: { op: 'complete', id: 'canal-launch', target: ['canal-launch'], kind: 'thread', subject: 'Canal launch', text: 'The launch is a guide boat.', outcome: 'The launch was sent to guide the survey vessel through the shoals.', quote: 'Follow my wake. I know the shallows.' } },
-        { claim: 'The survey crew reached Bell Wharf by Thursday.', record: { id: 'reach-wharf', kind: 'thread', threadType: 'Plotline', subject: 'Survey crew', text: 'The survey crew must reach Bell Wharf by Thursday.', status: 'current' },
-            prose: 'At Bell Wharf on Thursday, the harbor clerk took the bow line from the survey crew and recorded the berth assignment.',
-            op: { op: 'complete', id: 'reach-wharf', target: ['reach-wharf'], kind: 'thread', subject: 'Survey crew', text: 'The crew arrived at Bell Wharf.', outcome: 'The survey crew reached Bell Wharf by Thursday.', quote: 'the harbor clerk took the bow line' } },
+        { claim: "Hale paid a hundred silver from Aldric's purse.", record: { id: 'valen-toll', kind: 'thread', threadType: 'Seed', subject: 'Darius', text: 'Lord Darius doubled the toll at Valen Ford, and every rider must pay.', status: 'current' },
+            prose: 'At Valen Ford a toll keeper stood on the bank with a tally stick. "Two silver a rider," he said. Hale counted out a hundred silver from Aldric\'s purse and the column crossed the river.',
+            op: { op: 'complete', id: 'valen-toll', target: ['valen-toll'], kind: 'thread', subject: 'Darius', text: 'The toll was paid.', outcome: "Hale paid a hundred silver from Aldric's purse.", quote: "Hale counted out a hundred silver from Aldric's purse" } },
+        { claim: 'the edge of the Northwood', record: { id: 'northwood-riders', kind: 'thread', threadType: 'Plan', subject: 'Northwood riders', text: 'Twenty bannerless riders are moving in the Northwood.', status: 'current' },
+            prose: 'Twenty riders came out of the Northwood at first light. Their leader showed the black tower of Crossroads on his shield. "Lord Darius sends his patrol to escort you," he said. Hale lowered his sword.',
+            op: { op: 'complete', id: 'northwood-riders', target: ['northwood-riders'], kind: 'thread', subject: 'Northwood riders', text: 'The riders are an escort.', outcome: 'The Northwood riders are a Crossroads patrol sent by Lord Darius as an escort.', quote: 'Lord Darius sends his patrol to escort you' } },
+        { claim: 'The column reached Crossroads Keep on the fourth day.', record: { id: 'reach-crossroads', kind: 'thread', threadType: 'Plotline', subject: 'Hale', text: 'Hale must bring the column to Crossroads Keep within six days.', status: 'current' },
+            prose: 'Lord Darius met them in the gate yard in a plain coat. He clasped Hale\'s arm too long and smiled too widely. "The General\'s hound," Darius said. "Welcome." Hale returned the grip and said nothing.',
+            op: { op: 'complete', id: 'reach-crossroads', target: ['reach-crossroads'], kind: 'thread', subject: 'Hale', text: 'The column reached Crossroads Keep.', outcome: 'The column reached Crossroads Keep on the fourth day.', quote: 'Lord Darius met them in the gate yard' } },
     ];
     // supportsClaim as it stood in src/v10.js before MB3, kept here only to show what it decided on these three.
     const normalize = v => String(v || '').toLowerCase().replace(/[^\p{L}\p{N} ]+/gu, ' ').replace(/\s+/g, ' ').trim();
@@ -113,21 +113,21 @@ test('the quote check accepts a model ruling when the quote supplies indirect ev
     };
     const rows = [];
     for (const c of cases) {
-        // The old check compared the quote to the outcome or, for an agenda, its whereabouts.
+        // The claim each was checked against in M1a: the outcome, or for an agenda its whereabouts (M1a W2).
         const old = supportsClaim(c.claim, c.op.quote, c.record.subject, c.prose);
         const res = V.checkCapture({ decisions: { durable_change: true }, ops: [c.op] }, { prose: c.prose, player: '', mark: 'm', swipe: 0 }, { records: [c.record] });
         rows.push({ id: c.record.id, supportsClaim: old, quoteCheck: V.quoteIn(c.op.quote, c.prose), filed: res.inputs.map(i => i.op) });
         assert.equal(old, false, `${c.record.id}: supportsClaim rejected it`);
         assert.deepEqual(res.inputs.map(i => i.op), ['complete'], `${c.record.id}: the quote check passes the model's ruling`);
     }
-    out.syntheticCompletions = rows;
+    out.m1aCompletions = rows;
 });
 
 test('quotes are stored as the message has them, and a quote not in the exchange drops its entry', () => {
-    const prose = 'The fitter lifted the cart’s rear axle with a jack. The wheel was loose.';
+    const prose = 'Hale ran his hand down Night’s left foreleg and lifted the hoof. The shoe was loose.';
     const res = V.checkCapture({ decisions: { durable_change: true }, ops: [
-        op({ op: 'add', id: 'cart-wheel', subject: 'Cart', text: 'The cart has a loose wheel.', quote: "The fitter lifted the cart's rear axle with a jack... The wheel was loose" }),
-        op({ op: 'add', id: 'made-up', subject: 'Cart', text: 'The cart lost a wheel.', quote: 'The rear wheel fell into the mud' }),
+        op({ op: 'add', id: 'night-shoe', subject: 'Night', text: 'Night\'s left fore shoe is loose.', quote: "Hale ran his hand down Night's left foreleg and lifted the hoof... The shoe was loose" }),
+        op({ op: 'add', id: 'made-up', subject: 'Night', text: 'Night threw a shoe.', quote: 'Night threw his shoe in the mud' }),
     ] }, { prose, player: '', mark: 'm', swipe: 0 }, { records: [] });
     assert.equal(res.inputs.length, 1);
     assert.ok(prose.includes(res.inputs[0].evidence[0].quote), 'the stored quote is in its message word for word');
@@ -135,61 +135,61 @@ test('quotes are stored as the message has them, and a quote not in the exchange
 });
 
 test('an identical add is dropped; one that only resembles a record is held out of recall as a suspect and ruled by the next call', async () => {
-    const records = [{ id: 'brinton-waterskins', kind: 'fact', subject: 'Brinton', attribute: 'waterskins', text: 'Brinton packed two spare waterskins into the armor chest.', status: 'current' }];
-    const prose = 'Brinton packed two spare waterskins into the armor chest. He counted them again: two waterskins, both full.';
-    const same = V.checkCapture({ decisions: { durable_change: true }, ops: [op({ op: 'add', id: 'x', subject: 'Brinton', attribute: 'waterskins', text: 'Brinton packed two spare waterskins into the armor chest.', quote: 'Brinton packed two spare waterskins' })] }, { prose, mark: 'm', swipe: 0 }, { records });
+    const records = [{ id: 'edren-waterskins', kind: 'fact', subject: 'Edren', attribute: 'waterskins', text: 'Edren packed two spare waterskins into the armor chest.', status: 'current' }];
+    const prose = 'Edren packed two spare waterskins into the armor chest. He counted them again: two waterskins, both full.';
+    const same = V.checkCapture({ decisions: { durable_change: true }, ops: [op({ op: 'add', id: 'x', subject: 'Edren', attribute: 'waterskins', text: 'Edren packed two spare waterskins into the armor chest.', quote: 'Edren packed two spare waterskins' })] }, { prose, mark: 'm', swipe: 0 }, { records });
     assert.equal(same.inputs.length, 0);
-    assert.match(same.dropped[0].why, /identical to brinton-waterskins/);
-    const like = V.checkCapture({ decisions: { durable_change: true }, ops: [op({ op: 'add', id: 'brinton-full-skins', subject: 'Brinton', attribute: 'waterskins', text: 'Both of Brinton\'s waterskins are full of fresh water now.', quote: 'two waterskins, both full' })] }, { prose, mark: 'm', swipe: 0 }, { records });
+    assert.match(same.dropped[0].why, /identical to edren-waterskins/);
+    const like = V.checkCapture({ decisions: { durable_change: true }, ops: [op({ op: 'add', id: 'edren-full-skins', subject: 'Edren', attribute: 'waterskins', text: 'Both of Edren\'s waterskins are full of fresh water now.', quote: 'two waterskins, both full' })] }, { prose, mark: 'm', swipe: 0 }, { records });
     assert.equal(like.inputs[0].record.status, 'suspect');
-    assert.equal(like.inputs[0].record.suspectOf, 'brinton-waterskins');
+    assert.equal(like.inputs[0].record.suspectOf, 'edren-waterskins');
 
     // In the store: the suspect is held out of the request and the page, and the next capture rules on it.
-    const i1 = say('I watch Brinton pack.', prose);
+    const i1 = say('I watch Edren pack.', prose);
     store.marks();
     const job = store.begin(i1);
     await store.commit(job, [{ op: 'add', record: records[0], origin: { type: 'capture' } }, like.inputs[0]]);
     let folded = F.fold(host.chat, host.chatMetadata);
-    assert.equal(folded.byId.get('brinton-full-skins').status, 'suspect');
+    assert.equal(folded.byId.get('edren-full-skins').status, 'suspect');
     const views = [...I.viewsFromFold(folded).values()].map(v => v.name);
-    assert.ok(views.includes('brinton-waterskins') && !views.includes('brinton-full-skins'), 'a suspect is not in recall');
+    assert.ok(views.includes('edren-waterskins') && !views.includes('edren-full-skins'), 'a suspect is not in recall');
     const i2 = say('I ride on.', 'The column rode north along the river for an hour.');
-    const chain = scripted({ decisions: { durable_change: false, scene_ended: false, out_of_character: false }, ops: [], state: {}, rulings: [{ id: 'brinton-full-skins', ruling: 'keep' }] });
+    const chain = scripted({ decisions: { durable_change: false, scene_ended: false, out_of_character: false }, ops: [], state: {}, rulings: [{ id: 'edren-full-skins', ruling: 'keep' }] });
     const res = await C.runCapture([i2], { runChainFn: chain.run, store, settingsValue: { trayCards: { mode: Object.fromEntries(K.CARDS.map(c => [c.id, 'off'])) } } });
     assert.ok(res.ok);
-    assert.match(chain.sent[0].user, /Suspects to rule[\s\S]*brinton-full-skins resembles brinton-waterskins/);
+    assert.match(chain.sent[0].user, /Suspects to rule[\s\S]*edren-full-skins resembles edren-waterskins/);
     folded = F.fold(host.chat, host.chatMetadata);
-    assert.equal(folded.byId.get('brinton-full-skins').status, 'current', 'ruled a separate record');
-    out.suspect = { raised: 'brinton-full-skins', ruling: 'keep' };
+    assert.equal(folded.byId.get('edren-full-skins').status, 'current', 'ruled a separate record');
+    out.suspect = { raised: 'edren-full-skins', ruling: 'keep' };
 });
 
 test('replies with no change file nothing: the call\'s answer and the restatement filter', () => {
-    const records = [{ id: 'crew-funds', kind: 'fact', subject: 'Vesk', text: 'The crew has forty crowns left after mooring.', status: 'current' }];
-    const prose = '"Forty crowns remain," Vesk said. "The clerk has sent no further bill."';
-    const quiet = V.checkCapture({ decisions: { durable_change: false }, ops: [op({ op: 'revise', id: 'crew-funds', target: ['crew-funds'], subject: 'Vesk', text: 'Vesk has forty crowns.', quote: "Forty crowns remain" })] }, { prose, mark: 'm', swipe: 0 }, { records });
+    const records = [{ id: 'aldric-purse', kind: 'fact', subject: 'Hale', text: "A hundred silver of the General's purse is left after the toll.", status: 'current' }];
+    const prose = '"A hundred silver of the General\'s," Hale said. "Darius has not asked us for anything at his own gate yet."';
+    const quiet = V.checkCapture({ decisions: { durable_change: false }, ops: [op({ op: 'revise', id: 'aldric-purse', target: ['aldric-purse'], subject: 'Hale', text: 'Hale has a hundred silver.', quote: "A hundred silver of the General's" })] }, { prose, mark: 'm', swipe: 0 }, { records });
     assert.equal(quiet.inputs.length, 0);
-    const repeat = V.checkCapture({ decisions: { durable_change: true }, ops: [op({ op: 'revise', id: 'crew-funds', target: ['crew-funds'], subject: 'Vesk', text: "The crew has forty crowns left.", quote: "Forty crowns remain" })] }, { prose, mark: 'm', swipe: 0 }, { records });
+    const repeat = V.checkCapture({ decisions: { durable_change: true }, ops: [op({ op: 'revise', id: 'aldric-purse', target: ['aldric-purse'], subject: 'Hale', text: "A hundred silver of the General's purse is left.", quote: "A hundred silver of the General's" })] }, { prose, mark: 'm', swipe: 0 }, { records });
     assert.equal(repeat.inputs.length, 0);
     assert.match(repeat.dropped[0].why, /repeats the record/);
 });
 
 test('a spoken claim files as its plain text with the speaker as source (MB18)', () => {
-    const prose = '"Marlo had the Fenbury road watched," Vesk said, and shrugged. Selka looked at the candle.';
-    const res = V.checkCapture({ decisions: { durable_change: true }, ops: [op({ op: 'add', id: 'fenbury-watch', subject: 'Marlo', text: 'Marlo had the Fenbury road watched.', quote: 'Marlo had the Fenbury road watched' })] }, { prose, mark: 'm', swipe: 0 }, { records: [] });
+    const prose = '"Darius had the Saltmar road watched," Hale said, and shrugged. Heather looked at the candle.';
+    const res = V.checkCapture({ decisions: { durable_change: true }, ops: [op({ op: 'add', id: 'saltmar-watch', subject: 'Darius', text: 'Darius had the Saltmar road watched.', quote: 'Darius had the Saltmar road watched' })] }, { prose, mark: 'm', swipe: 0 }, { records: [] });
     const rec = res.inputs[0].record;
-    assert.deepEqual(rec.source, { speaker: 'Vesk' });
-    assert.equal(rec.text, 'Marlo had the Fenbury road watched.');
-    const narrated = V.checkCapture({ decisions: { durable_change: true }, ops: [op({ op: 'add', id: 'candle', subject: 'Selka', text: 'Selka looked at the candle.', quote: 'Selka looked at the candle' })] }, { prose, mark: 'm', swipe: 0 }, { records: [] });
+    assert.deepEqual(rec.source, { speaker: 'Hale' });
+    assert.equal(rec.text, 'Darius had the Saltmar road watched.');
+    const narrated = V.checkCapture({ decisions: { durable_change: true }, ops: [op({ op: 'add', id: 'candle', subject: 'Heather', text: 'Heather looked at the candle.', quote: 'Heather looked at the candle' })] }, { prose, mark: 'm', swipe: 0 }, { records: [] });
     assert.equal(narrated.inputs[0].record.source, undefined);
     out.dialogue = { text: rec.text, source: rec.source };
 });
 
 test('records keep the report register: mood language outside a stated line is not filed, feelings stay on the Emotion kind', () => {
-    const prose = 'Selka told the general she would not marry Lord Karven. She fled the keep on a stolen horse through the eastern gate.';
+    const prose = 'Heather told the general she would not marry Lord Valyren. She fled the keep on a stolen horse through the eastern gate.';
     const res = V.checkCapture({ decisions: { durable_change: true }, ops: [
-        op({ op: 'add', id: 'fled', subject: 'Selka', text: 'Selka fled the keep on a stolen horse through the eastern gate.', quote: 'She fled the keep on a stolen horse through the eastern gate' }),
-        op({ op: 'add', id: 'terrified', subject: 'Selka', text: 'Terrified, Selka fled with a heavy heart.', quote: 'She fled the keep' }),
-        op({ op: 'add', id: 'refusal', kind: 'emotion', subject: 'Selka', text: 'Selka is angry at the general.', quote: 'Selka told the general she would not marry Lord Karven' }),
+        op({ op: 'add', id: 'fled', subject: 'Heather', text: 'Heather fled the keep on a stolen horse through the eastern gate.', quote: 'She fled the keep on a stolen horse through the eastern gate' }),
+        op({ op: 'add', id: 'terrified', subject: 'Heather', text: 'Terrified, Heather fled with a heavy heart.', quote: 'She fled the keep' }),
+        op({ op: 'add', id: 'refusal', kind: 'emotion', subject: 'Heather', text: 'Heather is angry at the general.', quote: 'Heather told the general she would not marry Lord Valyren' }),
     ] }, { prose, mark: 'm', swipe: 0 }, { records: [] });
     assert.deepEqual(res.inputs.map(i => i.record.id), ['fled', 'refusal']);
     assert.match(res.dropped[0].why, /mood language/);
@@ -198,11 +198,11 @@ test('records keep the report register: mood language outside a stated line is n
 
 // ---------------------------------------------------------------- level 0: the scene
 
-test('scene weather from an earlier day is no longer sent as current', () => {
+test('scene weather from an earlier day is no longer sent as current (M1a W11, M1g B4 T13)', () => {
     const mark = (text, scene) => { const m = message(host.chat.length, text); m.extra[KEY] = { v: 1, scene }; return m; };
     const saved = host.chat;
-    host.chat = [message(0, 'Opening.'), message(1, 'I ride.', true), mark('Rain came from the west.', { where: 'Fenbury road', date: 'Blossomtide 18, 348', time: 'dusk', weather: 'rain from the west' }),
-        message(3, 'I sleep.', true), mark('Dawn on the Fenbury road.', { where: 'Fenbury road', date: 'Blossomtide 19, 348', time: 'dawn' })];
+    host.chat = [message(0, 'Opening.'), message(1, 'I ride.', true), mark('Rain came from the west.', { where: 'Saltmar road', date: 'Blossomtide 18, 348', time: 'dusk', weather: 'rain from the west' }),
+        message(3, 'I sleep.', true), mark('Dawn on the Saltmar road.', { where: 'Saltmar road', date: 'Blossomtide 19, 348', time: 'dawn' })];
     assert.equal(STATE.sceneAt().weather, undefined, 'the rain of the 18th is not current on the 19th');
     host.chat.push(message(5, 'I wait.', true), mark('Fog lay on the road.', { date: 'Blossomtide 19, 348', time: 'morning', weather: 'fog' }));
     assert.equal(STATE.sceneAt().weather, 'fog');
@@ -221,18 +221,18 @@ test('scene weather from an earlier day is no longer sent as current', () => {
 });
 
 test('level 0 reads the scene header into the scene; with the header unreliable the Scene card fills from capture', () => {
-    const header = '**◆ The Copper Lantern, taproom** · ◷ Day 3, Thursday, 21:40 · ≈ rain, cold · ◎ Vesk, Corven\n\nVesk set down his cup.';
+    const header = '**◆ The Gilded Hound, taproom** · ◷ Day 3, Thursday, 21:40 · ≈ rain, cold · ◎ Hale, Marten\n\nHale set down his cup.';
     const scene = STATE.sceneFromReplyHeader(header);
-    assert.equal(scene.where, 'The Copper Lantern, taproom');
+    assert.equal(scene.where, 'The Gilded Hound, taproom');
     assert.equal(scene.weather, 'rain, cold');
     assert.match(scene.date, /Day 3/);
-    const h = { place: 'The Copper Lantern, taproom', time: 'Day 3, Thursday, 21:40', weather: 'rain, cold', present: ['Vesk', 'Corven'] };
+    const h = { place: 'The Gilded Hound, taproom', time: 'Day 3, Thursday, 21:40', weather: 'rain, cold', present: ['Hale', 'Marten'] };
     const reliable = C.sceneFor({ header: h, captured: { place: 'somewhere else', weather: 'clear' }, headerReliable: true });
     assert.equal(reliable.place, h.place, 'the header gives the place while it is reliable');
     assert.equal(reliable.weather, 'clear', 'capture reports a weather change after the header');
-    const unreliable = C.sceneFor({ header: h, captured: { place: 'the stable yard', time: 'Day 3, 22:10', present: 'Vesk' }, headerReliable: false });
+    const unreliable = C.sceneFor({ header: h, captured: { place: 'the stable yard', time: 'Day 3, 22:10', present: 'Hale' }, headerReliable: false });
     assert.equal(unreliable.place, 'the stable yard');
-    assert.deepEqual(unreliable.present, ['Vesk']);
+    assert.deepEqual(unreliable.present, ['Hale']);
     const req = C.buildCaptureRequest({ exchanges: [{ player: 'x', prose: 'y', reply: 1 }], fields: K.captureFields(K.normalizeConfig({})), headerReliable: false });
     assert.doesNotMatch(req.system, /scene header line/, 'with the header unreliable, capture reads the scene from the prose');
 });
@@ -244,12 +244,12 @@ const today = { trayCards: {} };
 
 test('capture runs after a reply and fills the tray; the watermark is kept per chat and a pending reply shows "As of reply N"', async () => {
     const before = host.chat.length;
-    const i1 = say('Where will we sleep?', 'Vesk lifted his lantern and found Cedar Shelter by the trail. "The roof still holds," he said. Casey stacked firewood by the entrance.');
+    const i1 = say('I ask Hale where we sleep tonight.', 'Hale lifted his lantern and pointed at the ridge. "Crying Rock," he said. "The spring there never freezes." They made camp under the rock before dark.');
     const answer = { decisions: { durable_change: true, scene_ended: false, out_of_character: false },
-        ops: [op({ op: 'add', id: 'cedar-shelter', kind: 'place', subject: 'Cedar Shelter', text: 'Cedar Shelter has an intact roof.', quote: 'The roof still holds' })],
-        state: { scene: { place: 'Cedar Shelter', time: 'dusk on the second day', present: ['Vesk', 'Casey'] }, characters: [
-            { name: 'Vesk', mind: 'Choosing the camp', body: 'Unhurt', doing: 'setting up camp', location: 'under the roof', outfit: 'wool coat', conditions: 'none', holding: 'a lantern', thoughts: 'not asked' },
-            { name: 'Casey', outfit: 'blue scarf', conditions: 'bandaged wrist', location: 'at the entrance', doing: 'stacking firewood' },
+        ops: [op({ op: 'add', id: 'crying-rock', kind: 'place', subject: 'Crying Rock', text: 'Crying Rock has a spring that does not freeze.', quote: 'The spring there never freezes' })],
+        state: { scene: { place: 'Crying Rock', time: 'Blossomtide 17, 348, dusk', present: ['Hale', 'Heather'] }, characters: [
+            { name: 'Hale', mind: 'Choosing the camp', body: 'Unhurt', doing: 'setting up camp', location: 'beneath the rock', outfit: 'wool coat', conditions: 'none', holding: 'a lantern', thoughts: 'not asked' },
+            { name: 'Heather', outfit: 'blue cloak', conditions: 'bandaged wrist', location: 'at the trailhead', doing: 'stacking firewood' },
         ] } };
     const events = [];
     const off = C.onCapture(e => events.push(e.phase));
@@ -263,18 +263,19 @@ test('capture runs after a reply and fills the tray; the watermark is kept per c
     assert.equal(chain.sent[0].schema.name, 'capture');
     assert.ok(chain.sent[0].schema.value.properties.ops && chain.sent[0].schema.value.properties.state);
     const rec = host.chat[i1].extra[KEY];
-    assert.equal(rec.tracker.scene.place, 'Cedar Shelter');
+    assert.equal(rec.tracker.scene.place, 'Crying Rock');
     assert.equal(rec.tracker.characters[0].mind, 'Choosing the camp');
     assert.equal(rec.tracker.characters[0].doing, 'setting up camp');
     assert.equal(rec.tracker.characters[0].holding, 'a lantern');
     assert.equal(rec.tracker.characters[0].thoughts, undefined, 'an optional card field that was not asked is not kept');
     assert.ok(C.replySceneTracked(host.chat[i1], KEY));
     assert.ok(C.isCaptured(host.chat[i1]));
+    assert.ok((rec.v10Changes || []).some(r => r.id === 'crying-rock'), 'the reply carries the records capture filed');
     const wm = C.watermarkOf(host.chat);
     assert.equal(wm.index, i1);
     assert.equal(host.chatMetadata.ri_memory.capture.watermark.reply, wm.reply);
     // A fast next send: the new reply waits for capture, and its cards say which reply their state describes.
-    const i2 = say('I take first watch.', 'Casey sat at the entrance beside a lantern.');
+    const i2 = say('I take first watch.', 'Heather sat by the fire with her sword across her knees.');
     const status = C.captureStatus(host.chat, i2);
     assert.equal(status.pending, true);
     assert.equal(status.label, `As of reply ${wm.reply}`);
@@ -284,12 +285,12 @@ test('capture runs after a reply and fills the tray; the watermark is kept per c
 
 test('a capture that returns after a swipe commits nothing to the new swipe and is logged; a swipe shows its own tracker values', async () => {
     const i = host.chat.length - 1;   // the reply waiting from the last test
-    const answer = { decisions: { durable_change: false }, ops: [], state: { scene: { place: 'Cedar Shelter', time: 'night' } } };
+    const answer = { decisions: { durable_change: false }, ops: [], state: { scene: { place: 'Crying Rock', time: 'night' } } };
     const slow = async () => {
         // SillyTavern swipes: the shown extra goes to its slot, the new swipe starts from a copy, the text changes.
         const m = host.chat[i];
         m.swipe_info[0].extra = structuredClone(m.extra);
-        m.swipes.push('Casey slept while Vesk kept watch.');
+        m.swipes.push('Heather slept while Hale kept the watch.');
         m.swipe_info.push({ send_date: new Date().toISOString(), extra: structuredClone(m.extra) });
         m.swipe_id = 1; m.mes = m.swipes[1];
         return { ok: true, value: answer, route: 'desktop', model: 'gemma4:12b' };
@@ -299,16 +300,16 @@ test('a capture that returns after a swipe commits nothing to the new swipe and 
     assert.match(res.commits[0].reason, /another version/);
     assert.ok(!C.isCaptured(host.chat[i]));
     // Capture the new swipe, then swipe back: each swipe shows its own tracker values.
-    await C.runCapture([i], { runChainFn: scripted({ decisions: { durable_change: false }, ops: [], state: { scene: { place: 'Cedar Shelter', time: 'midnight', present: ['Vesk'] }, characters: [{ name: 'Vesk', doing: 'keeping watch' }] } }).run, store, settingsValue: allOff });
+    await C.runCapture([i], { runChainFn: scripted({ decisions: { durable_change: false }, ops: [], state: { scene: { place: 'Crying Rock', time: 'midnight', present: ['Hale'] }, characters: [{ name: 'Hale', doing: 'keeping watch' }] } }).run, store, settingsValue: allOff });
     const m = host.chat[i];
     assert.equal(m.extra[KEY].tracker.scene.time, 'midnight');
-    assert.deepEqual(m.extra[KEY].tracker.scene.present, ['Vesk']);
-    const [vesk] = m.extra[KEY].tracker.characters;
+    assert.deepEqual(m.extra[KEY].tracker.scene.present, ['Hale']);
+    const [hale] = m.extra[KEY].tracker.characters;
     assert.equal(m.extra[KEY].tracker.characters.length, 1);
-    assert.equal(vesk.outfit.v, 'wool coat');
-    assert.equal(vesk.conditions.v, 'none');
-    assert.equal(vesk.location.v, 'under the roof');
-    assert.equal(vesk.doing, 'keeping watch');
+    assert.equal(hale.outfit.v, 'wool coat');
+    assert.equal(hale.conditions.v, 'none');
+    assert.equal(hale.location.v, 'beneath the rock');
+    assert.equal(hale.doing, 'keeping watch');
     assert.equal(m.swipe_info[1].extra[KEY].tracker.scene.time, 'midnight');
     m.swipe_info[1].extra = structuredClone(m.extra); m.swipe_id = 0; m.mes = m.swipes[0]; m.extra = structuredClone(m.swipe_info[0].extra);
     assert.equal(m.extra[KEY]?.tracker, undefined, 'the first swipe was never captured, so it shows no captured values');
@@ -329,42 +330,42 @@ test('out-of-character exchanges skip capture', () => {
 });
 
 test('a returning character keeps clothing and conditions from the last reply where they appeared', async () => {
-    const i = say('I return to the shelter.', 'Casey joins Vesk under the roof and keeps the wrist wrapped.');
+    const i = say('I return to camp.', 'Heather joined Hale beside the fire, still nursing her wrist.');
     const answer = { decisions: { durable_change: false }, ops: [], state: {
-        scene: { present: ['Vesk', 'Casey'] }, characters: [{ name: 'Casey', doing: 'joining Vesk under the roof' }],
+        scene: { present: ['Hale', 'Heather'] }, characters: [{ name: 'Heather', doing: 'joining Hale beside the fire' }],
     } };
     const res = await C.runCapture([i], { runChainFn: scripted(answer).run, settingsValue: allOff, store });
     assert.ok(res.commits[0].committed);
-    const returning = host.chat[i].extra[KEY].tracker.characters.find(person => person.name === 'Casey');
-    assert.equal(returning.outfit.v, 'blue scarf');
-    assert.equal(returning.conditions.v, 'bandaged wrist');
-    assert.equal(returning.location, 'Cedar Shelter');
-    assert.equal(returning.doing, 'joining Vesk under the roof');
+    const heather = host.chat[i].extra[KEY].tracker.characters.find(person => person.name === 'Heather');
+    assert.equal(heather.outfit.v, 'blue cloak');
+    assert.equal(heather.conditions.v, 'bandaged wrist');
+    assert.equal(heather.location, 'Crying Rock');
+    assert.equal(heather.doing, 'joining Hale beside the fire');
 });
 
 test('a held object carries until capture clears it or the scene changes', () => {
-    const chat = ['Vesk picks up a cup.', 'He waits for the kettle.', 'He sets the cup down.', 'He steps outside.']
+    const chat = ['Hale picks up a cup.', 'He waits for the kettle.', 'He sets the cup down.', 'He steps outside.']
         .map(mes => ({ mes, is_user: false, extra: {} }));
-    const at = (i, scene, characters = []) => C.sceneTracker(chat, i, KEY, { scene: { present: ['Vesk'], ...scene }, characters });
-    const start = at(0, { place: 'a kitchen' }, [{ name: 'Vesk', holding: 'a cup' }]);
+    const at = (i, scene, characters = []) => C.sceneTracker(chat, i, KEY, { scene: { present: ['Hale'], ...scene }, characters });
+    const start = at(0, { place: 'a kitchen' }, [{ name: 'Hale', holding: 'a cup' }]);
     C.storeReplyTracker(chat[0], KEY, start);
     assert.equal(start.characters[0].holding, 'a cup');
     const waiting = at(1, {});
     C.storeReplyTracker(chat[1], KEY, waiting);
     assert.equal(waiting.characters[0].holding.v, 'a cup');
-    assert.equal(at(2, {}, [{ name: 'Vesk', holding: 'none' }]).characters[0].holding, 'none');
+    assert.equal(at(2, {}, [{ name: 'Hale', holding: 'none' }]).characters[0].holding, 'none');
     assert.equal(at(2, { place: 'a courtyard' }).characters[0].holding, null);
 });
 
 test('surroundings carry within a place and expire when the story moves', () => {
-    const chat = ['Vesk waits outside.', 'He looks toward the gate.', 'He goes into the gatehouse.']
+    const chat = ['Hale waits outside.', 'He looks toward the gate.', 'He goes into the gatehouse.']
         .map(mes => ({ mes, is_user: false, extra: {} }));
-    const yard = C.sceneTracker(chat, 0, KEY, { scene: { place: 'Garrison Yard', environment: 'a muddy courtyard', present: ['Vesk'] } });
+    const yard = C.sceneTracker(chat, 0, KEY, { scene: { place: 'Garrison Yard', environment: 'a muddy courtyard', present: ['Hale'] } });
     C.storeReplyTracker(chat[0], KEY, yard);
-    const waiting = C.sceneTracker(chat, 1, KEY, { scene: { present: ['Vesk'] } });
+    const waiting = C.sceneTracker(chat, 1, KEY, { scene: { present: ['Hale'] } });
     assert.equal(waiting.scene.environment.v, 'a muddy courtyard');
     C.storeReplyTracker(chat[1], KEY, waiting);
-    const inside = C.sceneTracker(chat, 2, KEY, { scene: { place: 'Stone Gatehouse', present: ['Vesk'] } });
+    const inside = C.sceneTracker(chat, 2, KEY, { scene: { place: 'Stone Gatehouse', present: ['Hale'] } });
     assert.equal(inside.scene.environment, undefined);
     assert.equal(inside.characters[0].location, 'Stone Gatehouse');
 });
@@ -378,16 +379,16 @@ test('with the state cards off, uncaptured exchanges batch every five replies an
     for (const i of C.uncaptured(host.chat)) C.stampMessage(host.chat[i], { hash: F.hashText(F.proseOf(host.chat[i])), at: Date.now() });
     const added = [];
     for (let k = 1; k <= 4; k++) { added.push(say(`I walk ${k} miles.`, `The road ran on for mile ${k}.`)); assert.deepEqual(C.dueNow(host.chat, { mode: 'five' }), [], `no call after ${k}`); }
-    added.push(say('I walk 5 miles.', 'The road ran on for mile 5. A courier from Willowport passed them going south.'));
+    added.push(say('I walk 5 miles.', 'The road ran on for mile 5. A courier from Valen passed them going south.'));
     assert.deepEqual(C.dueNow(host.chat, { mode: 'five' }), added, 'one call for the five');
-    const answer = { decisions: { durable_change: true }, ops: [op({ op: 'add', id: 'willowport-courier', subject: 'Willowport courier', text: 'A courier from Willowport passed the column going south.', quote: 'A courier from Willowport passed them going south', exchange: 5 })] };
+    const answer = { decisions: { durable_change: true }, ops: [op({ op: 'add', id: 'valen-courier', subject: 'Valen courier', text: 'A courier from Valen passed the column going south.', quote: 'A courier from Valen passed them going south', exchange: 5 })] };
     const chain = scripted(answer);
     const res = await C.runCapture(added, { runChainFn: chain.run, store, settingsValue: allOff });
     assert.equal(res.commits.length, 5);
     assert.match(chain.sent[0].user, /Exchange 5 \(reply \d+\)/);
-    assert.equal(F.fold(host.chat, host.chatMetadata).byId.get('willowport-courier').versions[0].index, added[4], 'the entry is filed on the reply its quote came from');
+    assert.equal(F.fold(host.chat, host.chatMetadata).byId.get('valen-courier').versions[0].index, added[4], 'the entry is filed on the reply its quote came from');
     // Two more replies, then a chapter closes: they ride in the chapter call, which commits them before they leave the request.
-    const rest = [say('I ask about the courier.', 'Vesk did not know him.'), say('We camp.', 'They camped at the ford.')];
+    const rest = [say('I ask about the courier.', 'Hale did not know him.'), say('We camp.', 'They camped at the ford.')];
     const ride = await C.remainderForChapter(rest[1], { store, settingsValue: allOff });
     assert.deepEqual(ride.indices, rest);
     assert.match(ride.request.user, /Exchange 2/);
@@ -401,17 +402,17 @@ test('with the state cards off, uncaptured exchanges batch every five replies an
 
 test('each record kind of section 3.3 is filed from a fixture reply written to need it', async () => {
     const fixtures = [
-        ['person', 'I ask who the old man is.', 'The old man was Wade Mercer, the innkeeper of the Copper Lantern for thirty years.', { subject: 'Wade Mercer', text: 'Wade Mercer is the innkeeper of the Copper Lantern and has kept it for 30 years.', quote: 'Wade Mercer, the innkeeper of the Copper Lantern for thirty years' }],
-        ['place', 'I look at the ford.', 'Willow Crossing was a stone shelf under knee-deep water, forty yards across.', { subject: 'Willow Crossing', text: 'Willow Crossing is a stone shelf under knee-deep water, 40 yards across.', quote: 'Willow Crossing was a stone shelf under knee-deep water, forty yards across' }],
-        ['item', 'I give Tavin my knife.', 'Selka handed Tavin her bone-handled knife, and Tavin slid it into his boot.', { subject: 'bone-handled knife', text: 'Selka gave her bone-handled knife to Tavin.', quote: 'Selka handed Tavin her bone-handled knife', details: [{ field: 'holder', value: 'Tavin' }, { field: 'change', value: 'given' }] }],
-        ['secret', 'I listen at the door.', 'Behind the door Ferren Landon told the courier that the iron went to Fenbury, not to the General. Vesk believed the shipments were lost to bandits.', { subject: 'Ferren Landon', text: 'Ferren Landon sends the missing iron to Fenbury.', quote: 'the iron went to Fenbury, not to the General', holders: ['Ferren Landon', 'Selka'], believes: 'Vesk believes the shipments were lost to bandits.' }],
-        ['relationship', 'I thank Corven.', 'Corven clasped Selka\'s hand. "You can count on my sword now," he said.', { subject: 'Corven', text: 'Corven pledged his sword to Selka.', quote: 'You can count on my sword now', details: [{ field: 'other', value: 'Selka' }, { field: 'stand', value: 'sworn ally' }, { field: 'holding_back', value: 'his wound' }] }],
-        ['reputation', 'We leave Fenbury.', 'The Fenbury fishers spat as the Vanguard rode by; three of them had lost boats to the General\'s levy.', { subject: 'Fenbury fishers', text: 'The Fenbury fishers spat at the Vanguard over the boats lost to the General\'s levy.', quote: 'The Fenbury fishers spat as the Vanguard rode by', details: [{ field: 'standing', value: 'hostile' }, { field: 'direction', value: 'falling' }] }],
-        ['achievement', 'I hold the bridge.', 'Selka held the drawbridge alone until the gate came down, and the garrison cheered her name.', { subject: 'Selka', text: 'Selka held the drawbridge alone until the gate came down.', quote: 'Selka held the drawbridge alone until the gate came down', details: [{ field: 'title', value: 'Holder of the Bridge' }, { field: 'rarity', value: 'rare' }] }],
+        ['person', 'I ask who the old man is.', 'The old man was Tobin Ashe, the innkeeper of the Gilded Hound for thirty years.', { subject: 'Tobin Ashe', text: 'Tobin Ashe is the innkeeper of the Gilded Hound and has kept it for 30 years.', quote: 'Tobin Ashe, the innkeeper of the Gilded Hound for thirty years' }],
+        ['place', 'I look at the ford.', 'Valen Ford was a stone shelf under knee-deep water, forty yards across.', { subject: 'Valen Ford', text: 'Valen Ford is a stone shelf under knee-deep water, 40 yards across.', quote: 'Valen Ford was a stone shelf under knee-deep water, forty yards across' }],
+        ['item', 'I give Jory my knife.', 'Heather handed Jory her bone-handled knife, and Jory slid it into his boot.', { subject: 'bone-handled knife', text: 'Heather gave her bone-handled knife to Jory.', quote: 'Heather handed Jory her bone-handled knife', details: [{ field: 'holder', value: 'Jory' }, { field: 'change', value: 'given' }] }],
+        ['secret', 'I listen at the door.', 'Behind the door Piers Vell told the courier that the iron went to Saltmar, not to the General. Hale believed the shipments were lost to bandits.', { subject: 'Piers Vell', text: 'Piers Vell sends the missing iron to Saltmar.', quote: 'the iron went to Saltmar, not to the General', holders: ['Piers Vell', 'Heather'], believes: 'Hale believes the shipments were lost to bandits.' }],
+        ['relationship', 'I thank Marten.', 'Marten clasped Heather\'s hand. "You can count on my sword now," he said.', { subject: 'Marten', text: 'Marten pledged his sword to Heather.', quote: 'You can count on my sword now', details: [{ field: 'other', value: 'Heather' }, { field: 'stand', value: 'sworn ally' }, { field: 'holding_back', value: 'his wound' }] }],
+        ['reputation', 'We leave Saltmar.', 'The Saltmar fishers spat as the Vanguard rode by; three of them had lost boats to the General\'s levy.', { subject: 'Saltmar fishers', text: 'The Saltmar fishers spat at the Vanguard over the boats lost to the General\'s levy.', quote: 'The Saltmar fishers spat as the Vanguard rode by', details: [{ field: 'standing', value: 'hostile' }, { field: 'direction', value: 'falling' }] }],
+        ['achievement', 'I hold the bridge.', 'Heather held the drawbridge alone until the gate came down, and the garrison cheered her name.', { subject: 'Heather', text: 'Heather held the drawbridge alone until the gate came down.', quote: 'Heather held the drawbridge alone until the gate came down', details: [{ field: 'title', value: 'Holder of the Bridge' }, { field: 'rarity', value: 'rare' }] }],
     ];
     const threads = ['Open', 'Plotline', 'Track', 'Seed', 'Detail', 'Pending', 'Plan', 'Elsewhere'].map((type, k) => [
-        'thread', `I ask about lead ${k}.`, `Vesk named lead ${k} for the ${type} line: the ${['salt marks', 'iron road', 'six days', 'wooden button', 'cut posts', 'Midsummer levy', 'night watch', 'Willowport riders'][k]}.`,
-        { subject: `lead ${k}`, thread_type: type, text: `Vesk named lead ${k}, the ${['salt marks', 'iron road', 'six days', 'wooden button', 'cut posts', 'Midsummer levy', 'night watch', 'Willowport riders'][k]}.`, quote: `the ${['salt marks', 'iron road', 'six days', 'wooden button', 'cut posts', 'Midsummer levy', 'night watch', 'Willowport riders'][k]}` }]);
+        'thread', `I ask about lead ${k}.`, `Hale named lead ${k} for the ${type} line: the ${['salt marks', 'iron road', 'six days', 'wooden button', 'cut posts', 'Midsummer levy', 'night watch', 'Valen riders'][k]}.`,
+        { subject: `lead ${k}`, thread_type: type, text: `Hale named lead ${k}, the ${['salt marks', 'iron road', 'six days', 'wooden button', 'cut posts', 'Midsummer levy', 'night watch', 'Valen riders'][k]}.`, quote: `the ${['salt marks', 'iron road', 'six days', 'wooden button', 'cut posts', 'Midsummer levy', 'night watch', 'Valen riders'][k]}` }]);
     const filed = {};
     for (const [kind, player, reply, o] of [...fixtures, ...threads]) {
         const i = say(player, reply);
@@ -427,11 +428,11 @@ test('each record kind of section 3.3 is filed from a fixture reply written to n
     for (const k of ['person', 'place', 'item', 'secret', 'relationship', 'reputation', 'achievement', 'thread']) assert.ok(kinds.has(k));
     assert.deepEqual(Object.values(filed).filter(f => f.kind === 'thread').map(f => f.threadType), ['Open', 'Plotline', 'Track', 'Seed', 'Detail', 'Pending', 'Plan', 'Elsewhere']);
     const secret = Object.values(filed).find(f => f.kind === 'secret');
-    assert.deepEqual(secret.holders, ['Ferren Landon', 'Selka']);
+    assert.deepEqual(secret.holders, ['Piers Vell', 'Heather']);
     assert.match(secret.believes, /bandits/);
-    assert.equal(Object.values(filed).find(f => f.kind === 'item').holder, 'Tavin');
+    assert.equal(Object.values(filed).find(f => f.kind === 'item').holder, 'Jory');
     const rel = Object.values(filed).find(f => f.kind === 'relationship');
-    assert.equal(rel.other, 'Selka'); assert.equal(rel.holding_back, 'his wound');
+    assert.equal(rel.other, 'Heather'); assert.equal(rel.holding_back, 'his wound');
     // Each record reaches the request as the structured kind today's request reads.
     const views = new Map([...I.viewsFromFold(F.fold(host.chat, host.chatMetadata)).values()].map(v => [v.name, v.kind]));
     assert.equal(views.get('person-0'), 'profile');
@@ -440,7 +441,7 @@ test('each record kind of section 3.3 is filed from a fixture reply written to n
     out.kinds = filed;
 });
 
-// ---------------------------------------------------------------- strict schemas and the story clock
+// ---------------------------------------------------------------- strict schemas and the story clock (lead, 24 November)
 
 /** The strict json_schema rules of OpenAI and NanoGPT: every object requires all of its properties and allows no others. */
 function strictProblems(schema, path = 'schema', out = []) {
@@ -494,7 +495,7 @@ test('the story clock moves by the minutes capture reports; a reply with no time
     await C.runCapture([i1], { runChainFn: scripted({ decisions: { durable_change: false }, time: { elapsed: 60, cue: 'An hour later' }, ops: [], state: {} }).run, store, settingsValue: allOff });
     assert.equal(host.chat[i1].extra[KEY].v10Minutes, 180, 'an hour later advances 60 minutes');
     assert.deepEqual(host.chat[i1].extra[KEY].v10Elapsed, { minutes: 60, cue: 'An hour later', source: 'capture' });
-    const i2 = say('I nod.', 'Vesk nodded back.');
+    const i2 = say('I nod.', 'Hale nodded back.');
     await C.runCapture([i2], { runChainFn: scripted({ decisions: { durable_change: false }, time: { elapsed: 0, cue: null }, ops: [], state: {} }).run, store, settingsValue: allOff });
     assert.equal(host.chat[i2].extra[KEY].v10Minutes, 185, 'no time cue advances the default 5 minutes');
     // A reply whose own block set the clock keeps it.
@@ -506,7 +507,6 @@ test('the story clock moves by the minutes capture reports; a reply with no time
 });
 
 test.after(() => {
-    if (!process.env.RI_WRITE_EVIDENCE && !process.env.RI_EVIDENCE) return;
     fs.mkdirSync(EVIDENCE, { recursive: true });
     fs.writeFileSync(path.join(EVIDENCE, 'capture-node.json'), JSON.stringify(out, null, 1));
 });
