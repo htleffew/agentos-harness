@@ -1,6 +1,6 @@
 # Tests
 
-The Node suites run without a browser. The automated browser suites launch headless Chrome for isolated test environments. On Heather's desktop use the existing verified private Chrome window for interactive checks and run only the browser-free suites from this directory. See the browser QA rule in the project AGENTS.md. They are development tools and are not loaded by the extension.
+The Node suites run without a browser. The automated browser suites launch headless Chrome for isolated test environments. On Heather's desktop use the existing verified private Chrome window for interactive checks and run only the browser-free suites from this directory. Never start a default browser, create a separate Chrome profile, or fall back to a headless browser for an interactive check. They are development tools and are not loaded by the extension.
 
 ## Host setup
 

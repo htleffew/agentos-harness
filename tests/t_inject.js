@@ -31,11 +31,12 @@ const save = (name, value) => { if (!EVIDENCE) return; fs.mkdirSync(EVIDENCE, { 
 globalThis.SillyTavern ||= { getContext: () => ({ extensionSettings: {}, chatMetadata: {} }) };
 
 // A Chat Completion request in the fixed layout of 5.1, as SillyTavern assembles it: the stable prefix with the memory
-// instruction at the end of the main prompt, the chapter view above the history, the recall block at depth 1 and the
+// instruction at the top of the history, the chapter view above the history, the recall block at depth 1 and the
 // reminder at depth 0. `history` is the open chapter, oldest first.
 function request({ history, recall = '<recall>\n<fact subject="Night">The shoe is loose.</fact>\n</recall>', view = '<story_so_far>\n<chapter n="1">Hale met Heather at the keep.</chapter>\n</story_so_far>', prefill = '', tracker = '' }) {
     const out = [
-        { role: 'system', content: `You are the narrator of a roleplay.\n${MEMORY_INSTRUCTION}` },
+        { role: 'system', content: 'You are the narrator of a roleplay.' },
+        { role: 'system', content: MEMORY_INSTRUCTION },
         { role: 'system', content: 'Hale is a captain of the Vanguard.' },
         { role: 'system', content: view },
         ...history,
@@ -53,9 +54,9 @@ const historyTo = n => [{ role: 'assistant', content: 'The greeting.' }, ...Arra
 test('the blocks of a request are found by their tags and the fixed texts', () => {
     const messages = request({ history: historyTo(3) });
     const layout = layoutOf(messages);
-    assert.equal(blockOf(messages[0]), 'instruction');
-    assert.equal(layout.instruction, 0);
-    assert.equal(layout.view, 2);
+    assert.equal(blockOf(messages[1]), 'instruction');
+    assert.equal(layout.instruction, 1);
+    assert.equal(layout.view, 3);
     assert.equal(layout.recall, messages.length - 3);
     assert.equal(layout.reminder, messages.length - 1);
     assert.ok(layout.tokens.recall > 0 && layout.tokens.view > 0);
@@ -94,7 +95,7 @@ test('between chapter closes the first changed message is the old recall block, 
     // a chapter close changes the view above the history: the first change is far above
     const closed = request({ history: historyTo(6).slice(5), view: '<story_so_far>\n<chapter n="1">Hale met Heather at the keep.</chapter>\n<chapter n="2">They rode south.</chapter>\n</story_so_far>' });
     const atClose = prefixReport(two, closed);
-    assert.equal(atClose.firstChanged, 2);
+    assert.equal(atClose.firstChanged, 3);
     assert.equal(atClose.followsHistory, false);
     assert.equal(firstChanged(one, one), one.length);
 });

@@ -1,5 +1,8 @@
 # Changelog
 
+## 10.0.115
+- The memory notes now reach the model on presets that replace the main prompt with their own prompts. SillyTavern dropped them on those presets, so the model missed the rules for reading the story so far and the recalled records. You don't need to do anything after updating.
+
 ## 10.0.114
 - Tapping Catch up this chat, Rebuild from all chat history or Run now keeps the Extensions drawer open. The Generate sheet those buttons open first was drawn on the page body, outside the drawer, so SillyTavern's own tap handler read the Generate tap as an outside tap and closed the drawer under it. The sheet now keeps those taps to itself, so the status line and its Cancel and Resume stay in view while the job runs (B88, her words of 4 December: "if you select something in the extension like 'Catch up now,' that shouldn't just close the extension"). `tests/unit/drawer_hold.mjs` covers it.
 - The quick action bar and the composer bar do less work on each reply. The bar redraws once per frame, the fold handle measures one candidate spot, and log entries write to storage in one burst, flushed when the page hides. Touch stylesheets that carry no change are skipped.

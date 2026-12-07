@@ -320,7 +320,7 @@ export function renderContext(body, app) {
         body.appendChild(section('Memory in the last request',
             mem.cut.length ? h('div', {class:'ri-note ri-note-problem', role:'status'}, cutMessage(mem.cut, mem.request || { context: mem.size?.context || 0 }).text) : null,
             h('div', {class:'ri-context-grid'},
-                row('Memory notes', mem.layout.instruction >= 0 ? `Message ${number(mem.layout.instruction + 1)}` : 'Not in the request', 'The fixed rules about records, at the end of the main prompt.'),
+                row('Memory notes', mem.layout.instruction >= 0 ? `Message ${number(mem.layout.instruction + 1)}` : 'Not in the request', 'The fixed rules about records, above the first message.'),
                 row('Chapter view', at(mem.layout.view, 'view'), 'Directly above the chat history; it changes only when a chapter closes.'),
                 row('Recall block', at(mem.layout.recall, 'recall'), 'Above your last message (depth 1).'),
                 row('First changed message', mem.cache ? `${number(mem.cache.firstChanged + 1)} of ${number(mem.cache.messages)}` : 'First request of this chat', mem.cache ? `About ${approx(mem.cache.lostTokens)} after it were sent again uncached. ${mem.cache.followsHistory ? 'The change follows the history.' : 'The change starts above the history: a chapter closed, or something above the history changed.'}` : ''),

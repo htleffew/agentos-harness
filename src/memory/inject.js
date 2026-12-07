@@ -1,7 +1,7 @@
 // The request layout and the prompt cache (memory DESIGN 5). The first half is pure code over Chat Completion messages, so
 // the tests and the MB11 harness run it with no host; the second half wires it to SillyTavern.
 //
-//   Layout (5.1)        The memory instruction joins the stable prefix (the end of the main prompt). The chapter view sits
+//   Layout (5.1)        The memory instruction joins the stable prefix above the history (see INSTRUCTION_DEPTH). The chapter view sits
 //                       directly above the open chapter's history (src/chapters.js puts it there). The recall block is the
 //                       depth-1 block; Tracker book entries follow it at depth 1; the rule reminder sits at depth 0.
 //   Cache (5.2)         prefixReport compares two consecutive requests: the first changed message and the tokens a provider
@@ -16,10 +16,25 @@ import { overriddenEntries } from './flags.js';
 import { recallPool, repeatsOfEntries } from './upkeep.js';
 import { chaptersOf } from './story-so-far.js';
 
-/** The memory instruction, about 80 tokens, at the end of the main prompt. It never changes, so it never breaks the cache. */
+/** The memory instruction, about 85 tokens, above the history. It never changes, so it never breaks the cache. */
 export const MEMORY_INSTRUCTION = 'Memory notes. The story_so_far tags hold the account of earlier chapters. The recall tags hold reference data from the story so far: records, World Info entries and passages. When two records describe the same thing, the newer record holds. A record names who knows it in known_by, and a character acts only on what that character knows.';
 /** The rule reminder at depth 0: the two rules a model breaks most (M1c rule 4). */
 export const RULE_REMINDER = 'Reminder: write from the point of view the scene sets, and let each character speak and act only on what that character knows.';
+
+/**
+ * Where the memory instruction rides: before the prompt (position 1), at a depth past any history.
+ *
+ * SillyTavern's IN_PROMPT slot (position 0) put it after the preset's main prompt. A preset that replaces the main
+ * prompt with its own blocks has no main prompt at all, and SillyTavern drops the instruction there: on 6 December her
+ * phone preset "FreaKy FranKIMstein - KimiK2.5" shipped a request with the recall block, the chapter view and the scene
+ * state but no instruction, while a preset with a main prompt carried it in message 1. Switching main off is not enough
+ * to drop it (checked on the GLM preset at 10.0.114 with main off: the instruction arrived at message 3). Before-prompt
+ * reached the request with both kinds of preset. A depth past the history puts it above the chat history, so it stays
+ * in the stable prefix and sits with the chapter view it describes. 10000 is SillyTavern's own depth for "the top" (its
+ * floating prompt uses it) and the history clamps to its first message.
+ */
+export const INSTRUCTION_POSITION = 1;
+export const INSTRUCTION_DEPTH = 10000;
 
 // Extension prompt keys. SillyTavern joins the prompts of one depth and role in the sort order of their keys, and World Info
 // entries at a depth arrive as keys that start with "customDepthWI", so a key in capitals sorts the recall block first and the
@@ -355,7 +370,7 @@ export async function startInject() {
         const memory = H.store.settings().enabled !== false && H.importer.memoryActive() && H.st.ctx().chatMetadata?.ri_memory?.off !== true;
         Object.assign(turn, { at: Date.now(), type: String(type || 'normal'), active: !quiet && memory });
         // the instruction stays in place for every request of a chat with memory, so the prefix never changes between turns
-        publish(H, INSTRUCTION_KEY, memory ? MEMORY_INSTRUCTION : '', 0, 0);
+        publish(H, INSTRUCTION_KEY, memory ? MEMORY_INSTRUCTION : '', INSTRUCTION_POSITION, INSTRUCTION_DEPTH);
         publish(H, REMINDER_KEY, memory && !quiet ? RULE_REMINDER : '', 1, 0);
     });
     on('CHAT_COMPLETION_PROMPT_READY', data => onPromptReady(data).catch(error => console.warn(H.st.LOG, 'request layout', error)));
@@ -363,7 +378,7 @@ export async function startInject() {
     on('CHAT_CHANGED', () => {
         turn.active = false; previous = null;
         const memory = H.store.settings().enabled !== false && H.importer.memoryActive() && H.st.ctx().chatMetadata?.ri_memory?.off !== true;
-        publish(H, INSTRUCTION_KEY, memory ? MEMORY_INSTRUCTION : '', 0, 0);
+        publish(H, INSTRUCTION_KEY, memory ? MEMORY_INSTRUCTION : '', INSTRUCTION_POSITION, INSTRUCTION_DEPTH);
         publish(H, REMINDER_KEY, '', 1, 0);
     });
 }

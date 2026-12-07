@@ -227,7 +227,10 @@ test('Dismiss on the page clears that notice for the bar too, and a dismissal in
 // ---------- menu search ----------
 
 test('searching "prompt manager" lands on Setup, Prompts', () => {
-    const tree = buildTree([{ id: 'prompts', group: 'setup', label: 'Prompts', tab: 'prompts', withoutChat: true, aliases: 'prompt manager', render() {} }]);
+    const tree = buildTree([
+        { id: 'prompts', group: 'setup', label: 'Prompts', tab: 'prompts', withoutChat: true, aliases: 'prompt manager', render() {} },
+        { id: 'presets', group: 'setup', label: 'Preset prompts', tab: 'presets', withoutChat: true, render() {} },
+    ]);
     const entries = pageEntries(tree);
     const results = searchMenu(entries, 'prompt manager', id => pathName(tree, id));
     assert.equal(results[0].page, 'prompts');

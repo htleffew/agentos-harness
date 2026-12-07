@@ -30,7 +30,7 @@ Candidates that stayed out, each with its reason; Secret holder absent, Repeats 
 
 ### Sizes
 
-Tokens for the chapter view, the Recall block and the tracker entries against their caps, the memory notes, depth 0, and the whole request against its ceiling.
+Tokens for the chapter view, the Recall block and the tracker entries against their caps, the memory notes above the chat history, and the whole request against its ceiling.
 
 ### Cache
 
