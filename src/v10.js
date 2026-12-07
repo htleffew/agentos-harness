@@ -1,4 +1,4 @@
-import { DEFAULT_STORY_AVOID } from './defaults.js';
+import { DEFAULT_STORY_AVOID, DEFAULT_TURN_LENGTH, DEFAULT_VEXA_AVOID } from './defaults.js';
 import { orderedSections } from './module-layout.js';
 import { correctedLoreEntry, characterCorrectionFields, isRejectedStoryClaim } from './correction-rules.js';
 import { BOOK_TRIGGER_SOURCES, bookTriggerSource, reusableKeywordMatch } from './book-triggers.js';
@@ -39,7 +39,30 @@ const COMPANION_WRITING_BLOCKS = new Set(['ri-craft-viewpoint','ri-craft-portray
 export const stripPresetComments = text => String(text||'').replace(/\{\{\/\/[\s\S]*?\}\}/g,'').trim();
 export const defaultWritingGuidance = () => pairedPreset() ? COMPANION_STYLE : STYLE;
 export const PREFLIGHT = 'Apply the enabled checks to the prose itself. Use the established scene and cast to decide which checks matter on this turn.';
-export const SCENE_CHECKS = {physical:'Physical realism',social:'Social realism and character fidelity',craft:'Pacing and prose',continuity:'Information and continuity'};
+export const SCENE_CHECKS = {physical:'Physical realism',social:'Social realism and character fidelity',craft:'Pacing and prose',continuity:'Information and continuity',agency:'People keep their own goals',earned:'No soft landing'};
+
+/** The turn length target in force for a chat, or null when it is off. Values are clamped to sane ranges. */
+export function turnLengthSettings(local = prefs()) {
+    const raw = local?.turnLength;
+    if (raw?.on !== true) return null;
+    const min = Math.max(100, Math.min(2000, Number(raw.min) || DEFAULT_TURN_LENGTH.min));
+    const max = Math.max(min + 50, Math.min(3000, Number(raw.max) || DEFAULT_TURN_LENGTH.max));
+    const dialogue = Math.max(0, Math.min(100, Number(raw.dialogue ?? DEFAULT_TURN_LENGTH.dialogue)));
+    return { min, max, dialogue };
+}
+
+/** Guidance added to a reply or an opening while the target is on. Empty while it is off. */
+export function turnLengthGuidance(local = prefs()) {
+    const target = turnLengthSettings(local);
+    if (!target) return '';
+    return `Write about ${target.min} to ${target.max} words this turn, with about ${target.dialogue} percent of the words inside quotation marks as spoken dialogue. Do not copy the length of earlier replies.`;
+}
+
+/** Her phrase list, with Vexa's hard-ban list added while that switch is on. */
+export function effectiveAvoid(local = prefs()) {
+    const base = local?.avoidPhrases ?? DEFAULT_STORY_AVOID;
+    return local?.vexaVocab === true ? [base, DEFAULT_VEXA_AVOID].filter(Boolean).join('\n') : base;
+}
 const HOST_SCENE_CHECKS = {physical:'ri-check-physical',social:'ri-check-social',craft:'ri-check-craft',continuity:'ri-check-continuity'};
 export const sceneCheckId = key => 'check'+key[0].toUpperCase()+key.slice(1);
 export const WRITING_PROFILES = {
@@ -816,7 +839,9 @@ export function prepareTurn(rows, scene, type, modules, check, { schedule = fals
     const group = riGroup();
     const order = group ? group.order : local.moduleOrder;
     const guidance = orderedSections(variantParts(() => [
-        ['style', modules.style && style], ['style', modules.style && writingProfileText(local.writingProfile)],
+        ['style', turnLengthGuidance(local)],
+        ['style', modules.style && style],
+        ['style', modules.style && writingProfileText(local.writingProfile)],
         ['style', modules.style && DIRECT_PROSE],
         ['preflight', sceneCheckPrompt(scene,{modules,type,preflight:local.preflight})],
         ['colors', formatSpeaker(modules)],
@@ -1114,7 +1139,7 @@ export async function draftOpening({ text = '', direction = '', signal } = {}) {
     const openingPermission = local.openingPlayerThoughts === true
         ? promptText('openingPlayerThoughts')
         : 'The player supplies their own thoughts, dialogue, and choices.';
-    const format = [modules.style && DIRECT_PROSE,companionWriting,local.opening ?? OPENING,writing,modules.style && writingProfileText(local.writingProfile),sceneCheckPrompt({present:names().char},{modules,preflight:local.preflight,opening:true}),formatSpeaker(modules),openingPermission].filter(Boolean).join('\n');
+    const format = [modules.style && DIRECT_PROSE,companionWriting,local.opening ?? OPENING,writing,turnLengthGuidance(local),modules.style && writingProfileText(local.writingProfile),sceneCheckPrompt({present:names().char},{modules,preflight:local.preflight,opening:true}),formatSpeaker(modules),openingPermission].filter(Boolean).join('\n');
     const user = [
         text ? `${promptText('readGreeting')} Return only the update block.` : format,
         `Character: ${names().char}. Player: ${names().user}.`, source && `Source material:\n${source}`,

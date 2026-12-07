@@ -1,5 +1,10 @@
 # Changelog
 
+## 10.0.116
+- **Turn length** on **Writing guidance** starts off. Turn on **Set a word range for each reply** to set a word range and a dialogue share. To see a count without a target, turn on **Show the count and dialogue share** under **Reply screening**. When Turn length is on, the extension sends the range and the dialogue share with the reply request and the opening request, and **Notes** shows the reply's count and dialogue share beside the target, starting with your next reply.
+- The **Vexa banned words** switch under **Reply screening** starts off too. When it is on, the extension screens each reply against a bundled copy of the Vexa reference preset's ban list as well as your **Stock phrases to avoid** list, and checks for a half smile or an almost laugh, a freeze used as the whole reaction, and a reassuring phrase.
+- The extension adds two scene checks, **People keep their own goals** and **No soft landing**, both on from the start. You don't need to do anything after updating.
+
 ## 10.0.115
 - The memory notes now reach the model on presets that replace the main prompt with their own prompts. SillyTavern dropped them on those presets, so the model missed the rules for reading the story so far and the recalled records. You don't need to do anything after updating.
 

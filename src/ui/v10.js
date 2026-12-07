@@ -1,5 +1,5 @@
 import { DEFAULT_NPC_AVOID } from '../npc-names.js';
-import { DEFAULT_STORY_AVOID } from '../defaults.js';
+import { DEFAULT_STORY_AVOID, DEFAULT_TURN_LENGTH } from '../defaults.js';
 import { executionAction, executionDetails, functionExecution } from './execution.js';
 import { executionPreview, executionReceipt, executionScope } from '../execution.js';
 import { presetWorkbench } from './preset-workbench.js';
@@ -547,13 +547,42 @@ export function renderV10(body, app, page) {
     const replyScreening = () => section('Reply screening',
         profileEditor(local,'avoidPhrases','Stock phrases to avoid',DEFAULT_STORY_AVOID,true,true),
         home('npc-avoid',profileEditor(local,'avoidNpcNames','New NPC names to avoid',DEFAULT_NPC_AVOID,true,true)),
-        chatFlag('proseMetrics','Show turn length and dialogue share','Add word count and the approximate percentage in quotation marks to the reply’s Notes tab.'),
+        chatFlag('vexaVocab','Vexa banned words','When it is on, the extension screens each reply against a bundled copy of the Vexa reference preset\'s ban list as well as your Stock phrases to avoid list, and checks for a half smile or an almost laugh, a freeze used as the whole reaction, and a reassuring phrase. Matches appear in Notes.'),
+        chatFlag('proseMetrics','Show the count and dialogue share','When it is on, Notes shows the word count and dialogue share even when no Turn length target is set. When a target is set, Notes shows them anyway.'),
         chatFlag('proseAudit','Review recent writing with the reply','Add a short review of recurring writing patterns when at least two earlier story replies are available. Notes show which revisions support each finding.'),
         slot(['proseReview'],'Customize the writing review prompt'),
         executionDetails([
             executionPreview('prose-screen',{stage:'code',label:'Reply screening',trigger:'When the reply is accepted.'}),
             executionPreview('prose-audit',{stage:'reply',label:'Review and next-turn guidance',trigger:'On an ordinary story reply when enabled or supported guidance is ready.'}),
         ]));
+    const turnLength = () => {
+        const target = { ...DEFAULT_TURN_LENGTH, ...(local.turnLength || {}) };
+        const update = patch => {
+            local.turnLength = { ...target, ...patch };
+            saveChatState();
+            redraw();
+        };
+        const set = (key, low, high) => event => {
+            const raw = event.currentTarget.value;
+            const value = String(raw).trim() === '' ? DEFAULT_TURN_LENGTH[key] : Number(raw);
+            const next = { ...target, [key]: Number.isFinite(value) ? Math.max(low, Math.min(high, Math.round(value))) : DEFAULT_TURN_LENGTH[key] };
+            if (next.min >= next.max) next.max = Math.min(3000, next.min + 50);
+            local.turnLength = next;
+            saveChatState();
+            redraw();
+        };
+        return section('Turn length',
+            h('label',{class:'ri-row'},
+                h('input',{type:'checkbox',checked:target.on===true,onchange:event=>update({ on:event.currentTarget.checked })}),
+                'Set a word range for each reply'),
+            target.on ? h('div',{class:'ri-grid2'},
+                scoped('Lowest word count',h('input',{type:'number',min:100,max:2000,value:target.min,'aria-label':'Lowest word count',onchange:set('min',100,2000)})),
+                scoped('Highest word count',h('input',{type:'number',min:150,max:3000,value:target.max,'aria-label':'Highest word count',onchange:set('max',150,3000)})),
+                scoped('Dialogue share, percent',h('input',{type:'number',min:0,max:100,value:target.dialogue,'aria-label':'Dialogue share, percent',onchange:set('dialogue',0,100)}))) : null,
+            h('p',{class:'ri-help'},target.on
+                ? 'The extension sends the range and the dialogue share with the reply request and the opening request, and Notes shows the reply\'s count and dialogue share beside the target. If the highest number is at or below the lowest, the extension raises the highest to 50 words above the lowest.'
+                : 'This switch is off. When it is on, the extension sends a word range and a dialogue share with the reply request and the opening request, and Notes shows the reply\'s count and dialogue share beside the target.'));
+    };
     if (page === 'books') {
         if (app.loreTarget) {
             const target=app.loreTarget;
@@ -650,6 +679,7 @@ export function renderV10(body, app, page) {
                             (local.sceneChecks ||= {})[key]=event.currentTarget.checked;saveChatState();
                         }}),label,hostChecks[key] && h('span',{class:'ri-help'},`Theirs · ${hostChecks[key]}`))),
                     slot([...Object.keys(SCENE_CHECKS).map(sceneCheckId),'sceneSolo','sceneEnsemble','sceneUnknown','sceneContinue'],'Customize individual scene checks')),
+                turnLength(),
                 replyScreening());
             break;
         }

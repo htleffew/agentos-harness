@@ -231,6 +231,7 @@ The Node suites run without a browser. The automated browser suites launch headl
 | `unit\tokens_contrast.mjs` | node | legacy |
 | `unit\ux_destinations.mjs` | node | legacy |
 | `unit\v10_continuity.mjs` | node | legacy |
+| `unit\vexa_prose_craft.mjs` | node | B91 |
 | `unit\world_rollback.mjs` | node | legacy |
 | `unit\prompts_ui_v8.cjs` | browser | legacy |
 | `unit\state_ui.cjs` | browser | legacy |

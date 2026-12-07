@@ -134,19 +134,19 @@ The companion includes SillyTavern markers for World Info, persona, character de
 
 ## Response length and writing guidance
 
-The companion preset gives the model writing guidance about reply length and dialogue. You can edit that wording in SillyTavern’s Prompt Manager. SillyTavern and the model provider control the output budget. You can leave room for both the reply and any extras you enabled, such as the Roast. [Companion preset](presets/Roleplay%20Instructions%20V10.json)
+The companion preset gives the model writing guidance about reply length and dialogue. You can set your own word range and dialogue share under **Turn length**, and the preset's wording is edited in SillyTavern's Prompt Manager. SillyTavern and the model provider control the output budget. You can leave room for both the reply and any extras you enabled, such as the Roast. [Companion preset](presets/Roleplay%20Instructions%20V10.json)
 
 | If you want to change | Edit or inspect |
 | --- | --- |
-| Ordinary reply word target or dialogue balance | In SillyTavern’s Prompt Manager, edit the prompt for reply length in the preset you use. |
+| Ordinary reply word target or dialogue share | Under **Story controls › Writing guidance › Turn length**, turn on **Set a word range for each reply**, then set the range and dialogue share. The companion preset's own wording is edited in SillyTavern's Prompt Manager. |
 | Hard output-token limit on a normal reply | SillyTavern **AI Response Configuration → Max Response Length (tokens)**. The provider can impose a lower cap. |
 | Extra guidance the extension adds about prose | **Story controls › Writing guidance**. Enable **Live writing guidance** to use it. |
-| Visible word count and dialogue share of a reply | Under **Story controls › Writing guidance › Reply screening**, turn on **Show turn length and dialogue share**. The extension counts the words and estimates the share in quotation marks. You can see both in **Notes** without an extra model call. |
+| Visible word count and dialogue share of a reply | Under **Story controls › Writing guidance › Turn length**, turn on **Set a word range for each reply**, and **Notes** shows each reply's count and dialogue share beside the target from your next reply on. The extension counts the dialogue share as the percentage of the reply's words in quotation marks, with no extra model call. If you have no target, turn on **Show the count and dialogue share** under **Reply screening**. |
 | Generated first greeting | **Story now › First message → Opening message guidance**. Default approximately 350 to 650 words. Imported greetings keep their original text when selected. |
 | Opening for a new-chapter chat | The new-chapter opening prompt. By default it asks for 150 to 300 words and a separate 300 to 500-word handoff summary. |
 | An ordinary chapter summary or combined older summary | Chapter-writing prompts. The usual default is 80 to 160 words for one chapter and 200 to 350 for a combined summary. |
 
-**Writing guidance** can carry shared style wording and a realism profile. Grounded and heightened profiles adjust how plausibility, consequences, and scene intensity guide prose. Physical realism, social realism and character fidelity, pacing and prose, and information and continuity are individual checks. The scene router supplies guidance for one identifiable NPC, an ensemble, an unknown cast, or an opening. The guidance asks for player agency, character-specific speech and choices, ordinary recovery from brief setbacks, scene-dependent pacing, and an ending that leaves the story in motion. Configure subject-specific defaults in the extension where they are used and edit the companion’s craft blocks in SillyTavern. [Guidance and checks](src/v10.js) · [Editable prompt templates](src/prompts.js)
+**Writing guidance** is where you set shared style wording and a realism profile. The Grounded and heightened profiles change how the model weighs plausibility, consequences and scene intensity. You can switch six individual checks: physical realism; social realism and character fidelity; pacing and prose; information and continuity; people keep their own goals; and no soft landing. The scene router picks guidance for one identifiable NPC, an ensemble, an unknown cast or an opening. The extension asks the model for player agency, character-specific speech and choices, ordinary recovery from brief setbacks, scene-dependent pacing, and an ending that leaves the story in motion. Configure subject-specific defaults in the extension where they are used and edit the companion's craft blocks in SillyTavern. [Guidance and checks](src/v10.js) · [Editable prompt templates](src/prompts.js)
 
 ## Openings, scene state, and story time
 

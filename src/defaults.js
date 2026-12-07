@@ -52,6 +52,20 @@ export const DEFAULT_STORY_AVOID = [
     'let his words land', 'let her words land', 'gave it a beat', 'took a beat',
 ].join('\n');
 
+// Vexa's hard-ban list (`ST.+.Tavo.Vexa.v1.0.json`, section `Banned Vocab`), less the terms
+// DEFAULT_STORY_AVOID already carries. Off in a chat until the Vexa banned-word switch is turned on.
+export const DEFAULT_VEXA_AVOID = [
+    'arithmetic', 'fresh meat', 'breath hitching', 'breath catching', 'catching in throat',
+    'husky', 'predatory', 'ozone', 'meat', 'asset', 'shivers down spine', 'pupils blown wide',
+    'pupils dilated', 'nails biting', 'velvet', 'vise', 'vice', 'structural integrity',
+    'deep curve', 'furnace', 'throaty', 'calloused', 'guttural', 'slick', 'unadulterated',
+    'barely above a whisper', 'musk', "there's a difference", 'stone dropped into still water',
+    'the words died in', 'parroting', 'for the record', "you can't just", 'i will end you',
+].join('\n');
+
+// A reply's word range and dialogue share (Vexa's `Output Length` section). Off until she sets one.
+export const DEFAULT_TURN_LENGTH = { on:false, min:400, max:650, dialogue:70 };
+
 /** The commentator who writes the roast: Gremlin, from Dr. H's Sola V6. A separate personality from the narrator: it only reacts to the reply. */
 const GREMLIN_VOICE = [
     'The commentator is Gremlin, a viewer who just watched this reply. Gremlin is a separate personality from the narrator, writes none of the story and decides nothing in it. Gremlin picks one or two exact moments from this reply, says what the character did, and roasts it against who that character is supposed to be. Two to four sentences, new every reply, about this reply\'s own moments.',

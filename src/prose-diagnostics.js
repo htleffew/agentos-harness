@@ -11,6 +11,10 @@ const COMMON = new Set('about above after again along also been before being bot
 const NOTES_TAG = /<writing_notes\b[^>]*>[\s\S]*?(?:<\/writing_notes\s*>|$)/gi;
 const OOC = /^[\s(\[<*]*OOC\b/i;
 const REACTION = /\b(?:jaw (?:worked|locked|clenched|tightened)|knuckles (?:whitened|went white)|breath (?:caught|hitched)|throat (?:closed|tightened)|lips parted|shoulders (?:lifted|tensed|tightened)|fingers (?:curled|tightened)|heart (?:raced|hammered)|swallowed hard|clenched (?:his|her|their) jaw)\b/i;
+// Vexa's structural bans: a hedged expression, a freeze used as the whole beat, and a reassuring verdict.
+const HALF = /\b(?:half|almost|nearly) (?:a )?(?:smile|smiles|smiled|laugh|laughs|laughed)\b/i;
+const FREEZE = /(?:^|[.!?]\s+)(?:he|she|they|[A-Z][\p{L}'-]+) (?:froze|went still|stood still|fell silent|stopped short)\./gu;
+const SOFT = /\b(?:it|that|this) (?:was|is) enough\b|\bfor now,? (?:that|it) was enough\b|\beverything (?:was|would be) (?:all right|okay|fine)\b/iu;
 
 const patterns = {
     echo: ['echoed a span of player wording', 'Answer the player’s meaning in the speaker’s own words.'],
@@ -25,6 +29,9 @@ const patterns = {
     recap: ['restated details the scene had already established', 'Start from what the characters know and move their situation forward.'],
     voice: ['gave distinct speakers interchangeable phrasing', 'Give each speaker words that fit their relationship, goal and way of speaking.'],
     pacing: ['paused the action at the same point in a scene beat', 'Let the action alter the situation before the next reflective beat.'],
+    hedging: ['used a half measure', 'Commit the expression fully or leave it out.'],
+    freeze: ['stopped the beat with a freeze', 'Keep the action moving and let the response carry the beat.'],
+    softclose: ['stated a reassuring verdict', 'Let the moment stand without a verdict.'],
 };
 
 const semanticPatterns = ['reaction-echo', 'recap', 'voice', 'pacing', 'narration'];
@@ -111,7 +118,7 @@ const afterHeader = prose => (parseSceneHeader(prose) ? String(prose).replace(/^
 const firstSeven = prose => words(afterHeader(prose)).slice(0, 7).join(' ');
 const endsWithQuestion = prose => /\?[”"'’*\])]*\s*$/.test(prose);
 
-function localMatches(row, rows, avoid) {
+function localMatches(row, rows, avoid, { craft = false } = {}) {
     const { prose, player } = row;
     const echo = playerEcho(prose, player);
     const opening = firstSeven(prose);
@@ -148,17 +155,37 @@ function localMatches(row, rows, avoid) {
     const negative = narration.match(/\b(?:he|she|they|it|i)\s+(?:didn['’]t|did not)\b/gi) || [];
     const stacked = narration.match(/\bnot\s+[^,.!?;\n]{2,65},\s+not\s+[^,.!?;\n]{2,65}/i)?.[0];
     if (negative.length >= 2 || stacked) mark('narration', stacked || negative.join(' · '));
+    if (craft) {
+        const half = prose.match(HALF)?.[0];
+        if (half) mark('hedging', half);
+        const freeze = [...prose.matchAll(FREEZE)].map(match => match[0].replace(/^[.!?]\s+/, '').trim()).filter(Boolean).slice(0, 2);
+        if (freeze.length) mark('freeze', freeze.join(', '));
+        const soft = narration.match(SOFT)?.[0];
+        if (soft) mark('softclose', soft);
+    }
     return { matches, recentMatches };
 }
 
-function metricsFor(prose) {
+function metricsFor(prose, target = null) {
     const count = words(prose).length;
     const quoted = [...prose.matchAll(/“([^”]+)”|"([^"\n]+)"/gu)].reduce((sum, match) => sum + words(match[1] || match[2]).length, 0);
-    return { words: count, dialogue: count ? Math.round(quoted / count * 100) : 0 };
+    return { words: count, dialogue: count ? Math.round(quoted / count * 100) : 0, target };
 }
 
-function localNotes(row, rows, avoid) {
-    const { matches } = localMatches(row, rows, avoid);
+/** Notes when a reply sits outside the chat's word range or dialogue share. */
+function targetNotes(prose, target) {
+    if (!target) return [];
+    const { words: count, dialogue } = metricsFor(prose);
+    const notes = [];
+    if (count < target.min) notes.push(`This reply is ${count} words, under your ${target.min}-word minimum.`);
+    else if (count > target.max) notes.push(`This reply is ${count} words, over your ${target.max}-word limit.`);
+    if (dialogue < target.dialogue - 10) notes.push(`The dialogue share is ${dialogue} percent, under your ${target.dialogue} percent target.`);
+    else if (dialogue > target.dialogue + 10) notes.push(`The dialogue share is ${dialogue} percent, over your ${target.dialogue} percent target.`);
+    return notes;
+}
+
+function localNotes(row, rows, avoid, { craft = false, target = null } = {}) {
+    const { matches } = localMatches(row, rows, avoid, { craft });
     const malformed = row.prose.split('\n').filter(line=>/^\[[^\]\n]{1,64}\][ \t]*[“"]/.test(line) && !/(?:“[^”]+”|"[^"]+")/.test(line)).length;
     const labels = {
         echo: 'Player wording echoed',
@@ -170,12 +197,16 @@ function localNotes(row, rows, avoid) {
         wording: 'Stock phrases matched',
         bookkeeping: 'Bookkeeping word-family matches',
         narration: 'Narration to check for repeated negative clauses',
+        hedging: 'Half smile or almost laugh',
+        freeze: 'Freeze used as the whole reaction',
+        softclose: 'Reassuring phrase',
     };
     const notes = [...matches].flatMap(([kind,evidence]) => {
         if (kind === 'question' && rows.filter(other=>endsWithQuestion(other.prose)).length < 3) return [];
         return [`${labels[kind]} · ${evidence.slice(0,240)}`];
     });
     if (malformed) notes.unshift(`${malformed} speaker line${malformed === 1 ? '' : 's'} with unclosed quotation marks.`);
+    notes.push(...targetNotes(row.prose, target));
     return notes;
 }
 
@@ -220,9 +251,9 @@ function liveAudits(rows, owner) {
     });
 }
 
-function nudgeFor(rows, owner, avoid) {
+function nudgeFor(rows, owner, avoid, { craft = false } = {}) {
     const byKind = new Map();
-    const results = rows.map(row => localMatches(row, rows, avoid));
+    const results = rows.map(row => localMatches(row, rows, avoid, { craft }));
     const { matches, recentMatches } = results.at(-1);
     for (const kind of matches.keys()) {
         const evidence = recentMatches.get(kind) ?? results.flatMap((result,index) => result.matches.has(kind) ? [rows[index].source] : []);
@@ -259,7 +290,7 @@ function auditPrompt(count) {
 }
 
 /** Run during an ordinary reply only. Source excerpts and configured preference words remain local. */
-export function prepareProseDiagnostics(chat, {mode, audit = false, fresh = false, state, avoid, connection} = {}) {
+export function prepareProseDiagnostics(chat, {mode, audit = false, fresh = false, state, avoid, craft = false, connection} = {}) {
     if (mode !== 'normal' || fresh) return null;
     const rows = timeline(chat);
     const owner = rows.at(-1);
@@ -268,7 +299,7 @@ export function prepareProseDiagnostics(chat, {mode, audit = false, fresh = fals
     const key = sourceKey(owner.source);
     const ledger = state?.proseDiagnostics;
     const spent = ledger?.chatId === chatId && (ledger.spent || []).includes(key);
-    const nudge = spent ? [] : nudgeFor(rows, owner, avoid);
+    const nudge = spent ? [] : nudgeFor(rows, owner, avoid, { craft });
     const candidates = audit ? rows.filter(row=>!row.hidden).map((row,index)=>({ ...row, saved:undefined, label:`R${index+1}` })) : [];
     const ask = auditPrompt(candidates.length);
     const nudgePrompt = nudge.length ? ['Current writing guidance', ...nudge.map(nudgeText)].join('\n') : '';
@@ -291,7 +322,7 @@ export function confirmProseDiagnostics(plan, messages) {
 }
 
 /** Called after cleaning and accepting prose. Consume one-use guidance only after that acceptance. */
-export function acceptProseDiagnostics(chat, index, {plan, findings = [], avoid, metrics = false, legacyNotes = [], eligible = true, state} = {}) {
+export function acceptProseDiagnostics(chat, index, {plan, findings = [], avoid, craft = false, target = null, metrics = false, legacyNotes = [], eligible = true, state} = {}) {
     if (!eligible) return { story:false };
     const chatId = String(ctx().getCurrentChatId?.() || '');
     if (plan && plan.chatId !== chatId) plan = null;
@@ -299,7 +330,7 @@ export function acceptProseDiagnostics(chat, index, {plan, findings = [], avoid,
     const owner = rows.at(-1);
     if (owner?.index !== index) return null;
     const audits = auditedFindings(findings, plan?.candidates || [], plan?.confirmed);
-    const notes = [...legacyNotes.filter(note=>note.startsWith('New NPC names')), ...localNotes(owner, rows, avoid)];
+    const notes = [...legacyNotes.filter(note=>note.startsWith('New NPC names')), ...localNotes(owner, rows, avoid, { craft, target })];
     const delivered = plan?.nudge.length > 0 && plan.nudgeConfirmed !== false;
     const delivery = plan?.nudge.length ? {
         owner:plan.owner, outcome:plan.nudgeConfirmed===true ? 'confirmed' : delivered ? 'selected' : 'omitted', findings:plan.nudge,
@@ -314,12 +345,12 @@ export function acceptProseDiagnostics(chat, index, {plan, findings = [], avoid,
         auditRequested:!!plan?.candidates.length,
         auditConfirmed:plan?.confirmed ?? null,
         connection:plan?.connection ?? null,
-        metrics:metrics ? metricsFor(owner.prose) : null,
+        metrics:metrics ? metricsFor(owner.prose, target) : null,
     };
 }
 
 /** Revalidate each displayed evidence item against the currently selected revisions. */
-export function proseDiagnosticsNotes(chat, index, {avoid, metrics = false} = {}) {
+export function proseDiagnosticsNotes(chat, index, {avoid, craft = false, target = null, metrics = false} = {}) {
     const saved = chat[index]?.extra?.[KEY]?.proseDiagnostics;
     if (!saved?.story) return null;
     // Later edits and swipes can change the active evidence of an earlier review. Retain its original receipt.
@@ -327,7 +358,7 @@ export function proseDiagnosticsNotes(chat, index, {avoid, metrics = false} = {}
     const owner = atReply.at(-1);
     if (owner?.index !== index) return null;
     const current = sameRevision(owner.source,saved.source);
-    const notes = current ? saved.notes : localNotes(owner,atReply,avoid);
+    const notes = current ? saved.notes : localNotes(owner,atReply,avoid,{ craft, target });
     const details = [];
     if (current) for (const audit of saved.audits) {
         const active = liveAudits(atReply,owner).find(finding=>finding.kind===audit.kind)?.evidence || [];
@@ -341,7 +372,9 @@ export function proseDiagnosticsNotes(chat, index, {avoid, metrics = false} = {}
         const outcome = {confirmed:'Included in the reply request', selected:'Selected for the reply request (delivery unavailable)', omitted:'Omitted by SillyTavern'}[saved.delivery.outcome];
         details.push({ heading:`Writing guidance · ${outcome}`,items:saved.delivery.findings.map(nudgeText) });
     }
-    return { notes, details, metrics:metrics ? metricsFor(owner.prose) : current ? saved.metrics : null,
+    // A saved reply keeps the target and notes it arrived with, so the line and the miss notes agree.
+    const shownMetrics = metrics ? (current && saved.metrics ? saved.metrics : metricsFor(owner.prose, target)) : current ? saved.metrics : null;
+    return { notes, details, metrics:shownMetrics,
         auditRequested:current && saved.auditRequested, auditConfirmed:saved.auditConfirmed,
         usedReply:current && (!!saved.delivery || saved.auditRequested), connection:saved.connection };
 }

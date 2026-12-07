@@ -1,6 +1,6 @@
 # Writing guidance
 
-How replies in the open chat are written and what the extension screens them for. Use it to pick a portrayal profile, edit the standing writing guidance, choose which continuity checks go with a reply, or list phrases and NPC names the replies should avoid. Every change here applies to the open chat only; the prompt folds apply across chats and are the same prompts [Setup, Prompts](page:prompts) lists.
+How replies in the open chat are written and what the extension screens them for. Use it to pick a portrayal profile, edit the standing writing guidance, choose which scene checks go with a reply, set a length for each reply, or list phrases and NPC names the replies should avoid. Every change here applies to the open chat only; the prompt folds apply across chats and are the same prompts [Setup, Prompts](page:prompts) lists.
 
 ## What it does
 
@@ -26,7 +26,7 @@ A fold with the same buttons, for the continuity guidance that goes with a norma
 
 ### Continuity guidance for this chat
 
-One tick for each scene check, all ticked to start with; Physical realism, Social realism and character fidelity, Pacing and prose, and Information and continuity. A check your preset already sends shows ticked and locked, marked Theirs with the preset block's name, and the extension leaves its own copy out. **Open feature settings** opens [Setup, Advanced](page:v10), where the Continuity guidance feature is switched for the chat.
+Each scene check has a tick, and all of them start ticked. A check your preset already sends shows ticked and locked, marked Theirs with the preset block's name, and the extension leaves its own copy out. **Open feature settings** opens [Setup, Advanced](page:v10), where the Continuity guidance feature is switched for the chat.
 
 **Customize individual scene checks** holds:
 
@@ -34,19 +34,32 @@ One tick for each scene check, all ticked to start with; Physical realism, Socia
 - **Social realism and character fidelity check**
 - **Pacing and prose check**
 - **Information and continuity check**
+- **People keep their own goals check** asks the model to keep a character's aims, pride and limits that hold when someone is warm to you.
+- **No soft landing check** asks the model to end a reply on something still in motion, with room for you to act, and to leave out reassurance, a lift or a tidy answer.
 - **Solo scene**, **Ensemble scene** and **Uncertain cast**, one of which goes out depending on who is in the scene
 - **Continuing a reply**, used for a Continue
+
+### Turn length
+
+**Set a word range for each reply** starts Off. When it is on, the extension sends a word range and a dialogue share with the reply request and the opening request. The extension counts the words inside quotation marks and works out their share of the reply. If the highest number is at or below the lowest, the extension raises the highest to 50 words above the lowest.
+
+- **Lowest word count** takes a number from 100 to 2000 and starts at 400.
+- **Highest word count** takes a number from 150 to 3000 and starts at 650.
+- **Dialogue share, percent** takes a number from 0 to 100 and starts at 70.
+
+Notes shows the reply's word count and dialogue share beside the target. When a reply falls outside the range, or more than ten points away from the target share, Notes shows whether it was over or under. The extension asks the model not to copy the length of earlier replies. The count and the target appear on one line, starting with your next reply.
 
 ### Reply screening
 
 - **Stock phrases to avoid** and **New NPC names to avoid** are lists, one entry per line, with **Save list**, **Discard draft**, **Restore default** and **Add missing defaults to draft**. Matches appear in the reply's Notes.
-- **Show turn length and dialogue share** starts Off. On adds the word count and the rough share of the reply in quotation marks to the reply's Notes tab.
+- The **Vexa banned words** switch starts Off. When it is on, the extension screens each reply against a bundled copy of the Vexa reference preset's ban list as well as your **Stock phrases to avoid** list, and checks for a half smile or an almost laugh, a freeze used as the whole reaction, and a reassuring phrase. The copy is fixed, so edits to that preset do not change it. Matches appear in the reply's Notes.
+- **Show the count and dialogue share** starts Off. When it is on, Notes shows the word count and dialogue share even when no Turn length target is set.
 - **Review recent writing with the reply** starts Off. On adds a short review of recurring writing patterns once at least two earlier story replies exist; the Notes show which revisions support each finding. **Customize the writing review prompt** holds **Same-reply writing review**.
 - **◇ How it ran · multiple stages** shows how the two stages run; screening when the reply is accepted, and the review with the reply request.
 
 ## Model calls and cost
 
-Nothing here adds a model call. The portrayal profile, the live writing guidance, the continuity guidance and the writing review ride SillyTavern's reply request on the Main API. Reply screening and the turn length line [run in code](help:model-calls) after the reply arrives.
+Nothing here adds a model call. The portrayal profile, the live writing guidance, the turn length target, the continuity guidance and the writing review ride SillyTavern's reply request on the Main API. Reply screening and the turn length line [run in code](help:model-calls) after the reply arrives.
 
 ## Why it works this way
 

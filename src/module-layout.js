@@ -1,6 +1,6 @@
 // Prompt order within the two structured-request sections (guidance and returned fields).
 export const MODULE_PROMPTS = {
-    style:['groundedRealism','heightenedRealism'], preflight:['sceneSolo','sceneEnsemble','sceneUnknown','sceneOpening','sceneContinue','checkPhysical','checkSocial','checkCraft','checkContinuity'],
+    style:['groundedRealism','heightenedRealism'], preflight:['sceneSolo','sceneEnsemble','sceneUnknown','sceneOpening','sceneContinue','checkPhysical','checkSocial','checkCraft','checkContinuity','checkAgency','checkEarned'],
     colors:['speakerGuidance'], emotions:['emotionSensitivity','checkEmotion','structuredEmotions'],
     state:['timingUpdate','structuredFacts','structuredPortrayal'], plots:['lockedPayoff','checkPlot','structuredOutcomes','structuredSchedule','optionalOpportunity'],
     knowledge:['checkKnowledge','structuredKnowledge'], relationships:['structuredRelationships'],

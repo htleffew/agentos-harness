@@ -19,7 +19,7 @@ import { queueCapture, startCapture } from './memory/capture.js';
 import { proseDialogue } from './dialogue.js';
 import { separateReply, hasReplyScaffolding, trimPartialReplyTag } from './reply-format.js';
 import { replyProgress, showReplyProgress, clearReplyProgress, setReplyPreview, setReplySections } from './reply-progress.js';
-import { enabledV10, pairedPreset, effectiveModules, prepareTurn, askAsSent, rowsForWorld, addConfiguredBooks, loreReceipt, prefs, resolveCheck, replyDiagnostics, ensureWorld, registerSpeakers, recordMap, portrayalSources, extractUpdate, readBaseBooks } from './v10.js';
+import { enabledV10, pairedPreset, effectiveModules, prepareTurn, askAsSent, rowsForWorld, addConfiguredBooks, loreReceipt, prefs, resolveCheck, replyDiagnostics, ensureWorld, registerSpeakers, recordMap, portrayalSources, extractUpdate, readBaseBooks, effectiveAvoid, turnLengthSettings } from './v10.js';
 import { captureContext } from './context-budget.js';
 import { advanceStoryClock } from './story-clock.js';
 import { promptText } from './prompts.js';
@@ -349,7 +349,7 @@ async function onEntriesLoaded(lore) {
         else if ((direction || corrections) && Array.isArray(lore.chatLore)) { contextAsk = [corrections, stateText, direction].filter(Boolean).join('\n'); lore.chatLore.push(askEntry(contextAsk)); }
         if (gen && cs && !quiet && !isOocTurn() && Array.isArray(lore.chatLore)) {
             gen.prosePlan ??= prepareProseDiagnostics(ctx().chat || [], {
-                mode:kind, audit:prefs()?.proseAudit === true, state:cs, avoid:prefs()?.avoidPhrases,
+                mode:kind, audit:prefs()?.proseAudit === true, state:cs, avoid:effectiveAvoid(), craft:prefs()?.vexaVocab === true,
                 fresh:!!(gen.quickPlan?.freshStart || gen.guided?.freshStart),
                 connection:executionPreview('prose-audit',{stage:'reply'}).connection,
             });
@@ -962,7 +962,7 @@ function onMessageReceived(id, type) {
             const recent = (ctx().chat || []).slice(Math.max(0,id-10),id).filter(isReply)
                 .slice(-4).map(reply=>String(reply.mes || ''));
             rec.v10Diagnostics = replyDiagnostics(parsed.clean || m.mes,{
-                recent,avoid:prefs()?.avoidPhrases,metrics:prefs()?.proseMetrics===true,
+                recent,avoid:effectiveAvoid(),metrics:prefs()?.proseMetrics===true,
             });
             if (turn.modules.colors) registerSpeakers(parsed.clean || m.mes,turn.records);
             if (!turn.modules.roast) parsed.roast = '';
@@ -985,7 +985,7 @@ function onMessageReceived(id, type) {
         rec.proseDiagnostics = acceptProseDiagnostics(ctx().chat || [], id, {
             plan:pending.prosePlan, findings:proseOutput?.findings,
             legacyNotes:rec.v10Diagnostics, eligible:!isOocTurn(), state:chatState(),
-            avoid:diagnosticPrefs?.avoidPhrases, metrics:diagnosticPrefs?.proseMetrics === true,
+            avoid:effectiveAvoid(diagnosticPrefs), craft:diagnosticPrefs?.vexaVocab === true, target:turnLengthSettings(diagnosticPrefs), metrics:diagnosticPrefs?.proseMetrics === true || !!turnLengthSettings(diagnosticPrefs),
         });
         if (rec.proseDiagnostics?.delivery) saveChatState();
         const header = turn?.modules.state ? parsed.headerScene || sceneFromReplyHeader(parsed.clean || m.mes) : {};

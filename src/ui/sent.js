@@ -3,7 +3,7 @@ import { refreshDialogue } from './v10.js';
 import { proseDiagnosticsNotes } from '../prose-diagnostics.js';
 import { historySourceMark } from '../history-source.js';
 import { executionAction, executionDetails, functionExecution } from './execution.js';
-import { enabledV10, effectiveModules, KIND_MODULE, checkText } from '../v10.js';
+import { enabledV10, effectiveModules, KIND_MODULE, checkText, effectiveAvoid, turnLengthSettings } from '../v10.js';
 import { buildTrayCards, replyChip } from './reply-cards.js';
 import { chatTray, inScene, presentNames, replyIssues, replyTray, trayShows, traySettings } from './reply-tray.js';
 import { headerMode, headerState, parseSceneHeader } from '../scene-header.js';
@@ -393,7 +393,7 @@ function trayPass(chat) {
         if (!rec || !trayShows(latest)) {old?.remove();return;}
         const showHeader = native && isReply(msg);
         const diagnostics = enabled && isReply(msg)
-            ? proseDiagnosticsNotes(chat,id,{avoid:local.avoidPhrases,metrics:local.proseMetrics===true}) : null;
+            ? proseDiagnosticsNotes(chat,id,{avoid:effectiveAvoid(local),craft:local.vexaVocab===true,target:turnLengthSettings(local),metrics:local.proseMetrics===true || !!turnLengthSettings(local)}) : null;
         const hasDiagnostics = !!(diagnostics?.notes.length || diagnostics?.details.length || diagnostics?.metrics || diagnostics?.auditRequested);
         const show = showHeader || hasDiagnostics;
         if (!show) {old?.remove();return;}
@@ -422,7 +422,7 @@ function trayPass(chat) {
             ...((diagnostics?.notes || rec.v10Diagnostics || []).map(note=>h('p',{},note))),
             ...(diagnostics?.details || []).map(({heading,items})=>
                 h('div',{},h('p',{},heading),h('ul',{},items.map(text=>h('li',{},text))))),
-            diagnostics?.metrics && h('p',{},`${diagnostics.metrics.words} words · about ${diagnostics.metrics.dialogue}% in quotation marks.`),
+            diagnostics?.metrics && h('p',{},`${diagnostics.metrics.words} words · about ${diagnostics.metrics.dialogue} percent dialogue.${diagnostics.metrics.target ? ` Your target: ${diagnostics.metrics.target.min} to ${diagnostics.metrics.target.max} words, about ${diagnostics.metrics.target.dialogue} percent dialogue.` : ''}`),
             diagnostics?.auditRequested && !diagnostics.details.length && h('p',{},diagnostics.auditConfirmed===false
                 ? 'SillyTavern omitted the writing review prompt.' : 'The reply supplied no supported writing review findings.'),
             hasDiagnostics && executionDetails([

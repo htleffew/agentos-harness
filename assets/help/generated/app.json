@@ -1239,8 +1239,8 @@
    },
    {
     "kind": "setting",
-    "label": "Show turn length and dialogue share",
-    "help": "Add word count and the approximate percentage in quotation marks to the reply’s Notes tab.",
+    "label": "Show the count and dialogue share",
+    "help": "When it is on, Notes shows the word count and dialogue share even when no Turn length target is set. When a target is set, Notes shows them anyway.",
     "value": "Off"
    },
    {
@@ -3218,6 +3218,14 @@
   {
    "id": "checkContinuity",
    "label": "Information and continuity check"
+  },
+  {
+   "id": "checkAgency",
+   "label": "People keep their own goals check"
+  },
+  {
+   "id": "checkEarned",
+   "label": "No soft landing check"
   },
   {
    "id": "checkKnowledge",
