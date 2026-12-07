@@ -8,10 +8,10 @@ import test from 'node:test';
 const t0 = Date.parse('2026-11-25T11:00:00Z');
 function message(i, text, user = false) {
     const send_date = new Date(t0 + i * 60000).toISOString();
-    return { name: user ? 'Selka' : 'Vesk', is_user: user, mes: text, send_date, swipe_id: 0, swipes: [text], swipe_info: [{ send_date, extra: {} }], extra: {} };
+    return { name: user ? 'Heather' : 'Hale', is_user: user, mes: text, send_date, swipe_id: 0, swipes: [text], swipe_info: [{ send_date, extra: {} }], extra: {} };
 }
 const host = {
-    chat: [message(0, 'Vesk holds an unsigned letter in the gatehouse.')], chatMetadata: {}, extensionSettings: {}, name1: 'Selka', name2: 'Vesk', characters: [{ name: 'Vesk' }], characterId: 0,
+    chat: [message(0, 'Hale holds an unsigned letter in the gatehouse.')], chatMetadata: {}, extensionSettings: {}, name1: 'Heather', name2: 'Hale', characters: [{ name: 'Hale' }], characterId: 0,
     getCurrentChatId: () => 'b49-chat', saveChat: async () => {}, saveSettingsDebounced() {}, saveMetadataDebounced() {}, saveMetadata() {},
     eventSource: { on() {} }, eventTypes: {},
 };
@@ -33,8 +33,8 @@ const op = o => ({ target: [], kind: 'thread', subject: '', ...o });
 const durable = { decisions: { durable_change: true } };
 const check = (ops, prose, records = []) => V.checkCapture({ ...durable, ops }, { prose, player: '', mark: 'm', swipe: 0 }, { records });
 const off = { trayCards: { mode: Object.fromEntries(K.CARDS.map(c => [c.id, 'off'])) } };
-const LETTER = 'The unsigned letter arrived at dawn and Vesk does not know who sent it.';
-const ENDS = 'when Vesk learns who sent the letter';
+const LETTER = 'The unsigned letter arrived at dawn and Hale does not know who sent it.';
+const ENDS = 'when Hale learns who sent the letter';
 
 let opened;
 test('a thread opened by capture carries an "ends when" line, asked for by the request and stored on the record', async () => {
@@ -44,9 +44,9 @@ test('a thread opened by capture carries an "ends when" line, asked for by the r
     assert.ok(props.ends_when && props.thread_state, 'the schema carries both fields');
     assert.deepEqual(props.thread_state.enum.filter(Boolean), ['open', 'paused']);
 
-    opened = say('I open the gate.', 'A rider left the unsigned letter at the gate at dawn. Vesk read it twice and did not know the hand.');
+    opened = say('I open the gate.', 'A rider left the unsigned letter at the gate at dawn. Hale read it twice and did not know the hand.');
     store.marks();
-    const res = check([op({ op: 'add', id: 'letter', threadType: undefined, thread_type: 'Plotline', subject: 'Vesk', text: LETTER, ends_when: ENDS, quote: 'left the unsigned letter at the gate at dawn' })], host.chat[opened].mes);
+    const res = check([op({ op: 'add', id: 'letter', threadType: undefined, thread_type: 'Plotline', subject: 'Hale', text: LETTER, ends_when: ENDS, quote: 'left the unsigned letter at the gate at dawn' })], host.chat[opened].mes);
     assert.equal(res.inputs[0].record.endsWhen, ENDS);
     assert.equal(res.inputs[0].record.threadType, 'Plotline');
     await store.commit(store.begin(opened), res.inputs);
@@ -54,39 +54,39 @@ test('a thread opened by capture carries an "ends when" line, asked for by the r
     assert.equal(rec.endsWhen, ENDS);
     // The next request shows the stored line beside the thread.
     const next = C.buildCaptureRequest({ exchanges: [{ player: 'x', prose: 'The letter lay on the table.', reply: 2 }], records: F.fold(host.chat, host.chatMetadata).records, fields: [] });
-    assert.match(next.user, new RegExp(`letter \\| thread/Plotline \\| Vesk \\| .*\\| ends when ${ENDS}`));
+    assert.match(next.user, new RegExp(`letter \\| thread/Plotline \\| Hale \\| .*\\| ends when ${ENDS}`));
 });
 
 test('a reply that does not meet the condition leaves the thread open; one that meets it completes the thread with the reply as evidence', async () => {
-    const quiet = say('I wait.', 'Vesk spent the day mending the gatehouse roof.');
+    const quiet = say('I wait.', 'Hale spent the day mending the gatehouse roof.');
     const none = check([], host.chat[quiet].mes, F.fold(host.chat, host.chatMetadata).records);
     assert.equal(none.inputs.length, 0);
     store.marks();
     await store.commit(store.begin(quiet), none.inputs);
     assert.equal(F.fold(host.chat, host.chatMetadata).byId.get('letter').status, 'current');
 
-    const met = say('I ask the rider.', '"Lord Marlo sent it," the rider said. Vesk folded the letter into his coat.');
+    const met = say('I ask the rider.', '"Lord Darius sent it," the rider said. Hale folded the letter into his coat.');
     store.marks();
     const records = F.fold(host.chat, host.chatMetadata).records;
-    const res = check([op({ op: 'complete', id: 'letter', target: ['letter'], subject: 'Vesk', text: 'Vesk learned the letter came from Lord Marlo.', outcome: 'Lord Marlo sent the letter.', quote: 'Lord Marlo sent it' })], host.chat[met].mes, records);
+    const res = check([op({ op: 'complete', id: 'letter', target: ['letter'], subject: 'Hale', text: 'Hale learned the letter came from Lord Darius.', outcome: 'Lord Darius sent the letter.', quote: 'Lord Darius sent it' })], host.chat[met].mes, records);
     assert.equal(res.inputs[0].op, 'complete');
-    assert.equal(res.inputs[0].evidence[0].quote, 'Lord Marlo sent it');
+    assert.equal(res.inputs[0].evidence[0].quote, 'Lord Darius sent it');
     await store.commit(store.begin(met), res.inputs);
     const done = F.fold(host.chat, host.chatMetadata).byId.get('letter');
     assert.equal(done.status, 'done');
-    assert.equal(done.outcome, 'Lord Marlo sent the letter.');
+    assert.equal(done.outcome, 'Lord Darius sent the letter.');
 });
 
 test('a thread the story sets aside is paused, keeps its text, type and line, and resumes; a pause or resume that repeats the text still files', async () => {
-    const at = say('I ride south.', 'Vesk put the letter away and rode south to the harvest fair, and the mystery waited.');
+    const at = say('I ride south.', 'Hale put the letter away and rode south to the harvest fair, and the mystery waited.');
     store.marks();
-    const open = check([op({ op: 'add', id: 'harvest', thread_type: 'Pending', subject: 'Vesk', text: 'The harvest fair opens at the river on the fifth day.', ends_when: 'when the harvest fair closes', quote: 'rode south to the harvest fair' })], host.chat[at].mes);
+    const open = check([op({ op: 'add', id: 'harvest', thread_type: 'Pending', subject: 'Hale', text: 'The harvest fair opens at the river on the fifth day.', ends_when: 'when the harvest fair closes', quote: 'rode south to the harvest fair' })], host.chat[at].mes);
     await store.commit(store.begin(at), open.inputs);
     let records = F.fold(host.chat, host.chatMetadata).records;
 
-    const pauseAt = say('I rest.', 'Vesk stayed at the inn two days and spoke of nothing but the weather, and the harvest fair stood forgotten.');
+    const pauseAt = say('I rest.', 'Hale stayed at the inn two days and spoke of nothing but the weather, and the harvest fair stood forgotten.');
     store.marks();
-    const pause = check([op({ op: 'revise', id: 'harvest', target: ['harvest'], subject: 'Vesk', text: 'The harvest fair opens at the river on the fifth day.', thread_state: 'paused', quote: 'the harvest fair stood forgotten' })], host.chat[pauseAt].mes, records);
+    const pause = check([op({ op: 'revise', id: 'harvest', target: ['harvest'], subject: 'Hale', text: 'The harvest fair opens at the river on the fifth day.', thread_state: 'paused', quote: 'the harvest fair stood forgotten' })], host.chat[pauseAt].mes, records);
     assert.equal(pause.inputs.length, 1, 'a pause is a change even though the text repeats');
     assert.equal(pause.inputs[0].record.paused, true);
     assert.equal(pause.inputs[0].record.threadType, 'Pending', 'a revise keeps the thread type');
@@ -96,17 +96,17 @@ test('a thread the story sets aside is paused, keeps its text, type and line, an
     const paused = records.find(r => r.id === 'harvest');
     assert.equal(paused.paused, true);
     assert.equal(paused.status, 'current', 'a paused thread stays on file');
-    assert.match(C.buildCaptureRequest({ exchanges: [{ player: 'x', prose: 'Vesk heard the harvest fair crowd sing.', reply: 9 }], records, fields: [] }).user, /harvest \| thread\/Pending[^\n]*\| paused/);
+    assert.match(C.buildCaptureRequest({ exchanges: [{ player: 'x', prose: 'Hale heard the harvest fair crowd sing.', reply: 9 }], records, fields: [] }).user, /harvest \| thread\/Pending[^\n]*\| paused/);
 
-    const back = say('I go to the fair.', 'The harvest fair opened at the river, and Vesk walked its length at noon.');
+    const back = say('I go to the fair.', 'The harvest fair opened at the river, and Hale walked its length at noon.');
     store.marks();
-    const resume = check([op({ op: 'revise', id: 'harvest', target: ['harvest'], subject: 'Vesk', text: 'The harvest fair opens at the river on the fifth day.', thread_state: 'open', quote: 'The harvest fair opened at the river' })], host.chat[back].mes, records);
+    const resume = check([op({ op: 'revise', id: 'harvest', target: ['harvest'], subject: 'Hale', text: 'The harvest fair opens at the river on the fifth day.', thread_state: 'open', quote: 'The harvest fair opened at the river' })], host.chat[back].mes, records);
     assert.equal(resume.inputs[0].record.paused, false);
     await store.commit(store.begin(back), resume.inputs);
     assert.equal(!!F.fold(host.chat, host.chatMetadata).byId.get('harvest').paused, false);
 
     // An unchanged revise is still dropped.
-    const same = check([op({ op: 'revise', id: 'harvest', target: ['harvest'], subject: 'Vesk', text: 'The harvest fair opens at the river on the fifth day.', quote: 'The harvest fair opened at the river' })], host.chat[back].mes, F.fold(host.chat, host.chatMetadata).records);
+    const same = check([op({ op: 'revise', id: 'harvest', target: ['harvest'], subject: 'Hale', text: 'The harvest fair opens at the river on the fifth day.', quote: 'The harvest fair opened at the river' })], host.chat[back].mes, F.fold(host.chat, host.chatMetadata).records);
     assert.equal(same.inputs.length, 0);
 });
 
@@ -119,7 +119,7 @@ test('paused threads leave the pool story event items draw from, and come back w
     const resumed = [list[0], entry(2, 'Fair', { paused: false })];
     assert.deepEqual(P.worldOffers(resumed, [], meta).threads.map(t => t.name).sort(), ['Fair', 'Letter']);
     // A record's own view carries the state into the Story World entry.
-    const view = I.viewOfRecord({ id: 'harvest', kind: 'thread', threadType: 'Pending', subject: 'Vesk', text: 'fair', endsWhen: 'when it closes', paused: true, status: 'current' }, 7);
+    const view = I.viewOfRecord({ id: 'harvest', kind: 'thread', threadType: 'Pending', subject: 'Hale', text: 'fair', endsWhen: 'when it closes', paused: true, status: 'current' }, 7);
     assert.equal(T.isPaused(view), true);
     assert.equal(T.endsWhenOf(view), 'when it closes');
 });
@@ -137,30 +137,30 @@ test('her edits: the setters change the line and the status and the next fold sh
 });
 
 test('capture makes one model call for the reply and files the thread fields from that answer', async () => {
-    host.chat = [message(0, 'Vesk waits.')];
+    host.chat = [message(0, 'Hale waits.')];
     host.chatMetadata = { ri_memory: { imported: true } };
     const n = host.chat.length;
-    host.chat.push(message(n, 'I knock.', true), message(n + 1, 'A courier left a sealed writ for Vesk. It named a debt but not who held it.'));
+    host.chat.push(message(n, 'I knock.', true), message(n + 1, 'A courier left a sealed writ for Hale. It named a debt but not who held it.'));
     store.marks();
     const sent = [];
     const answer = { decisions: { durable_change: true, scene_ended: false, out_of_character: false }, time: { elapsed: 5, cue: null }, state: {}, ops: [
-        { op: 'add', id: 'writ', target: [], kind: 'thread', thread_type: 'Plotline', subject: 'Vesk', text: 'A sealed writ names a debt of Vesk but not its holder.', ends_when: 'when Vesk learns who holds the debt', quote: 'A courier left a sealed writ for Vesk' },
+        { op: 'add', id: 'writ', target: [], kind: 'thread', thread_type: 'Plotline', subject: 'Hale', text: 'A sealed writ names a debt of Hale but not its holder.', ends_when: 'when Hale learns who holds the debt', quote: 'A courier left a sealed writ for Hale' },
     ] };
     const res = await C.runCapture([n + 1], { runChainFn: async request => { sent.push(request); return { ok: true, value: answer, route: 'desktop', model: 'gemma4:12b' }; }, store, settingsValue: off });
     assert.ok(res.ok);
     assert.equal(sent.length, 1);
-    assert.equal(F.fold(host.chat, host.chatMetadata).byId.get('writ').endsWhen, 'when Vesk learns who holds the debt');
+    assert.equal(F.fold(host.chat, host.chatMetadata).byId.get('writ').endsWhen, 'when Hale learns who holds the debt');
 });
 
 test('threads that fell due in a typed time skip ride the capture request once, the reply rules on them, and the skip is marked ruled', async () => {
-    host.chat = [message(0, 'Vesk waits.')];
+    host.chat = [message(0, 'Hale waits.')];
     host.chatMetadata = { ri_memory: { imported: true } };
-    const filed = say('I ask about the fair.', 'The harvest fair opens at the river on the fifth day, the steward told Vesk.');
+    const filed = say('I ask about the fair.', 'The harvest fair opens at the river on the fifth day, the steward told Hale.');
     store.marks();
-    const pre = check([op({ op: 'add', id: 'harvest', thread_type: 'Pending', subject: 'Vesk', text: 'The harvest fair opens at the river on the fifth day.', ends_when: 'when the fair closes', quote: 'The harvest fair opens at the river on the fifth day' })], host.chat[filed].mes);
+    const pre = check([op({ op: 'add', id: 'harvest', thread_type: 'Pending', subject: 'Hale', text: 'The harvest fair opens at the river on the fifth day.', ends_when: 'when the fair closes', quote: 'The harvest fair opens at the river on the fifth day' })], host.chat[filed].mes);
     await store.commit(store.begin(filed), pre.inputs);
     const n = host.chat.length;
-    host.chat.push(message(n, 'Three days later.', true), message(n + 1, 'Three days on, Vesk reached the river and the harvest fair had closed.'));
+    host.chat.push(message(n, 'Three days later.', true), message(n + 1, 'Three days on, Hale reached the river and the harvest fair had closed.'));
     const reply = host.chat[n + 1];
     reply.extra.roleplay_instructions = { v10SceneBreak: { due: [{ id: 'harvest', text: 'The harvest fair opens at the river on the fifth day.', due: 5 }] } };
     store.marks();
@@ -173,7 +173,7 @@ test('threads that fell due in a typed time skip ride the capture request once, 
 
     const sent = [];
     const answer = { decisions: { durable_change: true, scene_ended: false, out_of_character: false }, time: { elapsed: 4320, cue: 'Three days on' }, state: {}, ops: [
-        { op: 'complete', id: 'harvest', target: ['harvest'], kind: 'thread', subject: 'Vesk', text: 'The harvest fair closed before Vesk arrived.', outcome: 'The fair had closed.', quote: 'the harvest fair had closed' },
+        { op: 'complete', id: 'harvest', target: ['harvest'], kind: 'thread', subject: 'Hale', text: 'The harvest fair closed before Hale arrived.', outcome: 'The fair had closed.', quote: 'the harvest fair had closed' },
     ] };
     const res = await C.runCapture([n + 1], { runChainFn: async request => { sent.push(request); return { ok: true, value: answer, route: 'desktop', model: 'gemma4:12b' }; }, store, settingsValue: off });
     assert.ok(res.ok);

@@ -1,10 +1,10 @@
 // Runtime recognition of the selected preset against the P1 preset library (DESIGN.md 7).
-// The map in presets/preset-families.json is a compact copy of presets/preset-families.json,
+// The map in presets/preset-families.json is a compact copy of docs/ux-overhaul/presets/preset-families.json,
 // written by compactFamilies(); tests/t_preset_switch.js fails when the two drift apart.
 
 export const LIBRARY_SCHEMA = 'roleplay-instructions/preset-library@1';
 
-// One label and one-line effect per feature. Every feature starts on Both so preset and extension guidance can compose.
+// One label and one-line effect per feature. Every feature starts on Both (decision of 24 November: presets compose freely).
 export const FEATURES = Object.freeze({
     style: { label: 'Writing style', ours: 'Sends the extension’s live writing guidance.' },
     preflight: { label: 'Continuity guidance', ours: 'Sends scene and character reminders with each reply.' },
@@ -34,7 +34,7 @@ const STOCK = new Set(['main', 'nsfw', 'jailbreak', 'chatHistory', 'worldInfoBef
     'dialogueExamples', 'charDescription', 'charPersonality', 'scenario', 'personaDescription']);
 const HOST_NAMES = new Set(['agent system prompt', 'agent task', 'agent results']);
 
-/** Drop emoji from display text and keep the original text for matching. */
+/** Drop emoji from text the extension displays (decision of 23 November); matching never uses it. */
 export const plainName = text => String(text ?? '').replace(/\p{Extended_Pictographic}|\u{FE0F}|\u{200D}/gu, '').replace(/\s+/g, ' ').trim();
 
 // SHA-256 in plain code, since crypto.subtle is missing on a phone that reaches SillyTavern over plain http.
@@ -101,7 +101,7 @@ export function compactFamilies(full) {
             profiles: (edition.model_profiles || []).map(profileSummary), overrides: (edition.overrides || []).map(profileSummary),
         });
     }
-    return { schema: LIBRARY_SCHEMA, source: 'presets/preset-families.json', generated: full.generated, editions };
+    return { schema: LIBRARY_SCHEMA, source: 'docs/ux-overhaul/presets/preset-families.json', generated: full.generated, editions };
 }
 
 /** JSON with every character past ASCII escaped, so the shipped map holds no literal emoji. */

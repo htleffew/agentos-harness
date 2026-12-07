@@ -145,7 +145,7 @@ const activity = (page, fn, arg) => page.evaluate(async ({ B, fn, arg }) => {
         // 2. A real chapter close through the mock: the indicator while it runs, the done mark, the note and its page.
         await L.send(page, 'We cross the ford at dusk and make camp under the willows.');
         await page.waitForTimeout(2500);
-        await L.send(page, 'At dawn I wake Vesk and we break camp before the riders come.');
+        await L.send(page, 'At dawn I wake Hale and we break camp before the riders come.');
         await page.waitForTimeout(3000);
         const before = await page.evaluate(() => SillyTavern.getContext().chat.length);
         setDelay(3500);

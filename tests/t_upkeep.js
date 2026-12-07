@@ -8,24 +8,18 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
-import needsDocs from './needs-docs.cjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const DOCS = path.join(here, '..', 'docs', 'ux-overhaul');
 const EVIDENCE = path.join(DOCS, 'memory', 'evidence', 'MB7');
-const replayRoot = 'docs/ux-overhaul/memory/evidence/';
-const archivedWorld = replayRoot + 'm1a/story-world-after-turn-32.json';
-const replayStory = replayRoot + 'MB11/fixtures/story100.json';
-const plantedEntries = replayRoot + 'MB11/fixtures/planted_tv.json';
-const registerPath = replayRoot + 'm1g/harness/mb11/register.js';
-const replayLore = 'docs/roleplay-cards/vesk-of-belmere/Vesk of Belmere - World Info.json';
+const HAS_DOCS = fs.existsSync(path.join(DOCS, 'memory', 'evidence', 'MB11', 'fixtures', 'story100.json'));
 const t0 = Date.parse('2026-11-24T10:00:00Z');
 
 // ---------------------------------------------------------------- a host in SillyTavern's shape
 
 const books = new Map();
 const host = {
-    chat: [], chatMetadata: {}, extensionSettings: {}, name1: 'Selka', name2: 'Vesk of Belmere', characters: [{ name: 'Vesk of Belmere' }], characterId: 0,
+    chat: [], chatMetadata: {}, extensionSettings: {}, name1: 'Heather', name2: 'Hale of Verath', characters: [{ name: 'Hale of Verath' }], characterId: 0,
     getCurrentChatId: () => host.chatId || 'mb7-chat', saveChat: async () => {}, saveSettingsDebounced() {}, saveMetadataDebounced() {}, saveMetadata() {},
     loadWorldInfo: async name => structuredClone(books.get(name) || null), saveWorldInfo: async (name, data) => { books.set(name, structuredClone(data)); },
     eventSource: { on() {} }, eventTypes: {}, getWorldInfoNames: () => [...books.keys()],
@@ -44,17 +38,18 @@ const CR = await import('../src/corrections.js');
 const ST = await import('../src/st.js');
 
 const out = { suite: 'tests/t_upkeep.js', run: new Date().toISOString() };
+const register = HAS_DOCS ? createRequire(import.meta.url)(path.join(DOCS, 'memory', 'evidence', 'm1g', 'harness', 'mb11', 'register.js')) : null;
 const written = [];   // every text this ticket writes as record, for the register check
 
 let clock = t0;
-function message(i, text, user = false, name = user ? 'Selka' : 'Vesk of Belmere') {
+function message(i, text, user = false, name = user ? 'Heather' : 'Hale of Verath') {
     const send_date = new Date(t0 + i * 60000).toISOString();
     return { name, is_user: user, mes: text, send_date, swipe_id: 0, swipes: [text], swipe_info: [{ send_date, extra: {} }], extra: {} };
 }
 /** A fresh chat of `replies` exchanges and a store over it. */
 function freshChat(replies = 6, { id = 'mb7-chat' } = {}) {
     host.chatId = id;
-    host.chat = [message(0, 'Vesk waits at the gatehouse of Elerian Keep.')];
+    host.chat = [message(0, 'Hale waits at the gatehouse of Elerian Keep.')];
     for (let r = 1; r <= replies; r++) host.chat.push(message(2 * r - 1, `I ask about turn ${r}.`, true), message(2 * r, `Reply ${r}: the column rides on.`));
     host.chatMetadata = { [F.MEMORY]: { v: 1, seq: 0, log: [], imported: true } };
     const store = S.createStore({ chat: () => host.chat, meta: () => host.chatMetadata, chatId: () => host.getCurrentChatId(), save: async () => {}, now: () => (clock += 1000) });
@@ -79,7 +74,7 @@ async function viaMock({ system, user }) {
     return { ok: true, value: JSON.parse(answer({ messages }, mode)), route: 'desktop', model: 'fixture-tidy' };
 }
 after(() => {
-    if (fs.existsSync(DOCS) && process.env.RI_WRITE_EVIDENCE) { fs.mkdirSync(EVIDENCE, { recursive: true }); fs.writeFileSync(path.join(EVIDENCE, 'upkeep-node.json'), JSON.stringify(out, null, 1)); }
+    if (HAS_DOCS && process.env.RI_WRITE_EVIDENCE) { fs.mkdirSync(EVIDENCE, { recursive: true }); fs.writeFileSync(path.join(EVIDENCE, 'upkeep-node.json'), JSON.stringify(out, null, 1)); }
 });
 
 // ---------------------------------------------------------------- 1. code merges only identical duplicates
@@ -88,9 +83,9 @@ test('code merges only identical duplicates; "loose" against "no longer loose" g
     const store = freshChat(4);
     await file(store, reply(1), rec('gate-1', 'Crossroads gate', 'The gate is red.', { attribute: 'colour' }));
     await file(store, reply(2), rec('gate-2', 'Crossroads gate', 'The gate is red.', { attribute: 'colour', aliases: ['the red gate'] }));
-    await file(store, reply(2), rec('shoe-1', 'Flint', 'The shoe is loose.', { attribute: 'left foreshoe' }));
-    await file(store, reply(3), rec('shoe-2', 'Flint', 'The shoe is no longer loose.', { attribute: 'left foreshoe' }));
-    const zero = U.levelZero(view(), { names: ['Vesk', 'Flint'] });
+    await file(store, reply(2), rec('shoe-1', 'Night', 'The shoe is loose.', { attribute: 'left foreshoe' }));
+    await file(store, reply(3), rec('shoe-2', 'Night', 'The shoe is no longer loose.', { attribute: 'left foreshoe' }));
+    const zero = U.levelZero(view(), { names: ['Hale', 'Night'] });
     assert.equal(zero.merges.length, 1, 'one code merge');
     assert.deepEqual(zero.merges[0].target, ['gate-1', 'gate-2'], 'the identical pair, the earliest kept as main');
     assert.ok(zero.clusters.some(c => c.ids.includes('shoe-1') && c.ids.includes('shoe-2')), 'the shoe pair is queued for a ruling');
@@ -105,8 +100,8 @@ test('code merges only identical duplicates; "loose" against "no longer loose" g
     const sent = mockRows().slice(before);
     assert.equal(sent.length, 1);
     assert.equal(sent[0].kind, 'tidy', 'the mock read the Cleanup task line');
-    assert.match(sent[0].messages[1].content, /\[shoe-1\] fact \| Flint \| The shoe is loose\./, 'the judge sees the full text of every record');
-    assert.match(sent[0].messages[1].content, /\[shoe-2\] fact \| Flint \| The shoe is no longer loose\./);
+    assert.match(sent[0].messages[1].content, /\[shoe-1\] fact \| Night \| The shoe is loose\./, 'the judge sees the full text of every record');
+    assert.match(sent[0].messages[1].content, /\[shoe-2\] fact \| Night \| The shoe is no longer loose\./);
     assert.equal(res.counts.supersede, 1);
     assert.equal(view().byId.get('shoe-1').status, 'replaced');
     assert.equal(view().byId.get('shoe-2').status, 'current');
@@ -121,36 +116,36 @@ function m1aRecords() {
     return Object.values(d.entries).filter(e => e.extensions?.ri?.fields?.data).map(e => JSON.parse(e.extensions.ri.fields.data))
         .sort((a, b) => a.atIndex - b.atIndex).map(j => ({ at: j.atIndex, quote: j.quote, record: { id: j.id, kind: kinds[j.kind] || j.kind, subject: j.subject, text: j.text, status: 'current', importance: 6 } }));
 }
-const CAST = ['Vesk', 'Selka', 'Corven', 'Tavin', 'Flint', 'Selwyn', 'Brinton', 'Torrick', 'Wade', 'Marlo', 'Rollan', 'Ferren', 'Landon', 'Cobb', 'Duff', 'Sterling', 'Wynn', 'Della', 'Perrin', 'Regan', 'Ash', 'Pebble', 'Montford', 'Maeve'];
+const CAST = ['Hale', 'Heather', 'Marten', 'Jory', 'Night', 'Brannic', 'Edren', 'Orren', 'Tobin', 'Darius', 'Aldric', 'Piers', 'Vell', 'Hobb', 'Veck', 'Corwin', 'Wend', 'Orla', 'Pip', 'Dunn', 'Ash', 'Pebble', 'Garrow', 'Mara'];
 
-test('both M1f planted pairs are found by code and ruled by a model; the harmless salt-mark pair is kept', needsDocs.options([archivedWorld]), async () => {
+test('both M1f planted pairs are found by code and ruled by a model; the harmless salt-mark pair is kept', { skip: !HAS_DOCS && 'docs/ is missing' }, async () => {
     const store = freshChat(33);
     for (const { at, quote, record } of m1aRecords()) await file(store, reply(Math.max(1, Math.ceil(at / 2))), record, quote);
     const result = view();
     const zero = U.levelZero(result, { names: CAST });
     const has = (a, b) => zero.clusters.some(c => c.ids.includes(a) && c.ids.includes(b) && c.verdicts.includes('supersede?'));
-    assert.ok(has('flint-loose-shoe', 'flint-shoe-loose'), "Flint's shoe pair is queued as supersede?");
-    assert.ok(has('corven-rear-guard', 'corven-head-column'), "Corven's post pair is queued as supersede?");
+    assert.ok(has('night-loose-shoe', 'night-shoe-loose'), "Night's shoe pair is queued as supersede?");
+    assert.ok(has('marten-rear-guard', 'marten-head-column'), "Marten's post pair is queued as supersede?");
     const supersedes = zero.clusters.filter(c => c.verdicts.includes('supersede?'));
     assert.equal(supersedes.length, 2, 'no other cluster reaches the supersede class');
-    assert.ok(!zero.clusters.some(c => c.ids.includes('vesk-first-salt-mark') && c.ids.includes('vesk-selka')), 'the salt-mark pair is never queued');
+    assert.ok(!zero.clusters.some(c => c.ids.includes('hale-first-salt-mark') && c.ids.includes('hale-heather')), 'the salt-mark pair is never queued');
     assert.equal(zero.merges.length, 0, 'no record in the M1a store is identical to another');
     U.upkeepState(host.chatMetadata).queue.push(...zero.clusters);
     setMode({ tidy: { clusters: {
-        'flint-loose-shoe|flint-shoe-loose': { ruling: 'supersede', newer: 'flint-shoe-loose' },
-        'corven-rear-guard|corven-head-column': { ruling: 'supersede', newer: 'corven-head-column' },
+        'night-loose-shoe|night-shoe-loose': { ruling: 'supersede', newer: 'night-shoe-loose' },
+        'marten-rear-guard|marten-head-column': { ruling: 'supersede', newer: 'marten-head-column' },
     } } });
     const res = await U.runTidy({ context: host, store, runChainFn: viaMock, books: [] });
     const after = view();
-    assert.equal(after.byId.get('flint-loose-shoe').status, 'replaced');
-    assert.equal(after.byId.get('corven-rear-guard').status, 'replaced');
-    assert.equal(after.byId.get('flint-shoe-loose').status, 'current');
-    assert.equal(after.byId.get('corven-head-column').status, 'current');
-    for (const id of ['vesk-first-salt-mark', 'vesk-selka']) assert.equal(after.byId.get(id).status, 'current', `${id} kept`);
+    assert.equal(after.byId.get('night-loose-shoe').status, 'replaced');
+    assert.equal(after.byId.get('marten-rear-guard').status, 'replaced');
+    assert.equal(after.byId.get('night-shoe-loose').status, 'current');
+    assert.equal(after.byId.get('marten-head-column').status, 'current');
+    for (const id of ['hale-first-salt-mark', 'hale-heather']) assert.equal(after.byId.get(id).status, 'current', `${id} kept`);
     // The enrich candidate (one wound in two records) was merged by the mock's faithful text into the earliest record.
     assert.equal(res.counts.merge, 1);
-    assert.equal(after.byId.get('corven-stitched').mergedInto, 'corven-arm-cut');
-    assert.match(after.byId.get('corven-arm-cut').text, /deep cut.*six knots/);
+    assert.equal(after.byId.get('marten-stitched').mergedInto, 'marten-arm-cut');
+    assert.match(after.byId.get('marten-arm-cut').text, /deep cut.*six knots/);
     for (const m of after.current.filter(r => r.mergedFrom)) written.push(m.text);
     out.m1f = { clusters: zero.clusters.map(c => ({ ids: c.ids, verdicts: c.verdicts })), tidy: res.counts };
 });
@@ -158,29 +153,29 @@ test('both M1f planted pairs are found by code and ruled by a model; the harmles
 // ---------------------------------------------------------------- 3. merges keep every detail (the claim check)
 
 test('the claim check: a faithful merge passes; one written from previews, one that drops a number, one over 600 characters are refused', () => {
-    const arm = { id: 'corven-arm-cut', text: 'Ser Corven Fenwick has a deep cut on his sword arm from a branch.' };
-    const stitch = { id: 'corven-stitched', text: "Maester Torrick stitched Corven's cut with six knots and told him to keep it dry." };
-    assert.ok(U.claimCheck([arm, stitch], 'Ser Corven Fenwick has a deep cut on his sword arm from a branch; Maester Torrick stitched the cut with six knots and told him to keep it dry.').ok);
+    const arm = { id: 'marten-arm-cut', text: 'Ser Marten Drey has a deep cut on his sword arm from a branch.' };
+    const stitch = { id: 'marten-stitched', text: "Maester Orren stitched Marten's cut with six knots and told him to keep it dry." };
+    assert.ok(U.claimCheck([arm, stitch], 'Ser Marten Drey has a deep cut on his sword arm from a branch; Maester Orren stitched the cut with six knots and told him to keep it dry.').ok);
     const preview = U.claimCheck([arm, stitch], `${arm.text.slice(0, 45)} ${stitch.text.slice(0, 45)}`);
     assert.ok(!preview.ok && ['branch', 'knot'].every(d => preview.missing.some(m => m.detail === d)), `a merge from 45-character previews drops details: ${JSON.stringify(preview.missing)}`);
-    const number = U.claimCheck([{ id: 'p', text: 'Vesk carries 200 silver for the Willow Crossing toll.' }], 'Vesk carries silver for the Willow Crossing toll.');
+    const number = U.claimCheck([{ id: 'p', text: 'Hale carries 200 silver for the Valen Ford toll.' }], 'Hale carries silver for the Valen Ford toll.');
     assert.ok(!number.ok && number.missing.some(m => m.detail === '200'));
-    assert.ok(!U.claimCheck([{ id: 'n', text: 'Flint is black.' }], `Flint is black. ${'x'.repeat(620)}`).ok);
+    assert.ok(!U.claimCheck([{ id: 'n', text: 'Night is black.' }], `Night is black. ${'x'.repeat(620)}`).ok);
     // A refused merge leaves the records as they were, linked, and the next level 0 does not queue them again.
     const store = freshChat(3);
     return (async () => {
-        await file(store, reply(1), rec('a1', 'Corven', arm.text));
-        await file(store, reply(2), rec('a2', 'Corven', stitch.text));
+        await file(store, reply(1), rec('a1', 'Marten', arm.text));
+        await file(store, reply(2), rec('a2', 'Marten', stitch.text));
         const result = view();
         const cluster = { id: 'c1', ids: ['a1', 'a2'], why: 'test' };
-        const lossy = U.applyTidy({ clusters: [{ cluster: 'c1', ruling: 'merge', text: 'Corven was hurt.', quotes: [{ id: 'a1', quote: 'deep cut' }, { id: 'a2', quote: 'six knots' }] }] }, { clusters: [cluster], result });
+        const lossy = U.applyTidy({ clusters: [{ cluster: 'c1', ruling: 'merge', text: 'Marten was hurt.', quotes: [{ id: 'a1', quote: 'deep cut' }, { id: 'a2', quote: 'six knots' }] }] }, { clusters: [cluster], result });
         assert.equal(lossy.counts.refused, 1);
         assert.equal(lossy.inputs[0].op, 'link');
         await store.record(lossy.inputs);
         assert.equal(view().byId.get('a1').status, 'current');
         assert.ok(view().byId.get('a1').links.includes('a2'), 'the cluster stays as linked records');
         assert.ok(U.ruledPairs(host.chat, host.chatMetadata, view()).has(SIM.pairKey('a1', 'a2')), 'a linked pair is not queued again');
-        const mood = U.applyTidy({ clusters: [{ cluster: 'c1', ruling: 'merge', text: `${arm.text} ${stitch.text} Corven felt afraid.`, quotes: [{ id: 'a1', quote: 'deep cut' }, { id: 'a2', quote: 'six knots' }] }] }, { clusters: [cluster], result });
+        const mood = U.applyTidy({ clusters: [{ cluster: 'c1', ruling: 'merge', text: `${arm.text} ${stitch.text} Marten felt afraid.`, quotes: [{ id: 'a1', quote: 'deep cut' }, { id: 'a2', quote: 'six knots' }] }] }, { clusters: [cluster], result });
         assert.equal(mood.counts.refused, 1, 'a merged text that adds mood is refused (report register)');
         const unquoted = U.applyTidy({ clusters: [{ cluster: 'c1', ruling: 'merge', text: `${arm.text} ${stitch.text}`, quotes: [{ id: 'a1', quote: 'deep cut' }] }] }, { clusters: [cluster], result });
         assert.equal(unquoted.counts.refused, 1, 'a merge must quote each source');
@@ -226,7 +221,7 @@ test('a Tidy run of 14 clusters on the desktop goes out as three calls of at mos
 // ---------------------------------------------------------------- 4. TunnelVision's five planted entries
 
 function haleBook() {
-    const lore = JSON.parse(fs.readFileSync(path.join(here, '..', replayLore), 'utf8'));
+    const lore = JSON.parse(fs.readFileSync(path.join(here, '..', 'docs', 'roleplay-cards', 'hale-of-verath', 'Hale of Verath - World Info.json'), 'utf8'));
     const planted = JSON.parse(fs.readFileSync(path.join(DOCS, 'memory', 'evidence', 'MB11', 'fixtures', 'planted_tv.json'), 'utf8'));
     const data = structuredClone(lore);
     let uid = Math.max(...Object.keys(data.entries).map(Number)) + 1;
@@ -237,7 +232,7 @@ function haleBook() {
 async function fileStory100(store) {
     const story = JSON.parse(fs.readFileSync(path.join(DOCS, 'memory', 'evidence', 'MB11', 'fixtures', 'story100.json'), 'utf8'));
     const kinds = { profile: 'person', arc: 'thread', seed: 'thread', agenda: 'thread', knowledge: 'secret' };
-    const aliases = { della: ['the harbormaster'], brinton: ['the squire'], 'duff-patrol': ['Captain Duff'], 'perrin-saw': [], 'corven-arm-cut': ['Ser Corven'] };
+    const aliases = { orla: ['the harbormaster'], edren: ['the squire'], 'veck-patrol': ['Captain Veck'], 'pip-saw': [], 'marten-arm-cut': ['Ser Marten'] };
     const seen = new Set();
     for (const t of story.turns) for (const c of t.update?.changes || []) {
         const record = { id: c.id, kind: kinds[c.kind] || c.kind, subject: c.subject, text: c.text, status: 'current', importance: 7, ...(aliases[c.id] ? { aliases: aliases[c.id] } : {}) };
@@ -245,14 +240,14 @@ async function fileStory100(store) {
         seen.add(c.id);
     }
     // Two people the story made that the book does not hold.
-    await store.recordOnReply(reply(59), [{ op: 'add', record: { id: 'perrin', kind: 'person', subject: 'Perrin', text: 'Perrin is a fishing boy at the Fenbury causeway.', aliases: ['the fishing boy'], status: 'current', importance: 6 }, origin: { type: 'capture' } }]);
+    await store.recordOnReply(reply(59), [{ op: 'add', record: { id: 'pip', kind: 'person', subject: 'Pip', text: 'Pip is a fishing boy at the Saltmar causeway.', aliases: ['the fishing boy'], status: 'current', importance: 6 }, origin: { type: 'capture' } }]);
     return story;
 }
 
-test('after a full run with TunnelVision\'s five planted entries your text, keys and settings are byte-identical, every change is a logged addition, and the review list holds the clashes', needsDocs.options([replayStory, plantedEntries, replayLore]), async () => {
+test('after a full run with TunnelVision\'s five planted entries your text, keys and settings are byte-identical, every change is a logged addition, and the review list holds the clashes', { skip: !HAS_DOCS && 'docs/ is missing' }, async () => {
     const store = freshChat(102, { id: 'mb7-tv' });
     await fileStory100(store);
-    const name = 'Vesk of Belmere - World Info';
+    const name = 'Hale of Verath - World Info';
     const { data, plants } = haleBook();
     books.set(name, data);
     await ST.adoptBook(name, 'memory');
@@ -320,12 +315,12 @@ test('after a full run with TunnelVision\'s five planted entries your text, keys
 
 function smallBook() {
     const e = (uid, comment, key, content, extra = {}) => ({ ...structuredClone(BW.ENTRY_DEFAULTS), uid, displayIndex: uid, comment, key, content, ...extra });
-    return { entries: { 0: e(0, 'Flint', ['Flint', "Vesk's horse"], "Flint is Vesk's black destrier."), 1: e(1, 'Ser Corven Fenwick', ['Corven'], 'Ser Corven Fenwick is a knight of the Vanguard.') } };
+    return { entries: { 0: e(0, 'Night', ['Night', "Hale's horse"], "Night is Hale's black destrier."), 1: e(1, 'Ser Marten Drey', ['Marten'], 'Ser Marten Drey is a knight of the Vanguard.') } };
 }
 async function smallStory(store) {
-    await file(store, reply(1), { id: 'perrin', kind: 'person', subject: 'Perrin', text: 'Perrin is a fishing boy at the Fenbury causeway.', aliases: ['the fishing boy'], status: 'current', importance: 6 });
-    await file(store, reply(2), rec('flint-shoe', 'Flint', "Cobb fitted Flint with a new iron shoe on the left fore.", { importance: 7 }));
-    await file(store, reply(3), rec('night-name', 'Flint', 'The riders call Flint the black.', { importance: 4, aliases: ['the black'] }));
+    await file(store, reply(1), { id: 'pip', kind: 'person', subject: 'Pip', text: 'Pip is a fishing boy at the Saltmar causeway.', aliases: ['the fishing boy'], status: 'current', importance: 6 });
+    await file(store, reply(2), rec('night-shoe', 'Night', "Hobb fitted Night with a new iron shoe on the left fore.", { importance: 7 }));
+    await file(store, reply(3), rec('night-name', 'Night', 'The riders call Night the black.', { importance: 4, aliases: ['the black'] }));
 }
 const bookIo = () => ({ loadBook: ST.loadBook, saveBook: ST.saveBook, allowed: (name, data) => ST.bookIdentity(name, data)?.chat === ST.currentBookChat(), now: () => (clock += 1000) });
 async function addAll(name = 'Bound book', roles = ['Host chat attachment'], atClose = true) {
@@ -345,8 +340,8 @@ test('deleting the reply that caused an addition removes exactly that addition',
     assert.deepEqual(res.removed.map(r => r.value), ['the black']);
     const book = books.get('Bound book');
     assert.ok(!book.entries[0].key.includes('the black'));
-    assert.match(book.entries[0].content, /Since chapter 1: Cobb fitted Flint/, 'the line from reply 2 stays');
-    assert.ok(Object.values(book.entries).some(e => e.comment === 'Perrin'), 'the entry from reply 1 stays');
+    assert.match(book.entries[0].content, /Since chapter 1: Hobb fitted Night/, 'the line from reply 2 stays');
+    assert.ok(Object.values(book.entries).some(e => e.comment === 'Pip'), 'the entry from reply 1 stays');
     // Deleting the rest takes the book back to what you wrote, byte for byte.
     host.chat.splice(1);
     await A.reconcileAdditions({ io: bookIo(), meta: host.chatMetadata, chat: host.chat });
@@ -361,7 +356,7 @@ test('swiping away the reply that caused an addition removes exactly that additi
     m.swipes.push('Reply 2, another version.'); m.swipe_info.push({ send_date: m.send_date, extra: {} }); m.swipe_id = 1; m.mes = m.swipes[1];
     const res = await A.reconcileAdditions({ io: bookIo(), meta: host.chatMetadata, chat: host.chat });
     assert.deepEqual(res.removed.map(r => r.kind), ['line']);
-    assert.doesNotMatch(books.get('Bound book').entries[0].content, /Cobb/);
+    assert.doesNotMatch(books.get('Bound book').entries[0].content, /Hobb/);
     assert.ok(books.get('Bound book').entries[0].key.includes('the black'), 'the keyword from reply 3 stays');
 });
 
@@ -374,7 +369,7 @@ test('branching before the reply that caused an addition removes exactly that ad
     host.chatMetadata = structuredClone(host.chatMetadata);
     const res = await A.reconcileAdditions({ io: bookIo(), meta: host.chatMetadata, chat: host.chat });
     assert.deepEqual(res.removed.map(r => r.kind).sort(), ['key', 'line']);
-    assert.ok(Object.values(books.get('Bound book').entries).some(e => e.comment === 'Perrin'), 'the entry from reply 1, before the branch point, stays');
+    assert.ok(Object.values(books.get('Bound book').entries).some(e => e.comment === 'Pip'), 'the entry from reply 1, before the branch point, stays');
     void store;
 });
 
@@ -384,16 +379,16 @@ test('an addition you edited afterwards stays as your text, with a note in Histo
     await addAll();
     const book = books.get('Bound book');
     book.entries[0].content += ' (checked by me)';                    // you typed after the added line
-    const perrin = Object.values(book.entries).find(e => e.comment === 'Perrin');
-    perrin.content = 'Perrin is a fishing boy who saw the wagons.';
+    const pip = Object.values(book.entries).find(e => e.comment === 'Pip');
+    pip.content = 'Pip is a fishing boy who saw the wagons.';
     books.set('Bound book', book);
     host.chat.splice(1);                                              // every source reply leaves
     const res = await A.reconcileAdditions({ io: bookIo(), meta: host.chatMetadata, chat: host.chat });
     assert.deepEqual(res.kept.map(r => r.kind).sort(), ['entry', 'line']);
     assert.deepEqual(res.removed.map(r => r.kind), ['key']);
     const now = books.get('Bound book');
-    assert.match(now.entries[0].content, /Cobb fitted Flint.*\(checked by me\)/, 'the edited line stays');
-    assert.ok(Object.values(now.entries).some(e => e.comment === 'Perrin'), 'the edited entry stays');
+    assert.match(now.entries[0].content, /Hobb fitted Night.*\(checked by me\)/, 'the edited line stays');
+    assert.ok(Object.values(now.entries).some(e => e.comment === 'Pip'), 'the edited entry stays');
     const rows = U.historyRows(host.chat, host.chatMetadata, { jobs: ['additions'] });
     assert.ok(rows.filter(r => /your text/.test(r.note)).length === 2, 'History notes that they are yours now');
     void store;
@@ -514,7 +509,7 @@ function precision(pairs, labels) {
     return { byClass, recall: { labelled: needsModel.length, queued: found.length, missed: needsModel.filter(k => !found.includes(k)) } };
 }
 
-test('precision of the code candidate rules per verdict class, on the tuning set and a held-out set', needsDocs.options([archivedWorld, replayStory, replayRoot + 'MB7/pair-labels.json']), () => {
+test('precision of the code candidate rules per verdict class, on the tuning set and a held-out set', { skip: !HAS_DOCS && 'docs/ is missing' }, () => {
     const labels = JSON.parse(fs.readFileSync(path.join(EVIDENCE, 'pair-labels.json'), 'utf8'));
     const tuning = m1aRecords().map(x => ({ ...x.record, quote: x.quote }));
     const tune = precision(SIM.candidatePairs(tuning, { names: CAST }), labels.tuning);
@@ -545,30 +540,29 @@ test('thresholds are named for their measure; a setting read under another measu
 
 test('level 0 code work: thread closing candidates, the recall pool and one copy of a fact across your books', async () => {
     const store = freshChat(6);
-    await file(store, reply(1), { id: 'willowport-toll', kind: 'thread', threadType: 'Seed', subject: 'Willow Crossing toll', text: 'Lord Marlo doubled the toll at Willow Crossing, and every rider must pay.', status: 'current', importance: 6 });
-    await file(store, reply(2), rec('flint-black', 'Flint', "Flint is Vesk's black destrier."));
+    await file(store, reply(1), { id: 'valen-toll', kind: 'thread', threadType: 'Seed', subject: 'Valen Ford toll', text: 'Lord Darius doubled the toll at Valen Ford, and every rider must pay.', status: 'current', importance: 6 });
+    await file(store, reply(2), rec('night-black', 'Night', "Night is Hale's black destrier."));
     await file(store, reply(3), { id: 'old-plan', kind: 'thread', subject: 'Plan', text: 'Ride north.', status: 'done', importance: 3 });
-    const exchanges = [3, 4, 5].map(r => ({ index: reply(r), text: r === 4 ? 'At Willow Crossing Vesk counted out a hundred silver for the toll and the column crossed.' : `Reply ${r}: the column rides on.`, header: r === 4 ? 'Willow Crossing' : '' }));
-    assert.equal(U.threadCandidates(view().records, exchanges)['willowport-toll'][0], reply(4));
+    const exchanges = [3, 4, 5].map(r => ({ index: reply(r), text: r === 4 ? 'At Valen Ford Hale counted out a hundred silver for the toll and the column crossed.' : `Reply ${r}: the column rides on.`, header: r === 4 ? 'Valen Ford' : '' }));
+    assert.equal(U.threadCandidates(view().records, exchanges)['valen-toll'][0], reply(4));
     const pool = U.recallPool(view(), { chapters: [{ toIndex: reply(5) }] });
     assert.ok(!pool.some(p => p.id === 'old-plan'), 'a closed thread ages out after the chapter that closed it');
-    assert.deepEqual(U.repeatsOfEntries(view().current, [{ content: "Flint is Vesk's black destrier, bigger than most." }]), ['flint-black']);
+    assert.deepEqual(U.repeatsOfEntries(view().current, [{ content: "Night is Hale's black destrier, bigger than most." }]), ['night-black']);
 });
 
 // ---------------------------------------------------------------- the correction search on the record store
 
 test('the correction search reads the record store: one source per current record, none before memory moved', async () => {
     const store = freshChat(3);
-    await file(store, reply(1), rec('flint-black', 'Flint', "Flint is Vesk's black destrier."));
+    await file(store, reply(1), rec('night-black', 'Night', "Night is Hale's black destrier."));
     const sources = CR.recordSources(host.chat, host.chatMetadata);
-    assert.deepEqual(sources.map(s => [s.id, s.kind, s.before]), [['record:flint-black', 'record', "Flint is Vesk's black destrier."]]);
+    assert.deepEqual(sources.map(s => [s.id, s.kind, s.before]), [['record:night-black', 'record', "Night is Hale's black destrier."]]);
     assert.deepEqual(CR.recordSources(host.chat, { [F.MEMORY]: { log: [] } }), []);
 });
 
 // ---------------------------------------------------------------- 10. the report register
 
-test('everything this ticket writes as record follows the report register', needsDocs.options([registerPath, archivedWorld, replayStory, plantedEntries, replayLore]), () => {
-    const register = createRequire(import.meta.url)(path.join(here, '..', registerPath));
+test('everything this ticket writes as record follows the report register (MB11 register scorer)', { skip: !HAS_DOCS && 'docs/ is missing' }, () => {
     assert.ok(written.length >= 5, `${written.length} texts collected`);
     const flagged = written.map(t => [t, register.moodHits(t)]).filter(([, hits]) => hits.length);
     assert.deepEqual(flagged, []);

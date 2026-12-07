@@ -11,8 +11,8 @@
 //   createTrackerBook({ host })    write, schedule and read back the size, and keep the chat variables in step, over any host
 //   startTrackerBook()             wires capture, swipes, edits, deletes and the request to SillyTavern
 //
-// The values come from capture: message.extra.roleplay_instructions.tracker on the showing swipe. The book is never
-// read back as a source. The same values are also set as chat variables: ri_<card>_<field> for a one-subject card,
+// The values come from capture (MB3): message.extra.roleplay_instructions.tracker on the showing swipe. The book is never
+// read back as a source. The same values are also set as chat variables (B44): ri_<card>_<field> for a one-subject card,
 // ri_<card>_<name>_<field> for a character card, ri_plan for the plan, so a preset block can read {{getvar::ri_scene_place}}.
 // It reaches the request through WORLDINFO_ENTRIES_LOADED, so the chat's own World Info slot stays free.
 import { createBookWriter, markerOf, safeBookName, STAMP_ID } from './memory/book-writer.js';
@@ -88,7 +88,7 @@ function linesOf(cardId, values, enabled, { skip = new Set(), fields = null } = 
     const lines = [];
     for (const [fieldId, raw] of Object.entries(values || {})) {
         if (fieldId === 'name' || !enabled.has(`${cardId}.${fieldId}`)) continue;
-        // The meters as live values, so an old reply's tenderness or yearning never reaches the book
+        // B76: the meters as live values, so an old reply's tenderness or yearning never reaches the book
         const text = valueText(cardId === 'emotions' && fieldId === 'axes' ? liveAxes(raw) : raw);
         if (text && !skip.has(text.toLowerCase())) { lines.push(`${labelOf(cardId, fieldId)}: ${text}`); fields?.push([fieldId, text]); }
     }
@@ -150,7 +150,7 @@ export function trackerEntries(latest, { enabled = new Set(), theirs = new Set()
         }
     }
     const planOn = latest.plan && !theirs.has(feature('directorsDesk')) && (!config || fieldOn(config, 'plan', 'plan'));
-    // The long-range outline reaches the writer only here, as lines after the plan; it publishes no chat variable
+    // B52: the long-range outline reaches the writer only here, as lines after the plan; it publishes no chat variable
     const deskOutline = theirs.has(feature('directorsDesk')) ? [] : outlineLines;
     if (planOn || deskOutline.length) {
         add('directorsDesk', unique('directorsDesk'), "Director's desk", [], [planOn ? clean(latest.plan) : '', ...deskOutline],

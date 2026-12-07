@@ -1,9 +1,9 @@
-// Code measures for upkeep (memory DESIGN 7.1 level 0, 7.3; 4 and 5). Pure code with no host and no library, so the
+// Code measures for upkeep (memory DESIGN 7.1 level 0, 7.3; M1f 4 and 5). Pure code with no host and no library, so the
 // phone runs it on every reply and tests run it in Node.
 //
 // Every threshold is named for the measure it belongs to and is read through threshold(name, measure), which throws when a
 // setting of one measure is used in a comparison of another. TunnelVision passed a 0.85 cosine setting as a trigram cutoff
-// and its dedupe never fired; the self-test below catches that class of mistake.
+// and its dedupe never fired (M1b-10 4.3); the self-test below catches that class of mistake.
 
 // ---------------------------------------------------------------- thresholds named for their measure (DESIGN 4.3)
 
@@ -80,11 +80,11 @@ export function overlapCoefficient(a, b) {
 // ---------------------------------------------------------------- subjects and attributes
 
 const TITLES = /^(ser|sir|lord|lady|maester|captain|general|master|mistress|king|queen|prince|princess|the)\s+/i;
-/** A subject reduced to its first proper word: "Ser Corven Fenwick" and "Corven" meet. */
+/** A subject reduced to its first proper word: "Ser Marten Drey" and "Marten" meet. */
 export const canonicalSubject = subject => bare(subject).replace(TITLES, '').replace(TITLES, '').split(' ')[0] || '';
 
 // Verbs that narration uses with a record's subject. An attribute is what a record is about (the foreshoe, the rear guard),
-// so the filter leaves these verbs out.
+// so these words are left out of it; M1f did the same with a part-of-speech tagger.
 const VERBS_RAW = ['command', 'ride', 'rode', 'take', 'took', 'reset', 'tie', 'tied', 'give', 'gave', 'let', 'trust', 'worry', 'greet', 'call', 'move', 'stitch',
     'tell', 'told', 'keep', 'kept', 'lost', 'lose', 'bring', 'brought', 'hear', 'heard', 'order', 'doubl', 'pay', 'paid', 'list', 'name', 'found', 'find', 'seal', 'carry',
     'carri', 'hold', 'held', 'say', 'said', 'sold', 'sell', 'buy', 'bought', 'want', 'wrote', 'write', 'saw', 'see', 'stay', 'stayed', 'leave', 'left', 'come', 'came',
@@ -97,7 +97,7 @@ const NUMBER_WORDS = new Set(['one', 'two', 'three', 'four', 'five', 'six', 'sev
 /** The words a record is about: content words minus cast names, titles, numbers and narration verbs. */
 export function attributeWords(record, cast = new Set()) {
     const own = new Set(contentWords(`${record.subject || ''}`));
-    // The full name the text gives the subject ("Ser Corven Fenwick" for Corven) is the subject too.
+    // The full name the text gives the subject ("Ser Marten Drey" for Marten) is the subject too.
     const head = stem(canonicalSubject(record.subject));
     for (const run of String(record.text || '').match(/[A-Z][\p{L}'-]+(?:\s+[A-Z][\p{L}'-]+)+/gu) || []) {
         const ws = contentWords(run);
@@ -115,7 +115,7 @@ export function castWords(records = [], names = []) {
     return out;
 }
 
-// Words that announce a new state of an old attribute.
+// Words that announce a new state of an old attribute (M1f 5, rule 3).
 export const CHANGE_MARKERS = /\b(now|again|no longer|anymore|instead|moved|takes|took over|replaced|became|has become|is no|has left|switched|swapped|finally|returned|healed)\b/i;
 const FAMILY = { fact: 'fact', profile: 'fact', person: 'person', trait: 'trait', place: 'place', item: 'item', secret: 'secret', knowledge: 'secret', relationship: 'relationship', emotion: 'emotion', thread: 'thread', arc: 'thread', seed: 'thread', agenda: 'thread', reputation: 'reputation', achievement: 'achievement' };
 export const familyOf = kind => FAMILY[kind] || kind || 'fact';
@@ -131,7 +131,7 @@ const quoteOf = r => r.quote || r.evidence?.[0]?.quote || '';
 export const VERDICTS = Object.freeze(['duplicate', 'supersede?', 'merge?', 'linked', 'related']);
 
 /**
- * Candidate pairs by the rules, in order: linked (same source quote, different kinds); duplicate (same family and
+ * Candidate pairs by the M1f rules, in order (M1f 5): linked (same source quote, different kinds); duplicate (same family and
  * subject, near-identical text); supersede? (same subject, shared attribute and a change marker in the newer text); merge?
  * (the same without a marker); related (shared subject or cast, some word overlap). Records are in story order, older first.
  * Returns [{ a, b, verdict, dice, jaccard, attributeOverlap, why }], where a is the older record.

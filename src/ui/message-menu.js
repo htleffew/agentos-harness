@@ -1,7 +1,7 @@
-// (DESIGN.md section 5): the two entries this extension adds to SillyTavern's own message menu, the row of
+// B4 (DESIGN.md section 5): the two entries this extension adds to SillyTavern's own message menu, the row of
 // small buttons that already holds Exclude, Branch, Checkpoint and Copy. They replace the card that used to sit
 // under every reply. "What was sent" opens Review, Replies on that reply; "Correct a story fact" opens Story,
-// Scene with that reply selected. On a phone the menu opens by touch and takes extension entries.
+// Scene with that reply selected. B16 confirmed on the phone that the menu opens by touch and takes extension entries.
 import { ctx, isReply } from '../st.js';
 import { chatState, settings } from '../store.js';
 import { promptFirstOn } from '../image/scene-picture.js';
@@ -9,7 +9,7 @@ import { isNotice } from './message-select.js';
 
 // IG6: a scene picture on her tap. Picture draws at once; See prompt first opens the prompt panel before it draws, and
 // leaves the menu while her "Show the prompt before drawing" setting is on, since Picture then opens the panel itself
-// Both picture commands add a call and show the amber marker.
+// (her words of 1 December: one click, with a fast way to see the prompt first). Both add a call, so both carry the amber mark.
 const picture = (id, panel) => import('../image/scene-picture-page.js').then(m => (panel ? m.openPicturePanel(id) : m.tapPicture(id)));
 
 export const MENU_ENTRIES = Object.freeze([
@@ -23,7 +23,7 @@ export const MENU_ENTRIES = Object.freeze([
     Object.freeze({ id: 'picture-prompt', label: 'See prompt first', icon: 'fa-file-pen', call: 'extra', hideWhenPromptFirst: true, run: id => picture(id, true) }),
 ]);
 
-// Select messages starts hiding and showing several messages at once, with this one ticked. It runs in code, and
+// B75: Select messages starts hiding and showing several messages at once, with this one ticked. It runs in code, and
 // every message gets it (the player's, hidden ones), except SillyTavern's own notices, which Hide and Show skip.
 export const SELECT_ENTRY = Object.freeze({ id: 'select', label: 'Select messages', icon: 'fa-list-check',
     run: id => import('./message-select.js').then(m => m.startSelection(id)) });

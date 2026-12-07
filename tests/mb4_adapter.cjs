@@ -88,7 +88,7 @@ async function retrieve(engine, question, opts = {}) {
     for (const [uid, e] of Object.entries(engine.lore.entries)) {
         if (!e.constant && !e.disable && original.loreKeyHit(e, hay)) fired.push({ book: 'lore', uid, title: e.comment, content: e.content });
     }
-    const pov = opts.pov || 'Vesk';
+    const pov = opts.pov || 'Hale';
     const hiddenQuotes = [];
     if (opts.holderRule !== false) {
         const hidden = new Set(fold(engine).current.filter(r => r.kind === 'secret' && !search.holderAllows(r.holders, pov)).map(r => r.id));

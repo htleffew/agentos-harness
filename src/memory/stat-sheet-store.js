@@ -1,6 +1,6 @@
-// Stat sheets as memory records (memory DESIGN 3.3 and 7.7). Each actor's sheet is one Stat sheet record in the chat
+// Stat sheets as memory records (memory DESIGN 3.3 and 7.7, MB14). Each actor's sheet is one Stat sheet record in the chat
 // metadata log, kind 'stat sheet', id 'sheet:<subject>' (subject 'user', 'char' or 'npc:<folded name>'), holding
-// { subject, who, actor, stats, reasons, locks, source, book, plain, text }. src/stat-sheets.js keeps the inference
+// { subject, who, actor, stats, reasons, locks, source, book, plain, text }. B22's src/stat-sheets.js keeps the inference
 // call and the World Info entry; once this store is installed it reads every sheet from here and sends every write here.
 //
 // Anchors decide what survives what (DESIGN 3.4):
@@ -44,7 +44,7 @@ export function statsFromText(text, known = statNames()) {
 const statsOfRecord = record => record?.stats && typeof record.stats === 'object' ? { ...record.stats } : statsFromText(record?.text);
 
 /**
- * The store over a host: { chat(), meta(), save(), now(), names() { user, char }, legacy() (saved per-chat sheets, for the
+ * The store over a host: { chat(), meta(), save(), now(), names() { user, char }, legacy() (B22's per-chat sheets, for the
  * move), bookLevel(name) ('off' | 'keywords' | 'full' | '') }.
  */
 export function createSheetStore(host) {
@@ -283,7 +283,7 @@ export async function hostSheetStore() {
 let installed = null;
 
 /**
- * Use this store for stat sheets (src/stat-sheets.js reads and writes through it) and give NPCs met in capture
+ * Put the store under B22's stat sheets (src/stat-sheets.js reads and writes through it) and give NPCs met in capture
  * their sheets at first appearance. Called once from the dice wiring.
  */
 export async function installSheetStore() {
@@ -291,11 +291,11 @@ export async function installSheetStore() {
     const sheetsMod = await import('../stat-sheets.js');
     const store = await hostSheetStore();
     const st = await import('../st.js');
-    // Reads and writes need an open chat; without one, the legacy path supplies defaults (it stores nothing either).
+    // Reads and writes need an open chat; with none, B22's own path answers (it stores nothing either).
     const guarded = Object.fromEntries(Object.entries(store).map(([name, fn]) => [name, (...args) => (st.isChatOpen() ? fn(...args) : name === 'sheets' ? {} : null)]));
     sheetsMod.setSheetRecords(guarded);
     installed = guarded;
-    // Legacy per-chat sheets move into records when a chat opens, before anything infers or edits.
+    // B22's per-chat sheets move into records when a chat opens, before anything infers or edits.
     guarded.moveLegacy();
     st.on('CHAT_CHANGED', () => { try { guarded.moveLegacy(); } catch (error) { console.warn(st.LOG, 'stat sheet move', error); } });
     try {

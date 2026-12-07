@@ -58,7 +58,7 @@ function cardRow(card, config, apply) {
             icon(card.icon, 'ri-cardset-icon'),
             h('div', { class: 'ri-cardset-title' }, h('strong', {}, card.label), h('span', { class: 'ri-cardset-family' }, FAMILIES[card.family])),
             h('div', { class: 'ri-cardset-order' }, move('up', -1, at <= 0), move('down', 1, at >= order.length - 1))),
-        h('p', { class: 'ri-help ri-cardset-effect' }, live ? card.effect : `${card.effect} Not built yet.`),
+        h('p', { class: 'ri-help ri-cardset-effect' }, card.effect),
         modes);
     if (mode !== 'off' && live) {
         const list = h('div', { class: 'ri-cardset-parts' });
@@ -84,7 +84,7 @@ export function renderCardSettings(host, rerender = () => {}) {
     host.append(
         h('h3', { class: 'ri-tray-subhead' }, 'Cards'),
         h('p', { class: 'ri-help' }, 'Each card is Off, Strip only (its marks on the Strip, no card) or In the tray. A section or field you switch off is left out of what each reply asks for.'),
-        // The Dice display row (One line or Hidden), drawn by its own module.
+        // B22: the Dice display row (One line or Hidden), drawn by its own module.
         diceDisplayRow(rerender),
         h('div', { class: 'ri-cardset-list' }, orderedCards(config).map(card => cardRow(card, config, apply))),
         h('button', { type: 'button', class: 'ri-bar-btn', onclick: () => apply({}) }, 'Restore card defaults'));

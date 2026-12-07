@@ -1,52 +1,6 @@
 // The IG8 fixture scenes and test profiles, shared by tests/t_image_prompts.js and tests/t_image_pov.js. Invented people only.
 import { readFileSync } from 'node:fs';
 import { buildImagePrompt } from '../src/image/prompt-builder.js';
-import { importPrivatePictureProfile, withPrivatePictureProfile } from '../src/image/private-profile.js';
-
-const held = (letter, sex, look, toneTag, heightCm) => ({
-    lora: `character-${letter.toLowerCase()}`, sex, noun: sex === 'female' ? 'woman' : 'man',
-    look, toneTag, ...(heightCm === undefined ? {} : { heightCm }),
-    photos: { face: `fixtures/${letter.toLowerCase()}-portrait.png`, body: `fixtures/${letter.toLowerCase()}-standing.png` },
-});
-
-const adapter = letter => ({ file: `fictional_${letter}_portrait.safetensors`, strength: 1, trigger: `fixture_${letter}` });
-
-const PRIVATE_FIXTURE = {
-    version: 1,
-    held: {
-        A: held('A', 'male', 'grey eyes, short curly hair, a broad build and softly defined abs', 'Northern European', 186),
-        B: held('B', 'male', 'dark eyes, cropped black hair and a stocky build', 'West African'),
-        C: { ...held('C', 'female', 'grey eyes and shoulder-length straight hair', 'Central European', 162), hairAndEyesOnly: true },
-    },
-    body: {
-        'character-c': {
-            words: 'a rounded figure and narrow shoulders',
-            nudeOnly: ['small nipples', 'a shoulder scar'],
-            never: ['an exaggerated chest'],
-            byFamily: {
-                zimage: { form: 'clause', text: 'a rounded figure with a prominent bust and narrow shoulders' },
-                flux3: { form: 'clause', text: 'a rounded figure with a prominent bust and narrow shoulders' },
-                qwen: { form: 'clause', text: 'a rounded figure with a prominent bust and narrow shoulders' },
-                hidream: { form: 'clause', text: 'a rounded figure with a prominent bust and narrow shoulders' },
-                krea2: { form: 'sentence', text: 'The woman has a rounded figure with a prominent bust and narrow shoulders.' },
-            },
-        },
-    },
-    adapters: {
-        zimage_base: { 'character-a': adapter('a'), 'character-b': adapter('b'), 'character-c': adapter('c') },
-        zimage_turbo: { 'character-c': adapter('c') },
-        juggernaut_z: { 'character-c': adapter('c') },
-        krea2_turbo: { 'character-a': adapter('a'), 'character-b': adapter('b'), 'character-c': adapter('c') },
-    },
-};
-
-export const FIXTURE_CAST = PRIVATE_FIXTURE.held;
-export const privatePictureFixture = () => structuredClone(PRIVATE_FIXTURE);
-export function seedPictureFixture(settings = {}) {
-    importPrivatePictureProfile(settings, JSON.stringify(PRIVATE_FIXTURE));
-    return settings;
-}
-export const fixtureProfiles = base => withPrivatePictureProfile(base, seedPictureFixture());
 
 export const SHIPPED = JSON.parse(readFileSync(new URL('../src/image/model-profiles.json', import.meta.url), 'utf8'));
 // The shipped file has no LoRAs yet (her characters' LoRAs are not trained); the suite adds one for an invented
@@ -62,7 +16,7 @@ export const PIN = new URL('./fixtures/image-prompts.pinned.json', import.meta.u
 export const ref = (who, ...views) => views.map(view => ({ view, file: `invented/${who}_${view}.png` }));
 export const MIRA = { name: 'Mira Vance', aliases: ['Mira'], noun: 'the woman', sex: 'female', heightCm: 165, refs: ref('mira', 'face', 'three_quarter', 'body'),
     look: 'a woman in her late twenties with an oval face, dark brown eyes, straight black hair to the shoulders, a slim build', outfit: 'a dark green wool coat over a cream sweater and black trousers' };
-export const OREN = { name: 'Oren Vesk', aliases: ['Captain Vesk', 'Oren'], noun: 'the man', sex: 'male', heightCm: 188, refs: ref('oren', 'face', 'body'),
+export const OREN = { name: 'Oren Hale', aliases: ['Captain Hale', 'Oren'], noun: 'the man', sex: 'male', heightCm: 188, refs: ref('oren', 'face', 'body'),
     look: 'a man in his early forties with a square jaw, grey-blue eyes, short dark brown hair, a close-trimmed beard, a broad build', outfit: 'a navy canvas work jacket over a grey t-shirt and dark jeans' };
 export const TOBIAS = { name: 'Tobias Wren', aliases: ['Tobias'], noun: 'the older man', sex: 'male',
     look: 'a thin man in his late sixties, light grey eyes, a bald head, round wire-rimmed glasses', outfit: 'a brown cardigan over a white collared shirt' };
@@ -119,7 +73,7 @@ export const FIXTURES = [
     { id: 'F20_messy_capture_text', jobs: ['group'], scene: { place: 'the Copper Kettle tavern in Valmora', time: 'evening, day 3', weather: 'rain', indoors: true, properNouns: ['Valmora', 'Copper Kettle', 'Harrowgate'] },
         people: [at(MIRA, { doing: 'leaning on the bar, thinking about Harrowgate', holding: 'Oren\u2019s letter' }), at(OREN, { doing: 'laughing at Mira\u2019s joke, \u201ccome here,\u201d he says' })],
         shot: { framing: 'medium', action: 'sitting close at the bar while rain sounds on the roof', camera: 'seen from a low angle' } },
-    // A LoRA trigger opens the person?s block. The FLUX models carry the test LoRA entry; the
+    // Her ruling of 27 November: a LoRA trigger opens the person's block. The FLUX models carry the test LoRA entry; the
     // others send the trigger with a note that they have no LoRA file for her.
     { id: 'F21_lora_trigger', jobs: ['one_known', 'interaction'], scene: { place: 'a Victorian conservatory full of ferns', time: 'afternoon', indoors: true },
         people: [at(MIRA, { lora: 'invented-mira', doing: 'watering a fern' }), at(OREN, { loraTrigger: 'ohwxo' })],

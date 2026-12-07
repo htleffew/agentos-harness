@@ -21,9 +21,9 @@ export const FLAG_KINDS = Object.freeze({
 });
 export const ACTIONS = Object.freeze(['edit-mine', 'keep-mine', 'story-changed', 'dismiss']);
 export const ACTION_LABELS = Object.freeze({ 'edit-mine': 'Edit my entry', 'keep-mine': 'Keep mine', 'story-changed': 'The story changed', dismiss: 'Dismiss', 'add-to-book': 'Add to book' });
-/** The same actions on a flag about an entry the extension wrote, which is not hers. */
+/** The same actions on a flag about an entry the extension wrote, which is not hers (B78). */
 export const EXTENSION_ACTION_LABELS = Object.freeze({ ...ACTION_LABELS, 'edit-mine': 'Edit the entry', 'keep-mine': 'Keep the entry' });
-/** The job name on the revert entries that take flags about the extension's own entries off the review list. */
+/** The job name on the revert entries that take flags about the extension's own entries off the review list (B78). */
 export const OWN_ENTRIES_JOB = 'own-entries';
 const ENTRY_FLAG_KINDS = new Set(['entry-clash', 'entry-duplicate', 'entry-contradiction']);
 
@@ -53,7 +53,7 @@ function entryNamesRecord(entry, record) {
  * that share some of its words, and pairs of your entries that name the same subject. books: [{ name, data }].
  * kept: pair keys you marked Keep mine. additions: the chat's additions log. Returns [{ pair, a, b }] where a and b are
  * { ref, book?, uid?, record?, title, text }.
- * Only entries you wrote take part: an entry the extension wrote is left out, and an entry of yours
+ * Only entries you wrote take part (B78, authorship.js): an entry the extension wrote is left out, and an entry of yours
  * that the extension appended lines to is compared on your own text.
  */
 export function entryPairs(books, records = [], { kept = new Set(), limit = 40, additions = [] } = {}) {
@@ -119,7 +119,7 @@ export function keptPairs(chat, meta, result) {
 /** The pairs flagged at any time that still count (raised, not dismissed), so a run does not raise them again. */
 export const raisedPairs = result => new Set(result.flags.map(f => f.record?.pair).filter(Boolean));
 
-// ---------------------------------------------------------------- flags about entries the extension wrote
+// ---------------------------------------------------------------- flags about entries the extension wrote (B78)
 
 const clip = text => String(text || '').replace(/\s+/g, ' ').trim().slice(0, 160);
 /** The sides of a flag that are World Info entries (not records): [{ ref, book, uid, title }]. */
@@ -171,7 +171,7 @@ const notYours = reason => String(reason || '').replace(/\bYour entr(y|ies)\b/g,
  */
 export function reviewList(chat, meta, result) {
     const kept = keptPairs(chat, meta, result);
-    // A flag the extension took off once and you put back is about an entry the extension wrote.
+    // A flag the extension took off once and you put back is about an entry the extension wrote (B78).
     const theirs = new Map(ownEntryClears(chat, meta, result).map(c => [c.flag, c.reason]));
     return result.flags.filter(f => !(f.record?.pair && kept.has(f.record.pair))).map(f => {
         const r = f.record || {};

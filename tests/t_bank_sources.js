@@ -3,7 +3,8 @@
 // whitespace is normalised (every run of spaces, tabs and line breaks read as one space). It prints the pass count
 // and every mismatch, and fails when there is one.
 //
-// Set RI_BANK_SOURCES to the folder with the five source files. Without them the test skips, so a checkout
+// The five source files stay outside the repo. Set RI_BANK_SOURCES to their folder; the default is
+// C:\ri-references\banks. When the folder is missing the check prints one SKIP line and passes, so a checkout
 // without the files still runs the node suites. Runs with node --test, no host needed.
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
@@ -11,7 +12,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const root = path.join(__dirname, '..');
-const SOURCES = process.env.RI_BANK_SOURCES;
+const SOURCES = process.env.RI_BANK_SOURCES || 'C:\\ri-references\\banks';
 const banks = path.join(root, 'src/banks');
 const norm = s => String(s ?? '').replace(/\s+/g, ' ').trim();
 const nameKey = s => String(s ?? '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
@@ -94,7 +95,7 @@ function checkAll() {
 }
 
 test('every shipped item matches its source block word for word (whitespace normalised)', t => {
-    if (!SOURCES || !fs.existsSync(SOURCES)) { console.log(`SKIP t_bank_sources: set RI_BANK_SOURCES to the authors' source folder`); t.skip('source folder is unavailable'); return; }
+    if (!fs.existsSync(SOURCES)) { console.log(`SKIP t_bank_sources: the source folder ${SOURCES} is missing; set RI_BANK_SOURCES to check against the authors' files`); t.skip('no source files'); return; }
     const { pass, ours, fails } = checkAll();
     console.log(`Bank source check: ${pass} items match their source block, ${fails.length} mismatches, ${ours} items still marked ours (not checked)`);
     for (const f of fails) console.log(`MISMATCH ${f}`);

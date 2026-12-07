@@ -1,4 +1,4 @@
-// The schema Google AI Studio and Vertex AI accept. Gemini's generationConfig.responseSchema and a function
+// B65: the schema Google AI Studio and Vertex AI accept. Gemini's generationConfig.responseSchema and a function
 // declaration's parameters take the OpenAPI subset of JSON Schema: one type per schema, nullable in place of a null type,
 // enum values as strings, and none of additionalProperties, $schema, $id, title, default, examples, strict, const or $ref.
 // SillyTavern's makersuite path (src/endpoints/backends/chat-completions.js sendMakerSuiteRequest) passes json_schema.value

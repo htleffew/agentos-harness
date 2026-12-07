@@ -1,6 +1,6 @@
 // The reply tray (DESIGN.md 6.1, 6.4 to 6.6): one container per reply with Strip, Compact and Expanded views,
 // the loading Strip while a reply is written and captured, and the tray's settings in Setup, Look.
-// Card content comes from the caller (sent.js or the card catalog); this file draws the container.
+// Card content comes from the caller (sent.js today, B11's catalog later); this file draws the container.
 import { chatState, saveChatState, saveSettings, settings } from '../store.js';
 import { isChatOpen } from '../st.js';
 import { speakerColorFor } from '../v10.js';
@@ -90,7 +90,7 @@ export function presentNames(present) {
     return list.map(name => String(name).trim()).filter(Boolean);
 }
 
-/** Two names match when equal or when one is the other's leading words ("Vesk" and "Vesk of Belmere"). */
+/** Two names match when equal or when one is the other's leading words ("Hale" and "Hale of Verath"). */
 export function namesMatch(a, b) {
     const x = fold(a), y = fold(b);
     return !!x && !!y && (x === y || x.startsWith(`${y} `) || y.startsWith(`${x} `));
@@ -286,7 +286,7 @@ function stripRow(marks, { view, choose, open, select, banner, problemsId, probl
 }
 
 /**
- * The scene banner at the top of Compact, in the chat's story style: the place large, then the story time and
+ * The scene banner (B80) at the top of Compact, in the chat's story style: the place large, then the story time and
  * weather, the environment in a line of its own, and, while capture of this reply is pending, which reply the cards
  * describe. Tapping it opens the Scene card. The layout follows the presets' scene trackers (Deus Ex Machina's clock,
  * date and place grid; Pura's Director's place and time summary), drawn with the story style's face and colors.
@@ -315,7 +315,7 @@ function headerNote() {
         h('button', { type: 'button', class: 'ri-tray-link', onclick: () => tryHeaderInReplyAgain() }, 'Try in the reply again'));
 }
 
-/** A closed row's value: the card's own headline nodes, else its first line as text. */
+/** A closed row's value: the card's own headline nodes (B80), else its first line as text. */
 function lineValue(card) {
     let nodes = null;
     if (typeof card.headline === 'function') {
@@ -413,7 +413,7 @@ function expandedPanel(cards, selectedId, select) {
         }
     };
     fill();
-    // The open card's title in the story style, above its body.
+    // B80: the open card's title in the story style, above its body.
     const title = h('div', { class: 'ri-tray-card-title', 'data-family': selected.family || 'story' }, icon(selected.icon || 'fa-circle'), h('span', {}, selected.label));
     return [chips, title, panel];
 }

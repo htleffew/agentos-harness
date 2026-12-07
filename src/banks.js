@@ -1,4 +1,4 @@
-// Option banks. A bank is a value list for one dimension (genre, tone, author's style and the rest).
+// Option banks (A12, B37). A bank is a value list for one dimension (genre, tone, author's style and the rest).
 // The extension ships its default banks in src/banks/*.json, one file per dimension, each item crediting its
 // source. On first use they are copied into one ordinary World Info book, "RI Option banks", with one disabled
 // entry per dimension, so the book sends nothing itself. She edits that book; a later shipped update adds new
@@ -19,9 +19,9 @@ export const SEND_RULES = {
     paragraph: { label: 'One per paragraph' },
 };
 
-/** The category cap of one roll, after Pura's two-randomiser warning. */
+/** The category cap of one roll, after Pura's two-randomiser warning (A12 d.4). */
 export const DEFAULT_CAP = 6;
-/** Hidden subtext and ambient items active at once. */
+/** Hidden subtext and ambient items active at once (A12 d.2, HawThorne). */
 export const DEFAULT_GATE_MAX = 2;
 
 let shipped = null;   // { version, banks: Map(id -> bank) }
@@ -299,7 +299,7 @@ export function seededRandom(seed) {
     return n => (n <= 1 ? 0 : Math.floor(next() * n));
 }
 
-/** The weight of an item, a whole number from -10 to +10. Items with none read 0. */
+/** The weight of an item, a whole number from -10 to +10. Items with none read 0 (B51). */
 export const itemBias = it => Math.max(-10, Math.min(10, Math.round(Number(it?.bias) || 0)));
 
 /** An item at -10 is never rolled; a rule-held item stays out too (pacing.js itemFits). */
@@ -328,7 +328,7 @@ export function pickSeeded(items, weightOf, count, rnd) {
 /** A whole number from lo to hi with the seeded generator. */
 export const between = (range, rnd) => { const [lo, hi] = Array.isArray(range) ? range : [range, range]; const a = Math.round(Number(lo) || 0); const b = Math.max(a, Math.round(Number(hi) || a)); return a + rnd(b - a + 1); };
 
-// ---------- from picks to prompt text ----------
+// ---------- from picks to prompt text (A12 d.1a) ----------
 
 /** The values of one category joined by its send rule. */
 export function joinValues(values, send = 'together') {

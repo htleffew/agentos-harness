@@ -1,6 +1,6 @@
 import { ctx, heldGroupContinuationComposer, isChatOpen, isGenerating, KEY, on, readComposer, toast, triggerContinuation, triggerSwipe, writeComposer } from '../st.js';
 import { canonSet, knownSets } from '../books.js';
-import { chatState, saveChatState, saveSettings, settings } from '../store.js';
+import { chatState, saveChatState, settings } from '../store.js';
 import { app } from './panel.js';
 import { taskLabels } from './destinations.js';
 import { button, field, h, select, textArea, textInput, captureView, restoreView } from './dom.js';
@@ -10,7 +10,7 @@ import { impersonationInspector } from './impersonation.js';
 import { kindOf, listQuickActions, loadQuickActionSources, optionsRequest, QUICK_ACTION_KINDS,
     quickActionOwner, readQuickAction, resolveQuickAction, rollQuickAction, rollQuickActionDie, standingPrompt, withStandingPrompt } from '../quick-actions.js';
 import { restoreStandingPrompt, saveStandingPrompt } from './quick-action-fields.js';
-import { mountComposerBar, placeBar, renderBar, renderLookPage, setBarStatus, setHostGenerating, toggleBarHidden } from './composer-bar.js';
+import { mountComposerBar, renderBar, renderLookPage, setBarStatus, setHostGenerating, toggleBarHidden } from './composer-bar.js';
 import { openGenerateSheet } from './generate-sheet.js';
 import { cachedOptions, clearOptionsRunning, currentOptionsKey, rememberOptions, showOptions, showOptionsRunning } from './results-sheet.js';
 import { openQueueSheet } from './queue-sheet.js';
@@ -20,7 +20,7 @@ import { registerPage } from './page-registry.js';
 import { renderQuickActionLibrary, requestQuickActionEdit } from './quick-action-library.js';
 import { cancelGuidedTurn, guidedPreview, guidedTarget, guidedVersions, runGuidedTurn, selectGuidedVersion, undoGuidedContinuation } from '../guided-turns.js';
 import { freshHistoryCapability } from '../guided-context.js';
-import { armFreshStart, cancelQueued, freshRemaining, moveQuickPin, pinQuickAction, queueCapability,
+import { armFreshStart, cancelQueued, freshRemaining, queueCapability,
     queueDirections, queuedRetry, quickChat, quickChatIdentity, rememberQuickActions, restoreHeldRetryDraft, retryQueuedReply, stopFreshStart } from '../quick-action-chat.js';
 
 const families = {
@@ -885,7 +885,7 @@ async function barCue(action, family) {
     return {...resolveQuickAction(action,{sources,variables:{direction:''}}), reference:action.id};
 }
 
-// Edit opens that quick action in Quick actions, Library; Bar settings opens Quick actions, Bar.
+// Edit opens that quick action in Quick actions, Library; Bar settings opens Quick actions, Bar (B3).
 async function openBarSettings(action) {
     if (action?.id) requestQuickActionEdit(action.id);
     const external = {label:'Back to chat',returnFocus:document.activeElement};
@@ -905,7 +905,7 @@ function insertDraft(text, mode, before) {
     writeComposer({text:value, start:start + text.length, end:start + text.length});
 }
 
-// Show titled option cards (results-sheet.js); Generate again reruns with the sheet's typed text.
+// B2's titled option cards (results-sheet.js); Generate again reruns with the sheet's typed text.
 function showOptionResults(sheet, action, choices) {
     showOptions(sheet,choices,{insert:text=>insertDraft(text,action.insertMode),onGenerateAgain:()=>sheet.generate()});
 }
@@ -1011,7 +1011,7 @@ function showBarFailure(sheet) {
     sheet.showError(job.error,retry,connection);
 }
 
-// The action's standing prompt on its sheet, saved through the Library editor's own path.
+// B79: the action's standing prompt on its sheet, saved through the Library editor's own path.
 function barPrompt(action) {
     const saved = readQuickAction(action.id) || action;
     const prompt = standingPrompt(saved);
@@ -1081,7 +1081,7 @@ const barRunner = {
                 return;
             }
             if (kind === 'check') {
-                // A named roll for the next message; for that attempt it replaces what detection sets (src/dice.js).
+                // B22: a named roll for the next message; for that attempt it replaces what detection sets (src/dice.js).
                 const dc = Number(action.difficulty);
                 const named = queueRoll({actor:action.who || 'user',attempt:action.text || '',stat:action.stat || '',dc:Number.isInteger(dc) && dc > 0 ? dc : undefined});
                 setBarStatus({state:'done',message:`${action.title} queued: ${[named.stat,named.step].filter(Boolean).join(', ')}. It rolls with your next message.`});
@@ -1136,93 +1136,33 @@ const barRunner = {
 
 function composerLibrarySettings(scope) {
     const saved = app.composerLibrary ||= new Map();
-    if (!saved.has(scope)) saved.set(scope,{family:'',mode:'manage',views:new Map(),drafts:new Map()});
+    if (!saved.has(scope)) {
+        saved.set(scope,{family:'',mode:'manage',views:new Map(),drafts:new Map()});
+        // One entry per chat visited; the oldest goes once a session has been through enough chats.
+        while (saved.size > 12) saved.delete(saved.keys().next().value);
+    }
     return saved.get(scope);
 }
 
-export function renderComposerSettings() {
-    const scope = quickChatIdentity();
-    const libraryHost = h('div');
-    const library = h('details',{id:'ri-composer-library'},h('summary',{},taskLabels.manage),libraryHost);
-    const chat = quickChat();
-    const pins = h('div');
-    function renderPins(focusKey, direction) {
-        const list = quickChat()?.pins || [];
-        pins.replaceChildren(...list.map((pin,index)=>actionRow(h('span',{},pin.title),
-            ...[-1,1].map((step,control)=>button(control===0?'Move up':'Move down',()=>{
-                if (scope===quickChatIdentity() && moveQuickPin(index,step)) renderPins(pin.key,control);
-            },{disabled:!list[index+step]})),
-            button('Unpin',()=>{
-                if (scope!==quickChatIdentity()) return;
-                pinQuickAction(pin.reference,pin.title,pin.family);
-                renderPins();
-                mountLibrary();
-                pins.parentElement.querySelector('summary')?.focus({preventScroll:true});
-            }))));
-        if (!list.length) pins.append(info('Pin a saved direction to show it in More actions for this chat.'));
-        const row = pins.children[list.findIndex(pin=>pin.key===focusKey)];
-        const controls = row?.querySelectorAll('button');
-        (controls?.[direction]?.disabled ? controls[1-direction] : controls?.[direction])?.focus({preventScroll:true});
-    }
-    if (chat) renderPins();
-    const management = composerLibrarySettings(scope);
-    function mountLibrary() {
-        const {family,mode,views,drafts} = management;
-        const key = `${family}:${mode}`;
-        if (!views.has(key)) views.set(key,{drafts});
-        libraryHost.replaceChildren(field('Action family','',select([{value:'',label:'All actions'},
-            ...Object.entries(families).map(([value,{title:label}])=>({value,label}))],family,next=>{
-            management.family = next;
-            mountLibrary();
-            libraryHost.querySelector('select')?.focus({preventScroll:true});
-        },{'aria-label':'Action family'})));
-        renderQuickActionLibrary(libraryHost,{
-            family, mode, state:views.get(key),
-            onNavigate:next=>{ management.mode=next; mountLibrary(); },
-            onOpenTool:tool=>app.openPage(tool==='Notes'?'sent':'context',{focusPage:true}),
-            getPins:()=>scope===quickChatIdentity() ? quickChat()?.pins || [] : [],
-            onChange:()=>{renderBar(); if (chat && scope===quickChatIdentity()) renderPins();},
-            onPin:chat && ((...args)=>{if (scope===quickChatIdentity()) pinQuickAction(...args);}),
-            onRestore:({family,undoId})=>{
-                if (!chat || scope!==quickChatIdentity()) return;
-                const current = quickChat();
-                current.pinUndo={id:undoId,pins:structuredClone(current.pins)};
-                current.pins=current.pins.filter(pin=>family && pin.family!==family);
-                saveChatState();
-            },
-            onUndo:undoId=>{
-                if (scope!==quickChatIdentity()) return;
-                const current = quickChat();
-                if (!current?.pinUndo || current.pinUndo.id!==undoId) return;
-                current.pins=current.pinUndo.pins;
-                delete current.pinUndo;
-                saveChatState();
-            },
-        });
-    }
-    library.addEventListener('toggle',()=>{if (library.open && !libraryHost.firstChild) mountLibrary();});
-    return h('section',{id:'ri-composer-settings',class:'ri-section'},
-        h('h3',{class:'ri-section-title'},'Quick action bar'),
-        info('Pinned quick actions sit on the bar above the message box, in this order. Hold an icon on the bar for the same choices.'),
-        actionRow(button('Open Quick actions, Bar',()=>app.openPage('quick-bar',{focusPage:true})),button('Open Quick actions, Library',()=>app.openPage('quick-library',{focusPage:true}))),
-        h('details',{id:'ri-composer-families'},h('summary',{},'Actions shown in All quick actions'),Object.entries(families).map(([id,{title}])=>
-            h('label',{class:'ri-qa-library-check'},h('input',{type:'checkbox',checked:composerMenuFamilies().includes(id),onchange:event=>{
-                const visible = new Set(composerMenuFamilies());
-                if (event.target.checked) visible.add(id);
-                else visible.delete(id);
-                settings().quickToolbarHiddenFamilies = Object.keys(families).filter(key=>!visible.has(key));
-                saveSettings();
-            }}),title))),
-        chat && h('details',{id:'ri-composer-pins'},h('summary',{},'Pins for this chat'),pins),library);
+let attachQueued = 0;
+
+const nextFrame = fn => typeof globalThis.requestAnimationFrame === 'function' ? globalThis.requestAnimationFrame(fn) : setTimeout(fn, 16);
+
+/**
+ * One bar pass per burst. A reply fires several of render, message and generation events within a frame, and each
+ * pass redrew the bar and re-measured its pins; the later events of a burst find the bar already placed.
+ */
+function attachToHost() {
+    if (attachQueued) return;
+    attachQueued = nextFrame(() => { attachQueued = 0; attachToHostNow(); });
 }
 
-function attachToHost() {
+function attachToHostNow() {
     const input = openComposer();
     if (!input) return;
     // The older bolt button and toolbar row are gone; nothing of the extension stays in #leftSendForm.
     document.querySelectorAll('#leftSendForm .ri-quick-entry, #ri_quick_toolbar_actions, .ri-composer-operation').forEach(node=>node.remove());
-    mountComposerBar(barRunner);
-    placeBar();
+    mountComposerBar(barRunner);   // places the bar and draws it in one pass
     if (composer!==input) {
         composer=input;
         const capture = () => {
@@ -1254,7 +1194,7 @@ export function mountQuickActions() {
         aliases:'size compact comfortable scale text icons touch targets sheet height phone layout drawers fold tablet wide screen',withoutChat:true,render:body=>renderLookPage(body)});
     registerBarCommand();
     knownChat=quickChatIdentity();
-    attachToHost();
+    attachToHostNow();
     restoreHeldRetryDraft();
     for (const name of ['CHARACTER_MESSAGE_RENDERED','USER_MESSAGE_RENDERED','MORE_MESSAGES_LOADED','GENERATION_ENDED','MESSAGE_SENT']) on(name,attachToHost);
     on('GENERATION_STARTED',(type,options,dryRun)=>{ if (!dryRun) setHostGenerating(true); });

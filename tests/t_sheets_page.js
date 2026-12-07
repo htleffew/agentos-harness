@@ -98,14 +98,11 @@ const metrics = page => page.evaluate(() => {
             try {
                 await L.setupApi(page);
                 await L.openChat(page);
-                const { privatePictureFixture } = await import('./image_fixtures.js');
-                const names = await page.evaluate(async ({ B, address, profile }) => {
+                const names = await page.evaluate(async ({ B, address }) => {
                     const c = globalThis.SillyTavern.getContext();
                     const { settings } = await import(`${B}/src/store.js`);
                     const st = settings();
                     st.imageDesk = { ...(st.imageDesk || {}), address };
-                    const { importPrivatePictureProfile } = await import(`${B}/src/image/private-profile.js`);
-                    importPrivatePictureProfile(st, JSON.stringify(profile));
                     delete st.imageSheets;
                     const S = await import(`${B}/src/image/sheets.js`);
                     const { storyKey } = await import(`${B}/src/memory/capture.js`);
@@ -113,7 +110,7 @@ const metrics = page => page.evaluate(() => {
                     const side = S.keepPerson(store, { name: 'Mira', story: storyKey(c) });
                     S.editSheet(side, { look: 'a woman in her forties with a wiry build, short grey hair and dark brown eyes', sex: 'female', noun: 'woman' });
                     return { char: c.name2, persona: c.name1 };
-                }, { B, address: desk.address, profile: privatePictureFixture() });
+                }, { B, address: desk.address });
 
                 // 1. The page opens on the card's person.
                 await page.evaluate(async ({ B, name }) => { const m = await import(`${B}/src/image/sheets-page.js`); await m.openPersonPage(name); }, { B, name: names.char });
@@ -132,9 +129,9 @@ const metrics = page => page.evaluate(() => {
                 const chips = await page.locator('[data-ri-sheet] .ri-card-top').innerText();
                 check(`${width}: linked to Character A, the sheet shows A's LoRA and no "before LoRA" mark`, /Has a LoRA \(Character A\)/i.test(chips) && !/before LoRA/i.test(chips), chips.replace(/\n/g, ' | '));
                 const album = await page.locator('[data-ri-sheet] figure[data-view="facefront"] figcaption').innerText();
-                check(`${width}: A's album face photo fills the face view`, album.includes(privatePictureFixture().held.A.photos.face), album);
+                check(`${width}: A's album face photo fills the face view`, /Character A face\.png/.test(album), album);
                 const look = page.locator('[data-ri-sheet] textarea').first();
-                await look.fill('an older man with a square jaw, grey eyes and short black hair');
+                await look.fill('a man in his thirties, tall and broad-shouldered, blue-grey eyes, long dirty-blond hair in braids');
                 await look.dispatchEvent('change');
                 await page.waitForTimeout(300);
                 const cm = page.getByLabel(`${names.char} height in centimetres`);
@@ -142,7 +139,7 @@ const metrics = page => page.evaluate(() => {
                 await cm.dispatchEvent('change');
                 await page.waitForTimeout(300);
                 const kept = await page.evaluate(async B => { const { settings } = await import(`${B}/src/store.js`); return Object.values(settings().imageSheets.sheets).find(s => s.kind === 'character'); }, B);
-                check(`${width}: her look line and height are stored and marked hers`, kept?.edited?.look && kept.heightCm === 191 && /square jaw/.test(kept.look), JSON.stringify({ edited: kept?.edited, cm: kept?.heightCm }));
+                check(`${width}: her look line and height are stored and marked hers`, kept?.edited?.look && kept.heightCm === 191 && /braids/.test(kept.look), JSON.stringify({ edited: kept?.edited, cm: kept?.heightCm }));
                 const help = await page.locator('[data-ri-sheet] .ri-sheet-fields').innerText();
                 check(`${width}: the page says her look line stays and the height band it draws`, /Capture leaves it as you wrote it/.test(help) && /Drawn as very tall/.test(help), help.replace(/\n/g, ' | ').slice(0, 300));
                 await shot('2-linked-edited');
@@ -158,9 +155,9 @@ const metrics = page => page.evaluate(() => {
                 await page.waitForTimeout(400);
                 const back = await page.evaluate(async B => {
                     const { settings } = await import(`${B}/src/store.js`);
-                    const { privatePictureProfile } = await import(`${B}/src/image/private-profile.js`);
+                    const S = await import(`${B}/src/image/sheets.js`);
                     const s = Object.values(settings().imageSheets.sheets).find(x => x.kind === 'character');
-                    return { look: s.look, edited: !!s.edited?.look, held: privatePictureProfile().held.A.look, cm: s.heightCm };
+                    return { look: s.look, edited: !!s.edited?.look, held: S.HELD.A.look, cm: s.heightCm };
                 }, B);
                 const shown = await page.locator('[data-ri-sheet] textarea').first().inputValue();
                 check(`${width}: the tap clears her look line and its mark, and A's held look shows again`, back.look === '' && !back.edited && shown === back.held, JSON.stringify({ ...back, shown }));

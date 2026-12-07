@@ -36,7 +36,7 @@ globalThis.MutationObserver ??= class { observe() {} };
 
 const KEY = 'roleplay_instructions';
 let host;
-const makeHost = chat => ({ name1: 'Selka', name2: 'Vesk of Belmere', extensionSettings: {}, chat, chatMetadata: {}, characters: [], getCurrentChatId: () => 'chat-a',
+const makeHost = chat => ({ name1: 'Heather', name2: 'Hale of Verath', extensionSettings: {}, chat, chatMetadata: {}, characters: [], getCurrentChatId: () => 'chat-a',
     saveSettingsDebounced() {}, saveMetadataDebounced() {}, saveChat: async () => {} });
 host = makeHost([]);
 globalThis.SillyTavern = { getContext: () => host };
@@ -77,51 +77,51 @@ function everythingOn() {
     return catalog.normalizeConfig(config);
 }
 
-const reply = (tracker, extra = {}) => ({ is_user: false, name: 'Vesk of Belmere', mes: 'The lamp gutters in the taproom.', swipe_id: 0, extra: { [KEY]: { time: 't', tracker, ...extra } } });
-const player = text => ({ is_user: true, name: 'Selka', mes: text, extra: {} });
+const reply = (tracker, extra = {}) => ({ is_user: false, name: 'Hale of Verath', mes: 'The lamp gutters in the taproom.', swipe_id: 0, extra: { [KEY]: { time: 't', tracker, ...extra } } });
+const player = text => ({ is_user: true, name: 'Heather', mes: text, extra: {} });
 
 // Vexa: World Map, Dam, Memory, Inventory, Notebook.
 const VEXA = {
-    map: { grid: ['#########', '#H..T..D#', '#...M...#', '####=####', 'H: Vesk', 'M: Corven', 'T: the long table', 'D: the cellar door'] },
-    holding_back: { dam: 'Vesk to Selka | answers every question about the ledger | that he signed it himself | strain rising' },
-    knowledge: { remembers: ['Vesk: the night the warehouse burned', 'Corven: the price Selka paid for the boat'] },
-    inventory: { items: 'Selka: brass key (gained) | taken from the clerk\'s desk\nVesk: ledger page (given) | handed to Corven' },
-    notebook: { narrator: ['Corven has not said where he slept.', 'Does the cellar door lock from inside?'] },
+    map: { grid: ['#########', '#H..T..D#', '#...M...#', '####=####', 'H: Hale', 'M: Marten', 'T: the long table', 'D: the cellar door'] },
+    holding_back: { dam: 'Hale to Heather | answers every question about the ledger | that he signed it himself | strain rising' },
+    knowledge: { remembers: ['Hale: the night the warehouse burned', 'Marten: the price Heather paid for the boat'] },
+    inventory: { items: 'Heather: brass key (gained) | taken from the clerk\'s desk\nHale: ledger page (given) | handed to Marten' },
+    notebook: { narrator: ['Marten has not said where he slept.', 'Does the cellar door lock from inside?'] },
 };
 // Sola: Director's Desk (Dare, Course, Branches, Graded) and Horizon.
 const SOLA = {
-    plan: { course: 'The ledger leads to the harbor master by nightfall.', pressure: 'Corven dares Selka to open the cellar door.',
-        branches: ['Open the cellar now', 'Follow Corven to the docks', 'Burn the ledger page'], graded: 'The reveal landed: Vesk stopped lying.' },
+    plan: { course: 'The ledger leads to the harbor master by nightfall.', pressure: 'Marten dares Heather to open the cellar door.',
+        branches: ['Open the cellar now', 'Follow Marten to the docks', 'Burn the ledger page'], graded: 'The reveal landed: Hale stopped lying.' },
 };
 // Deus with add-ons: Psychological States, Hidden Truths, New Faces, Diaries, Companions.
 const DEUS = {
-    emotions: [{ name: 'Vesk', side: 'the careful clerk', read: 'as a test of loyalty', feeling: 'cornered pride', acted: 'he slid the ledger across', ends: 'waiting for her verdict' }],
-    knowledge: { secrets: ['Vesk forged the harbor seal | owner: Vesk | also known by: Corven'], beliefs: ['Selka believes: Corven works for the guild | truth: he works for the harbor master'] },
+    emotions: [{ name: 'Hale', side: 'the careful clerk', read: 'as a test of loyalty', feeling: 'cornered pride', acted: 'he slid the ledger across', ends: 'waiting for her verdict' }],
+    knowledge: { secrets: ['Hale forged the harbor seal | owner: Hale | also known by: Marten'], beliefs: ['Heather believes: Marten works for the guild | truth: he works for the harbor master'] },
     new_faces: { sheet: ['Ilse Varga (major) | harbor master\'s clerk | grey coat, ink on both hands | precise, never hurried | the forged seal found | who signed the ledger',
-        'Wade (minor) | a dock boy who runs messages for coin'] },
-    notebook: { diaries: ['Vesk: I gave her the page. I do not know yet if that was courage.', 'Corven: She trusts the wrong man, and the wrong man is me.'] },
+        'Tobin (minor) | a dock boy who runs messages for coin'] },
+    notebook: { diaries: ['Hale: I gave her the page. I do not know yet if that was courage.', 'Marten: She trusts the wrong man, and the wrong man is me.'] },
     roast: { panel: ['Wren: Three people in one room and nobody says the obvious thing.', 'Odo: That cellar door is doing a lot of work.'] },
 };
 // Pura with trackers on: Relationship, Status and Conditions, Achievements, Reputation, World Detail.
 const PURA = {
-    relationships: [{ name: 'Vesk', route: 'reluctant ally', stands: 'owes her a debt', feels: 'wary respect', trust_want: 'trusts her with the ledger, wants her silence',
+    relationships: [{ name: 'Hale', route: 'reluctant ally', stands: 'owes her a debt', feels: 'wary respect', trust_want: 'trusts her with the ledger, wants her silence',
         delights: 'her bluntness; repelled by her temper', moment: 'the burned warehouse', next: 'her keeping the forged seal to herself' }],
-    characters: [{ name: 'Vesk', conditions: 'burned left hand (moderate); no sleep (mild)' }, { name: 'Corven', conditions: [{ condition: 'knife wound', severity: 'severe' }] }],
-    achievements: { earned: 'Ledger Breaker | 3 | made Vesk confess the forgery' },
+    characters: [{ name: 'Hale', conditions: 'burned left hand (moderate); no sleep (mild)' }, { name: 'Marten', conditions: [{ condition: 'knife wound', severity: 'severe' }] }],
+    achievements: { earned: 'Ledger Breaker | 3 | made Hale confess the forgery' },
     reputation: { standing: 'Dock guild | a debtor who pays | rising | she paid the fine in coin\nHarbor watch | a nuisance | falling | seen near the burned warehouse' },
-    scene: { place: 'The Copper Lantern, taproom', time: 'Day 3, 21:40', detail: 'Rain drums on the tin roof over the cellar stairs.' },
+    scene: { place: 'The Gilded Hound, taproom', time: 'Day 3, 21:40', detail: 'Rain drums on the tin roof over the cellar stairs.' },
 };
 
 const CHOICES = { hash: '', reply: 4, route: 'main', model: '', attempts: 1, at: 1, outcome: 'completed', reason: '',
     items: [{ title: 'Open the cellar', text: 'I take the brass key and open the cellar door.', skill: 'Nerve' },
         { title: 'Ask Ilse', text: 'I ask Ilse who signed the ledger.', skill: 'Persuasion' },
-        { title: 'Follow Corven', text: 'I follow Corven out to the docks.', skill: 'Stealth' },
+        { title: 'Follow Marten', text: 'I follow Marten out to the docks.', skill: 'Stealth' },
         { title: 'Burn the page', text: 'I hold the ledger page to the lamp.', skill: '' }] };
 
 function fixtureChat() {
-    return [{ is_user: false, name: 'Vesk of Belmere', mes: 'Opening.', extra: {} },
+    return [{ is_user: false, name: 'Hale of Verath', mes: 'Opening.', extra: {} },
         player('I ask about the ledger.'), reply(VEXA),
-        player('I watch Corven.'), reply(SOLA),
+        player('I watch Marten.'), reply(SOLA),
         player('I ask who forged the seal.'), reply(DEUS),
         player('I wait.'), reply(PURA, { choices: CHOICES })];
 }
@@ -129,8 +129,8 @@ function fixtureChat() {
 /** Thread records as capture files them, in the chat log, for the Plot sections. */
 function threadLog() {
     const thread = (id, threadType, text, extra = {}) => ({ id: `e-${id}`, seq: Number(id.replace(/\D/g, '')) || 1, at: 1, op: 'add', record: { id, kind: 'thread', threadType, subject: 'Harbor', text, ...extra } });
-    return { log: [thread('t1', 'Track', 'The guild war | Corven met the guild at the docks'), thread('t2', 'Pending', 'Pay the harbor fine | the boat is seized | Day 5', { story_time: 'Day 5' }),
-        thread('t3', 'Plotline', 'The forged seal | rising'), thread('t4', 'Elsewhere', 'Corven | meets the guild at the docks'), thread('t5', 'Detail', 'The cellar door locks from inside | someone hides there'),
+    return { log: [thread('t1', 'Track', 'The guild war | Marten met the guild at the docks'), thread('t2', 'Pending', 'Pay the harbor fine | the boat is seized | Day 5', { story_time: 'Day 5' }),
+        thread('t3', 'Plotline', 'The forged seal | rising'), thread('t4', 'Elsewhere', 'Marten | meets the guild at the docks'), thread('t5', 'Detail', 'The cellar door locks from inside | someone hides there'),
         thread('t6', 'Open', 'Who burned the warehouse')] };
 }
 
@@ -231,16 +231,16 @@ test('overlaps stay merged: one Plot card holds the thread trackers of all four 
 test('each B20 card and section draws from the saved per-reply values of the fixture chat, with its family icon', () => {
     const drawn = drawAll();
     const expect = {
-        map: ['#H..T..D#', 'H Vesk', 'D the cellar door'],
-        holding_back: ['Vesk to Selka', 'Holds back', 'that he signed it himself', 'rising'],
-        knowledge: ['What each person remembers', 'the night the warehouse burned', 'Secrets', 'Kept by Vesk', 'Corven knows', 'False beliefs', 'Truth: he works for the harbor master'],
-        inventory: ['Selka', 'brass key', 'Gained', 'taken from the clerk\'s desk', 'Given'],
-        new_faces: ['Ilse Varga', 'harbor master\'s clerk', 'Wade', 'a dock boy who runs messages for coin'],
+        map: ['#H..T..D#', 'H Hale', 'D the cellar door'],
+        holding_back: ['Hale to Heather', 'Holds back', 'that he signed it himself', 'rising'],
+        knowledge: ['What each person remembers', 'the night the warehouse burned', 'Secrets', 'Kept by Hale', 'Marten knows', 'False beliefs', 'Truth: he works for the harbor master'],
+        inventory: ['Heather', 'brass key', 'Gained', 'taken from the clerk\'s desk', 'Given'],
+        new_faces: ['Ilse Varga', 'harbor master\'s clerk', 'Tobin', 'a dock boy who runs messages for coin'],
         reputation: ['Dock guild', 'Rising', 'Harbor watch', 'Falling'],
-        achievements: ['Ledger Breaker', '★★★☆☆', 'made Vesk confess the forgery'],
+        achievements: ['Ledger Breaker', '★★★☆☆', 'made Hale confess the forgery'],
         plan: ['Course', 'The ledger leads to the harbor master by nightfall.', 'Pressure', 'Branches', 'Burn the ledger page', 'Graded'],
         choices: ['Open the cellar', 'Persuasion', '1 model call · extra request'],
-        notebook: ['Narrator notes', 'Corven has not said where he slept.', 'Diaries', 'I gave her the page.'],
+        notebook: ['Narrator notes', 'Marten has not said where he slept.', 'Diaries', 'I gave her the page.'],
         roast: ['Panel', 'Three people in one room', 'Wren'],
         emotions: ['Turn psychology', 'Side it brings out', 'the careful clerk', 'Where they end the turn'],
         relationships: ['Route', 'reluctant ally', 'What would move them next'],
@@ -270,7 +270,7 @@ test('a card switched off draws nothing, and a section switched off names itself
     assert.ok(!cards.some(card => card.id === 'map'));
     const knowledgeCard = cards.find(card => card.id === 'knowledge');
     const text = textOf(knowledgeCard.body());
-    assert.ok(!text.includes('Kept by Vesk') && text.includes('Not requested') && text.includes('Secrets'));
+    assert.ok(!text.includes('Kept by Hale') && text.includes('Not requested') && text.includes('Secrets'));
 });
 
 test('nothing drawn holds an emoji or an em or en dash', () => {
@@ -312,20 +312,20 @@ test('New faces folds each full sheet, gives a minor character one line, and off
     const ilse = faces.readFace(DEUS.new_faces.sheet[0]);
     assert.equal(faces.faceText(ilse).split('\n')[0], 'Ilse Varga');
     assert.ok(faces.faceText(ilse).includes('Wants: the forged seal found'));
-    assert.equal(faces.faceText(faces.readFace(DEUS.new_faces.sheet[1])), 'Wade: a dock boy who runs messages for coin');
+    assert.equal(faces.faceText(faces.readFace(DEUS.new_faces.sheet[1])), 'Tobin: a dock boy who runs messages for coin');
 });
 
 test('the item readers accept plain lines and objects alike', () => {
-    assert.deepEqual(inventory.readItem({ holder: 'Vesk', item: 'lamp', change: 'broke it', note: 'dropped on the stairs' }), { holder: 'Vesk', item: 'lamp', change: 'broken', note: 'dropped on the stairs' });
-    assert.deepEqual(knowledge.readSecret('The boat is stolen | owner: Corven | also known by: Vesk and Ilse'), { text: 'The boat is stolen', owner: 'Corven', known: ['Vesk', 'Ilse'] });
-    assert.deepEqual(knowledge.readBelief({ who: 'Vesk', belief: 'the seal is safe', truth: 'Ilse has it' }), { who: 'Vesk', belief: 'the seal is safe', truth: 'Ilse has it' });
-    const grid = map.splitGrid('```\n#..#\n#H.#\n```\nH: Vesk');
-    assert.deepEqual(grid, { grid: ['#..#', '#H.#'], legend: [{ mark: 'H', text: 'Vesk' }] });
+    assert.deepEqual(inventory.readItem({ holder: 'Hale', item: 'lamp', change: 'broke it', note: 'dropped on the stairs' }), { holder: 'Hale', item: 'lamp', change: 'broken', note: 'dropped on the stairs' });
+    assert.deepEqual(knowledge.readSecret('The boat is stolen | owner: Marten | also known by: Hale and Ilse'), { text: 'The boat is stolen', owner: 'Marten', known: ['Hale', 'Ilse'] });
+    assert.deepEqual(knowledge.readBelief({ who: 'Hale', belief: 'the seal is safe', truth: 'Ilse has it' }), { who: 'Hale', belief: 'the seal is safe', truth: 'Ilse has it' });
+    const grid = map.splitGrid('```\n#..#\n#H.#\n```\nH: Hale');
+    assert.deepEqual(grid, { grid: ['#..#', '#H.#'], legend: [{ mark: 'H', text: 'Hale' }] });
     assert.ok(map.splitGrid('x'.repeat(80)).grid[0].length <= 32, 'a wide row is cut to the grid width, so the card never scrolls sideways');
 });
 
 test('a carried value shows the reply it came from', () => {
-    host.chat[8].extra[KEY].tracker.achievements = { earned: { v: 'Ledger Breaker | 3 | made Vesk confess', from: 2 } };
+    host.chat[8].extra[KEY].tracker.achievements = { earned: { v: 'Ledger Breaker | 3 | made Hale confess', from: 2 } };
     const card = buildTrayCards(viewFor(host.chat, 8), everythingOn()).find(item => item.id === 'achievements');
     assert.ok(textOf(card.body()).includes('from reply 2'));
 });
@@ -333,10 +333,10 @@ test('a carried value shows the reply it came from', () => {
 // ---------- Choices ----------
 
 test('the Choices request is an Options request with the player as the one who moves', () => {
-    const { system, user } = choices.choicesRequest({ chat: host.chat, index: 8, player: 'Selka' });
+    const { system, user } = choices.choicesRequest({ chat: host.chat, index: 8, player: 'Heather' });
     assert.match(system, /Return a JSON array of exactly 4 distinct objects/, 'the shape the Options call and the mock read');
-    assert.ok(system.includes('"skill"') && system.includes('Selka'));
-    assert.ok(user.trim().endsWith('Write the moves for Selka\'s next message.'));
+    assert.ok(system.includes('"skill"') && system.includes('Heather'));
+    assert.ok(user.trim().endsWith('Write the moves for Heather\'s next message.'));
     assert.ok(user.indexOf('I wait.') < user.lastIndexOf('The lamp gutters'), 'newest last');
     assert.ok(!EMOJI.test(system + user) && !DASH.test(system), 'plain prompt');
     assert.deepEqual(choices.parseChoices('Here: [{"title":"A","text":"I go.","skill":"Nerve"},{"title":"","text":"I stay."},{"text":""},"I run."]'),

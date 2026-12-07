@@ -8,11 +8,6 @@ import { REPLY_SCENE_SCHEMA, sceneTracker, storeReplyTracker } from '../src/memo
 import { setJobChain } from '../src/routing.js';
 import { settings } from '../src/store.js';
 
-// The published checkout ships no private character adapters. This suite picks a LoRA recipe for each tap, so it runs
-// in the working checkout that holds the adapters.
-const shippedProfiles = JSON.parse(readFileSync(new URL('../src/image/model-profiles.json', import.meta.url), 'utf8'));
-if (!Object.values(shippedProfiles.models || {}).some(model => Object.keys(model.loras || {}).length)) { console.log('SKIP t_picture_contact_tap: this checkout ships no private character adapters.'); process.exit(0); }
-
 test('Picture on a tracked reply posts the chosen hug workflow and saves the result to its swipe', async t => {
     const text = 'The man in the green coat and the woman in the linen jacket embrace on the station platform.';
     const message = { mes: text, send_date: 'tap-fixture', swipes: [text], swipe_id: 0, swipe_info: [{}], extra: {} };

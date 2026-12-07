@@ -19,7 +19,7 @@ export const INFER_MIN = -3;
 export const INFER_MAX = 5;
 export const SHEET_ENTRY_PREFIX = 'Stats: ';
 
-// The memory store of Stat sheet records, once installed.
+// MB14: the memory store of Stat sheet records, once installed.
 let records = null;
 export const setSheetRecords = store => { records = store || null; };
 

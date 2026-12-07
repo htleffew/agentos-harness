@@ -255,7 +255,7 @@ function datePart(value) {
 
 /**
  * Whether two scene times fall on the same story day: true, false, or null when either has no readable date.
- * Weather carried from an earlier reply expires when the day changed (memory DESIGN 7.1, W11).
+ * Weather carried from an earlier reply expires when the day changed (memory DESIGN 7.1, M1a W11).
  */
 export function sameStoryDay(a, b) {
     const from=datePart(a), to=datePart(b);

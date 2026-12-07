@@ -1,4 +1,4 @@
-// What the parity cards share: reading a reply's saved tracker values, splitting a captured value into items and
+// What the parity cards (B20) share: reading a reply's saved tracker values, splitting a captured value into items and
 // parts, and the small pieces every card draws with. The values are those capture saves per reply and swipe
 // (src/cards/catalog.js, header): a string, a number, a list, or { v, from } when carried from an earlier reply.
 // Capture writes one item per list entry and "a | b | c" for the parts of one item (catalog HINTS); a card also reads
@@ -68,7 +68,7 @@ export function headed(text) {
     return match ? [match[1].trim(), match[2].trim()] : ['', String(text ?? '').trim()];
 }
 
-/** "owner: Vesk" as ['owner', 'Vesk']; a part without a short label gives ['', part]. */
+/** "owner: Hale" as ['owner', 'Hale']; a part without a short label gives ['', part]. */
 export function labelled(part) {
     const match = /^([\p{L} ]{2,24}):\s*([\s\S]*)$/u.exec(String(part ?? '').trim());
     return match ? [match[1].trim().toLowerCase(), match[2].trim()] : ['', String(part ?? '').trim()];

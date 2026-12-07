@@ -166,7 +166,7 @@ const RETIRED = [
     [/guided swipe|historical swipe|guided regeneration|write a new reply right away|pick again and write/i, 'Swipe, Regenerate'],
     [/continue this reply/i, 'Continue'],
     [/draft my reply|generate my draft|player draft|player choices|player message|\bthe player\b|\bby player\b|player helpers|player request|player-only/i, 'Impersonate, Persona, your message'],
-    // The menu uses "Lore book" as two words for a base World Info book.
+    // Her ruling of 3 December 2026: "Lore book" (two words) names a base World Info book; the one-word form stays retired.
     [/lorebooks?/i, 'Lore book or World Info book'],
     [/\bBehavior books?\b|^behavior books?$/, 'Instruction book'],
     [/\breference books?\b/i, 'Lore book'],
@@ -243,7 +243,7 @@ const NOT_HELP = [
     { file: 'src/guided-turns.js', match: /^Use the active player/, why: 'model prompt for Impersonate' },
     { file: 'src/worldflow.js', match: /^\[The story before this chat/, why: 'model prompt for the carry-over chat' },
     { file: 'src/ui/quick-action-fields.js', match: /^[a-z-]+:[\w ]+,/, why: 'icon search words' },
-    { file: 'src/routing.js', match: /^The desktop did not answer\. Tailscale may be off/, why: 'the desktop connection diagnosis' },
+    { file: 'src/routing.js', match: /^The desktop did not answer\. Tailscale may be off/, why: 'her own words for the Tailscale diagnosis (B64, 28 November)' },
 ];
 test('help text is one or two sentences, with the mechanism under a How it works disclosure', () => {
     const found = [];
@@ -278,7 +278,7 @@ async function navigation(destinations) {
     for (const top of destinations.tabs) tabs.set(norm(top.label), { top, names: new Set(top.nested.map(nested => norm(nested.label))) });
     for (const page of destinations.pages) {
         const entry = tabs.get(norm(page.section));
-        if (entry && !page.bridge) entry.names.add(norm(page.label));
+        if (entry) entry.names.add(norm(page.label));
     }
     // Pages that other files register into a nested tab (page-registry.js): group, tab, subgroup and label.
     const groupLabel = { story: 'story', direction: 'direction', quick: 'quick actions', review: 'review', setup: 'setup' };

@@ -12,11 +12,6 @@ import { sheetPeople, newSheet, editSheet } from '../src/image/sheets.js';
 import { FIXTURES, MIRA, OREN, ALL, at, profiles as BASE } from './image_fixtures.js';
 import { thirdHashes } from './fixtures/pin_pov_baseline.mjs';
 
-// The published checkout ships no private character adapters. The pinned prompts depend on them, so the suite runs in
-// the working checkout that holds the adapters.
-const adapted = ['character-a', 'character-b', 'character-c'].every(id => Object.values(BASE.models || {}).some(model => model.loras && model.loras[id]));
-if (!adapted) { console.log('SKIP t_image_pov: this checkout ships no private character adapters.'); process.exit(0); }
-
 // ---------- made-up chats ----------
 
 const WREN = { name: 'Wren Ashby', aliases: ['Wren'] };

@@ -22,7 +22,7 @@ The views are face front, face three-quarter, face profile and full front at eye
 
 ### Create look
 
-**Create look** opens a small panel. **Candidates** sets how many portraits to draw, four unless you change it, and **Generate** draws them on the image desk from the look line, each at its own seed. **Use this face** on the one you like makes the four sheet views from it. 
+**Create look** opens a small panel. **Candidates** sets how many portraits to draw, four unless you change it, and **Generate** draws them on the image desk from the look line, each at its own seed. **Use this face** on the one you like makes the four sheet views from it. Every portrait and view also goes to your rating page, under Character sheets.
 
 ### Use a picture
 
@@ -36,6 +36,6 @@ The views are face front, face three-quarter, face profile and full front at eye
 
 ## Why it works this way
 
-- Drawing starts when you tap. Review the results in Character sheets.
+- Nothing is drawn until you tap, and you judge every picture yourself on your rating page.
 - The photos stay on the PC, and the phone keeps only their names and addresses.
 - A side character's look line comes from the story itself, written once, so their pictures stay the same person from scene to scene.

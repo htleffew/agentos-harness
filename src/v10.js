@@ -16,7 +16,7 @@ import { rollInt, createSet, setInfo, setOfEntry } from './books.js';
 import { chatWorld, setChatWorld, listWorld, newWorldEntry, writeWorldEntry } from './world.js';
 import { loadEffectiveWorld, worldBeforeGeneration, isAsk } from './worldflow.js';
 import { foldRows, memoryActive } from './memory/import.js';
-// The quote check of memory DESIGN 7.2 replaces the old word-overlap test of a claim against its quote.
+// The quote check of memory DESIGN 7.2 replaces the old word-overlap test of a claim against its quote (M1a W2).
 import { quoteIn } from './memory/validate.js';
 
 export const PRESET = 'Roleplay Instructions V10';
@@ -48,7 +48,7 @@ export const WRITING_PROFILES = {
 };
 export const writingProfileText = key => Object.hasOwn(WRITING_PROFILES,key) ? promptText(WRITING_PROFILES[key]) : '';
 export const OPENING = 'Write a rich opening of roughly 350–650 words. Establish the place, who is present and what is already in motion through concrete action and dialogue. Follow the selected point of view, tense and voice. Use normal paragraphs and quoted dialogue, with natural alternation between narration and speech. Default to close third-person past from the viewpoint NPC unless the shared profile specifies otherwise. Describe action in prose and identify speakers through ordinary narration or a speech verb. If using viewpoint NPC thoughts, mark them with asterisks. Leave player thoughts and decisions open. End at a natural opportunity to respond.';
-// The eight meters of src/memory/meters.js (happy, angry, sad, scared, energy, pain, arousal, intoxication).
+// B76: the eight meters of src/memory/meters.js (happy, angry, sad, scared, energy, pain, arousal, intoxication).
 export { AXES };
 export const KIND_MODULE = { fact:'state', profile:'state', knowledge:'knowledge', emotion:'emotions', relationship:'relationships', arc:'plots', seed:'plots', agenda:'plots', event:'worldEvents' };
 export const RECORD_KINDS = Object.keys(KIND_MODULE);
@@ -89,7 +89,7 @@ export async function readBaseBooks(local = chatState()?.v10) {
     return books.filter(Boolean);
 }
 export function enabledV10() {
-    // Structured is the one story workflow while the extension is on.
+    // Structured is the one story workflow while the extension is on (B13; the Legacy workflow and Memory only retired).
     return settings().enabled !== false;
 }
 export const HOST_OVERLAPS = {
@@ -410,7 +410,7 @@ export function normalizeRecord(input, { modules, rows, snapshot, evidence, cloc
     if (kind === 'emotion') {
         record.target = safeText(input.target ?? previous?.target,90);
         if (!manual && previous?.target && normalize(record.target)!==normalize(previous.target)) return null;
-        // the previous record's tenderness and yearning stay in its own history, not in the live meters
+        // the previous record's tenderness and yearning stay in its own history, not in the live meters (B76)
         record.axes = {};
         for (const key of AXES) {
             const before = axisCell(previous?.axes, key);
@@ -600,7 +600,7 @@ export function removeBaseBook(name) {
 
 export async function rowsForWorld(type = 'normal') {
     const id = chatWorld();
-    // A chat's records come from chat data, the same fold the Story World page reads. Only a chat whose first
+    // A chat's records come from chat data, the same fold the Story World page reads (MB2, MB3). Only a chat whose first
     // open has not moved it over yet (the settings backup failed) still reads its book.
     if (!id) return [];
     if (memoryActive()) return foldRows(id,{before:worldBeforeGeneration(type)});
@@ -635,7 +635,7 @@ export function emotionReplyAge(record, chat, type = 'normal') {
     return prior + chat.slice(start,replace ? -1 : undefined).filter(isReply).length;
 }
 
-// The extension's group of guidance. preset-bank-ri.js registers a reader that gives the order of the extension's cards
+// The extension's group of guidance (B31). preset-bank-ri.js registers a reader that gives the order of the extension's cards
 // in the stack and, per feature, which wording the stack sends: 'stored' (the stored prompt, which is the shipped default
 // until she saves her own), 'clean' (the shipped default), 'both', or 'none' (her wording card sends it instead). Without a reader
 // the old per-chat module order applies.

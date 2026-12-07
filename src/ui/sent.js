@@ -202,7 +202,7 @@ function recordBody(id, rec, isLast, withButtons) {
                 entry.confirmed ? 'Confirmed in prompt' : 'Delivery unconfirmed', entry.delivery, entry.timing,
             ].filter(Boolean).join(' · '), ' ', loreEntryButton(entry,true))))) : null,
         rec.guided ? h('div', { class: 'ri-note' }, `Swipe: ${rec.guided.direction} (${rec.guided.repeatOrders ? 'previous orders repeated' : 'previous orders left out'})`) : null,
-        // The removal line shows on the card itself, since the receipt that also says it sits folded under How it ran.
+        // B70: the removal line shows on the card itself, since the receipt that also says it sits folded under How it ran.
         removedNote(rec) ? h('div', { class: 'ri-note', 'data-ri-removed-version': '' }, removedNote(rec)) : null,
         rec.agency ? h('div', { class: 'ri-note ri-note-warn' }, `The reply wrote for you: "${rec.agency.quote}"`) : null,
         rec.note ? h('div', { class: 'ri-note' }, rec.note) : null,
@@ -346,7 +346,7 @@ function trayCardsFor(id, msg, rec, view) {
         sent: sentShown ? {first:summaryLine(rec),calls:[rec.checkExecution && 'Follow-through check',rec.automaticSwipeExecution && 'Automatic swipe'].filter(Boolean),
             body:()=>recordBody(id,rec,latest,false)} : null,
     };
-    // While capture of this reply is pending, its story cards say which reply their state describes.
+    // MB3: while capture of this reply is pending, its story cards say which reply their state describes.
     const capture=captureStatus(ctx().chat || [],id);
     return buildTrayCards({id,rec,modules,snapshot,showState,people,profiles,records,planning,roast,strip,presentNames:names,saved,latest,redraw,extras,capture});
 }

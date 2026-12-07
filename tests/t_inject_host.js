@@ -34,7 +34,7 @@ const turn = async (page, text) => { await L.send(page, text); await settle(page
         await page.waitForFunction(async B => (await import(`${B}/src/memory/import.js`)).memoryActive(), B, { timeout: 30000 });
 
         // ------------------------------------------------------------ the layout of a request in a chat with memory
-        for (let n = 1; n <= 6; n++) await turn(page, `I ask Vesk about the road to the ford, part ${n}.`);
+        for (let n = 1; n <= 6; n++) await turn(page, `I ask Hale about the road to the ford, part ${n}.`);
         const closed = await page.evaluate(async B => (await import(`${B}/src/chapters.js`)).chapterState().chapters.filter(c => c.valid).length, B);
         check('a chapter closed after six exchanges', closed >= 1, `${closed} chapters`);
         // records as capture files them: the scene, a fact, an emotion and a relationship
@@ -43,16 +43,16 @@ const turn = async (page, text) => { await L.send(page, text); await settle(page
             const { memoryStore } = await import(`${B}/src/memory/store.js`);
             const origin = { type: 'you', route: 'test' };
             await memoryStore().record([
-                { op: 'add', record: { id: 'scene', kind: 'scene', subject: 'scene', text: `Place: Willow Crossing; Time: midday; Present: ${char}, ${persona}`, status: 'current' }, origin },
-                { op: 'add', record: { id: 'ford', kind: 'fact', subject: 'Willow Crossing', attribute: 'depth', text: 'Willow Crossing is shallow after the rain and the wagons can cross at midday.', status: 'current', importance: 6 }, origin },
+                { op: 'add', record: { id: 'scene', kind: 'scene', subject: 'scene', text: `Place: Valen Ford; Time: midday; Present: ${char}, ${persona}`, status: 'current' }, origin },
+                { op: 'add', record: { id: 'ford', kind: 'fact', subject: 'Valen Ford', attribute: 'depth', text: 'Valen Ford is shallow after the rain and the wagons can cross at midday.', status: 'current', importance: 6 }, origin },
                 { op: 'add', record: { id: 'worry', kind: 'emotion', subject: char, attribute: 'emotion', text: `${char} worries for ${persona} when the water rises at the ford.`, status: 'current', importance: 5 }, origin },
                 { op: 'add', record: { id: 'trust', kind: 'relationship', subject: char, attribute: 'trust', other: persona, text: `${char} and ${persona} trust each other since the night at the gatehouse.`, status: 'current', importance: 5 }, origin },
             ]);
         }, { B, ...names });
         L.resetLog();
-        await turn(page, 'I ask Vesk whether the ford is safe after the rain.');
+        await turn(page, 'I ask Hale whether the ford is safe after the rain.');
         const r1 = chatRequest();
-        await turn(page, `I ride beside ${names.char} to Willow Crossing and ask if he worries for me and whether he trusts me.`);
+        await turn(page, `I ride beside ${names.char} to Valen Ford and ask if he worries for me and whether he trusts me.`);
         const r2 = chatRequest();
         out.dumps.request1 = dump(r1); out.dumps.request2 = dump(r2);
         const msgs = r2.messages.map(textOf);
@@ -64,7 +64,7 @@ const turn = async (page, text) => { await L.send(page, text); await settle(page
         check('the chapter view sits directly above the open chapter\'s history (prompt dump, SillyTavern 1.19.0)', view >= 0 && firstOpen > view && msgs.slice(view + 1, firstOpen).every((t, k) => r2.messages[view + 1 + k].role !== 'system'), `view at ${view}, first open-chapter message at ${firstOpen}: ${JSON.stringify(out.dumps.request2.slice(Math.max(0, view - 1), view + 3))}`);
         check('the recall block is the depth-1 block, directly above the last user message', recall >= 0 && recall === lastUser - 1, `recall at ${recall}, last user message at ${lastUser}`);
         const ours = msgs[recall] || '';
-        check('with Story state on the extension, the recall block carries the scene line and the emotion and relationship records', /<scene>Willow Crossing/.test(ours) && /worries for/.test(ours) && /trust each other/.test(ours), ours.slice(0, 400));
+        check('with Story state on the extension, the recall block carries the scene line and the emotion and relationship records', /<scene>Valen Ford/.test(ours) && /worries for/.test(ours) && /trust each other/.test(ours), ours.slice(0, 400));
         check('the reminder is the depth-0 block, after the last user message', reminder > lastUser, `reminder at ${reminder}`);
         check('the request carries one memory block: no story notes', !msgs.some(t => /\[Story notes|\[Story memory/.test(t)), '');
         const mem = await layout(page);
@@ -82,7 +82,7 @@ const turn = async (page, text) => { await L.send(page, text); await settle(page
         // ------------------------------------------------------------ Story state on Theirs, then the Tracker book
         await page.evaluate(async B => { const V = await import(`${B}/src/v10.js`); const K = await import(`${B}/src/preset-bank.js`); const bank = K.refreshBank(); const key = K.stackFor(bank, V.activePreset()).key; K.excludeCards(bank, key, ["ri::state","ri::dice"], { base: V.activePreset() }); (await import(`${B}/src/preset-workbench.js`)).syncOwners(); }, B);
         L.resetLog();
-        await turn(page, `At Willow Crossing I ask ${names.char} if he worries for me and whether he trusts me.`);
+        await turn(page, `At Valen Ford I ask ${names.char} if he worries for me and whether he trusts me.`);
         const theirs = chatRequest();
         const theirsText = theirs.messages.map(textOf).join('\n');
         check('with Story state and Dice on Theirs the request carries no extension scene line or dice verdict', /<recall>/.test(theirsText) && !/<scene>/.test(theirsText) && !/Scene header|first line of (the|your) reply/i.test(theirsText) && !/\bverdict\b|\broll(ed)?\b.*\bd20\b/i.test(theirsText), (theirsText.match(/<recall>[\s\S]*?<\/recall>/) || [''])[0].slice(0, 300));
@@ -93,9 +93,9 @@ const turn = async (page, text) => { await L.send(page, text); await settle(page
         await page.evaluate(async B => { const V = await import(`${B}/src/v10.js`); const K = await import(`${B}/src/preset-bank.js`); const bank = K.refreshBank(); const key = K.stackFor(bank, V.activePreset()).key; K.includeCards(bank, key, ["ri::state","ri::dice"], { base: V.activePreset() }); (await import(`${B}/src/preset-workbench.js`)).syncOwners(); }, B);
         await page.evaluate(async () => { const c = globalThis.SillyTavern.getContext(); c.chatMetadata.ri_memory.trackerBook = { name: 'RI Tracker, test', cards: ['scene', 'characters', 'emotions', 'relationships'] }; });
         L.resetLog();
-        await turn(page, `Still at Willow Crossing I ask ${names.char} again if he worries for me and whether he trusts me.`);
+        await turn(page, `Still at Valen Ford I ask ${names.char} again if he worries for me and whether he trusts me.`);
         const tracked = chatRequest().messages.map(textOf).find(t => /<recall>/.test(t)) || '';
-        check('with the Tracker book on, the recall block holds no scene line, emotion or relationship value (final payload)', /<recall>/.test(tracked) && /Willow Crossing is shallow/.test(tracked) && !/<scene>|worries for|trust each other/.test(tracked), tracked.slice(0, 300));
+        check('with the Tracker book on, the recall block holds no scene line, emotion or relationship value (final payload)', /<recall>/.test(tracked) && /Valen Ford is shallow/.test(tracked) && !/<scene>|worries for|trust each other/.test(tracked), tracked.slice(0, 300));
         out.dumps.trackerRecall = tracked;
         await page.evaluate(async () => { delete globalThis.SillyTavern.getContext().chatMetadata.ri_memory.trackerBook; });
 
@@ -103,8 +103,8 @@ const turn = async (page, text) => { await L.send(page, text); await settle(page
         await page.evaluate(async ({ B, char }) => {
             const wi = await import('/scripts/world-info.js');
             const data = { entries: {} };
-            const night = wi.createWorldInfoEntry('MB5 Lore', data); Object.assign(night, { key: ['Flint'], comment: 'Flint', content: 'Flint is the black stallion of the captain, tall and sure of foot.' });
-            const forge = wi.createWorldInfoEntry('MB5 Lore', data); Object.assign(forge, { key: ['Selwyn'], comment: 'Selwyn', content: 'Selwyn keeps the forge at the keep gate and shoes the vanguard horses.' });
+            const night = wi.createWorldInfoEntry('MB5 Lore', data); Object.assign(night, { key: ['Night'], comment: 'Night', content: 'Night is the black stallion of the captain, tall and sure of foot.' });
+            const forge = wi.createWorldInfoEntry('MB5 Lore', data); Object.assign(forge, { key: ['Brannic'], comment: 'Brannic', content: 'Brannic keeps the forge at the keep gate and shoes the vanguard horses.' });
             await wi.saveWorldInfo('MB5 Lore', data, true);
             await wi.updateWorldInfoList();
             const c = globalThis.SillyTavern.getContext();
@@ -114,21 +114,21 @@ const turn = async (page, text) => { await L.send(page, text); await settle(page
             const { storedMark } = await import(`${B}/src/memory/fold.js`);
             const origin = { type: 'you', route: 'test' };
             await memoryStore().record([
-                { op: 'add', record: { id: 'story-flint', kind: 'fact', subject: 'Flint', attribute: 'replaces your entry', text: 'Flint was sold at the Fenbury fair and the captain now rides a grey mare.', status: 'current', importance: 7, overrides: { book: 'MB5 Lore', uid: night.uid } }, origin },
-                { op: 'add', record: { id: 'forge', kind: 'fact', subject: 'Selwyn', attribute: 'forge', text: 'Selwyn keeps the forge at the keep gate and shoes the vanguard horses.', status: 'current', importance: 5 }, origin },
-                { op: 'add', record: { id: 'old-thread', kind: 'thread', threadType: 'Open', subject: 'The lost bridle', text: `${char} searched the gatehouse for the lost bridle of Flint.`, status: 'done', outcome: 'It was found.', importance: 5 }, origin, anchor: { mark: storedMark(c.chat[3]) } },
+                { op: 'add', record: { id: 'story-night', kind: 'fact', subject: 'Night', attribute: 'replaces your entry', text: 'Night was sold at the Saltmar fair and the captain now rides a grey mare.', status: 'current', importance: 7, overrides: { book: 'MB5 Lore', uid: night.uid } }, origin },
+                { op: 'add', record: { id: 'forge', kind: 'fact', subject: 'Brannic', attribute: 'forge', text: 'Brannic keeps the forge at the keep gate and shoes the vanguard horses.', status: 'current', importance: 5 }, origin },
+                { op: 'add', record: { id: 'old-thread', kind: 'thread', threadType: 'Open', subject: 'The lost bridle', text: `${char} searched the gatehouse for the lost bridle of Night.`, status: 'done', outcome: 'It was found.', importance: 5 }, origin, anchor: { mark: storedMark(c.chat[3]) } },
             ]);
         }, { B, char: names.char });
         L.resetLog();
-        await turn(page, 'I ask about Flint, the lost bridle in the gatehouse, and Selwyn at the forge by the keep gate.');
+        await turn(page, 'I ask about Night, the lost bridle in the gatehouse, and Brannic at the forge by the keep gate.');
         const upkeepText = chatRequest().messages.map(textOf).join('\n');
         const upkeepRecall = (upkeepText.match(/<recall>[\s\S]*?<\/recall>/) || [''])[0];
-        check('an entry replaced by "The story changed" is not in the request; the record that replaces it is', !/black stallion of the captain/.test(upkeepText) && /sold at the Fenbury fair/.test(upkeepRecall), upkeepRecall.slice(0, 300));
+        check('an entry replaced by "The story changed" is not in the request; the record that replaces it is', !/black stallion of the captain/.test(upkeepText) && /sold at the Saltmar fair/.test(upkeepRecall), upkeepRecall.slice(0, 300));
         // B13b: the turn's Established records list leaves out what the recall block carries or held out, so each record is sent once.
         const copies = re => (upkeepText.match(re) || []).length;
-        check('a record that only repeats her entry is held out of the recall block; her entry is sent once and the record is not repeated', !/Selwyn keeps the forge/.test(upkeepRecall) && copies(/Selwyn keeps the forge/g) === 1, `${copies(/Selwyn keeps the forge/g)} copies in the request`);
-        check('a record the recall block carries is in the request once', copies(/sold at the Fenbury fair/g) === 1 && /sold at the Fenbury fair/.test(upkeepRecall), `${copies(/sold at the Fenbury fair/g)} copies`);
-        check('no record id line of the Established records list repeats a record the recall block carries', !/Established records[^\n]*\n(?:[^\n]*\n)*?story-flint \[/.test(upkeepText), '');
+        check('a record that only repeats her entry is held out of the recall block; her entry is sent once and the record is not repeated', !/Brannic keeps the forge/.test(upkeepRecall) && copies(/Brannic keeps the forge/g) === 1, `${copies(/Brannic keeps the forge/g)} copies in the request`);
+        check('a record the recall block carries is in the request once', copies(/sold at the Saltmar fair/g) === 1 && /sold at the Saltmar fair/.test(upkeepRecall), `${copies(/sold at the Saltmar fair/g)} copies`);
+        check('no record id line of the Established records list repeats a record the recall block carries', !/Established records[^\n]*\n(?:[^\n]*\n)*?story-night \[/.test(upkeepText), '');
         const roleTexts = chatRequest().messages.map(textOf);
         const dupLines = new Map();
         for (const t of roleTexts) for (const line of new Set(t.split('\n').map(x => x.trim()).filter(x => x.length >= 40 && /^[a-z0-9-]+ \[[a-z]+/.test(x)))) dupLines.set(line, (dupLines.get(line) || 0) + 1);
@@ -141,7 +141,7 @@ const turn = async (page, text) => { await L.send(page, text); await settle(page
         // no chapter closes during the long messages, so the open chapter outgrows the context
         await L.setSettings(page, { summary: { maxExchanges: 40, ceilingShare: 0.95 } });
         await page.evaluate(async () => { const O = await import('/scripts/openai.js'); globalThis.jQuery('#openai_max_context').val(4095).trigger('input'); O.oai_settings.openai_max_context = 4095; O.oai_settings.openai_max_tokens = 300; });
-        const long = n => `I tell Vesk the long story of the river crossing, part ${n}. ` + 'The water ran high over the stones and the wagons waited on the bank while the riders tested the depth with their lances. '.repeat(55);
+        const long = n => `I tell Hale the long story of the river crossing, part ${n}. ` + 'The water ran high over the stones and the wagons waited on the bank while the riders tested the depth with their lances. '.repeat(55);
         for (let n = 1; n <= 3; n++) await turn(page, long(n));
         const trimmedReq = chatRequest();
         const trimmed = trimmedReq.messages.map(textOf);

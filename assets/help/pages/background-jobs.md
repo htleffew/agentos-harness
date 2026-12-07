@@ -26,7 +26,7 @@ Each card says what its job does and the kind of model that suits it: a small, f
 - **Instruction book drafts** (Writer), drafting World Info book entries and other writing helpers: Continue in a new chat's routes.
 - **Story outline** (Writer), a long-range outline of possible next chapters: Chapter close's routes with every paid route dropped.
 
-Under its name each card shows the job's last successful run on this device, for example "Last answered 14:02 today on NanoGPT plan (deepseek/deepseek-v4.1-flash), chat The Harbor", or "No successful run on this device yet." The line updates while the page is open. Every attempt, failures included, is in the route log on [Connections and models › Spend](page:spend), where Fallback notices also sets how a fallback reaches you.
+Under its name each card shows the job's last successful run on this device, for example "Last answered 14:02 today on NanoGPT plan (deepseek/deepseek-v4.1-flash), chat Seraphina - 2026-11-28@14h02m", or "No successful run on this device yet." The line updates while the page is open. Every attempt, failures included, is in the route log on [Connections and models › Spend](page:spend), where Fallback notices also sets how a fallback reaches you.
 
 Each card lists its routes numbered in the order they are tried. Each route shows its kind (Local, Plan, Free or Paid), the model it asks for, and Skipped until a time while it rests, with the likely reason when the desktop did not answer. When a model needs a higher reasoning setting, its row shows the setting that worked.
 
@@ -50,7 +50,7 @@ A job that uses another job's routes says so and has no Up, Down, Remove or Add;
 
 ### Connections and their queues
 
-Each connection the jobs use is listed: the Main API, each saved profile, each model on a plan or free tier, and a model server by its address, such as your desktop. A connection sends one request at a time and keeps the rest in line, in this order: your chat reply (nothing else goes to its connection while it is written), then tapped actions, judgment calls, capture and stat sheets, then the longer jobs. **Requests at once** raises how many go together, up to 4; 1 is recommended, since a desktop answers one at a time and a free tier can refuse a burst. While a job in the Quick action bar waits, its row in the job list says so, for example "Waiting for the model server at 100.64.0.1:11434, 2nd in line", and its log entry says how long it waited.
+Each connection the jobs use is listed: the Main API, each saved profile, each model on a plan or free tier, and a model server by its address, such as your desktop. A connection sends one request at a time and keeps the rest in line, in this order: your chat reply (nothing else goes to its connection while it is written), then tapped actions, judgment calls, capture and stat sheets, then the longer jobs. **Requests at once** raises how many go together, up to 4; 1 is recommended, since a desktop answers one at a time and a free tier can refuse a burst. While a job in the Quick action bar waits, its row in the job list says so, for example "Waiting for the model server at 100.97.15.107:11434, 2nd in line", and its log entry says how long it waited.
 
 A rate limit rests its connection. When the provider says how long to wait, the connection rests that long and sends again; with no wait stated it rests 30 seconds, then 60, and a third rate limit in a row skips the route for 10 minutes. A job set to use the next route moves on while the connection rests.
 

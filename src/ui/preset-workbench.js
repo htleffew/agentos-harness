@@ -1,7 +1,7 @@
 import { h, button } from './dom.js';
 // Registers Setup, Presets with the page registry when the panel loads this module.
 import './presets-page.js';
-// Registers Setup, Presets, Cleanup.
+// Registers Setup, Presets, Cleanup (B18).
 import './preset-cleanup.js';
 
 const hint = text=>h('p',{class:'ri-help'},text);

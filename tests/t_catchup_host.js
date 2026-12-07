@@ -20,14 +20,14 @@ const B = L.BASE;
 const delayFile = process.env.RI_MOCK_DIR ? path.join(process.env.RI_MOCK_DIR, 'delay.txt') : '';
 
 const MAP_ANSWER = {
-    decisions: { durable_change: true, scene_ended: false, out_of_character: false }, state: { scene: { place: 'Salt Dock', time: 'Day 3', present: ['Vesk'] } },
-    ops: [{ op: 'add', id: 'salt-crates', target: [], kind: 'fact', subject: 'Salt crates', text: 'Vesk counted the salt crates at the Salt Dock.', quote: 'counted the salt crates at the Salt Dock', exchange: 1 }],
+    decisions: { durable_change: true, scene_ended: false, out_of_character: false }, state: { scene: { place: 'Salt Dock', time: 'Day 3', present: ['Hale'] } },
+    ops: [{ op: 'add', id: 'salt-crates', target: [], kind: 'fact', subject: 'Salt crates', text: 'Hale counted the salt crates at the Salt Dock.', quote: 'counted the salt crates at the Salt Dock', exchange: 1 }],
     chapters: [],
-    scene: { place: 'Salt Dock', time: 'Day 3', present: ['Vesk'] },
+    scene: { place: 'Salt Dock', time: 'Day 3', present: ['Hale'] },
 };
 const WRITER_ANSWER = {
-    synopsis: 'Vesk of Belmere tallies salt shipments at the Salt Dock for the harbor ledger. The dock keeps a ledger with a numbered entry for each shipment, and Vesk checks each entry against the crates on the quay. Mira asks about one shipment after another and Vesk answers with the figure from the ledger. The tally has reached shipment 150 and the next count is set for the morning tide. The dock has six berths, a toll booth and a rope store, and the clerk signs each receipt before a crate leaves the quay. No shipment has been lost and no entry has been changed.',
-    opening: 'The morning tide had not yet turned when Vesk unlocked the toll booth and laid the ledger open on the counter. He called the first berth, then the second, and read each total aloud to Mira as the crews rolled their crates along the quay in the gray light. When the count reached the sixth berth he closed the book and looked up to see what she had made of the figures.',
+    synopsis: 'Hale of Verath tallies salt shipments at the Salt Dock for the harbor ledger. The dock keeps a ledger with a numbered entry for each shipment, and Hale checks each entry against the crates on the quay. Mira asks about one shipment after another and Hale answers with the figure from the ledger. The tally has reached shipment 150 and the next count is set for the morning tide. The dock has six berths, a toll booth and a rope store, and the clerk signs each receipt before a crate leaves the quay. No shipment has been lost and no entry has been changed.',
+    opening: 'The morning tide had not yet turned when Hale unlocked the toll booth and laid the ledger open on the counter. He called the first berth, then the second, and read each total aloud to Mira as the crews rolled their crates along the quay in the gray light. When the count reached the sixth berth he closed the book and looked up to see what she had made of the figures.',
 };
 
 async function shot(page, name) {
@@ -79,7 +79,7 @@ const records = page => page.evaluate(async B => {
             const c = SillyTavern.getContext();
             const fill = i => Array.from({ length: 13 }, (_, k) => `The dock ledger lists ${i * 7 + k} entries for berth ${(i + k) % 6 + 1} and crate lot ${i * 13 + k}.`).join(' ');
             const make = (name, user, mes, i) => ({ name, is_user: user, is_system: false, send_date: new Date(Date.now() + i * 1000).toISOString(), mes, swipe_id: 0, swipes: [mes], swipe_info: [{ send_date: new Date().toISOString(), extra: {} }], extra: {} });
-            for (let i = 1; i <= n; i++) c.chat.push(make(c.name1, true, `I ask Vesk about shipment ${i}.`, i * 2), make(c.name2, false, `Vesk counted the salt crates at the Salt Dock for shipment ${i}. ${fill(i)}`, i * 2 + 1));
+            for (let i = 1; i <= n; i++) c.chat.push(make(c.name1, true, `I ask Hale about shipment ${i}.`, i * 2), make(c.name2, false, `Hale counted the salt crates at the Salt Dock for shipment ${i}. ${fill(i)}`, i * 2 + 1));
             await c.saveChat();
         }, 150);
         const parentId = await page.evaluate(() => SillyTavern.getContext().getCurrentChatId());

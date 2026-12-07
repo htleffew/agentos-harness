@@ -19,12 +19,12 @@ const results = { width: WIDTH, host: process.env.RI_HOST_URL, steps: [] };
 const mark = (label, data = {}) => { results.steps.push({ label, ...data }); console.log('ok', label); };
 
 const CARDS = {
-    noir: 'Detective Vesk works the night shift at the precinct in 1940s Port Alder. Rain-slick streets, a speakeasy, a femme fatale in a trench coat.',
-    scifi: 'Commander Vesk of the starship Meridian. The colony on the third planet went dark and an android crew holds the orbit.',
-    parchment: 'Sir Vesk is a knight of the kingdom of Belmere. A prophecy, a cursed sword and a wizard who casts a spell in a ruined castle.',
-    modern: 'Vesk is a barista who likes bad puns and takes the bus to a small shop on Elm Street.',
+    noir: 'Detective Hale works the night shift at the precinct in 1940s Port Alder. Rain-slick streets, a speakeasy, a femme fatale in a trench coat.',
+    scifi: 'Commander Hale of the starship Meridian. The colony on the third planet went dark and an android crew holds the orbit.',
+    parchment: 'Sir Hale is a knight of the kingdom of Verath. A prophecy, a cursed sword and a wizard who casts a spell in a ruined castle.',
+    modern: 'Hale is a barista who likes bad puns and takes the bus to a small shop on Elm Street.',
 };
-const REPLY = 'Vesk pushes the door open and the hall beyond is dark. "Stay close," she says, and steps inside.';
+const REPLY = 'Hale pushes the door open and the hall beyond is dark. "Stay close," she says, and steps inside.';
 
 (async () => {
     L.sync();
@@ -59,7 +59,7 @@ const REPLY = 'Vesk pushes the door open and the hall beyond is dark. "Stay clos
             await new Promise(resolve => setTimeout(resolve, 600));
             host.characters[idx].description = description;
             // Give each fixture only its own setting text.
-            const blank = { personality: '', scenario: '', first_mes: 'Vesk looks up.', mes_example: '', system_prompt: '' };
+            const blank = { personality: '', scenario: '', first_mes: 'Hale looks up.', mes_example: '', system_prompt: '' };
             Object.assign(host.characters[idx], blank);
             host.characters[idx].data = { ...(host.characters[idx].data || {}), ...blank, description, tags: [], extensions: { ...(host.characters[idx].data?.extensions || {}), world: '' } };
             host.characters[idx].tags = [];

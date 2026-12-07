@@ -10,21 +10,17 @@ Scene pictures sets what happens when you tap **Picture** on a reply: it draws a
 
 The view switch reads **Third person** (everyone present is drawn) or **Your eyes** (the picture is what your persona sees, so your persona is left out). One tap uses the chat's view.
 
-A tap on the finished picture opens the full-screen viewer and its receipt. **Redraw** starts from the saved prompt and lets you compare a new result before keeping it. **See the prompt** opens the saved scene prompt. **Fix a face** uses a saved face reference. **Edit an area** redraws the region you mark, and **Requested change** in the receipt shows the exact edit text. **Other versions** opens earlier results for comparison. **Keep face** begins a side character's sheet and **Keep for training** marks an eligible picture for your training set.
+A tap on the finished picture opens it full screen with its receipt: the model and workflow, the shot, the view, the LoRAs and settings, and each rule that shaped it with where the rule comes from. From there, **Redraw** draws again from the current character sheets, **See the prompt** opens the prompt that was sent so you can edit it and draw again, **Keep face** starts a side character's sheet from their face, and **Keep for training** marks the picture for a training set. **Fix a face** says plainly that the desk has no face fix workflow yet.
 
-When the Desk has a similar workflow for an unsupported pairing, the receipt marks the selected workflow **Untested**. If the extension cannot select a workflow, it reports the gap before sending a picture job. A persona or main character drawn from photos is marked **Before LoRA**. A character on their own can draw on Krea 2 Turbo from their LoRA and face photo when the Image Desk uses that workflow.
-
-Open **Pictures › Scene pictures**. Turn on **Also draw every variation, for testing** to compare the Desk's saved variations on the same seed. The regular result appears in chat and the comparison goes to the rating page.
+When the desk has no workflow for the people in a scene, the card says which one is missing and nothing is sent. A pairing your ratings have not covered draws with the nearest method and its receipt says **Untested**; a persona or main character drawn from photos says **Before LoRA**.
 
 ## Model calls and cost
 
-**Picture shot** in [Background jobs](page:background-jobs) chooses the framing, camera angle and each person's action and place. A new shot, including a first preview, sends recent messages and scene facts to the selected text model with character names replaced by codes such as P1. A reply without saved scene tracking can first need a separate scene recovery request. That request can include character names and the recent conversation. The recovered facts are saved on the reply before drawing.
-
-The default Picture shot route uses the desktop. A configured remote route can receive those requests and add charges. Redraws, view changes and prompt edits reuse the shot. The [Image desk](page:image-desk) draws on the PC's graphics card.
+Each picture makes one short call to your desktop's decision model, **Picture shot** in [Background jobs](page:background-jobs), which picks the framing, the shape, each person's action and place, one camera angle and whether the scene is an adult one. It sees each person only as a code and a noun, such as "P1, woman", and no name. It waits for your desktop and has no cloud route unless you add one. Then one job goes to the [Image desk](page:image-desk). A redraw, a new view or your edit of the prompt uses the shot already worked out, so it makes no new call. Pictures cost nothing on the spend meter ([Spend](page:spend)).
 
 ## Why it works this way
 
 - Nothing draws by itself, and pictures are drawn only on your PC, waiting while it's off.
-- The Desk keeps the job, receipt and image file and adds the picture to the rating page. The chat swipe stores the picture address, request and receipt so it can show the same picture again.
-- If you swipe while a picture draws, the result belongs to the swipe that started it. If that swipe changes or disappears, the job and image remain on the Desk and the result may be unattached in chat.
+- The picture stays on the desk and joins your rating page; the reply keeps its address, on the swipe it was drawn for, so swiping back shows that swipe's own picture.
+- A picture drawn while you swiped or edited the reply goes on the version it was drawn for, or is dropped when that version is gone.
 - Later replies carry one short line for each shown picture, at the reply it belongs to, so the model knows what was drawn and the start of each request stays the same.

@@ -1,14 +1,14 @@
 import assert from 'node:assert/strict';
-const context = { name2: 'Vesk', name1: 'Mira', chat: [], extensionSettings: {} };
+const context = { name2: 'Hale', name1: 'Mira', chat: [], extensionSettings: {} };
 globalThis.SillyTavern = { getContext: () => context };
 const { parseUpdate, applyOps, liftRoast } = await import('../../src/worldflow.js');
 const { changesFromProfiles, sceneFromReplyHeader, sceneUpdate, sceneAt, snapshotScene, statePrompt } = await import('../../src/state.js');
-const parsed = parseUpdate('Story.\n<story_update>\npresent: Vesk\nwhere: Inn\nwhen: Night\nenvironment: Broken window\n<profile name="Vesk">\nMind: Protect the letter\nBody: CLEAR\n</profile>\n</story_update>');
+const parsed = parseUpdate('Story.\n<story_update>\npresent: Hale\nwhere: Inn\nwhen: Night\nenvironment: Broken window\n<profile name="Hale">\nMind: Protect the letter\nBody: CLEAR\n</profile>\n</story_update>');
 assert.equal(parsed.clean, 'Story.');
 assert.equal(parsed.scene.environment, 'Broken window');
 // B13: Legacy profile blocks are no longer read; capture and the converted records keep character state.
 assert.deepEqual(parsed.profiles, []);
-assert.deepEqual(changesFromProfiles([{ name: 'Vesk', now: { mind: 'Protect the letter', body: null } }]), [{ name: 'Vesk', fields: { mind: 'Protect the letter', body: null } }]);
+assert.deepEqual(changesFromProfiles([{ name: 'Hale', now: { mind: 'Protect the letter', body: null } }]), [{ name: 'Hale', fields: { mind: 'Protect the letter', body: null } }]);
 assert.deepEqual(liftRoast('Story.\n<roast>Dry wit.</roast>'), { roast: 'Dry wit.', rest: 'Story.\n' });
 console.log('update parsing, clear semantics and the Roast block: passed');
 

@@ -7,10 +7,10 @@ import test from 'node:test';
 const t0 = Date.parse('2026-11-25T10:00:00Z');
 function message(i, text, user = false) {
     const send_date = new Date(t0 + i * 60000).toISOString();
-    return { name: user ? 'Selka' : 'Mira', is_user: user, mes: text, send_date, swipe_id: 0, swipes: [text], swipe_info: [{ send_date, extra: {} }], extra: {} };
+    return { name: user ? 'Heather' : 'Mira', is_user: user, mes: text, send_date, swipe_id: 0, swipes: [text], swipe_info: [{ send_date, extra: {} }], extra: {} };
 }
 const host = {
-    chat: [message(0, 'Mira waits in the tea room.')], chatMetadata: {}, extensionSettings: {}, name1: 'Selka', name2: 'Mira', characters: [{ name: 'Mira' }], characterId: 0,
+    chat: [message(0, 'Mira waits in the tea room.')], chatMetadata: {}, extensionSettings: {}, name1: 'Heather', name2: 'Mira', characters: [{ name: 'Mira' }], characterId: 0,
     getCurrentChatId: () => 'mb18-chat', saveChat: async () => {}, saveSettingsDebounced() {}, saveMetadataDebounced() {}, saveMetadata() {},
     eventSource: { on() {} }, eventTypes: {},
 };
@@ -48,12 +48,12 @@ test('"I hate tea", said by Mira, files a trait on Mira with the speaker as sour
     assert.equal(res.inputs[0].evidence[0].quote, 'I hate tea');
 });
 
-test('"Vesk hates tea", said by Mira, files a trait on Vesk with Mira as the source', () => {
-    const prose = '"Vesk hates tea," Mira said. "He drinks coffee."';
-    const res = check([op({ op: 'add', id: 'vesk-tea', subject: 'Vesk', text: 'Vesk hates tea.', quote: 'Vesk hates tea' })], prose);
+test('"Hale hates tea", said by Mira, files a trait on Hale with Mira as the source', () => {
+    const prose = '"Hale hates tea," Mira said. "He drinks coffee."';
+    const res = check([op({ op: 'add', id: 'hale-tea', subject: 'Hale', text: 'Hale hates tea.', quote: 'Hale hates tea' })], prose);
     const rec = res.inputs[0].record;
-    assert.equal(rec.subject, 'Vesk');
-    assert.equal(rec.text, 'Vesk hates tea.');
+    assert.equal(rec.subject, 'Hale');
+    assert.equal(rec.text, 'Hale hates tea.');
     assert.deepEqual(rec.source, { speaker: 'Mira' });
 });
 
@@ -104,13 +104,13 @@ test('a later contradiction, spoken or narrated, supersedes the record; the old 
 });
 
 test('a lie the story exposes and a secret some characters know file through the secret and false-belief records', () => {
-    const prose = '"The ford is safe," Garrick said. Vesk found the ford mined. Only Garrick and Lord Marlo knew the ford was mined.';
+    const prose = '"The ford is safe," Garrick said. Hale found the ford mined. Only Garrick and Lord Darius knew the ford was mined.';
     const res = check([
-        op({ op: 'add', id: 'ford-mined', kind: 'secret', subject: 'Garrick', text: 'Garrick and Lord Marlo know the ford is mined.', holders: ['Garrick', 'Lord Marlo'], quote: 'Only Garrick and Lord Marlo knew the ford was mined' }),
-        op({ op: 'add', id: 'vesk-ford', kind: 'secret', subject: 'Vesk', text: 'Vesk was told the ford is safe, and it is mined.', holders: ['Vesk'], believes: 'The ford is safe.', quote: 'The ford is safe' }),
+        op({ op: 'add', id: 'ford-mined', kind: 'secret', subject: 'Garrick', text: 'Garrick and Lord Darius know the ford is mined.', holders: ['Garrick', 'Lord Darius'], quote: 'Only Garrick and Lord Darius knew the ford was mined' }),
+        op({ op: 'add', id: 'hale-ford', kind: 'secret', subject: 'Hale', text: 'Hale was told the ford is safe, and it is mined.', holders: ['Hale'], believes: 'The ford is safe.', quote: 'The ford is safe' }),
     ], prose);
     assert.equal(res.inputs.length, 2);
-    assert.deepEqual(res.inputs[0].record.holders, ['Garrick', 'Lord Marlo']);
+    assert.deepEqual(res.inputs[0].record.holders, ['Garrick', 'Lord Darius']);
     assert.equal(res.inputs[1].record.believes, 'The ford is safe.');
     assert.deepEqual(res.inputs[1].record.source, { speaker: 'Garrick' });
 });
@@ -134,13 +134,13 @@ test('capture makes one model call for the reply: the answer files the claims wi
     host.chatMetadata = {};
     const store = S.memoryStore();
     const n = host.chat.length;
-    host.chat.push(message(n, 'I pour.', true), message(n + 1, '"I hate tea," Mira said. "Vesk hates tea too."'));
+    host.chat.push(message(n, 'I pour.', true), message(n + 1, '"I hate tea," Mira said. "Hale hates tea too."'));
     store.marks();
     host.chatMetadata.ri_memory = { ...(host.chatMetadata.ri_memory || {}), imported: true };
     const sent = [];
     const answer = { decisions: { durable_change: true, scene_ended: false, out_of_character: false }, time: { elapsed: 5, cue: null }, state: {}, ops: [
         { op: 'add', id: 'mira-tea', target: [], kind: 'trait', subject: 'Mira', text: 'Mira hates tea.', quote: 'I hate tea' },
-        { op: 'add', id: 'vesk-tea', target: [], kind: 'trait', subject: 'Vesk', text: 'Vesk hates tea.', quote: 'Vesk hates tea too', speaker: 'Mira' },
+        { op: 'add', id: 'hale-tea', target: [], kind: 'trait', subject: 'Hale', text: 'Hale hates tea.', quote: 'Hale hates tea too', speaker: 'Mira' },
     ] };
     const run = async request => { sent.push(request); return { ok: true, value: answer, route: 'desktop', model: 'gemma4:12b' }; };
     const off = { trayCards: { mode: Object.fromEntries(K.CARDS.map(c => [c.id, 'off'])) } };
@@ -150,5 +150,5 @@ test('capture makes one model call for the reply: the answer files the claims wi
     assert.doesNotMatch(sent[0].system, /said that/);
     const folded = F.fold(host.chat, host.chatMetadata);
     assert.equal(folded.byId.get('mira-tea').text, 'Mira hates tea.');
-    assert.deepEqual(folded.byId.get('vesk-tea').source, { speaker: 'Mira' });
+    assert.deepEqual(folded.byId.get('hale-tea').source, { speaker: 'Mira' });
 });

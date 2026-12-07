@@ -269,7 +269,7 @@ export function sceneAt(before = Infinity, { overrides = before === Infinity } =
         const tracked = trackedScene(record?.tracker?.scene, complete);
         if (saved.lastKnownDate && !saved.date) delete inline.date;
         const values = {...inline,...saved,...tracked,...sceneUpdate(record?.sceneSnapshotEdits)};
-        // Weather from an earlier story day is not current any more (memory DESIGN 7.1, W11).
+        // Weather from an earlier story day is not current any more (memory DESIGN 7.1, M1a W11, M1g B4).
         if (Object.hasOwn(scene,'date') && values.weather && !Object.hasOwn(scene,'weather') && sameStoryDay(scene.date,values.date ?? dateBefore(chat,i)) === false) delete values.weather;
         collect(values,savedSnapshot);
         savedSnapshot ||= !!record?.scene || !!record?.tracker?.scene;
@@ -295,10 +295,6 @@ export function sceneDateLabel({date,lastKnownDate,daysAfterKnownDate:days}) {
     if (date || !lastKnownDate) return date;
     if (!days) return lastKnownDate;
     return weekdayAtOffset(lastKnownDate,days) || `${days===1 ? 'Day after' : `${days} calendar days after`} ${lastKnownDate}`;
-}
-export function currentState(type = 'normal') {
-    const chat = ctx().chat || [];
-    return stateAt(type === 'swipe' && chat.length && !chat[chat.length - 1]?.is_user ? chat.length - 1 : Infinity, { overrides: true });
 }
 export function statePrompt(type = 'normal', limit = 1400, { includeCharacters = true, excludeTargetOverrides = false } = {}) {
     const chat = ctx().chat || [];

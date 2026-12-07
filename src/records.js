@@ -1,6 +1,6 @@
 // The record adapter (DESIGN.md section 9): the one layer every story-record screen uses to list, read,
 // write, trace and source a record. It sits over today's Story World book and changes no behavior. The
-// memory design replaces what sits behind it and the screens stay as they are.
+// memory design (MB2) replaces what sits behind it and the screens stay as they are.
 //
 // Two groups of records, one storage today:
 //   Chat records (RECORD_KINDS): fact, profile, knowledge, emotion, relationship, arc, seed, agenda, event.
@@ -146,7 +146,7 @@ export async function writeYourRecord(input, { create = false } = {}) {
     return record;
 }
 
-// ---------------------------------------------------------------- memory in chat data
+// ---------------------------------------------------------------- memory in chat data (MB2)
 
 export { memoryActive };
 const folded = () => { const c = ctx(); return fold(c.chat || [], c.chatMetadata || {}); };

@@ -1,4 +1,4 @@
-// Setup, Presets: the bank and the stack.
+// Setup, Presets: the bank and the stack (A11 c.3, c.3a, c.4, c.6 and c.10; ticket B32; DECISIONS.md, 24 November 2026).
 //
 // The bank lists every block she could send: every Chat Completion preset loaded in SillyTavern, the extension's own cards
 // (RI), the companion preset, files she imported and her customized versions. The stack is what the next request sends for
@@ -86,7 +86,8 @@ let root = null, appRef = null, drawing = false, queued = false, unhook = null, 
 function resetFor(key) {
     if (ui.key === key) return;
     Object.assign(ui, { key, editing: '', placing: '', diffing: '', compare: [], focus: 0, moving: null, preview: null, shortcutSteps: 0, status: '' });
-    ui.selected = new Set(); ui.openCards = new Set();
+    // Fold states belong to the stack they were opened on, so they go with it.
+    ui.selected = new Set(); ui.openCards = new Set(); ui.open = new Set();
 }
 
 /** Everything a draw reads: the bank, the stack (with the RI group reconciled), its plan and cost. */
@@ -131,7 +132,7 @@ const tokenText = card => card.marker ? 'filled by SillyTavern' : `${card.raw ? 
 
 /**
  * The feature of a card that holds her saved wording of an extension card, also once its record is gone. A loadout carries
- * that wording, but the wording itself is a stored prompt of the Prompts page. On a device whose Prompts page has no
+ * that wording (B35), but the wording itself is a stored prompt of the Prompts page. On a device whose Prompts page has no
  * saved wording for the feature, the card shows Source removed. Like any card whose source is gone it keeps sending the text
  * it came with, inserted at the end of the request by the working copy; the feature's own guidance, when the feature is on in
  * Setup, Advanced, is the shipped default, because riGroup reads the stored prompt.
@@ -185,7 +186,7 @@ function cardRow(data, card, item, where, extra = {}) {
     return row;
 }
 // ----------------------------------------------------------------------------------------------------------------------
-// Where a card is sent: the in-chat position and depth, the role and the first reply, shown on the card and set in
+// Where a card is sent (B56): the in-chat position and depth, the role and the first reply, shown on the card and set in
 // its Placement editor. The extension's own cards are placed by the extension in its group, so they carry none of this.
 
 const placesItself = card => !card || card.marker || card.source === B.SOURCE_RI;
@@ -280,7 +281,7 @@ function cardDetail(data, card, item, where) {
         tools.push(button('Compare with the new text', () => { ui.diffing = ui.diffing === `new|${item.key}` ? '' : `new|${item.key}`; draw(); }, { kind: 'ghost' }));
         tools.push(button('Take the new text', () => act(() => B.takeNewText(data.bank, data.stack.key, [item.key], { base: data.preset }), 'This card sends the new text from now on.')));
     }
-    // Placement is a stack edit, so the editor opens on a card in the stack.
+    // Placement is a stack edit, so the editor opens on a card in the stack (B56).
     if (item && !placesItself(item)) tools.push(button('Placement', () => { ui.placing = ui.placing === item.key ? '' : item.key; draw(); }, { kind: 'ghost' }));
     const compared = ui.compare.includes(show.key);
     tools.push(button(compared ? 'Leave Compare' : 'Add to Compare', () => {
@@ -434,7 +435,7 @@ function batchBar(data) {
 }
 
 /**
- * For a selected loadout, the blocks SillyTavern's prompt manager has on that the loadout leaves out. The loadout's
+ * For a selected loadout, the blocks SillyTavern's prompt manager has on that the loadout leaves out (B35). The loadout's
  * preset object is read from the bank's own copy of the preset list, so the note follows a change made there.
  */
 function loadoutExtra(data) {
@@ -454,7 +455,7 @@ function conflicts(preset, onOpenCard) {
     return conflictBox.el;
 }
 
-/** The check list at the foot of the stack: code notes, then the conflict call. Neither changes the stack. */
+/** The check list at the foot of the stack: code notes, then the conflict call (B33, B34). Neither changes the stack. */
 function checkSection(data) {
     const list = checkList(data.plan, { extra: loadoutExtra(data) });
     const focusCard = key => { ui.view = 'stack'; ui.openCards.add(`stack|${key}`); draw(); globalThis.document?.getElementById(`ri-bank-card-${cssId(key)}`)?.scrollIntoView({ block: 'center' }); };
@@ -576,7 +577,7 @@ function sourceFold(data, group, open) {
     return fold;
 }
 
-// Hidden subtext and ambient pulse: gated items of the story event sets. Switched on here, they roll every reply on
+// Hidden subtext and ambient pulse: gated items of the story event sets (B37). Switched on here, they roll every reply on
 // their own gates, whether or not their event set rolls.
 const LAYERS = [{ bank: 'subtext', name: 'Hidden subtext' }, { bank: 'ambient', name: 'Ambient pulse' }];
 /** The layer a gated category belongs to: its option bank, or its default name when she wrote its items herself. */
@@ -691,7 +692,7 @@ function featureView(data) {
     return box.childElementCount ? box : hint('No card carries a feature tag yet.');
 }
 
-/** A By feature cell: name and tokens with the include control, as in c.10. */
+/** A By feature cell: name and tokens with the include control, as in A11 c.10. */
 function laneCell(data, card) {
     const key = stackKeyFor(data, card.key);
     const item = data.byKey.get(key) || null;
@@ -829,7 +830,6 @@ export function bankAndStack(app) {
 
 /** For tests and the panel: the page state that is not stored anywhere else. */
 export const bankPageState = () => ({ view: ui.view, bankView: ui.bankView, compare: [...ui.compare], moving: ui.moving ? { ...ui.moving } : null, selected: [...ui.selected], app: !!appRef });
-export function setBankPageView(patch = {}) { Object.assign(ui, patch); draw(); }
 
 let styled = false;
 function loadBankStyles() {

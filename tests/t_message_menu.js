@@ -12,7 +12,7 @@ globalThis.SillyTavern = { getContext: () => ({ chat: [], chatMetadata: {}, exte
 const { MENU_ENTRIES, entriesFor } = await import('../src/ui/message-menu.js');
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
-const reply = { name: 'Vesk', is_user: false, mes: 'The gate creaks.' };
+const reply = { name: 'Hale', is_user: false, mes: 'The gate creaks.' };
 
 test('every AI reply gets Reply guidance history, Correct a story fact, Picture and See prompt first', () => {
     assert.deepEqual(entriesFor(reply).map(entry => entry.id), ['sent', 'correct', 'picture', 'picture-prompt']);

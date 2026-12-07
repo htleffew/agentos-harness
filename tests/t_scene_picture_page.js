@@ -104,14 +104,10 @@ const waitState = async (page, i, states, ms = 30000) => {
                 await L.setupApi(page);
                 await L.openChat(page);
                 L.resetLog();
-                const { privatePictureFixture } = await import('./image_fixtures.js');
-                const profile = privatePictureFixture();
-                const names = await page.evaluate(async ({ B, address, profile }) => {
+                const names = await page.evaluate(async ({ B, address }) => {
                     const c = SillyTavern.getContext();
                     const { settings } = await import(`${B}/src/store.js`);
                     const st = settings();
-                    const { importPrivatePictureProfile } = await import(`${B}/src/image/private-profile.js`);
-                    importPrivatePictureProfile(st, JSON.stringify(profile));
                     st.imageDesk = { ...(st.imageDesk || {}), address };
                     st.imagePicture = { promptFirst: false };
                     delete st.imageSheets;
@@ -133,7 +129,7 @@ const waitState = async (page, i, states, ms = 30000) => {
                     for (const info of m.swipe_info || []) if (info?.extra) delete info.extra.ri_picture;
                     (await import(`${B}/src/ui/message-menu.js`)).refreshMessageMenu();
                     return { char: c.name2, persona: c.name1 };
-                }, { B, address: desk.address, profile });
+                }, { B, address: desk.address });
                 const at = await newest(page);
                 desk.posts.length = 0;
                 const posted = async (count, ms = 15000) => { const end = Date.now() + ms; while (desk.posts.length < count && Date.now() < end) await page.waitForTimeout(200); return desk.posts.length; };
@@ -185,7 +181,7 @@ const waitState = async (page, i, states, ms = 30000) => {
                 await page.waitForSelector('.ri-picture-viewer');
                 const v = await page.evaluate(() => { const e = document.querySelector('.ri-picture-viewer'); const b = e.getBoundingClientRect(); return { h: Math.round(b.height), ih: innerHeight, w: Math.round(b.width), iw: innerWidth, receipt: e.querySelector('details')?.textContent || '' }; });
                 check(`${width}: the viewer fills the screen (100dvh)`, Math.abs(v.h - v.ih) <= 1 && Math.abs(v.w - v.iw) <= 1, JSON.stringify({ h: v.h, ih: v.ih, w: v.w, iw: v.iw }));
-                check(`${width}: the receipt lists the rules with their sources and no score`, /Rules that shaped this picture/.test(v.receipt) && /Shot routing settings/.test(v.receipt) && /Character C - one person/.test(v.receipt) && !/score/i.test(v.receipt), v.receipt.slice(0, 400));
+                check(`${width}: the receipt lists the rules with their sources and no score`, /Rules that shaped this picture/.test(v.receipt) && /your answer of 30 November/.test(v.receipt) && /Character C - one person/.test(v.receipt) && !/score/i.test(v.receipt), v.receipt.slice(0, 400));
                 check(`${width}: the receipt shows what the shot call read: camera, each person's action, expression, gaze and place, and who decided adult`,
                     /Camera/.test(v.receipt) && /a calm, thoughtful expression/.test(v.receipt) && /looking out of the window/.test(v.receipt) && /Adult sceneno, the shot call's reading/.test(v.receipt.replace(/\s+/g, ' ').replace('Adult scene no', 'Adult sceneno')), v.receipt.slice(0, 600));
                 const vb = await page.locator('.ri-picture-viewer button').allTextContents();
@@ -200,7 +196,7 @@ const waitState = async (page, i, states, ms = 30000) => {
                 await posted(3);
                 const fixPost = desk.posts[2] || { request: {}, said: await page.locator('.ri-picture-viewer [role=status]').innerText() };
                 check(`${width}: Fix a face sends one edit job from the picture's own job with her face photo and no face number`, fixPost.function === 'edit' && fixPost.request.fromJob === r.jobId && fixPost.request.fromFile === 0
-                    && JSON.stringify(fixPost.request.refs) === JSON.stringify([profile.held.C.photos.face]) && !('face' in fixPost.request) && shots() === 1, JSON.stringify(fixPost));
+                    && JSON.stringify(fixPost.request.refs) === '["Character C face.png"]' && !('face' in fixPost.request) && shots() === 1, JSON.stringify(fixPost));
                 await page.waitForSelector('.ri-picture-viewer .ri-picture-pair figure img[src^="blob:"]', { timeout: 20000 });
                 const pair = await page.evaluate(() => [...document.querySelectorAll('.ri-picture-viewer .ri-picture-pair figcaption')].map(e => e.textContent));
                 check(`${width}: the fixed face shows beside the original`, JSON.stringify(pair) === '["Original","Fixed face"]', JSON.stringify(pair));
@@ -316,7 +312,7 @@ const waitState = async (page, i, states, ms = 30000) => {
                 m = await metrics(page, '.ri-picture-card');
                 check(`${width}: no sideways scroll with the card shown`, m.sideways <= 0, JSON.stringify(m));
 
-                // 8. An older reply with no scene record: who is present comes from the reply.
+                // 8. An older reply with no scene record (her report of 1 December): who is present comes from the reply.
                 const older = await page.evaluate(async B => {
                     const c = SillyTavern.getContext();
                     const i = c.chat.findIndex((x, k) => k > 0 && !x.is_user && !x.is_system);
@@ -384,7 +380,7 @@ const waitState = async (page, i, states, ms = 30000) => {
                     restored8.versions?.[0]?.jobId === candidate8.versions[0].jobId && desk.posts.length === count8 + 1);
                 await page.locator('.ri-picture-viewer button', { hasText: 'Close' }).first().click();
 
-                // 9. No connection here carries the shot route: the card says so at once.
+                // 9. No connection here carries the shot route (the desktop app, 1 December): the card says so at once.
                 const at9 = await page.evaluate(async B => {
                     const c = SillyTavern.getContext();
                     (await import(`${B}/src/routing.js`)).setJobChain('shot', [{ route: 'googleFree' }]);

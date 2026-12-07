@@ -39,7 +39,7 @@ const paidRows = () => L.requests('all').filter(row => row.model === PAID_MODEL 
         await page.evaluate(async B => {
             const host = SillyTavern.getContext();
             const card = host.characters[host.characterId];
-            card.description = 'Detective Vesk works the night shift at the precinct in 1940s Port Alder. Rain-slick streets and a speakeasy.';
+            card.description = 'Detective Hale works the night shift at the precinct in 1940s Port Alder. Rain-slick streets and a speakeasy.';
             (await import(`${B}/src/v10.js`)).prefs().enabled = true;
             await (await import(`${B}/src/store.js`)).saveChatState();
         }, B);

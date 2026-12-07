@@ -9,11 +9,11 @@ const KEY = 'roleplay_instructions';
 const t0 = Date.parse('2026-11-27T10:00:00Z');
 function message(i, text, user = false) {
     const send_date = new Date(t0 + i * 60000).toISOString();
-    return { name: user ? 'Selka' : 'Vesk of Belmere', is_user: user, mes: text, send_date, swipe_id: 0, swipes: [text], swipe_info: [{ send_date, extra: {} }], extra: {} };
+    return { name: user ? 'Heather' : 'Hale of Verath', is_user: user, mes: text, send_date, swipe_id: 0, swipes: [text], swipe_info: [{ send_date, extra: {} }], extra: {} };
 }
 const host = {
-    chat: [message(0, 'Vesk waits at the gatehouse of Elerian Keep.')],
-    chatMetadata: {}, extensionSettings: { [KEY]: { enabled: true } }, name1: 'Selka', name2: 'Vesk of Belmere', characters: [{ name: 'Vesk of Belmere' }], characterId: 0,
+    chat: [message(0, 'Hale waits at the gatehouse of Elerian Keep.')],
+    chatMetadata: {}, extensionSettings: { [KEY]: { enabled: true } }, name1: 'Heather', name2: 'Hale of Verath', characters: [{ name: 'Hale of Verath' }], characterId: 0,
     getCurrentChatId: () => 'b60-chat', saveChat: async () => {}, saveSettingsDebounced() {}, saveMetadataDebounced() {}, saveMetadata() {},
     eventSource: { on() {} }, eventTypes: {},
 };
@@ -31,7 +31,7 @@ const ALL_ON = { ...V10.DEFAULT_MODULES };
 const allOff = { trayCards: { mode: Object.fromEntries(K.CARDS.map(c => [c.id, 'off'])) } };
 const store = S.memoryStore();
 const say = (player, reply) => { const n = host.chat.length; host.chat.push(message(n, player, true), message(n + 1, reply)); return n + 1; };
-async function captureSystem(modules, reply = 'Vesk lifted the bar from the gate.') {
+async function captureSystem(modules, reply = 'Hale lifted the bar from the gate.') {
     const sent = [];
     const index = say('I open the gate.', reply);
     const res = await C.runCapture([index], { modules, store, settingsValue: allOff,
@@ -74,7 +74,7 @@ test('a module that is off sends none of its Recording prompts', async () => {
 });
 
 test('the capture prefix stays the same across replies, and the chapter call carries the same Recording text', async () => {
-    const a = await captureSystem(ALL_ON, 'Vesk counted the sentries on the wall.');
+    const a = await captureSystem(ALL_ON, 'Hale counted the sentries on the wall.');
     const b = await captureSystem(ALL_ON, 'The rain stopped before midnight.');
     assert.equal(a, b, 'a routine new reply leaves the system part unchanged');
     const rest = [say('We wait.', 'They waited at the ford.')];

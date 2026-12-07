@@ -1,8 +1,8 @@
 # Roleplay Instructions for SillyTavern and TauriTavern
 
-Roleplay Instructions is an extension for running a continuing story in character chat. It can schedule writing directions and story events, keep a chat’s world facts and character state, summarize older messages into chapters, and help carry the story across swipes, branches, and new chats. The optional **Roleplay Instructions V10 companion preset** supplies writing and formatting prompts through the host’s Prompt Manager. The extension and preset can be installed, configured, and updated independently.
+Roleplay Instructions is an extension for running a continuing story in character chat. It can schedule writing directions and story events, keep a chat’s world facts and character state, summarize older messages into chapters, and help carry the story across swipes, branches, and new chats. The optional **Roleplay Instructions V10 companion preset** supplies writing and formatting prompts through SillyTavern’s Prompt Manager. The extension and preset can be installed, configured, and updated independently.
 
-**Host** means SillyTavern or TauriTavern. **Preset** means the host’s active AI response preset. **Module** means a feature you can control in **Settings › Features**. In **Memory book** you can see the facts, people and plot saved for this chat. In **World Info permissions** you can see which books the extension can write to and which Base books it reads. [Version history](CHANGELOG.md) · [Manifest](manifest.json)
+**Preset** means the AI response preset selected in SillyTavern. **Feature** means one part of the extension, with its own switch and settings page. In **Memory book** you can see the facts, people and plot saved for this chat. In **World Info permissions** you can see which books the extension can write to and which Base books it reads. [Version history](CHANGELOG.md) · [Manifest](manifest.json)
 
 ## Contents
 
@@ -31,14 +31,14 @@ Roleplay Instructions is an extension for running a continuing story in characte
 
 ## Install and configure
 
-1. In the host, open **Extensions → Install extension**. Use repository URL `https://github.com/htleffew/agentos-harness` and branch `roleplay-instructions-v10`. Reload the host after installation. The manifest declares SillyTavern 1.19.0 as the minimum host version and lists no dependencies. Extension updates are manual by manifest setting.
+1. In SillyTavern, open **Extensions → Install extension**. Use repository URL `https://github.com/htleffew/agentos-harness` and branch `roleplay-instructions-v10`. Reload SillyTavern after installation. The manifest declares SillyTavern 1.19.0 as the minimum version and lists no dependencies. Extension updates are manual by manifest setting.
 2. Open a character chat and go to **Extensions → Roleplay Instructions**. Switch the extension on. Select **Expand** for the full-screen panel. The open chat supplies the character, persona, and chat-specific settings.
-3. To use the companion, import [`Roleplay Instructions V10.json`](presets/Roleplay%20Instructions%20V10.json) in the host’s **AI Response Configuration** preset menu and select it for the Chat Completion API. Open **Settings › Features** to check the extension features for the current preset.
-4. To use your own preset, choose it in the host, then open **Settings › Features** to set what the extension does.
+3. To use the companion, import [`Roleplay Instructions V10.json`](presets/Roleplay%20Instructions%20V10.json) in SillyTavern’s **AI Response Configuration** preset menu and select it for the Chat Completion API. Open **Setup › Advanced** to check the extension features for the current preset.
+4. To use your own preset, choose it in SillyTavern, then open **Setup › Advanced** to set what the extension does.
 5. For a new story, open **More › Memory and World Info › World Info permissions** and choose **Add Base book** to use a Lore book for starting facts. You can assign books for writing guidance or reference in **World Info books**. In **Story now › First message**, you can choose a greeting or write one. To save story details from earlier replies, go to **More › Memory and World Info › Memory**. If memory is off, turn on **Memory on for this chat** before opening **This chat › Catch up and rebuild**. Under **Chapters**, **Chapter summaries for this chat** lets the extension write and recall chapter summaries. **Exclude summarized messages from prompts** is a separate switch.
 6. After you send a chat message, you can see the guidance the extension sent and the checks it ran in **More › Review › Reply guidance history**. You can choose what appears beneath replies in **More › Appearance › Reply display**. To try a scheduled direction, open **Story controls › Random instructions** and use **Add instruction list**. Add an instruction with at least one version, save it, then turn the list on for this chat.
 
-The extension requests and files generated story state only under the applicable workflow and modules. Installing the extension alone leaves existing replies without generated receipts. [Extension entry point](index.js) · [Memory components](src/components.js) · [Panel navigation](src/ui/panel.js)
+The extension requests and files generated story state only under the applicable workflow and features. Installing the extension alone leaves existing replies without generated receipts. [Extension entry point](index.js) · [Memory components](src/components.js) · [Panel navigation](src/ui/panel.js)
 
 ## Quick actions
 
@@ -49,23 +49,23 @@ In **Quick actions › Bar**, you can choose which shortcuts to pin and arrange 
 | Action | What it does | Requests |
 | --- | --- | --- |
 | **Next-reply guidance** | Pick a saved direction, browse or roll from sources, or enter your own. Queue private guidance, visible OOC, or a required direction. Review exact wording in **Pending directions** before sending a player message. | Uses the next ordinary reply. |
-| **Swipe** | You can choose a reply and add cues or wording for a new version. With **Fix world facts** as the only cue, **Audit world facts** checks the existing reply and keeps it in place. For manual edits and source history, use **Story now › Correct story facts**. You can use **Undo source repair** when the edited sources have stayed the same. | The extension uses a host swipe for the latest supported reply and a separate model request for an older reply. The fact audit makes no model call. |
-| **Continue** | You can append to the selected swipe and use **Undo continuation** to recover the earlier text and effects. | The extension uses a host continuation for the latest supported reply and a separate model request for an older reply. |
+| **Swipe** | You can choose a reply and add cues or wording for a new version. With **Fix world facts** as the only cue, **Audit world facts** checks the existing reply and keeps it in place. For manual edits and source history, use **Story now › Correct story facts**. You can use **Undo source repair** when the edited sources have stayed the same. | The extension uses a SillyTavern swipe for the latest supported reply and a separate model request for an older reply. The fact audit makes no model call. |
+| **Continue** | You can append to the selected swipe and use **Undo continuation** to recover the earlier text and effects. | The extension uses a SillyTavern continuation for the latest supported reply and a separate model request for an older reply. |
 | **Impersonate** | Inspect the impersonation prompt, draft your own contribution, or request three playable choices. Edit a result before placing it in the composer. **Recover previous composer draft** restores the prior text and selection. **Recent drafts and choices** reopens earlier results from this chat for editing. | One request per draft or choice batch. Expanding a choice is a separate request. Editing, restoring and using wording run in code. |
 
 Use **Browse directions** for exact versions, scoped rolls, and source owners. Pin directions in a chat for quick access. **Customize** opens selection mode so a favorite can be combined with additional cues and free text. In **Quick actions › Library**, you can edit, import, export and restore saved actions. In **Quick actions › Bar**, you can change their order on the bar. A reviewed import can translate supported Keel definitions into extension actions. Other imported material remains available as data. Queue entries keep the wording chosen when queued.
 
 An ordinary reply consumes its bound directions once. If it fails, open **Pending directions** and retry that reply. The original player message keeps one copy of any visible OOC and a new composer draft stays available. The reply receipt shows which required directions were sent and whether it found matching prose evidence. Changing the accepted swipe also changes the evidence and story effects that are active.
 
-In **All quick actions › Next-reply guidance › Fresh start**, you can set **Duration** to **This action** or **Next 5 story replies**. The extension counts new story replies toward the five. Swipes of the same reply count once. Before you run the action, you can see whether the host can replace earlier prose with story facts for the request. The **Stop** button beside the remaining reply count ends the countdown. Under **How it ran**, you can see which connection the extension used, how many tries it took and what happened. In **Connections and models › Connections › Model call settings**, you can choose a connection for each job and allow background requests. Named profiles use the host’s Connection Manager service. If the service or profile is unavailable, the extension keeps your draft and links you to the connection setting.
+In **All quick actions › Next-reply guidance › Fresh start**, you can set **Duration** to **This action** or **Next 5 story replies**. The extension counts new story replies toward the five. Swipes of the same reply count once. Before you run the action, you can see whether SillyTavern can replace earlier prose with story facts for the request. The **Stop** button beside the remaining reply count ends the countdown. Under **How it ran**, you can see which connection the extension used, how many tries it took and what happened. In **Connections and models › Connections › Model call settings**, you can choose a connection for each job and allow background requests. Named profiles use SillyTavern’s Connection Manager service. If the service or profile is unavailable, the extension keeps your draft and links you to the connection setting.
 
 In **Review › Request memory**, you can preview the saved details the extension would send with the next request. In **Memory and World Info › Memory book**, you can see the records kept for this chat. Under **Story controls › Writing guidance › Reply screening**, you can choose which writing checks the extension runs. In the **Notes** card under the reply, you can see what the extension found and any guidance prepared for the next reply. The local screening checks use no separate model request.
 
-Chat Completion and Text Completion support queued delivery when the host exposes the outgoing player message and the assembled prompt. Text Completion reports retained prose where the host lacks request-local history replacement. Under **Quick actions › Library › Import**, you can use **Choose a JSON file** or **Paste JSON instead**. Native file picking and downloads depend on the browser or app. Preset restore identifies the stored source as an extension snapshot, a supplied original file, or a host default when exposed.
+Chat Completion and Text Completion support queued delivery when SillyTavern exposes the outgoing player message and the assembled prompt. Text Completion reports retained prose where SillyTavern lacks request-local history replacement. Under **Quick actions › Library › Import**, you can use **Choose a JSON file** or **Paste JSON instead**. Native file picking and downloads depend on the browser or app. Preset restore identifies the stored source as an extension snapshot, a supplied original file, or a SillyTavern default when exposed.
 
 ## Interface map
 
-When you first open the panel, you start on **Current scene** if a chat is open and on **Features** otherwise. The page heading shows where you are. With **Search the menu**, you can look up terms such as “fix a fact,” “swipe” and “connection.” You can use the back button to return to the previous task. If you open **Reply guidance history** from a reply’s menu, you land on that reply’s current version.
+When you first open the panel, you start on **Current scene** if a chat is open and on **Advanced** otherwise. The page heading shows where you are. With **Search the menu**, you can look up terms such as “fix a fact,” “swipe” and “connection.” You can use the back button to return to the previous task. If you open **Reply guidance history** from a reply’s menu, you land on that reply’s current version.
 
 The bottom row has **Story now**, **Pictures**, **Story controls** and **Quick actions**. The other eight groups are under **More**.
 
@@ -81,7 +81,7 @@ The bottom row has **Story now**, **Pictures**, **Story controls** and **Quick a
 | Connections and models | **Connections**, **Background jobs**, **Spend** | Choose model routes and review costs. |
 | Prompts and presets | **Preset prompts**, **Prompts**, **Cleanup** | Edit the prompt stack, find saved wording and clean up presets. |
 | Appearance | **Look**, **Theme**, **Reply panel theme**, **Reply tray**, **Reply display** | Set menu and reply styles and choose which details appear under replies. |
-| Settings | **Features** | Turn features on or off and set their defaults. |
+| Setup | **Advanced** | Turn features on or off and set their defaults. |
 | Help | **Help** | Find the reference guide. |
 
 You can use **Pictures › Image desk › Test** to check that the extension can reach Image Desk on your computer. In **Character sheets**, you can choose references or import a private profile with existing reference files and adapters. On the desktop app’s **Functions** page, you can choose the Krea 2 Turbo workflow for a picture of one known character with a matching LoRA and face photo. A LoRA is an add-on that teaches a picture model a character or style. [Image Desk setup and profile format](assets/help/pages/image-desk.md)
@@ -92,13 +92,13 @@ You can use **Read aloud** in a reply’s menu after you connect a voice server 
 
 ## Workflow and prompt ownership
 
-Choose your preset in SillyTavern or TauriTavern. Use **Settings › Features** to turn individual extension features on or off for this chat or set their defaults for the selected preset. The companion preset supplies its own writing guidance.
+Choose your preset in SillyTavern or TauriTavern. Use **Setup › Advanced** to turn individual extension features on or off for this chat or set their defaults for the selected preset. The companion preset supplies its own writing guidance.
 
-You can set **World Info recall**, **Chapter summaries for this chat**, and **Exclude summarized messages from prompts** separately. The extension needs a saved chapter before it can exclude the messages that chapter covers. The host’s World Info activation, prompt settings, context limits and other installed extensions can still affect the request. [Memory settings](src/ui/memory-settings.js) · [Structured workflow](src/v10.js)
+You can set **World Info recall**, **Chapter summaries for this chat**, and **Exclude summarized messages from prompts** separately. The extension needs a saved chapter before it can exclude the messages that chapter covers. SillyTavern’s World Info activation, prompt settings, context limits and other installed extensions can still affect the request. [Memory settings](src/ui/memory-settings.js) · [Structured workflow](src/v10.js)
 
-The switches in **Features** affect the structured workflow. A value saved in **This chat** takes precedence over an extension default under **Extension defaults for this preset**, which in turn takes precedence over the built-in extension default. Resetting a chat setting removes its override. The chat button **Use extension default for this preset** follows the extension settings for the active preset’s name. In the defaults view, **Use extension factory default** restores the value shipped with the extension. Host preset text has its own controls in Prompt Manager. [Module settings](src/v10.js) · [Setup interface](src/ui/v10.js)
+The switches in **Advanced** affect the structured workflow. A value saved in **This chat** takes precedence over an extension default under **Extension defaults for this preset**, which in turn takes precedence over the built-in extension default. Resetting a chat setting removes its override. The chat button **Use extension default for this preset** follows the extension settings for the active preset’s name. In the defaults view, **Use extension factory default** restores the value shipped with the extension. The preset text in SillyTavern has its own controls in Prompt Manager. [Feature settings](src/v10.js) · [Setup interface](src/ui/v10.js)
 
-| Module | Built-in structured default | What it changes |
+| Feature | Built-in structured default | What it changes |
 | --- | --- | --- |
 | Live writing guidance | On | Adds effective prose and pacing guidance. The companion has its own writing blocks, and paired defaults keep extension guidance shorter. |
 | Continuity guidance | On | The extension adds scene, cast and continuity guidance to the reply request. |
@@ -115,7 +115,7 @@ The switches in **Features** affect the structured workflow. A value saved in **
 
 ### Choose prompts for the active preset
 
-In **More › Prompts and presets › Preset prompts**, use **Bank** to find prompt cards and choose which ones to send. In **Stack**, you can see the cards in the order the extension will send them and move them to change that order. The extension applies the stack to a working copy for reply requests. Where **Save as loadout** is available, you can save that stack as a new SillyTavern preset. The host selects the new preset when you save it.
+In **More › Prompts and presets › Preset prompts**, use **Bank** to find prompt cards and choose which ones to send. In **Stack**, you can see the cards in the order the extension will send them and move them to change that order. The extension applies the stack to a working copy for reply requests. Where **Save as loadout** is available, you can save that stack as a new SillyTavern preset. SillyTavern selects the new preset when you save it.
 
 | Task | Control and effect |
 | --- | --- |
@@ -128,25 +128,25 @@ In **More › Prompts and presets › Preset prompts**, use **Bank** to find pro
 | Set message placement | Use **Placement** on a card that supports it, then **Save placement**. For **Messages from the end**, zero places the card after the last message. |
 | Compare wording | Use **Add to Compare** on the cards you want to read side by side. |
 
-If a preset such as Vexa has an active prompt the extension recognizes for a feature, the extension can skip its own copy of that feature. In **Settings › Features**, open **Instruction source & diagnostics** on the feature to see the matching prompts and which source is active. You can also check what the extension sent in **Review › Reply guidance history**. [Prompt bank and stack](src/ui/preset-bank.js) · [Preset loadouts](src/preset-loadouts.js) · [Feature ownership](src/v10.js)
+If a preset such as Vexa has an active prompt the extension recognizes for a feature, the extension can skip its own copy of that feature. In **Setup › Advanced**, open **Instruction source & diagnostics** on the feature to see the matching prompts and which source is active. You can also check what the extension sent in **Review › Reply guidance history**. [Prompt bank and stack](src/ui/preset-bank.js) · [Preset loadouts](src/preset-loadouts.js) · [Feature ownership](src/v10.js)
 
-The companion includes host markers for World Info, persona, character description and personality, scenario, examples, and Chat History. Its enabled craft blocks cover viewpoint and player agency, cast and motivation, scene pacing, prose, consequences, decisive NPCs, recurring NPC creation, voice continuity, length, and a same-reply quality pass. Its slow-burn profile, player-limited viewpoint, and four specialized checks are optional and initially off. Importing the companion does not import Vexa’s complete set of prompts or its rendering scripts. [Companion prompt order and text](presets/Roleplay%20Instructions%20V10.json)
+The companion includes SillyTavern markers for World Info, persona, character description and personality, scenario, examples, and Chat History. Its enabled craft blocks cover viewpoint and player agency, cast and motivation, scene pacing, prose, consequences, decisive NPCs, recurring NPC creation, voice continuity, length, and a same-reply quality pass. Its slow-burn profile, player-limited viewpoint, and four specialized checks are optional and initially off. Importing the companion does not import Vexa’s complete set of prompts or its rendering scripts. [Companion prompt order and text](presets/Roleplay%20Instructions%20V10.json)
 
 ## Response length and writing guidance
 
-The companion preset gives the model writing guidance about reply length and dialogue. You can edit that wording in the host’s Prompt Manager. The host and the model provider control the output budget. You can leave room for both the reply and any extras you enabled, such as the Roast. [Companion preset](presets/Roleplay%20Instructions%20V10.json)
+The companion preset gives the model writing guidance about reply length and dialogue. You can edit that wording in SillyTavern’s Prompt Manager. SillyTavern and the model provider control the output budget. You can leave room for both the reply and any extras you enabled, such as the Roast. [Companion preset](presets/Roleplay%20Instructions%20V10.json)
 
 | If you want to change | Edit or inspect |
 | --- | --- |
-| Ordinary reply word target or dialogue balance | In the host’s Prompt Manager, edit the prompt for reply length in the preset you use. |
-| Hard output-token limit on a normal reply | Host **AI Response Configuration → Max Response Length (tokens)**. The provider can impose a lower cap. |
+| Ordinary reply word target or dialogue balance | In SillyTavern’s Prompt Manager, edit the prompt for reply length in the preset you use. |
+| Hard output-token limit on a normal reply | SillyTavern **AI Response Configuration → Max Response Length (tokens)**. The provider can impose a lower cap. |
 | Extra guidance the extension adds about prose | **Story controls › Writing guidance**. Enable **Live writing guidance** to use it. |
 | Visible word count and dialogue share of a reply | Under **Story controls › Writing guidance › Reply screening**, turn on **Show turn length and dialogue share**. The extension counts the words and estimates the share in quotation marks. You can see both in **Notes** without an extra model call. |
 | Generated first greeting | **Story now › First message → Opening message guidance**. Default approximately 350 to 650 words. Imported greetings keep their original text when selected. |
 | Opening for a new-chapter chat | The new-chapter opening prompt. By default it asks for 150 to 300 words and a separate 300 to 500-word handoff summary. |
 | An ordinary chapter summary or combined older summary | Chapter-writing prompts. The usual default is 80 to 160 words for one chapter and 200 to 350 for a combined summary. |
 
-**Writing guidance** can carry shared style wording and a realism profile. Grounded and heightened profiles adjust how plausibility, consequences, and scene intensity guide prose. Physical realism, social realism and character fidelity, pacing and prose, and information and continuity are individual checks. The scene router supplies guidance for one identifiable NPC, an ensemble, an unknown cast, or an opening. The guidance asks for player agency, character-specific speech and choices, ordinary recovery from brief setbacks, scene-dependent pacing, and an ending that leaves the story in motion. Configure subject-specific defaults in the extension where they are used and edit the companion’s craft blocks in the host. [Guidance and checks](src/v10.js) · [Editable prompt templates](src/prompts.js)
+**Writing guidance** can carry shared style wording and a realism profile. Grounded and heightened profiles adjust how plausibility, consequences, and scene intensity guide prose. Physical realism, social realism and character fidelity, pacing and prose, and information and continuity are individual checks. The scene router supplies guidance for one identifiable NPC, an ensemble, an unknown cast, or an opening. The guidance asks for player agency, character-specific speech and choices, ordinary recovery from brief setbacks, scene-dependent pacing, and an ending that leaves the story in motion. Configure subject-specific defaults in the extension where they are used and edit the companion’s craft blocks in SillyTavern. [Guidance and checks](src/v10.js) · [Editable prompt templates](src/prompts.js)
 
 ## Openings, scene state, and story time
 
@@ -156,7 +156,7 @@ In **Story now › First message**, you can pick a character-card greeting under
 
 ### Track and edit a scene
 
-In **Story now › Current scene**, you can see the location, time, date, weather, cast, environment and any known details about the characters in the scene. You can use **Protect from automatic changes** to keep your edit in later replies. With protection off, the extension saves the edit with the current reply. When editing a past reply’s scene, you can choose whether to change its snapshot alone or update the current scene too. To change story prose or durable facts, you can use the host editor or **Correct a story fact** from the reply menu. [Snapshot implementation](src/state.js) · [Current scene interface](src/ui/state.js)
+In **Story now › Current scene**, you can see the location, time, date, weather, cast, environment and any known details about the characters in the scene. You can use **Protect from automatic changes** to keep your edit in later replies. With protection off, the extension saves the edit with the current reply. When editing a past reply’s scene, you can choose whether to change its snapshot alone or update the current scene too. To change story prose or durable facts, you can use SillyTavern’s editor or **Correct a story fact** from the reply menu. [Snapshot implementation](src/state.js) · [Current scene interface](src/ui/state.js)
 
 ### How time, date, and weather move
 
@@ -189,7 +189,7 @@ Open **Story now › Portrayal & knowledge** or **Story now › Emotions & relat
 
 ### Character color and narrative attribution
 
-In **Story now › Dialogue colors**, you can see or change a character’s color. The extension assigns colors from a fixed palette and applies them when it can identify who spoke or thought a line. Ordinary dialogue such as `“You’re late,” Mara said.` gives the extension a name to match. When it cannot identify the speaker, it can leave the host’s default styling. Under **Customize speaker attribution prompt**, you can read or edit the wording the extension sends to the model about identifying speakers in the prose. If the extension cannot tell who spoke, you can edit the reply to name the speaker. [Attribution](src/dialogue.js) · [Color settings and rendering](src/ui/v10.js)
+In **Story now › Dialogue colors**, you can see or change a character’s color. The extension assigns colors from a fixed palette and applies them when it can identify who spoke or thought a line. Ordinary dialogue such as `“You’re late,” Mara said.` gives the extension a name to match. When it cannot identify the speaker, it can leave SillyTavern’s default styling. Under **Customize speaker attribution prompt**, you can read or edit the wording the extension sends to the model about identifying speakers in the prose. If the extension cannot tell who spoke, you can edit the reply to name the speaker. [Attribution](src/dialogue.js) · [Color settings and rendering](src/ui/v10.js)
 
 ### Plot and autonomous opportunities
 
@@ -248,11 +248,11 @@ Open **Memory and World Info › Memory book** to find saved records and chapter
 
 For a style nudge against a repeated phrase, open **Story controls › Random instructions** and choose an instruction set with a phrase or pattern trigger, set **Where to look** to **Previous model reply**, and set chance to 100% if it should always fire when eligible. Example trigger `landed like`. Write a version that asks for plain, direct phrasing in the next turn. Use a cooldown if the same phrase could otherwise prompt repeated nudges. The extension checks the trigger locally and sends the instruction with the next reply request. [Instruction timing](src/engine.js) · [Instruction editor](src/ui/editor.js)
 
-A book can use literal terms, patterns and activation rules without a separate search service. When you edit an entry in a book the extension made, **Suggest Primary Keywords with AI** sends one optional model request for terms based on the entry’s title and text. You can review and save the terms you want. The extension then matches those terms in code. If you use another extension for vector retrieval, you can configure it in the host. [Keyword assistance](src/book-keywords.js) · [Trigger sources](src/book-triggers.js)
+A book can use literal terms, patterns and activation rules without a separate search service. When you edit an entry in a book the extension made, **Suggest Primary Keywords with AI** sends one optional model request for terms based on the entry’s title and text. You can review and save the terms you want. The extension then matches those terms in code. If you use another extension for vector retrieval, you can configure it in SillyTavern. [Keyword assistance](src/book-keywords.js) · [Trigger sources](src/book-triggers.js)
 
 ### What is selected, observed, and sent
 
-The extension can assemble compact story notes using the scene, cast, place, latest relevant mentions, chapter summaries, and eligible plot and fact records. It manages separate budgets for story notes, chapters, and structured state. Known people or places can be included by the extension’s story record relevance rules even when a native keyword would not fire. Entries that belong only in a narrow situation can use an explicit managed recall rule. Native selections and records included in the chat’s World Info book’s notes are reported as distinct sources. An entry selected by the host scanner can still be omitted by its selected budget or by later host configuration.
+The extension can assemble compact story notes using the scene, cast, place, latest relevant mentions, chapter summaries, and eligible plot and fact records. It manages separate budgets for story notes, chapters, and structured state. Known people or places can be included by the extension’s story record relevance rules even when a native keyword would not fire. Entries that belong only in a narrow situation can use an explicit managed recall rule. Native selections and records included in the chat’s World Info book’s notes are reported as distinct sources. An entry selected by the SillyTavern scanner can still be omitted by its selected budget or by later SillyTavern configuration.
 
 In **Review › Reply guidance history**, expand the reply and open **World Info selections**. You can see the source book, its role and the selection reason when available. With **Confirmed in prompt**, the extension found the entry’s wording in the assembled request, sometimes inside a combined story notes block. With **Delivery unconfirmed**, the extension recorded the selection and could not confirm the wording in the assembled request. For entry titles and sources, you can use the compact World Info card under the reply. For guidance wording, estimates or changes, you can open the full reply record. [Story bridge](src/engine.js) · [Receipt UI](src/ui/sent.js) · [Context dashboard](src/ui/context-dashboard.js)
 
@@ -264,9 +264,9 @@ In **Memory and World Info › Memory › Chapters**, you can turn on **Chapter 
 
 The extension makes a separate model request to write a chapter. In **Memory › Chapters**, **Newest chapters in full** defaults to two. The extension includes those summaries in full when they fit and uses a condensed account for older chapters. When the chapter view runs out of room, the extension can shorten even a recent summary. A separate call can combine older summaries once they reach the roll-up threshold. When you enable retirement, the extension moves finished threads, revealed secrets, paid-off details and finished off-screen activities into chapter history. It can undo those changes when the affected records are still safe to restore. [Chapter summaries](src/chapters.js) · [Chapter view](src/memory/story-so-far.js)
 
-### Raw message window and the host Chat History block
+### Raw message window and SillyTavern Chat History block
 
-Keep the host preset’s **Chat History** block enabled when you want the model to receive the remaining visible conversation. The extension summarizes and hides covered messages through host history semantics. The host assembles full-text chat history from eligible messages. Turning the block off can omit even the newest conversation, while extension summaries and lore continue via their injection paths.
+Keep the SillyTavern preset’s **Chat History** block enabled when you want the model to receive the remaining visible conversation. The extension summarizes and hides covered messages through SillyTavern history semantics. SillyTavern assembles full-text chat history from eligible messages. Turning the block off can omit even the newest conversation, while extension summaries and lore continue via their injection paths.
 
 | Control | What it changes |
 | --- | --- |
@@ -275,9 +275,9 @@ Keep the host preset’s **Chat History** block enabled when you want the model 
 | **Protect recent history by → Estimated tokens** | Retains whole messages within the estimated token budget, with the newest two story messages protected. Default token value 8,000 when switching to this unit. |
 | **Apply to saved chapters now** | Reapplies the chosen window to already saved chapter coverage without a model request. |
 | **Room for Recall (tokens)** and **Chapter notes budget** | Controls separate approximate budgets for selected story facts and summary recall. |
-| **Last observed request** | Counts the history and available prompt categories observed at the host assembly hook. It can show extension story notes, chapters, directions, state, and other prompt material that can be recognized. |
+| **Last observed request** | Counts the history and available prompt categories observed at the SillyTavern assembly hook. It can show extension story notes, chapters, directions, state, and other prompt material that can be recognized. |
 
-The window protects the greeting and uncovered recent history. The slider target applies to history with saved coverage. The host may still trim the request for its context limit. Token sizes are text estimates, approximately one token per four characters. Provider tokenization, request wrappers, and other extensions may change the final size. The dashboard identifies what it can observe. It cannot provide billing or cache-hit counts. If both the host’s summary extension and this extension are active, inspect both configurations and the receipt before assuming there is only one recap in context. [Coverage and hiding](src/chapters.js) · [Hide ownership](src/hide.js) · [Context estimates](src/context-budget.js) · [Dashboard](src/ui/context-dashboard.js)
+The window protects the greeting and uncovered recent history. The slider target applies to history with saved coverage. SillyTavern may still trim the request for its context limit. Token sizes are text estimates, approximately one token per four characters. Provider tokenization, request wrappers, and other extensions may change the final size. The dashboard identifies what it can observe. It cannot provide billing or cache-hit counts. If both SillyTavern’s summary extension and this extension are active, inspect both configurations and the receipt before assuming there is only one recap in context. [Coverage and hiding](src/chapters.js) · [Hide ownership](src/hide.js) · [Context estimates](src/context-budget.js) · [Dashboard](src/ui/context-dashboard.js)
 
 ### Catch up or rebuild any chat
 
@@ -322,13 +322,13 @@ Before generation, the extension reverses the outgoing reply’s tracked world c
 | Edit the newest model reply | Invalidates generated state from that reply, reverses supported automatic world changes, and schedules story repair where enabled. The checker can also reassess eligible instruction compliance. |
 | Edit an older model reply | Invalidates generated state from that point forward. Replayable derived world changes and overlapping summaries are marked or withdrawn. A repair reads the affected surviving story in batches when needed. Authored information and protected corrections keep their own provenance. |
 | Delete the last few messages | Drops records tied to deleted messages, reconciles the world and timing, and repairs the surviving tail if its state needs reconstruction. |
-| Delete a range in the middle | Coalesces host deletion events and finds the earliest changed point. Subsequent derived state can be invalidated and rebuilt from the replies that remain. |
+| Delete a range in the middle | Coalesces SillyTavern deletion events and finds the earliest changed point. Subsequent derived state can be invalidated and rebuilt from the replies that remain. |
 | Ordinary swipe or regenerate | Uses the previous turn’s planned instruction, style, or dice choices where applicable. Changing the accepted swipe reconciles stored snapshots and supported world side effects. **Pick again** explicitly asks for new random choices. |
 | Branch at an earlier point | When SillyTavern identifies a new branch, the extension can copy the parent’s owned Memory book and rewind recorded changes made after the branch point. If the source book is unconfirmed, the extension can attach it as a Base book and set up a separate writable book for the branch. |
 | Branch creation or rollback fails | The extension reports an error. If the branch cannot safely attach a copied world, it can detach the unsafe parent reference so the branch cannot file into the parent accidentally. Unsupported historical or manual changes can require review. |
 | Start a new chapter chat | Creates a new continuation book and seeds the new timeline from the approved handoff, as described above. |
 
-Automatic repair depends on the active story and memory components, the host’s edit and deletion events, and usable audit records. Simple rollback can complete without AI. Extracting revised historical state or rewriting an overlapping summary can require one request per affected batch. A legacy chat that predates recorded provenance can leave changes for **Current scene** review or a fresh historical rebuild. [Refresh coordinator](src/story-refresh.js) · [World synchronization](src/worldflow.js) · [Repair jobs](src/chapters.js)
+Automatic repair depends on the active story and memory components, SillyTavern’s edit and deletion events, and usable audit records. Simple rollback can complete without AI. Extracting revised historical state or rewriting an overlapping summary can require one request per affected batch. A legacy chat that predates recorded provenance can leave changes for **Current scene** review or a fresh historical rebuild. [Refresh coordinator](src/story-refresh.js) · [World synchronization](src/worldflow.js) · [Repair jobs](src/chapters.js)
 
 ## Random instructions
 
@@ -534,14 +534,14 @@ the goal is done" can start the next goal from that list.
 - **Story phases** are off by default. Each phase starts at a reply number and can supply a chance multiplier and an optional prompt line. The initial examples are Opening 50% from reply 1, Rising 100% from reply 11, and Long run 125% from reply 41. A multiplier of zero prevents new starts during that phase.
 - In **Story controls › Story pacing › Tags to skip**, you can enter exact event tags. The extension leaves matching items out of eligible event rolls. The model interprets any boundaries or style preferences you write in prose.
 
-Reply timers are evaluated using the chat’s accepted replies, including replies hidden from model history. Native host World Info timers use the host’s scanned message timing, so the same numerical settings can behave differently across those systems. [Settings defaults](src/store.js) · [Pacing](src/pacing.js) · [Selection engine](src/engine.js)
+Reply timers are evaluated using the chat’s accepted replies, including replies hidden from model history. Native SillyTavern World Info timers use SillyTavern’s scanned message timing, so the same numerical settings can behave differently across those systems. [Settings defaults](src/store.js) · [Pacing](src/pacing.js) · [Selection engine](src/engine.js)
 
 ### Which system rolls what
 
 | Mechanism | What triggers it | Result supplied to the model |
 | --- | --- | --- |
 | **Structured explicit action check** | A user queues a check from **Action check** on the Quick action bar. Ordinary replies need no manual roll. | One action, actor, relevant stat, d20 result, modifier, total, difficulty, and success or failure. |
-| **Autonomous world event** | A code-side draw can run on an eligible normal structured turn with its module enabled. | An optional narrative opportunity. An outcome exists only when the accepted story establishes it. |
+| **Autonomous world event** | A code-side draw can run on an eligible normal structured turn with its feature enabled. | An optional narrative opportunity. An outcome exists only when the accepted story establishes it. |
 | **Random story events** and **Random instructions** | The item or set’s timing, eligibility, chance, and weight controls. | Selected directions or parts of a required story event. These numbers select content. |
 
 In the **Action check** editor, you can choose who rolls, describe the action, choose a stat and enter a difficulty. The extension queues the check for your next message. It rolls one d20, adds the saved stat modifier and compares the total with the difficulty. The model receives the result with the reply request. [Dice](src/dice.js) · [Action check editor](src/ui/quick-action-fields.js)
@@ -552,7 +552,7 @@ In the **Action check** editor, you can choose who rolls, describe the action, c
 
 Look for a **Customize … prompts** disclosure where the action is used. You can open the named prompt, edit the wording and use **Update** to save it. **Restore default prompt** clears the override and loads the extension’s built-in wording. Some chat-local guidance fields label this action **Restore default** alongside **Discard draft**. Installed defaults can change while existing custom text stays in use. Extension template overrides are saved separately from individual event items and instructions.
 
-Prompt editors expose the relevant prose, system message, and writer guidance by name when available. The application still assembles runtime data, role, placement, schema, and user input. For example, the chapter template supplies the wording for the summary and the code supplies the historical message range and expected JSON shape. Template overrides must be nonempty, can be up to 12,000 characters, and must retain required single-brace variables such as `{parts}`, `{direction}`, `{instruction}`, and `{order}`. Double braces preserve host macros for later expansion. [Template registry](src/prompts.js) · [Editor and change status](src/ui/prompts.js)
+Prompt editors expose the relevant prose, system message, and writer guidance by name when available. The application still assembles runtime data, role, placement, schema, and user input. For example, the chapter template supplies the wording for the summary and the code supplies the historical message range and expected JSON shape. Template overrides must be nonempty, can be up to 12,000 characters, and must retain required single-brace variables such as `{parts}`, `{direction}`, `{instruction}`, and `{order}`. Double braces preserve SillyTavern macros for later expansion. [Template registry](src/prompts.js) · [Editor and change status](src/ui/prompts.js)
 
 | Feature | Where to look for its prompt editors |
 | --- | --- |
@@ -572,7 +572,7 @@ Prompt editors expose the relevant prose, system message, and writer guidance by
 | Portrayal and character knowledge | **Story now › Portrayal & knowledge**. |
 | Emotions and relationships | **Story now › Emotions & relationships**. |
 | Speaker attribution and action-check wording | **Story now › Dialogue colors** and **Action check** on the Quick action bar, respectively. |
-| Planning, prose-first handling, commentary voice, Roast formatting and feedback | **Settings › Features**. |
+| Planning, prose-first handling, commentary voice, Roast formatting and feedback | **Setup › Advanced**. |
 | Correction tracing, stored correction canon, and regeneration | **Story now › Correct story facts**, or the correction disclosure on an eligible reply. |
 | Guided swipe framing | Beneath an eligible reply in **Swipe**, or under **Connections and models › Connections**. |
 
@@ -581,11 +581,11 @@ Prompt editors expose the relevant prose, system message, and writer guidance by
 | Macro | Meaning |
 | --- | --- |
 | `{{char}}` / `{{user}}` | Active character and persona names. |
-| `{{description}}` / `{{charDescription}}` | Character-card description, where supported by the host macro system. |
+| `{{description}}` / `{{charDescription}}` | Character-card description, where supported by the SillyTavern macro system. |
 | `{{personality}}` / `{{charPersonality}}` | Character-card personality. |
 | `{{scenario}}` / `{{charScenario}}` | Character-card scenario. |
 | `{{persona}}` | Active user persona description. |
-| `{{mesExamples}}` / `{{mesExamplesRaw}}` | Host character-card dialogue example macros. |
+| `{{mesExamples}}` / `{{mesExamplesRaw}}` | SillyTavern character-card dialogue example macros. |
 | `{{char.they}}`, `{{char.them}}`, `{{char.their}}`, `{{char.theirs}}`, `{{char.themself}}` | Pronoun forms resolved from the extension’s chat settings. The five equivalent `{{user.…}}` forms are available. |
 
 When you use AI to write instructions, the extension temporarily sends placeholders such as `[[personality]]` and `[[char]]`. It puts the double braces back in the draft so the placeholders work in other chats. In conditional story events, the extension fills in `[thread]`, `[secret]` and `[plan]` from eligible Memory book records. [Placeholder handling](src/writer.js) · [Pronoun storage](src/store.js)
@@ -606,7 +606,7 @@ Open **Story controls › Story pacing › Where your lists are kept** to choose
 
 In **Review › Request memory**, you can preview the next request or pick an earlier reply to see which saved details the extension selected for that reply. To see why the extension left blocks out, turn on **Keep a log of what was not sent** in **Review › Diagnostics log** before you ask for the reply. You can then open **Diagnostics log: what was not sent** on the reply’s record in **Reply guidance history**. In **Review › Tracker token use**, you can check how much space the tracker entries take. [Request memory](assets/help/pages/what-was-sent.md) · [Diagnostics log](assets/help/pages/diagnostics-log.md) · [Tracker token use](assets/help/pages/tracker-book-size.md)
 
-Open **Review › Reply guidance history** and expand a reply. Receipts are tied to the accepted reply or its swipe. What you can inspect depends on whether the host exposed the generation hooks and which data was captured when that reply was made.
+Open **Review › Reply guidance history** and expand a reply. Receipts are tied to the accepted reply or its swipe. What you can inspect depends on whether SillyTavern exposed the generation hooks and which data was captured when that reply was made.
 
 | Receipt section or action | What it means |
 | --- | --- |
@@ -629,7 +629,7 @@ In **Story controls › Story pacing › Follow-through checks**, turn on **Chec
 
 In **Review › Request log**, you can look up the extension’s separate model requests and actions such as a saved story correction. You can inspect the job, what the extension sent and received, and any errors or validation messages. You can use **Copy the log** or **Save the log as a file**. The extension keeps up to 120 entries on this device and clips each request to 6,000 characters and each answer to 16,000. Entries can include story text and prompts. To inspect the normal reply request, use **Reply guidance history** and **Last observed request** on **Context & memory**. [Log storage](src/log.js) · [Log UI](src/ui/log.js)
 
-In **Connections and models › Connections › Model call settings**, you can choose which connection the extension uses for each separate model request. On **Connections**, **Give the AI more room to answer** raises the output budget to three times its usual size plus 1,500 tokens, up to 8,000 tokens. If the model returns an empty answer, you can try the action again. [AI requests](src/ai.js) · [Host bridge](src/st.js)
+In **Connections and models › Connections › Model call settings**, you can choose which connection the extension uses for each separate model request. On **Connections**, **Give the AI more room to answer** raises the output budget to three times its usual size plus 1,500 tokens, up to 8,000 tokens. If the model returns an empty answer, you can try the action again. [AI requests](src/ai.js) · [SillyTavern bridge](src/st.js)
 
 ### Requests and token costs
 
@@ -652,15 +652,15 @@ If an auxiliary request returns incomplete data, open **Review › Request log**
 
 ### One turn from assembly to filing
 
-1. **Initialize.** [`index.js`](index.js) waits for the host context, mounts the panel, initializes the engine, and subscribes to available host events. The extension uses the host’s JavaScript context, its current character and persona, native book APIs, and its generation and save services. Missing integration hooks can limit particular features. They do not install a separate server.
+1. **Initialize.** [`index.js`](index.js) waits for the SillyTavern context, mounts the panel, initializes the engine, and subscribes to available SillyTavern events. The extension uses SillyTavern’s JavaScript context, its current character and persona, native book APIs, and its generation and save services. Missing integration hooks can limit particular features. They do not install a separate server.
 2. **Prepare.** Before the extension sends a reply request, it records any queued check, can finish processing deleted messages and makes sure the chat has a World Info book when it needs one. If a previous instruction check is still running and could affect what the extension sends next, it can wait up to 20 seconds for the result. You can preview token counts without advancing the turn.
 3. **Gather.** `WORLDINFO_ENTRIES_LOADED` can add assigned books, apply scope and exclusions, and make relevant extension-managed material available to the scanner. `WORLDINFO_SCAN_DONE` handles the extension selection paths, deduplication, and scheduled injection. The selector reads accepted reply records when deciding what is new, sticky, overdue, already used, or due again. It treats swipes or continuations according to the turn being replaced or continued.
 4. **Observe.** `CHAT_COMPLETION_PROMPT_READY` gives the extension an assembled request to inspect. It reconciles selections against observed text, records approximate size, and applies supported reply-artifact handling. The extension identifies its own background requests so these do not replace the last observed story request. Impersonation and background generations are excluded from ordinary direction selection and should not consume a story timer.
-5. **Stream.** When the host exposes streamed text, the extension can show reply progress while the text arrives.
-6. **Save.** After the host accepts a reply, the extension saves what was sent for that reply and any supported extras it returned. The extension can queue Capture or an instruction check after an eligible reply. Capture reads the reply and saves story details for the chat.
+5. **Stream.** When SillyTavern exposes streamed text, the extension can show reply progress while the text arrives.
+6. **Save.** After SillyTavern accepts a reply, the extension saves what was sent for that reply and any supported extras it returned. The extension can queue Capture or an instruction check after an eligible reply. Capture reads the reply and saves story details for the chat.
 7. **Reconcile.** `MESSAGE_SWIPED`, `MESSAGE_EDITED`, `MESSAGE_DELETED`, and `CHAT_CHANGED` feed synchronization and rebuild paths. The extension replays or reverses attributable state using recorded changes. Shared or manually modified material that cannot be reverted exactly can trigger a review instead of a destructive overwrite.
 
-[Lifecycle and injection](src/engine.js) · [Host bridge](src/st.js) · [World transactions](src/worldflow.js) · [Refresh coordinator](src/story-refresh.js)
+[Lifecycle and injection](src/engine.js) · [SillyTavern bridge](src/st.js) · [World transactions](src/worldflow.js) · [Refresh coordinator](src/story-refresh.js)
 
 ### Older structured updates
 
@@ -694,27 +694,27 @@ The extension takes a one-time backup of settings and custom prompts before conv
 
 | Scope | Storage | Examples |
 | --- | --- | --- |
-| App or installation | `extensionSettings.roleplay_instructions` via host settings | Set catalog and physical book mapping, cross-chat defaults, prompt overrides, connection selection, writer rules, dice sheets, and display configuration. |
+| App or installation | `extensionSettings.roleplay_instructions` via SillyTavern settings | Set catalog and physical book mapping, cross-chat defaults, prompt overrides, connection selection, writer rules, dice sheets, and display configuration. |
 | Chat | `chatMetadata.roleplay_instructions` | Workflow and chat overrides, Base book and reusable Lore book assignments, active Memory book for this chat, timers and locks, pronouns, goals, scene seeds, protection, corrections, and story clock data. |
 | Message and accepted swipe | `message.extra.roleplay_instructions` and the applicable `swipe_info` extra entry | Sent items, raw choices and checks, scene or character snapshot, World Info receipt, recorded file updates, and guided direction. |
-| Host World Info file | Entry fields and `extensions.ri` metadata. Shared sets use the book’s `extensions.ri.groups` and each entry’s `extensions.ri.set`. | Reusable versions, timing, event items, story facts, chapters, record kinds and provenance. Managed entries use `extensions.ri.type: "world"`. Structured records are stored as JSON in `extensions.ri.fields.data`. |
+| SillyTavern World Info file | Entry fields and `extensions.ri` metadata. Shared sets use the book’s `extensions.ri.groups` and each entry’s `extensions.ri.set`. | Reusable versions, timing, event items, story facts, chapters, record kinds and provenance. Managed entries use `extensions.ri.type: "world"`. Structured records are stored as JSON in `extensions.ri.fields.data`. |
 | Browser or webview | `localStorage.roleplay_instructions_log` | Capped local log of requests and diagnostics. |
 
-A native book contains data the host can export. The chat file contains the linkage to that book and the reply-level audit history. Back up both when you need to move an ongoing story. A standalone book export cannot recreate the exact accepted swipe, timers, or protected chat fields. Shared books can be written through the host’s normal APIs. Copies used for historical inspection and new chapters have separate ownership and lifetimes. [Settings and migrations](src/store.js) · [Book persistence](src/books.js) · [World records](src/world.js) · [Host file bridge](src/st.js)
+A native book contains data SillyTavern can export. The chat file contains the linkage to that book and the reply-level audit history. Back up both when you need to move an ongoing story. A standalone book export cannot recreate the exact accepted swipe, timers, or protected chat fields. Shared books can be written through SillyTavern’s normal APIs. Copies used for historical inspection and new chapters have separate ownership and lifetimes. [Settings and migrations](src/store.js) · [Book persistence](src/books.js) · [World records](src/world.js) · [SillyTavern file bridge](src/st.js)
 
 ## Troubleshooting
 
 | Symptom | Check |
 | --- | --- |
-| Companion selected and structured settings missing | Check the exact active host preset name and API mode in **Settings › Features**. Check the installed branch and reload. |
-| Instructions from both a preset and the extension | Inspect the host preset prompt blocks and extension module ownership for this chat. Turn off individual story features in **Settings › Features** when your preset supplies them. |
+| Companion selected and structured settings missing | Check the exact active SillyTavern preset name and API mode in **Setup › Advanced**. Check the installed branch and reload. |
+| Instructions from both a preset and the extension | Inspect SillyTavern preset prompt blocks and extension feature ownership for this chat. Turn off individual story features in **Setup › Advanced** when your preset supplies them. |
 | The model receives too much lore | Expand **World Info selections** and compare native selections with the separate story notes block. Inspect the entry’s native or managed activation, source and probability, any parallel role assignment, and the applicable note budget. |
 | Imported entries seem to show 100% chance | Check the individual entry, including its enabled native probability field, rather than reading a new bulk edit form as existing entry settings. |
 | Date or weather missing | Check the accepted **Current scene** and edit a known date or weather anchor. For a chapter opening inspect the approved scene fields and continuation record. A blank provider field on its own cannot establish new weather or chronology. |
 | Wrong weekday after a fictional time skip | Verify the prior full date and elapsed time. Check whether your calendar is one supported by the clock’s rollover or needs an explicit date in the scene update. |
 | Roast configured but missing | Check **Roast generation**, **Show Roast cards**, and whether the accepted reply returned a parseable Roast. Older turns need an existing commentary field. |
-| Reply planner text visible in prose | Inspect the host prompt combination and emitted markup. Paired requests use a supported `<reply_plan>` outline format, and recognized Vexa page formats have fallback parsing. |
-| Too many or too few words | Compare the active preset’s length block, the extension’s live writing guidance, and the host output token setting. The notes measurement applies to prose and estimates dialogue share from quotes. |
+| Reply planner text visible in prose | Inspect SillyTavern prompt combination and emitted markup. Paired requests use a supported `<reply_plan>` outline format, and recognized Vexa page formats have fallback parsing. |
+| Too many or too few words | Compare the active preset’s length block, the extension’s live writing guidance, and SillyTavern output token setting. The notes measurement applies to prose and estimates dialogue share from quotes. |
 | Context stays high after lowering the history slider | Check whether the expected range is covered by saved chapters and whether **Apply to saved chapters now** is needed. The protected greeting and uncovered messages remain available. Compare the last request rather than the number of messages displayed in the chat. |
 | A branch appears to be using the parent’s book | Check **World Info permissions** for the branch’s writable book and any Base books it reads. If the extension reported that the copy failed, you can reopen the branch to retry. |
 | A source match or historical record cannot be repaired | In **Review › Request log**, check the validation result. You can also check the exact wording, the source quote and any lock you set. You can save a local correction or use **Catch up and rebuild** when available. |
@@ -723,10 +723,10 @@ A native book contains data the host can export. The chat file contains the link
 ## Source and verification
 
 - The extension-wide UX specification records the shared navigation, interaction and accessibility requirements. Its verification follows the corresponding tasks across chat and the panel.
-- [`src/engine.js`](src/engine.js), [`src/st.js`](src/st.js), and [`src/components.js`](src/components.js) cover host events, request assembly, and component selection.
+- [`src/engine.js`](src/engine.js), [`src/st.js`](src/st.js), and [`src/components.js`](src/components.js) cover SillyTavern events, request assembly, and component selection.
 - [`src/v10.js`](src/v10.js), [`src/state.js`](src/state.js), [`src/story-clock.js`](src/story-clock.js), and [`src/worldflow.js`](src/worldflow.js) cover story state, structured validation, time, and world transactions.
 - [`src/chapters.js`](src/chapters.js), [`src/recall.js`](src/recall.js), [`src/book-triggers.js`](src/book-triggers.js), and [`src/context-budget.js`](src/context-budget.js) cover memory and recall.
 - [`src/books.js`](src/books.js), [`src/events.js`](src/events.js), [`src/goals.js`](src/goals.js), and [`src/pacing.js`](src/pacing.js) cover scheduled choices and their state.
 - [`src/prompts.js`](src/prompts.js), [`src/writer.js`](src/writer.js), and [`src/ui/prompts.js`](src/ui/prompts.js) cover editable prompt components and AI authoring.
-- [`tests/README.md`](tests/README.md) explains the host fixture, mock service, browser configuration, and coverage. The focused suite can run with `node --test tests/unit/*.mjs tests/unit/*.cjs`. Host interaction tests exercise representative flows in SillyTavern using a mock model. Provider behavior and native mobile host behavior can differ.
+- [`tests/README.md`](tests/README.md) explains the SillyTavern fixture, mock service, browser configuration, and coverage. The focused suite can run with `node --test tests/unit/*.mjs tests/unit/*.cjs`. Interaction tests exercise representative flows in SillyTavern using a mock model. Provider behavior and behavior in the native mobile app can differ.
 - Prior verification, preset comparisons and design decisions for this branch are kept in the working repository.

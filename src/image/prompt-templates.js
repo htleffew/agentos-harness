@@ -1,10 +1,10 @@
-// The code half of each template set. The wording is plain text in model-profiles.json (templates.families), one
+// IG8: the code half of each template set. The wording is plain text in model-profiles.json (templates.families), one
 // set of named parts per model family and job, which she can override or vary (template-store.js). This file fills
 // those parts: it orders the references, numbers the slots, writes the layout rows and picks which part a request uses.
 // The builder (prompt-builder.js) has already taken story names out, applied the model's look practice, named each
 // person by a handle, written each person's block (look line, height band, current outfit), the scene line and the
 // background line. Every template keeps that order: one block per person, then the scene, then the background.
-// Each template source describes the model-specific reference and prompt format.
+// Sources are docs/ux-overhaul/audit/IG2-prompting.md (cited per job in the profile) and C:\image-bench\bench\v2.py.
 
 const ORD = ['first', 'second', 'third', 'fourth', 'fifth', 'sixth', 'seventh', 'eighth', 'ninth', 'tenth'];
 const COUNT = ['', 'one person', 'exactly two people', 'exactly three people', 'exactly four people'];
@@ -32,7 +32,7 @@ export function render(text, values) {
     return out.replace(/\s+/g, ' ').trim();
 }
 
-/** Write an ordinal label for one or more 1-based reference slots. */
+/** "the first image" or "the first, second and third images" for 1-based slot numbers (v2.py ords). */
 export function ords(slots) {
     const w = slots.map(n => ORD[n - 1]);
     return w.length === 1 ? `the ${w[0]} image` : `the ${w.slice(0, -1).join(', ')} and ${w[w.length - 1]} images`;
@@ -48,7 +48,7 @@ function needPeople(ctx, n, what) {
     if (n && ctx.people.length !== n) throw new Error(`The ${what} job draws ${n === 1 ? 'one person' : `${n} people`}; this scene has ${ctx.people.length}.`);
 }
 
-/** Order FLUX layout boxes left to right on a 0 to 1000 grid in [y_min, x_min, y_max, x_max] order. */
+/** Layout boxes on FLUX's 0 to 1000 grid, [y_min, x_min, y_max, x_max], left to right (v2.py BOX_L, BOX_R, height_boxes). */
 export function layoutBoxes(people, touching) {
     const n = people.length, left = 60, right = 940, top = 60, bottom = 1000, span = right - left;
     const tallest = Math.max(...people.map(p => p.height.cm));
@@ -62,12 +62,7 @@ export function layoutBoxes(people, touching) {
 }
 
 const base = ctx => ({ scene: ctx.scene, background: ctx.background, count: COUNT[ctx.people.length] });
-const personValues = p => ({
-    where: p.where,
-    handle: p.where && p.handle.endsWith(` ${p.where}`) ? p.handle.slice(0, -(p.where.length + 1)) : p.handle,
-    block: p.block,
-    body: p.bodySentence,
-});
+const personValues = p => ({ where: p.where, handle: p.handle, block: p.block, body: p.bodySentence });
 /** One line per person: `person` when several are drawn, `personAlone` when one is. */
 const peopleLines = (ctx, T) => ctx.people.map(p => render(ctx.people.length > 1 ? T.person : T.personAlone, personValues(p))).join(' ');
 
@@ -100,7 +95,7 @@ function fluxBoxes(ctx, touching) {
     });
     const anyRef = refs.length > 0;
     const prompt = render(T.boxMain, { ...base(ctx), people: lines.join(' '), identity: anyRef ? render(T.boxIdentity, {}) : '',
-        // Tell the rewriter to create a new scene when a reference is present.
+        // v2.py: the official upsampler first read the face pick as a canvas to keep (test of 26 November)
         newScene: anyRef ? render(T.boxNewScene, {}) : '' });
     return { prompt: `${prompt} ${JSON.stringify(rows)}`, refs, upsample: 'i2i_bbox', boxes: { form: 'flux_bbox', rows } };
 }
@@ -236,7 +231,7 @@ function hidreamPeople(ctx, touching, maxEach) {
     let layout = null;
     if (ctx.people.length > 1 && refs.length) {
         // One relative box per reference picture, in reference order, the maker's [x1, x2, y1, y2] form; the desktop draws the
-        // bordered references and the layout picture with the maker's create_layout_reference_images.
+        // bordered references and the layout picture with the maker's create_layout_reference_images (v2.py hidream_layout).
         const boxes = layoutBoxes(ctx.people, touching);
         layout = { form: 'hidream_xxyy', boxes: refs.map(r => { const b = boxes[ctx.people.findIndex(p => p.handle === r.person)]; return [b[1] / 1000, b[3] / 1000, b[0] / 1000, b[2] / 1000]; }) };
     }
@@ -281,7 +276,8 @@ for (const job of ['new_person', 'group', 'interaction']) {
         return { prompt: render(T.main, { ...base(ctx), people: peopleLines(ctx, T) }), refs: [] };
     };
 }
-// A solo identity LoRA uses text conditioning. Open the person's block with the trigger and noun.
+// One known person from their own LoRA (the profile's choice since her O5 and O1 rulings): no references, the person's block
+// opens with their trigger and noun, as the desk's Character A, B or C alone workflow writes it.
 zimage.one_known = ctx => {
     needPeople(ctx, 1, 'one known person');
     const original = 'Photograph, natural light, realistic proportions. A photograph of {block}. {scene} {background}';

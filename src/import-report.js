@@ -1,4 +1,4 @@
-// Import report. After a preset or plugin file is read into the block bank and the option banks, code compares what
+// Import report (B46). After a preset or plugin file is read into the block bank and the option banks, code compares what
 // the file held with what was stored. The report exists only when something was approximated or left out; a clean
 // import keeps its short confirmation and nothing else. No model call: every check is a comparison of data.
 //
@@ -20,7 +20,7 @@ export function sourceLosses(format, parsed, result) {
         for (const p of parsed.prompts || []) {
             const name = plainName(p.name || p.identifier);
             if (!read.has(name)) continue;
-            // The block bank keeps the in-chat position, depth and reply types; storedLosses checks what it stored.
+            // The block bank keeps the in-chat position, depth and reply types (B56); storedLosses checks what it stored.
             if (p.role && !ROLES.includes(p.role)) rows.push(approx(name, 'Role', p.role, 'system'));
         }
     } else if (format === 'plugin') {

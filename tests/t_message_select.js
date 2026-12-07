@@ -11,12 +11,12 @@ const { SELECT_ENTRY, selectEntryFor } = await import('../src/ui/message-menu.js
 const { QUICK_ACTION_KINDS, builtinQuickActions, costWords } = await import('../src/quick-actions.js');
 
 const chat = () => [
-    { name: 'Vesk', is_user: false, mes: 'The gate creaks.' },                                     // 0 greeting
+    { name: 'Hale', is_user: false, mes: 'The gate creaks.' },                                     // 0 greeting
     { name: 'Sam', is_user: true, mes: 'I step in.' },                                            // 1
-    { name: 'Vesk', is_user: false, mes: 'Rain on the slate.', is_system: true },                 // 2 already hidden
+    { name: 'Hale', is_user: false, mes: 'Rain on the slate.', is_system: true },                 // 2 already hidden
     { name: 'Narrator', is_user: false, mes: 'Night falls.', is_system: true, extra: { type: 'narrator' } }, // 3 notice
     { name: 'SillyTavern System', is_user: false, mes: 'Help text.', is_system: true, extra: { type: 'help' } }, // 4 notice
-    { name: 'Vesk', is_user: false, mes: 'A lamp gutters.' },                                     // 5
+    { name: 'Hale', is_user: false, mes: 'A lamp gutters.' },                                     // 5
     { name: 'tool', role: 'tool', mes: '', extra: { tool_invocations: [] } },                       // 6 tool call
 ];
 

@@ -2,16 +2,17 @@
 // changes for one reply on the Play sheet (More feeling, Calmer, Faster, Slower), an optional lift for exclaimed and
 // shouted lines, and saved presets. Everything here turns those choices into Chatterbox's own knobs in code; no model call.
 //
-// Expressiveness adjusts Chatterbox's exaggeration from 0.3 to 1.0. The default is 0.65.
+// The mapping. Expressiveness is Chatterbox's exaggeration, 0.3 to 1.0 on the sheet (the default 0.65 in the middle).
 // Steadiness moves temperature and cfg_weight together: steadier is a lower temperature (less variety from take to take)
-// and a slightly higher cfg_weight (closer to the clip). Pace adjusts cfg_weight, which Chatterbox documents as changing pacing (lower
+// and a slightly higher cfg_weight (closer to the clip). Pace never uses the server's speed control, which time-stretched
+// the audio and gave the distortion she heard; it moves cfg_weight, which Chatterbox documents as changing pacing (lower
 // is slower and more deliberate, chatterbox-tts 0.1.7 README), and the pauses RI sets between lines.
 import { VOICE_DEFAULTS } from './client.js';
 
-/** A character's starting delivery settings. */
+/** A character's settings before she moves anything: the default delivery. */
 export const DELIVERY_DEFAULT = Object.freeze({ expressiveness: VOICE_DEFAULTS.exaggeration, steadiness: 0, pace: 0 });
 
-/** The three sliders on a character's card. Steadiness and Pace start in the middle. */
+/** The three sliders on a character's card. Steadiness and Pace are steps either side of the default. */
 export const SLIDERS = Object.freeze({
     expressiveness: { label: 'Expressiveness', min: 0.3, max: 1, step: 0.05,
         help: 'How much feeling the voice puts into a line. The default is 0.65.',
@@ -37,7 +38,7 @@ export const MOMENTS = Object.freeze({
     slower: { label: 'Slower', pair: 'pace', change: { pace: -1 } },
 });
 
-/** Each slider has a test line. The Pace example has two sentences so you can hear the pause. */
+/** Test lines, one per slider, so her ear judges each one. Pace has two sentences, so its pause is heard too. */
 export const TEST_LINES = Object.freeze({
     expressiveness: 'You came back! After all this time, you actually came back.',
     steadiness: 'Listen to me. We leave at first light, we take the north road, and we stop for no one.',
@@ -73,7 +74,7 @@ export function deliveryOf(saved) {
     return out;
 }
 
-/** True when the delivery uses the defaults. */
+/** True when a delivery is the default one. */
 export const isDefault = delivery => Object.keys(DELIVERY_DEFAULT).every(name => delivery[name] === DELIVERY_DEFAULT[name]);
 
 /** The moment's change as one sum: { expressiveness, steadiness, pace }. moment is { feeling?: 'feeling'|'calmer', pace?: 'faster'|'slower' }. */
@@ -101,7 +102,7 @@ export function knobsFor(delivery = DELIVERY_DEFAULT, moment = {}, lift = 0) {
     };
 }
 
-/** How the pauses after a line stretch or shrink with pace: The default is 1. Faster delivery shortens the pause. */
+/** How the pauses after a line stretch or shrink with pace: 1 at the default, shorter when faster. */
 export function pauseFactor(delivery = DELIVERY_DEFAULT, moment = {}) {
     return round(clamp(1 - ((delivery.pace || 0) + momentChange(moment).pace) * STEP.pause, LIMITS.pause));
 }
@@ -156,17 +157,21 @@ export function toggleMoment(moment = {}, id) {
 // This reply's change lives in memory only, under the chat, reply and swipe, so it never reaches a character's sheet and
 // no other reply hears it.
 const moments = new Map();
+const MOMENTS_MAX = 200;
 export const momentFor = key => ({ ...(moments.get(key) || {}) });
 export function setMoment(key, moment) {
-    if (moment && Object.keys(moment).length) moments.set(key, { ...moment });
-    else moments.delete(key);
+    moments.delete(key);
+    if (!moment || !Object.keys(moment).length) return;
+    moments.set(key, { ...moment });
+    // A long chat drops its oldest reply changes first.
+    while (moments.size > MOMENTS_MAX) moments.delete(moments.keys().next().value);
 }
 /** Forget the moment changes of one reply (its key starts with chat|mesId|), or of every reply. */
 export function dropMoments(prefix) {
     for (const key of [...moments.keys()]) if (prefix === undefined || key.startsWith(prefix)) moments.delete(key);
 }
 
-// Named delivery presets live beside voices in extension settings.
+// Presets: named deliveries she saves and reuses ("Hale, angry"). Kept beside the voices in the extension's settings.
 
 /** The saved presets, sorted by name: [{ name, expressiveness, steadiness, pace }]. */
 export function listPresets(config) {
@@ -178,7 +183,7 @@ export function listPresets(config) {
 /** Save a delivery under a name, replacing a preset with the same name. Returns the problem, or ''. */
 export function savePreset(config, name, delivery) {
     const clean = String(name || '').replace(/\s+/g, ' ').trim();
-    if (!clean) return 'Name the preset first, for example "Vesk, angry".';
+    if (!clean) return 'Name the preset first, for example "Hale, angry".';
     if (clean.length > 60) return 'Keep the preset name under 60 characters.';
     const kept = (Array.isArray(config.presets) ? config.presets : []).filter(item => String(item?.name || '').trim().toLowerCase() !== clean.toLowerCase());
     config.presets = [...kept, { name: clean, ...deliveryOf({ delivery }) }];

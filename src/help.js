@@ -1,5 +1,6 @@
-// The reference guide and the help assistant's request. Everything here except askHelp runs in code with no host
-// state, so tests/t_help.js runs it in node: loading and parsing the guide, the word search over it (the MiniSearch index), and the request the assistant sends.
+// B58: the reference guide and the help assistant's request. Everything here except askHelp runs in code with no host
+// state, so tests/t_help.js runs it in node: loading and parsing the guide, the word search over it (MB4's MiniSearch
+// index), and the request the assistant sends.
 //
 // The guide ships in assets/help/: one hand-written Markdown file per menu page (pages/<id>.md) and per feature
 // (features/<id>.md), an index, and generated/app.json, which tests/t_help_host.js writes from the running extension:
@@ -212,13 +213,12 @@ export const saysNotCovered = text => fold(text).includes(fold(NOT_COVERED)) || 
 const SECRET = /key|token|secret|password|auth|cookie/i;
 // Saved text that comes from her chats, never sent with live state: drafts, caches and logs kept in the settings.
 const CHAT_TEXT = /draft|cache|history|^logs?$|Logs?$|recent|lastReply|lastMessage|results/i;
-const PRIVATE_LOCAL_SETTINGS = new Set(['imagePrivateProfile', 'imageSheets', 'imagePrompts', 'ownedBooks']);
 
 /** Her settings with keys, tokens and any chat text left out and long text cut, as compact JSON. */
 export function redactSettings(value, max = 7000) {
     const seen = new WeakSet();
     const text = JSON.stringify(value, (key, item) => {
-        if (key && (SECRET.test(key) || CHAT_TEXT.test(key) || PRIVATE_LOCAL_SETTINGS.has(key))) return undefined;
+        if (key && (SECRET.test(key) || CHAT_TEXT.test(key))) return undefined;
         if (typeof item === 'string') return item.length > 160 ? `${item.slice(0, 157)}...` : item;
         if (item && typeof item === 'object') { if (seen.has(item)) return undefined; seen.add(item); }
         return item;
@@ -246,7 +246,7 @@ export function defaultHelpChain(recommended) {
 }
 
 /**
- * a help route list saved in 10.0.51 gains the Main API at its end once. help is settings().help; mainAdded marks
+ * B59: a help route list saved in 10.0.51 gains the Main API at its end once. help is settings().help; mainAdded marks
  * the list as seen, so a Main API she removes afterwards stays removed. Returns true when the settings changed.
  */
 export function addMainToSavedHelpChain(help) {

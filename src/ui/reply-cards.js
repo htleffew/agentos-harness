@@ -1,6 +1,6 @@
 // The reply tray's cards (DESIGN.md 6.2, 6.3 and 6.5). `buildTrayCards` turns one reply's saved values into
 // the card descriptors reply-tray.js draws, in the order and mode of the chat's card setting (src/cards/catalog.js,
-// src/ui/tray-settings.js), through the shared templates (card-templates.js). Other modules add their cards with
+// src/ui/tray-settings.js), through the shared templates (card-templates.js). B20 and B22 add their cards with
 // `registerCardRenderer`. The header and chip helpers at the bottom serve the Current scene page and the Sent card.
 import { executionDetails } from './execution.js';
 import { button, h } from './dom.js';
@@ -110,7 +110,7 @@ registerCardRenderer('scene', env => {
         view.strip && h('p', { class: 'ri-tray-help' }, view.strip.source === 'header' ? 'From the reply\'s scene header.' : 'From the story state saved after the reply.'),
         footer(env),
     ];
-    // The tray draws place, time, weather and the environment as the scene banner at the top of Compact.
+    // B80: the tray draws place, time, weather and the environment as the scene banner at the top of Compact.
     const banner = { place: place.value, time: time.value, weather: weather.value, environment: on('environment') ? pick('environment', sc.environment).value : '' };
     return { first: [place.value, time.value].filter(Boolean).join(' · '), strip, banner, body };
 });
@@ -247,7 +247,7 @@ function personSection(person, env) {
             try { for (const tray of document.querySelectorAll('.ri-tray')) tray.dataset.stamp = ''; } catch { /* the redraw below covers this reply */ }
             view.redraw?.();
         } }, isPinned ? 'Unpin' : 'Pin');
-    // The person page, with the look line, height and photos the pictures use.
+    // IG4: the person page, with the look line, height and photos the pictures use.
     const sheet = h('button', { type: 'button', class: 'ri-btn ri-btn-ghost ri-c-sheet', 'aria-label': `Open ${person.name}'s character sheet`, title: 'Look line, height, photos and LoRA',
         onclick: event => { event.stopPropagation(); import('../image/sheets-page.js').then(m => m.openPersonPage(person.name)).catch(err => console.error('[RI] the person page did not open', err)); } }, 'Sheet');
     const hasValues = person.absent && [...STATE_FIELDS.map(([key]) => key), 'thoughts', 'facet', 'voice', 'outfit', 'holding', 'who', 'doing'].some(key => on(key) && present(read(key).value));
@@ -280,7 +280,7 @@ registerCardRenderer('characters', env => {
     const body = () => [shown.map(person => personSection(person, here)),
         more.length ? h('details', { class: 'ri-c-fold ri-c-more' }, h('summary', {}, `${more.length} more ${more.length === 1 ? 'character' : 'characters'}`),
             more.map(person => personSection(person, here))) : null, footer(env)];
-    // The closed row shows who is here, each with a short mood.
+    // B80: the closed row shows who is here, each with a short mood.
     const inReply = shown.filter(person => !person.absent);
     const line = guardLine(() => charactersHeadline(id, { people: inReply.length ? [...inReply, ...more] : shown, avatarOf: env.on('avatar') ? avatarSource : () => '', modules: view.modules }));
     const cast = () => {
@@ -305,7 +305,7 @@ for (const cardId of ['emotions', 'relationships', 'knowledge', 'plot']) {
         const { view } = env;
         if (!view.saved) return null;
         const mine = (view.rec.v10Changes || []).filter(record => worldCardKinds[cardId].kinds.includes(record.kind)).length;
-        // The closed row carries the card's own headline, never a bare count or "As of reply N".
+        // B80: the closed row carries the card's own headline, never a bare count or "As of reply N".
         const line = guardLine(() => savedHeadline(cardId, env));
         return { first: line?.text || (mine ? `${mine} recorded this reply` : ''), headline: line?.nodes,
             load: panel => renderWorldCard(cardId, panel, { load: view.saved.load, modules: view.modules, reply: view.rec, index: env.id,
@@ -317,7 +317,7 @@ function guardLine(fn) {
     try { return fn(); } catch (error) { console.warn('[Roleplay Instructions] card headline', error); return null; }
 }
 
-/** The headline of a saved-record card. */
+/** The headline of a saved-record card (B80, cards/headlines.js). */
 function savedHeadline(cardId, env) {
     const { view, id } = env;
     const modules = view.modules;
@@ -339,7 +339,7 @@ registerCardRenderer('changes', env => {
     const filed = on('filed') ? records : [];
     const closed = on('closed') ? records.filter(record => record.kind === 'event' && record.status === 'done') : [];
     const facts = view.saved && on('facts_on_record');
-    // What capture and upkeep changed because of this reply, from the memory change log, each with Undo and Restore.
+    // MB7: what capture and upkeep changed because of this reply, from the memory change log, each with Undo and Restore.
     const memory = on('filed') ? memoryChangeRows(id) : [];
     if (!records.length && !facts && !memory.length) return null;
     const list = items => rows(items.map(record => row(record.subject || words(record.id), [foldedValue(record.text || ''), chipList([{ text: record.kind, tone: record.kind === 'fact' ? 'mint' : 'indigo' }])])));
@@ -417,9 +417,9 @@ for (const id of ['lore', 'sent', 'notes']) {
 }
 const CARD_FIELD = { lore: 'entries', sent: 'sent', notes: 'notes' };
 
-// The parity cards and sections (src/ui/cards/), registered after the core cards they extend.
+// B20: the parity cards and sections (src/ui/cards/), registered after the core cards they extend.
 installParityCards({ register: registerCardRenderer, core: id => RENDERERS.get(id), openSwitch, config: () => trayCardConfig() });
-// Roll, Stats and the dice section of the Sent card (src/ui/cards/roll.js), after the Sent card the parity cards wrap.
+// B22: Roll, Stats and the dice section of the Sent card (src/ui/cards/roll.js), after the Sent card the parity cards wrap.
 installDiceCards({ register: registerCardRenderer, core: id => RENDERERS.get(id) });
 // Music: the song playing when the reply was written (src/ui/cards/music.js).
 installMusicCard({ register: registerCardRenderer, core: id => RENDERERS.get(id) });
@@ -448,7 +448,7 @@ export function buildTrayCards(view, config = trayCardConfig()) {
         if (!part) continue;
         if (asOf && def.family === 'story' && !CARD_FIELD[def.id] && def.id !== 'changes') {
             const body = part.body;
-            // The tray says once, in its scene banner, which reply the story cards describe; each row keeps its own headline.
+            // B80: the tray says once, in its scene banner, which reply the story cards describe; each row keeps its own headline.
             part = { ...part, asOf,
                 ...(typeof body === 'function' ? { body: () => [h('p', { class: 'ri-c-source ri-c-as-of' }, asOf), ...[].concat(body())] } : {}) };
         }

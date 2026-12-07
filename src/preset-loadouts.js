@@ -4,7 +4,7 @@
 // never shows in the prompt list. A disabled comment-macro row is the fallback carrier (row 39 of DESIGN.md 12):
 // SillyTavern keeps the row and its {{// ...}} macro expands to nothing, so the row sends no text even if enabled.
 //
-// Version 2 markers record the stack the loadout was made from: every card in its order with
+// Version 2 markers (A11 c.9 and c.3a, ticket B35) record the stack the loadout was made from: every card in its order with
 // source, hash and on or off state, the extension's own cards (the RI group) as they stand, and the records of every
 // customized version in the stack. The preset holds the blocks: the base's settings, the stack's blocks in her order, cards
 // from other presets under their namespaced identifiers, her versions under ri-bank-mine-<version id>, and blocks she took
@@ -18,7 +18,7 @@ export const MARKER_V1 = 1;
 export const MARKER_V2 = 2;
 const SEP = ' + RI ';
 const INSERT_FLAG = 'ri_bank_insert';
-/** The field a block's first reply travels in, in a preset and in the bank. */
+/** The field a block's first reply travels in, in a preset and in the bank (B56, B57). */
 export const LOADOUT_GATE = 'ri_not_before';
 const STACK_VERSION = 1;
 const own = (object, key) => object && Object.hasOwn(object, key) ? object[key] : undefined;
@@ -187,7 +187,7 @@ export async function deleteLoadout(manager, name) {
 }
 
 // ----------------------------------------------------------------------------------------------------------------------
-// Loadouts from version 2 stacks
+// Loadouts from stacks (version 2, ticket B35)
 
 const SOURCE_BASE = 'base';
 const SOURCE_MINE = 'v';
@@ -379,7 +379,7 @@ function dropLoadoutStack(name) {
 // The check list note
 
 /**
- * Notes for the check list: a block that is on in SillyTavern's prompt manager but that the loadout leaves out, either
+ * Notes for the check list (A11 c.9): a block that is on in SillyTavern's prompt manager but that the loadout leaves out, either
  * as a card it holds switched off or because the stack does not hold it. The loadout sends the preset as saved, so such a block
  * is sent; the note says so and names the block. Information only, nothing here changes the preset.
  */

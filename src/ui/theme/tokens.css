@@ -25,7 +25,7 @@
     --ri-call: #F2A93B;
     --ri-problem: #FF6464;
     --ri-focus: #B98CFF;
-    /* Pink marks a selected edge. Violet marks the focus ring. */
+    /* Neon pink, the second accent (D1 call 40, changed by Heather): the selected edge while violet keeps the focus ring. */
     --ri-select: #FF5CCB;
 
     /* Tints: the ink at 14% over the surface */

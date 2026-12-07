@@ -10,7 +10,7 @@ import { DEFAULT_STATS, MOD_MIN, MOD_MAX, statNames, statsOf, modifierOf, setSta
 
 export { DEFAULT_STATS, MOD_MIN, MOD_MAX, statNames };
 
-/** The five difficulty steps and their numbers. Fair is the middle step. */
+/** The five difficulty steps and their numbers (M1l 5). Fair is the middle step. */
 export const STEPS = Object.freeze([['Easy', 8], ['Fair', 11], ['Hard', 14], ['Very hard', 17], ['Extreme', 20]]);
 export const STANCES = Object.freeze(['helping', 'neutral', 'resisting']);
 
@@ -151,7 +151,9 @@ export function lineText(roll) {
 
 // ---------------------------------------------------------------- kept for the reply just written, never saved
 
-// Roll, Sent and capture read the current swipe rolls from memory. A reload or a new reply clears them.
+// Her answer of 29 November, "Don't store rolls" (B73): the turn's rolls live in memory for the reply just written and
+// its showing swipe, so the Roll card, the Sent card and capture can read them while the turn is live. Nothing goes into
+// the chat file; a reload or a new reply forgets them.
 const swipeOf = message => Number.isInteger(message?.swipe_id) ? message.swipe_id : 0;
 let live = null;
 
@@ -181,7 +183,10 @@ export function keepCheck(rec, check) {
     Object.defineProperty(rec, 'v10Check', { value: check || null, enumerable: false, configurable: true, writable: true });
 }
 
-/** Remove legacy dice and v10Check fields from message records and swipe slots on chat load. Return the count. */
+/**
+ * Take out the rolls older versions saved in a chat (her answer of 30 November: remove them the next time the chat
+ * loads): `dice` and `v10Check` on every message's record and every swipe slot. Returns how many were removed.
+ */
 export function dropSavedRolls(chat = []) {
     let n = 0;
     for (const message of chat) {

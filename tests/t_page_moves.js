@@ -73,7 +73,7 @@ async function run(browser, tag, viewport) {
     const ids = await page.evaluate(async BASE => {
         const D = await import(`${BASE}/src/ui/destinations.js`), R = await import(`${BASE}/src/ui/page-registry.js`);
         const tree = D.buildTree(R.registeredPages());
-        return tree.flatMap(top => top.nested.flatMap(nested => nested.pages.map(item => ({ id: item.id, top: top.id, nested: nested.id, bridge: !!item.bridge, sub: !!item.sub }))));
+        return tree.flatMap(top => top.nested.flatMap(nested => nested.pages.map(item => ({ id: item.id, top: top.id, nested: nested.id, sub: !!item.sub }))));
     }, BASE);
     out.tree = ids;
     const known = new Set(ids.map(item => item.id));
@@ -93,9 +93,9 @@ async function run(browser, tag, viewport) {
 
     await page.evaluate(async BASE => { const P = await import(`${BASE}/src/ui/panel.js`); await P.app.setExpanded(true); }, BASE);
     const controls = {}, links = {}, slots = [];
-    for (const { id, bridge, sub } of ids) {
+    for (const { id, sub } of ids) {
         // The random choice tabs are visited in their editor states below.
-        if (bridge || sub) continue;
+        if (sub) continue;
         await page.evaluate(async ({ BASE, id }) => { const P = await import(`${BASE}/src/ui/panel.js`); await P.app.openPage(id, { via: 'tab' }); }, { BASE, id });
         await page.waitForTimeout(700);
         const seen = await page.evaluate(() => {

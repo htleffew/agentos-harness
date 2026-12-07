@@ -1,4 +1,7 @@
-// Dice judgment stores rolls for the current reply in memory. Capture and the reply cards read this shared shape.
+// Roll records in memory (memory DESIGN 3.3 and 7.7, MB14). B22's judge rolls before the reply (src/dice-judge.js) and
+// keeps the turn's rolls in memory for the reply just written (src/dice.js, storeRolls). Her answer of 29 November,
+// "Don't store rolls" (B73): nothing about a roll goes into the chat file. This file reads the live rolls as memory's
+// roll records, so capture and the cards see one shape:
 //   { actor, name, attempt, stat, modifier, step, difficulty, stance, die, total, margin, degree, degreeId, source, route, model }
 // A new swipe and a continue judge and roll afresh; swiping back, a branch and a reload show no roll; deleting the reply
 // leaves none. What a roll caused in the story is filed by capture as ordinary records anchored to the reply, so capture

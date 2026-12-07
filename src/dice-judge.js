@@ -1,7 +1,7 @@
 // The dice judge (DESIGN 6.9, memory DESIGN 7.7). Before each reply one judgment call reads her message, the last reply
 // and the scene, and returns every attempt whose outcome is uncertain: hers or an NPC's, each with the actor, the attempt,
 // the stat, a difficulty step and the stance of whoever resists. Code screens the turn first and skips the call on a turn
-// with no action by anyone. The call runs through the decision routes (src/memory/decide.js: the desktop, the phone, Jev, code), so
+// with no action by anyone. The call runs through MB8's routes (src/memory/decide.js: the desktop, the phone, Jev, code), so
 // it counts toward the background spend ceiling there. Code then rolls (src/dice.js) and sends the verdicts with the reply.
 import { ctx, on, isChatOpen, LOG, KEY, names, readComposer } from './st.js';
 import { judge, DICE, STEPS, STANCES, screenTurn, actorFromText } from './memory/decide.js';
@@ -68,7 +68,7 @@ export function readAttempt(item) {
 const single = (value, input) => value?.attempt ? [{ actor: value.actor || 'user', attempt: clip(input.message, 120) || 'act', stat: statOf(value.stat) || statNames()[0] || 'Wits',
     difficulty: value.difficulty || 'Fair', stance: value.stance || 'neutral' }] : [];
 
-/** Screen the message and keep the judgment call when an NPC move is still under way. */
+/** Code's screen: her message as MB8 screens it, and an NPC whose move in the last reply is still under way keeps the call. */
 export function screenDiceTurn(input) {
     const screen = screenTurn(input.message, { threads: input.threads || [] });
     if (!screen.skip) return screen;
@@ -79,7 +79,7 @@ export function screenDiceTurn(input) {
     return screen;
 }
 
-/** The definition decide.js runs: the same routes and fallbacks as dice judgment, with a list of attempts. */
+/** The definition decide.js runs: the same routes and fallbacks as MB8's dice judgment, with a list of attempts. */
 export const DICE_TURN = Object.freeze({
     name: 'dice',
     get schema() { return judgeSchema(); },
@@ -174,7 +174,8 @@ export async function beforeReply(type, opts, dryRun) {
     const chatId = String(ctx().getCurrentChatId?.() || '');
     try {
         {
-            // A reply, swipe or continue runs judgment again. Swipes and continuations judge the message the reply answered.
+            // A new reply, a swipe and a continue all judge and roll afresh (her answers of 30 November, B73: rolls are
+            // not stored, and a continue always rolls again). A swipe and a continue judge the message the reply answered.
             let input = await sceneInput(type);
             if (type === 'swipe' || type === 'continue') input = swipeInput(input, chat);
             const queued = queuedRoll();
@@ -191,7 +192,7 @@ export async function beforeReply(type, opts, dryRun) {
     }
 }
 
-/** The reply arrived: keep its rolls in memory for its showing swipe (nothing is saved). */
+/** The reply arrived: keep its rolls in memory for its showing swipe (B73: nothing is saved). */
 export function afterReply(id) {
     const message = ctx().chat?.[Number(id)];
     if (!turn || !message || message.is_user) return;
@@ -210,7 +211,7 @@ export async function startDice() {
         const v10 = await import('./v10.js');
         setDiceFeatureReader(() => !v10.enabledV10() || v10.effectiveModules().dice !== false);
     } catch (error) { console.warn(LOG, 'dice feature switch', error); }
-    // Stat sheets become Stat sheet records in the memory log.
+    // MB14: stat sheets become Stat sheet records in the memory log.
     try { await (await import('./memory/stat-sheet-store.js')).installSheetStore(); } catch (error) { console.warn(LOG, 'stat sheet records', error); }
     on('GENERATION_AFTER_COMMANDS', beforeReply);
     on('MESSAGE_RECEIVED', afterReply);
@@ -219,7 +220,7 @@ export async function startDice() {
         publishVerdict('');
         turn = null;
         forgetRolls();
-        // Rolls are not stored; a chat that still carries rolls from an older version drops them as it loads.
+        // B73: rolls are not stored; a chat that still carries rolls from an older version drops them as it loads.
         try { if (dropSavedRolls(ctx().chat || [])) ctx().saveChat?.()?.catch?.(() => {}); } catch (error) { console.warn(LOG, 'saved rolls', error); }
         if (isChatOpen() && diceOn()) inferChatSheets().catch(error => console.warn(LOG, 'stat sheets', error));
     };

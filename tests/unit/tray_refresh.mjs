@@ -1,4 +1,4 @@
-// Check the cards under replies when a long chat opens:
+// The cards under the replies on a long chat (phone freeze on chat change, 3 December audit rank 1):
 // one replay of the chat serves every reply's state, and a chat that opens gets its cards in short slices.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -13,16 +13,16 @@ const reply = rec => ({ extra: { [KEY]: rec } });
 
 function story() {
     chat.length = 0;
-    chatMetadata[KEY] = { stateSeed: { vesk: { name: 'Vesk', fields: { mind: 'Rested' }, protected: {} } } };
-    chat.push(reply({ time: 1, scene: { where: 'Inn' }, stateChanges: [{ name: 'Vesk', fields: { mind: 'Wait', body: 'Sore' }, temporaryBody: true }] }));
+    chatMetadata[KEY] = { stateSeed: { hale: { name: 'Hale', fields: { mind: 'Rested' }, protected: {} } } };
+    chat.push(reply({ time: 1, scene: { where: 'Inn' }, stateChanges: [{ name: 'Hale', fields: { mind: 'Wait', body: 'Sore' }, temporaryBody: true }] }));
     chat.push({ is_user: true, mes: 'Go on.' });
-    chat.push(reply({ time: 2, scene: { where: 'Inn' }, stateChanges: [{ name: 'Corven', fields: { heart: 'Wary' } }], snapshotEdits: [{ name: 'Corven', field: 'heart', value: 'Calm' }] }));
-    chat.push(reply({ time: 3, stateStale: true, stateChanges: [{ name: 'Vesk', fields: { mind: 'Lost' } }] }));
-    chat.push(reply({ time: 4, scene: { where: 'Road' }, stateChanges: [{ name: 'Vesk', fields: { mind: 'Ride', heart: null } }], stateEdits: [{ name: 'Corven', field: 'body', value: 'Limping', protected: true }] }));
-    chat.push(reply({ time: 5, scene: { where: 'Road' }, v10SceneEnded: true, stateChanges: [{ name: 'Corven', fields: { body: 'Healed', psyche: 'Hiding the letter' } }] }));
-    chat.push(reply({ time: 6, scene: { where: 'Keep' }, stateChanges: [{ name: 'Vesk', fields: { body: 'Cold' }, temporaryBody: true }] }));
+    chat.push(reply({ time: 2, scene: { where: 'Inn' }, stateChanges: [{ name: 'Marten', fields: { heart: 'Wary' } }], snapshotEdits: [{ name: 'Marten', field: 'heart', value: 'Calm' }] }));
+    chat.push(reply({ time: 3, stateStale: true, stateChanges: [{ name: 'Hale', fields: { mind: 'Lost' } }] }));
+    chat.push(reply({ time: 4, scene: { where: 'Road' }, stateChanges: [{ name: 'Hale', fields: { mind: 'Ride', heart: null } }], stateEdits: [{ name: 'Marten', field: 'body', value: 'Limping', protected: true }] }));
+    chat.push(reply({ time: 5, scene: { where: 'Road' }, v10SceneEnded: true, stateChanges: [{ name: 'Marten', fields: { body: 'Healed', psyche: 'Hiding the letter' } }] }));
+    chat.push(reply({ time: 6, scene: { where: 'Keep' }, stateChanges: [{ name: 'Hale', fields: { body: 'Cold' }, temporaryBody: true }] }));
     chat.push(reply({ time: 7, scene: { where: 'Keep' }, stateChanges: [] }));
-    chat.push(reply({ time: 8, scene: { where: 'Keep' }, stateChanges: [{ name: 'Vesk', fields: { heart: 'Glad' } }] }));
+    chat.push(reply({ time: 8, scene: { where: 'Keep' }, stateChanges: [{ name: 'Hale', fields: { heart: 'Glad' } }] }));
 }
 
 test('one replay gives every reply the state snapshotState gives it, in any order asked', () => {
@@ -44,11 +44,11 @@ test('drawing every reply of a 400-reply chat reads each message a fixed number 
     chatMetadata[KEY] = {};
     let reads = 0;
     for (let i = 0; i < 400; i++) {
-        const extra = { [KEY]: { time: i, scene: { where: 'Inn' }, stateChanges: [{ name: 'Vesk', fields: { mind: `Thought ${i}` } }] } };
+        const extra = { [KEY]: { time: i, scene: { where: 'Inn' }, stateChanges: [{ name: 'Hale', fields: { mind: `Thought ${i}` } }] } };
         chat.push(Object.defineProperty({}, 'extra', { get() { reads++; return extra; } }));
     }
     const stateOf = S.snapshotStates();
-    for (let id = 0; id < chat.length; id++) assert.equal(stateOf(id).vesk.fields.mind, `Thought ${id}`);
+    for (let id = 0; id < chat.length; id++) assert.equal(stateOf(id).hale.fields.mind, `Thought ${id}`);
     assert.ok(reads <= chat.length * 3, `${reads} reads for ${chat.length} replies`);
 });
 

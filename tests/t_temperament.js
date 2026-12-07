@@ -8,10 +8,10 @@ import test from 'node:test';
 const t0 = Date.parse('2026-11-25T12:00:00Z');
 function message(i, text, user = false) {
     const send_date = new Date(t0 + i * 60000).toISOString();
-    return { name: user ? 'Selka' : 'Vesk', is_user: user, mes: text, send_date, swipe_id: 0, swipes: [text], swipe_info: [{ send_date, extra: {} }], extra: {} };
+    return { name: user ? 'Heather' : 'Hale', is_user: user, mes: text, send_date, swipe_id: 0, swipes: [text], swipe_info: [{ send_date, extra: {} }], extra: {} };
 }
 const host = {
-    chat: [message(0, 'Vesk waits at the gate.')], chatMetadata: {}, extensionSettings: {}, name1: 'Selka', name2: 'Vesk', characters: [{ name: 'Vesk' }], characterId: 0,
+    chat: [message(0, 'Hale waits at the gate.')], chatMetadata: {}, extensionSettings: {}, name1: 'Heather', name2: 'Hale', characters: [{ name: 'Hale' }], characterId: 0,
     getCurrentChatId: () => 'b48-chat', saveChat: async () => {}, saveSettingsDebounced() {}, saveMetadataDebounced() {}, saveMetadata() {},
     eventSource: { on() {} }, eventTypes: {},
 };
@@ -52,26 +52,26 @@ test('the request asks for a temperament only on an add that files a person for 
 });
 
 test('a first filing keeps the temperament, held between 0.5 and 1.5; a person already filed keeps the one on file', () => {
-    const prose = 'Old Marta met Vesk at the gate, slow to speak and slower to trust.';
-    const first = check([op({ op: 'add', id: 'marta', subject: 'Marta', text: 'Marta keeps the gatehouse.', quote: 'Old Marta met Vesk at the gate', temperament: { happy: 0.6, angry: 3, scared: 0.2, sad: null, level: 'x' } })], prose);
+    const prose = 'Old Marta met Hale at the gate, slow to speak and slower to trust.';
+    const first = check([op({ op: 'add', id: 'marta', subject: 'Marta', text: 'Marta keeps the gatehouse.', quote: 'Old Marta met Hale at the gate', temperament: { happy: 0.6, angry: 3, scared: 0.2, sad: null, level: 'x' } })], prose);
     assert.deepEqual(first.inputs[0].record.temperament, { happy: 0.6, angry: 1.5, scared: 0.5 });
     const records = [{ ...first.inputs[0].record, status: 'current' }];
     // A second add, a revise and a supersede for a filed person do not take a new temperament and carry the filed one.
-    const again = check([op({ op: 'revise', id: 'marta', target: ['marta'], subject: 'Marta', text: 'Marta keeps the gatehouse and its keys.', quote: 'Old Marta met Vesk at the gate', temperament: { angry: 1.5 } })], prose, records);
+    const again = check([op({ op: 'revise', id: 'marta', target: ['marta'], subject: 'Marta', text: 'Marta keeps the gatehouse and its keys.', quote: 'Old Marta met Hale at the gate', temperament: { angry: 1.5 } })], prose, records);
     assert.deepEqual(again.inputs[0].record.temperament, { happy: 0.6, angry: 1.5, scared: 0.5 });
-    const changed = check([op({ op: 'supersede', id: 'marta-2', target: ['marta'], subject: 'Marta', text: 'Marta now keeps the east tower.', quote: 'Old Marta met Vesk at the gate', temperament: { happy: 1.5 } })], prose, records);
+    const changed = check([op({ op: 'supersede', id: 'marta-2', target: ['marta'], subject: 'Marta', text: 'Marta now keeps the east tower.', quote: 'Old Marta met Hale at the gate', temperament: { happy: 1.5 } })], prose, records);
     assert.equal(changed.inputs[0].record.temperament.happy, 0.6);
-    const second = check([op({ op: 'add', id: 'marta-b', subject: 'Marta', attribute: 'post', text: 'Marta serves as gate warden.', quote: 'Old Marta met Vesk at the gate', temperament: { angry: 1.5 } })], prose, records);
+    const second = check([op({ op: 'add', id: 'marta-b', subject: 'Marta', attribute: 'post', text: 'Marta serves as gate warden.', quote: 'Old Marta met Hale at the gate', temperament: { angry: 1.5 } })], prose, records);
     assert.equal(second.inputs[0]?.record?.temperament, undefined, 'an add for a filed person asks nothing of the temperament');
     // Another kind never takes one.
-    const fact = check([op({ op: 'add', id: 'gate', kind: 'place', subject: 'The gate', text: 'The gate stands open.', quote: 'met Vesk at the gate', temperament: { angry: 1.5 } })], prose);
+    const fact = check([op({ op: 'add', id: 'gate', kind: 'place', subject: 'The gate', text: 'The gate stands open.', quote: 'met Hale at the gate', temperament: { angry: 1.5 } })], prose);
     assert.equal(fact.inputs[0].record.temperament, undefined);
 });
 
 test('steps scale by the speed (0.5, 1, 1.5) and clamp to 0 to 10', () => {
     const run = (speed, step, before = 5) => {
-        const temperaments = new Map([['vesk', { happy: speed, angry: speed, scared: speed, sad: speed, level: speed }]]);
-        const state = stateOf('Vesk', step);
+        const temperaments = new Map([['hale', { happy: speed, angry: speed, scared: speed, sad: speed, level: speed }]]);
+        const state = stateOf('Hale', step);
         const chat = [];
         const meta = {};
         // The start value is 5; a first reply moves from it.
@@ -92,8 +92,8 @@ test('steps scale by the speed (0.5, 1, 1.5) and clamp to 0 to 10', () => {
 });
 
 test('each axis and the level use their own speed', () => {
-    const temperaments = new Map([['vesk', { happy: 0.5, angry: 1.5, level: 0.5 }]]);
-    const out = C.applySteps(stateOf('Vesk', 2), every, { temperaments });
+    const temperaments = new Map([['hale', { happy: 0.5, angry: 1.5, level: 0.5 }]]);
+    const out = C.applySteps(stateOf('Hale', 2), every, { temperaments });
     assert.equal(out.state.emotions[0].axes.happy, 6);
     assert.equal(out.state.emotions[0].axes.angry, 8);
     assert.equal(out.state.emotions[0].axes.scared, 7, 'an axis with no speed moves at 1');
@@ -101,9 +101,9 @@ test('each axis and the level use their own speed', () => {
 });
 
 test('a person with no temperament, and a chat from before B48, move at 1', () => {
-    const plain = C.applySteps(stateOf('Vesk', 3), every, {});
-    const mapped = C.applySteps(stateOf('Vesk', 3), every, { temperaments: T.temperamentMap([{ id: 'vesk', kind: 'person', subject: 'Vesk', status: 'current', text: 'x' }]) });
-    const stranger = C.applySteps(stateOf('Nobody', 3), every, { temperaments: new Map([['vesk', { angry: 1.5 }]]) });
+    const plain = C.applySteps(stateOf('Hale', 3), every, {});
+    const mapped = C.applySteps(stateOf('Hale', 3), every, { temperaments: T.temperamentMap([{ id: 'hale', kind: 'person', subject: 'Hale', status: 'current', text: 'x' }]) });
+    const stranger = C.applySteps(stateOf('Nobody', 3), every, { temperaments: new Map([['hale', { angry: 1.5 }]]) });
     for (const out of [plain, mapped, stranger]) {
         assert.equal(out.state.emotions[0].axes.angry, 8);
         assert.equal(out.state.relationships[0].level, 8);
@@ -122,15 +122,15 @@ test('the Emotion record a reply files scales its axes by the same speed', () =>
 });
 
 test('capture files the temperament from the one answer and scales the same reply\'s steps; a later capture does not change it and her edit sticks', async () => {
-    host.chat = [message(0, 'Vesk waits at the gate.')];
+    host.chat = [message(0, 'Hale waits at the gate.')];
     host.chatMetadata = { ri_memory: { imported: true } };
     const say = (player, reply) => { const n = host.chat.length; host.chat.push(message(n, player, true), message(n + 1, reply)); return n + 1; };
-    const first = say('I greet her.', 'Old Marta met Vesk at the gate and raised her lantern against his face.');
+    const first = say('I greet her.', 'Old Marta met Hale at the gate and raised her lantern against his face.');
     store.marks();
     const sent = [];
     const answerOf = (ops, state = {}) => ({ decisions: { durable_change: true, scene_ended: false, out_of_character: false }, time: { elapsed: 5, cue: null }, state, ops });
     const runWith = async (index, answer) => C.runCapture([index], { runChainFn: async request => { sent.push(request); return { ok: true, value: answer, route: 'desktop', model: 'gemma4:12b' }; }, store, settingsValue: { trayCards: {} }, modules: {} });
-    const res1 = await runWith(first, answerOf([{ op: 'add', id: 'marta', target: [], kind: 'person', subject: 'Marta', text: 'Marta keeps the gatehouse.', quote: 'Old Marta met Vesk at the gate', temperament: { happy: 0.5, angry: 1.5, scared: 1, sad: 1, level: 0.5 } }], { emotions: [{ name: 'Marta', axes: { happy: move(4), angry: move(4), scared: move(4), sad: move(0) } }] }));
+    const res1 = await runWith(first, answerOf([{ op: 'add', id: 'marta', target: [], kind: 'person', subject: 'Marta', text: 'Marta keeps the gatehouse.', quote: 'Old Marta met Hale at the gate', temperament: { happy: 0.5, angry: 1.5, scared: 1, sad: 1, level: 0.5 } }], { emotions: [{ name: 'Marta', axes: { happy: move(4), angry: move(4), scared: move(4), sad: move(0) } }] }));
     assert.ok(res1.ok);
     const axes = host.chat[first].extra.roleplay_instructions.tracker.emotions.find(e => e.name === 'Marta').axes;
     assert.deepEqual([axes.happy, axes.angry, axes.scared, axes.sad], [7, 10, 9, 5], 'the steps of the reply that files her scale by the temperament it files');

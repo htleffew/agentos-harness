@@ -1,6 +1,6 @@
 // Retrieval, the part that is pure code (memory DESIGN 4): what is searchable, the word index, rank fusion, the
 // three-part score, the filters and admission. It reads plain inputs and holds no host state, so a test runs it on any
-// chat. The model, the vectors and the host events live
+// chat and the harness of MB11 can replace its reference model with it. The model, the vectors and the host events live
 // in embed.js, index.js and recall.js.
 //
 // A unit is one searchable piece of text with a stable id. Four types: `record` (a record of the current-state set),
@@ -19,7 +19,10 @@ try {
 // ---------------------------------------------------------------- starting values and named thresholds (4.3)
 
 /**
-* meaningShare limits book entries found by meaning search. The entries selected by keyword have a separate share.
+ * The starting values MB11 measured (memory/evidence/MB11/results.md section 4): item cap 6, lore share 400 tokens, cut 0.4.
+ * meaningShare (MB5) is the room for book entries meaning search found with no keyword, apart from the fired entries' share:
+ * at 200 the section 13 Injection row holds at most 1,000 lost cache tokens a turn (873) and the Retrieval row keeps 92.5;
+ * with no share of their own, entries filled the item cap and lore-only turns sent blocks of 975 tokens.
  */
 export const SEARCH = Object.freeze({
     itemCap: 6, loreShare: 400, meaningShare: 200, tokenCap: 2000, candidates: 30, pool: 60, rrfK: 60, decay: 0.99, unitTokens: 256,
@@ -32,8 +35,11 @@ export const RECALL_TOKEN_CAP = Object.freeze({ small: 1000, mid: 2000, frontier
 export const MEASURES = Object.freeze({ cosine: 'embedding cosine', dice: 'character-bigram Dice' });
 const MEASURE_WORD = Object.freeze({ cosine: 'Cosine', dice: 'Dice' });
 
-// Lore entries use reference prose, so matches with a player question can have lower similarity. A separate cut admits
-// those matches within the recall budget.
+// loreCosineCut is the cut for an entry of a managed book that meaning search found with no keyword of its own. Book entries
+// are written as reference text, so a player's line about them sits further from them than from a story record: the 12
+// reworded Hale questions reach their entries at cosines of 0.20 to 0.61. MB5 swept it from 0.40 down to 0.15 and took the
+// lowest step where more than half the entries sent are the ones asked about (M1c rule 6): within the meaning share, 0.35
+// sends 8 of the 12 with 3 other entries, 0.40 sends 5, and 0.30 sends the same 8 with 8 others (memory/evidence/MB5/lore-cut-sweep.json).
 export const THRESHOLD_SPEC = Object.freeze({
     cosineCut: Object.freeze({ measure: 'cosine', value: 0.4 }),
     loreCosineCut: Object.freeze({ measure: 'cosine', value: 0.35 }),
@@ -99,7 +105,7 @@ export function holderAllows(holders, pov, povAliases = []) {
     if (!Array.isArray(holders) || !holders.length) return true;
     return holds(holders, [pov, ...povAliases]);
 }
-/** A carry-over book states a secret's holders in a fixed last line ("Known to: Vesk, Selwyn."); the holder rule reads it (8.3). */
+/** A carry-over book states a secret's holders in a fixed last line ("Known to: Hale, Brannic."); the holder rule reads it (8.3). */
 export function loreHolderOk(text, pov, povAliases = []) {
     const m = String(text ?? '').match(/Known to: ([^.\n]*)\.?\s*$/i);
     return !m || holderAllows(m[1].split(',').map(x => x.trim()).filter(Boolean), pov, povAliases);
@@ -428,7 +434,7 @@ export function searchTurn(input, options = {}) {
         const t = size(c);
         if (used + t > o.tokenCap) { dropped.push({ key: c.key, reason: 'over the size cap' }); continue; }
         // entries meaning search found have a lore share of their own, apart from the fired entries' share, so book entries
-        // stay within their share so there is room for records
+        // never crowd the records out and the block stays near its measured size (MB5: lore-only turns reached 975 tokens)
         if (c.type === 'lore') {
             if (meaningUsed + t > o.meaningShare) { dropped.push({ key: c.key, reason: 'over the lore share' }); continue; }
             meaningUsed += t;
@@ -456,10 +462,10 @@ export function selfTestThresholds(spec = THRESHOLD_SPEC) {
     }
     const thresholds = createThresholds(spec);
     const units = [
-        { id: 'rec:a', type: 'record', recordId: 'a', text: 'Flint: the shoe is loose', srcTurn: 1, importance: 5 },
-        { id: 'rec:b', type: 'record', recordId: 'b', text: 'Vesk: owes a debt', srcTurn: 2, importance: 5 },
+        { id: 'rec:a', type: 'record', recordId: 'a', text: 'Night: the shoe is loose', srcTurn: 1, importance: 5 },
+        { id: 'rec:b', type: 'record', recordId: 'b', text: 'Hale: owes a debt', srcTurn: 2, importance: 5 },
     ];
-    const records = new Map([['a', { id: 'a', kind: 'fact', subject: 'Flint', text: 'the shoe is loose' }], ['b', { id: 'b', kind: 'fact', subject: 'Vesk', text: 'owes a debt' }]]);
+    const records = new Map([['a', { id: 'a', kind: 'fact', subject: 'Night', text: 'the shoe is loose' }], ['b', { id: 'b', kind: 'fact', subject: 'Hale', text: 'owes a debt' }]]);
     const vectors = new Map([['rec:a', [1, 0]], ['rec:b', [0, 1]]]);
     try {
         searchTurn({ units, records, vectors, queryVec: [1, 0], query: 'shoe', turn: 3, staticTexts: ['the shoe is loose'] }, { thresholds });

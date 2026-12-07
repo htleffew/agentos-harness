@@ -1,4 +1,4 @@
-// Check the capture answer and drop proposed changes that repeat the current record.
+// The five checks code applies to a capture answer (memory DESIGN 7.2, M1f 7.3), plus the no-change filter MB11 asked for.
 // Pure code over the answer, the exchange it read and the current records, so tests and the harness run it with no host.
 //
 //   1. The answer has the schema's shape (the route already parsed it; one repair retry ran there).
@@ -8,7 +8,7 @@
 //   5. An add identical to a current record is dropped; one that only resembles one is held as a suspect.
 // Then the no-change filter: an answer that says nothing lasting changed files nothing, and an op that only repeats what a
 // record already holds is dropped. A claim files the same way spoken or narrated; a spoken one keeps its speaker as the source.
-// Every record this writes keeps the report register: an op whose text carries mood language outside
+// Every record this writes keeps the report register (DECISIONS, 23 November): an op whose text carries mood language outside
 // a quoted line is dropped, except on the Emotion and Relationship kinds, which hold that state by design.
 
 import { isFirstFiling, readTemperament } from './temperament.js';
@@ -144,7 +144,7 @@ export function locateQuote(quote, { prose = '', player = '', cast = [] } = {}) 
 
 // ---------------------------------------------------------------- register
 
-// Mood language outside a quoted line (the register scenario's list, kept here so the extension needs no harness file).
+// Mood language outside a quoted line (the MB11 register scenario's list, kept here so the extension needs no harness file).
 const MOOD = ['terrified', 'terror', 'afraid', 'fear', 'feared', 'fearful', 'dread', 'dreaded', 'anxious', 'anxiety', 'worried', 'worry', 'nervous', 'panic', 'panicked',
     'heart', 'tears', 'tearful', 'wept', 'sobbed', 'longing', 'yearned', 'yearning', 'ached', 'aching', 'felt', 'feeling', 'feelings', 'hoped', 'hopeful', 'wished',
     'loved', 'adored', 'cherished', 'hated', 'despair', 'desperate', 'desperately', 'grief', 'grieved', 'sorrow', 'sorrowful', 'joy', 'joyful', 'happy', 'sad', 'sadly', 'bitterly',
@@ -173,7 +173,7 @@ export function restates(text, texts) {
     });
 }
 
-// An arrival, a crossing or who stands where (most no-change replies that still filed something filed these). A claim
+// An arrival, a crossing or who stands where (MB11: most no-change replies that still filed something filed these). A claim
 // with a purpose, a carried thing, a count or a report stays: "Dunn rode ahead to ask the harbormaster to hold the gate".
 const MOVEMENT = /\b(arrived|arrives|crossed|crosses|came into|comes into|reached|reaches|was present|is present|were present|stood on|stood at|entered|enters)\b/i;
 const MOVEMENT_KEEP = /\b(to ask|to find|to fetch|to warn|to hold|in order|so that|because|with (?:his|her|their|the|a)|carrying|bringing|said|says|reported|told|wagons?|ago)\b/i;
@@ -205,14 +205,14 @@ export function recordOf(op, { id, base = null }) {
     if (kind === 'thread') {
         rec.threadType = THREAD_TYPES.includes(op.thread_type) ? op.thread_type : (THREAD_TYPES.includes(base?.threadType) ? base.threadType : 'Open');
         if (op.status === 'done' || op.status === 'failed') rec.status = op.status;
-        // The line that ends the thread, and whether the story has set it aside. A revise keeps what it does not name.
+        // B49: the line that ends the thread, and whether the story has set it aside. A revise keeps what it does not name.
         const ends = clip(op.ends_when ?? op.endsWhen ?? base?.endsWhen ?? '', 160);
         if (ends) rec.endsWhen = ends;
         if (op.thread_state === 'paused') rec.paused = true;
         else if (op.thread_state === 'open') { if (base?.paused) rec.paused = false; }
         else if (base?.paused) rec.paused = true;
     }
-    // A person's temperament is read on the first filing only; a revise or supersede carries the filed one forward.
+    // B48: a person's temperament is read on the first filing only; a revise or supersede carries the filed one forward.
     if (kind === 'person') {
         const filed = readTemperament(base?.temperament) || (op.firstFiling ? readTemperament(op.temperament) : null);
         if (filed) rec.temperament = filed;
@@ -228,7 +228,7 @@ export function recordOf(op, { id, base = null }) {
         if (key && value !== undefined && value !== '' && !['id', 'kind', 'status', 'text', 'subject'].includes(key)) rec[key] = clip(value, 200);
     }
     if (op.believes) rec.believes = clip(op.believes, 200);
-    // An Emotion record keeps its eight meters, each 0 to 10 (the Emotions card reads them); an old fury or dread
+    // An Emotion record keeps its eight meters (B76), each 0 to 10 (the Emotions card reads them); an old fury or dread
     // carries over as angry or scared.
     if (kind === 'emotion' && op.axes && typeof op.axes === 'object') rec.axes = Object.fromEntries(AXES.filter(a => Number.isFinite(Number(axisCell(op.axes, a)))).map(a => [a, Math.max(0, Math.min(10, Math.round(Number(axisCell(op.axes, a)))))]));
     return rec;
@@ -264,7 +264,7 @@ export function checkCapture(answer, exchange, { records = [], route = '', model
         // Register: no mood outside a quoted line, except where the kind holds feelings by design.
         const mood = !FEELING_KINDS.has(op.kind) && moodWord(op.text);
         if (mood) { dropped.push({ op, why: `mood language in a record ("${mood}")` }); continue; }
-        // A claim files the same way spoken or narrated; the speaker stays as the source beside the line (the quote).
+        // MB18: a claim files the same way spoken or narrated; the speaker stays as the source beside the line (the quote).
         const claim = clip(op.text, TEXT_MAX);
         const text = claim;
         const speaker = loc.spoken && !['emotion', 'relationship', 'person'].includes(op.kind) ? clip(op.speaker || loc.speaker, 80) : '';
@@ -275,7 +275,7 @@ export function checkCapture(answer, exchange, { records = [], route = '', model
         // 3. Targets in force. A complete, retire or supersede with no target has nothing to act on.
         if (['supersede', 'retire', 'complete'].includes(op.op) && !targets.length) { dropped.push({ op, why: 'it names no record to act on' }); continue; }
         // An answer to the player's question, spoken by a character about a subject already on record, is no change unless it
-        // brings a number the record lacks (these were most of the remaining no-change replies that filed something).
+        // brings a number the record lacks (MB11: these were most of the remaining no-change replies that filed something).
         if (['add', 'revise'].includes(op.op) && loc.spoken && asksQuestion(exchange.player)) {
             const related = current.filter(r => (op.op === 'revise' && targets.concat(String(op.id || '')).includes(String(r.id))) || (op.subject && fold(r.subject) === fold(op.subject)) || (op.subject && fold(r.text).includes(fold(op.subject))));
             if (related.length && !numbersNew(claim, related.map(r => r.text || ''))) { dropped.push({ op, why: 'it answers the player\'s question with what the records hold' }); continue; }

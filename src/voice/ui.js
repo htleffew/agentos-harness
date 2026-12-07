@@ -1,6 +1,9 @@
-// Read aloud opens the playback controls on a reply. The Voices page connects the server and stores references.
-// It checks the length, level, clipping, noise and silence of each recorded or uploaded clip before sending it.
-// The Delivery controls let you hear the current slider settings and compare them with the default in line mode.
+// V1, the parts she touches: a Read aloud entry in SillyTavern's message menu on every AI reply (beside What was sent),
+// and the Voices page under Story, Characters, where each character and her persona get a cloned voice. The page records
+// a clip with the phone's microphone or takes an uploaded one, checks it in code (length, level, clipping, noise and
+// silence), trims it, sends it to the desktop as that character's reference and plays a short test line so her ear
+// decides; Record again redoes it. V2: Delivery folds open for Expressiveness, Steadiness and Pace (delivery.js), each
+// with a test line, an A/B against her default settings and saved presets; Read aloud also opens the Play sheet.
 import { h, button, field, section, toggle } from '../ui/dom.js';
 import { registerPage } from '../ui/page-registry.js';
 import { ctx, isReply, on, toast } from '../st.js';
@@ -216,7 +219,7 @@ function memberCard(member, main, redraw) {
 const sendsWords = knobs => `Sends exaggeration ${knobs.exaggeration}, cfg_weight ${knobs.cfg_weight}, temperature ${knobs.temperature}; never a speed value.`;
 
 /**
- * Delivery (V2): Expressiveness, Steadiness and Pace over the default delivery, each with its own test line, an A/B
+ * Delivery (V2): Expressiveness, Steadiness and Pace over her default settings, each with its own test line, an A/B
  * of the card's test line, and presets she saves and reuses. Every change saves at once; no speed control exists.
  */
 function deliveryFold(member, saved, say) {
@@ -252,7 +255,7 @@ function deliveryFold(member, saved, say) {
         const presets = listPresets(config);
         const choice = h('select', { class: 'ri-input ri-voice-preset', 'aria-label': 'Saved presets' },
             presets.length ? presets.map(preset => h('option', { value: preset.name }, `${preset.name}: ${deliveryWords(preset)}`)) : h('option', { value: '' }, 'No presets saved yet'));
-        const name = h('input', { type: 'text', class: 'ri-input ri-voice-preset-name', placeholder: 'Vesk, angry', maxLength: 60, 'aria-label': 'Preset name', autocomplete: 'off' });
+        const name = h('input', { type: 'text', class: 'ri-input ri-voice-preset-name', placeholder: 'Hale, angry', maxLength: 60, 'aria-label': 'Preset name', autocomplete: 'off' });
         const use = button('Use preset', () => {
             const preset = presets.find(item => item.name === choice.value);
             if (!preset) return;

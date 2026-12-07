@@ -1,6 +1,6 @@
 // Setup, Presets (DESIGN.md 7): the preset card, the block bank and stack, Works alongside, a read-only document view,
 // its regex scripts and saved loadouts.
-// The page registers through the page registry, so it appears in the panel and in the menu shell alike.
+// The page registers through B1's page registry, so it appears in today's panel and in B5's shell alike.
 import { add, h, button } from './dom.js';
 import { registerPage } from './page-registry.js';
 import { home } from './homes.js';

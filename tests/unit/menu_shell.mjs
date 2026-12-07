@@ -11,7 +11,9 @@ const source = file => readFileSync(new URL(`../../src/ui/${file}`, import.meta.
 
 test('the dock preserves every page ID once and includes later registrations',()=>{
     const tree=buildTree([{id:'new-page',group:'setup',label:'New page',render},
-        {id:'scene-pictures',group:'story',label:'Scene pictures',render}]);
+        {id:'scene-pictures',group:'story',label:'Scene pictures',render},
+        {id:'quick-bar',group:'quick',tab:'bar',label:'Bar',render},
+        {id:'quick-library',group:'quick',tab:'library',label:'Library',render}]);
     const dock=buildDock(tree);
     assert.deepEqual(dock.slice(0,4).map(group=>group.id),['story','pictures','direction','quick']);
     assert.deepEqual(dock.slice(0,4).map(group=>group.label),['Story now','Pictures','Story controls','Quick actions']);
@@ -94,9 +96,16 @@ test('five top tabs with the nested tabs of DESIGN.md 3.1, in order',()=>{
 });
 
 test('every nested tab has a page, so any page is a top tab and a nested tab away',()=>{
-    const tree=buildTree([]);
+    // Bar, Library, Preset prompts, Memory and Prompts get their pages from their own modules.
+    const tree=buildTree([
+        {id:'quick-bar',group:'quick',tab:'bar',label:'Bar',render},
+        {id:'quick-library',group:'quick',tab:'library',label:'Library',render},
+        {id:'presets',group:'setup',tab:'presets',label:'Preset prompts',render},
+        {id:'memory',group:'setup',tab:'memory',label:'Memory',render},
+        {id:'prompts',group:'setup',tab:'prompts',label:'Prompts',render},
+    ]);
     for (const top of tree) for (const item of top.nested) assert(item.pages.length>0,`${top.label}, ${item.label} has no page`);
-    assert.equal(tree.flatMap(top=>top.nested.flatMap(item=>item.pages)).length,pages.length);
+    for (const page of pages) assert(locate(tree,page.id),`${page.id} is placed`);
     // Today's pages sit where 3.4 puts them.
     const at=id=>{ const found=locate(tree,id); return `${found.top.label}, ${found.nested.label}`; };
     assert.equal(at('state'),'Story, Scene');
@@ -107,10 +116,10 @@ test('every nested tab has a page, so any page is a top tab and a nested tab awa
     assert.equal(at('sent'),'Review, Reply guidance history');
     assert.equal(at('settings'),'Setup, Connections');
     assert.equal(at('display'),'Setup, Look');
-    assert.equal(at('bridge-bar'),'Quick actions, Bar');
+    assert.equal(at('quick-bar'),'Quick actions, Bar');
 });
 
-test('registered pages land in the nested tab of the 3.1 tree and replace its bridge',()=>{
+test('registered pages land in the nested tab of the 3.1 tree and lead it',()=>{
     const look={id:'look',group:'setup',label:'Look',render};
     const bar={id:'quick-bar',group:'quick-actions',label:'Bar',render};
     const library={id:'qa-library',group:'quick',label:'Library',render};
@@ -128,8 +137,7 @@ test('registered pages land in the nested tab of the 3.1 tree and replace its br
     assert.deepEqual(at('connections-spend'),['setup','connections',1]);
     assert.deepEqual(at('settings'),['setup','connections',0]);
     assert.deepEqual(at('prompts-home'),['setup','prompts',0]);
-    for (const id of ['bridge-bar','bridge-library','bridge-presets','bridge-prompts']) assert.equal(locate(tree,id),null,id);
-    assert(locate(tree,'bridge-memory'));
+    for (const id of ['bridge-bar','bridge-library','bridge-presets','bridge-prompts','bridge-memory']) assert.equal(locate(tree,id),null,id);
     // A page that names no nested tab of its top tab gets its own tab at the end, so it is never lost.
     const fixture=locate(tree,'b1-fixture');
     assert.equal(fixture.top.id,'review');
@@ -148,7 +156,7 @@ test('pages are named as the navigation shows them',()=>{
 });
 
 test('SillyTavern words find their page and setting',()=>{
-    const tree=buildTree([{id:'look',group:'setup',label:'Look',render}]);
+    const tree=buildTree([{id:'look',group:'setup',label:'Look',render},{id:'quick-bar',group:'quick',tab:'bar',label:'Bar',render}]);
     const harvested=[
         {kind:'setting',page:'portrayal',label:'Pronouns for {{user}}',match:'Pronouns for {{user}}',terms:'pronouns for {{user}}'},
         {kind:'setting',page:'memory',label:'Current state prompt budget',match:'Current state prompt budget',terms:'current state prompt budget approximate token budget'},
@@ -158,7 +166,7 @@ test('SillyTavern words find their page and setting',()=>{
     const first=query=>searchMenu(entries,query)[0];
     assert.equal(first('Author’s Note').page,'writing');
     assert.equal(first("author's note").synonym,'Author’s Note');
-    assert.equal(first('impersonate').page,'bridge-bar');
+    assert.equal(first('impersonate').page,'quick-bar');
     assert.equal(first('summarize').page,'world');
     assert.equal(first('World Info').page,'books');
     assert.equal(first('lorebook').page,'books');
@@ -188,7 +196,7 @@ test('menu search finds unvisited pages by their explanation words', () => {
     }
 });
 
-test('quick-action and preset searches reach the installed pages when they replace their bridges',()=>{
+test('quick-action and preset searches reach the installed pages',()=>{
     const tree=buildTree([
         {id:'quick-bar',group:'quick',tab:'bar',label:'Bar',render},
         {id:'quick-library',group:'quick',tab:'library',label:'Library',render},

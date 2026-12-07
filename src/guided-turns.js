@@ -465,7 +465,7 @@ async function runHistorical(family, preview, context, { target, direction, fres
         if (!ownsChat(owner)) throw new DOMException('The chat changed during generation.', 'AbortError');
         const before = await applyHistorical(family, target, result.text, context, modules,
             { owner, roll, direction, history: preview.history, additionalSources });
-        // A kept replacement of an earlier reply removes the version it replaced, with Undo in the bar.
+        // B69: a kept replacement of an earlier reply removes the version it replaced, with Undo in the bar.
         const rec = family === 'swipe' && ownsChat(owner) ? replaceOlderVersion(target.index, before) : null;
         amendExecutionReceipt(result.receipt, { route: preview.route, history: { mode: preview.history, observed: true },
             additionalSources, result: withRemovedNote('Saved on the selected reply.', rec) }, onReceipt);

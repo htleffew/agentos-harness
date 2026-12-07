@@ -21,7 +21,7 @@ function fixture() {
     const books = new Map([[world,{entries:{},extensions:{ri_owned_book:identity}}]]);
     let sequence = 0;
     const host = {
-        chat: [{name:'Vesk',mes:'A new scene begins.',send_date:'opening',extra:{}}],
+        chat: [{name:'Hale',mes:'A new scene begins.',send_date:'opening',extra:{}}],
         chatMetadata: {integrity:id,[KEY]:{world,worldOwner:id}},
         extensionSettings: {[KEY]:{
             enabled:true,
@@ -37,7 +37,7 @@ function fixture() {
         async saveChat(){},
         async generateRaw({prompt,systemPrompt}) {
             requests.push({prompt,systemPrompt});
-            return JSON.stringify({title:'The old road',summary:'Vesk travelled the old road.',people:['Vesk'],places:[]});
+            return JSON.stringify({title:'The old road',summary:'Hale travelled the old road.',people:['Hale'],places:[]});
         },
     };
     globalThis.SillyTavern = {getContext:()=>host};
@@ -50,7 +50,7 @@ function fixture() {
             message.extra[KEY] = record;
         } else host.chat.push(
             {name:'Rowan',mes:'Continue the story.',is_user:true,send_date:'user-'+sequence,extra:{}},
-            {name:'Vesk',mes:prose,send_date:'reply-'+sequence,extra:{[KEY]:record}},
+            {name:'Hale',mes:prose,send_date:'reply-'+sequence,extra:{[KEY]:record}},
         );
         const n = (host.chat.length-1)/2;
         await afterReply(host.chat.length-1,record,{found:!!ops.length,ops},n,null,{propagate:true});
@@ -102,7 +102,7 @@ test('a failed auto-summary remains one attempt when later replies extend the to
         if (!f.requests.length) { f.requests.push(input); return ''; }
         return respond(input);
     };
-    await f.accept('Vesk and Rowan spend a quiet afternoon walking across the bridge.',[],{runChapter:true});
+    await f.accept('Hale and Rowan spend a quiet afternoon walking across the bridge.',[],{runChapter:true});
     assert.equal(executionReceipt('chapterSummary').outcome,'failed');
     await f.accept('They wait for the lantern to come on.',[],{runChapter:true});
     assert.equal(f.requests.length,1);

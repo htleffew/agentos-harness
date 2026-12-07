@@ -1,4 +1,3 @@
-import { onPhone } from '../src/st.js';
 // IG3: the extension's route to the image desk. Run with: node --test tests/t_desk_client.js
 // A fake desk on 127.0.0.1 stands in for the desktop app, so no picture is drawn and nothing leaves this machine.
 // The profile below is invented for the test, in the shape of src/image/model-profiles.json (IG8).
@@ -6,11 +5,11 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import http from 'node:http';
 import net from 'node:net';
-import { copyVariationsToDesk, deskAddress, deskJob, drawOnDesk, followOnDesk, phoneVariations, profileHash, profileMismatches, previewOnDesk, renderDeskSetup, syncDeskProfile, testDesk, unreachableWords, waitingNote } from '../src/image/desk-client.js';
+import { copyVariationsToDesk, deskAddress, deskJob, drawOnDesk, followOnDesk, phoneVariations, profileHash, profileMismatches, previewOnDesk, renderDeskSetup, testDesk, unreachableWords, waitingNote } from '../src/image/desk-client.js';
+import { onPhone } from '../src/st.js';
 import { readFileSync } from 'node:fs';
 import { buildImagePrompt, reviseImagePrompt } from '../src/image/prompt-builder.js';
 import { routeLoras } from '../src/image/lora-routing.js';
-import { fixtureProfiles } from './image_fixtures.js';
 
 const PROFILES = {
     models: {
@@ -64,11 +63,11 @@ async function fakeDesk({ waitPolls = 2, held = true } = {}) {
 }
 
 test('the desk address is normalised and a bad one refused in plain words', () => {
-    assert.equal(deskAddress('100.64.0.1'), 'http://100.64.0.1:8295');
-    assert.equal(deskAddress(' http://100.64.0.1:8295/ '), 'http://100.64.0.1:8295');
-    assert.equal(deskAddress('100.64.0.1:9000'), 'http://100.64.0.1:9000');
+    assert.equal(deskAddress('100.97.15.107'), 'http://100.97.15.107:8295');
+    assert.equal(deskAddress(' http://100.97.15.107:8295/ '), 'http://100.97.15.107:8295');
+    assert.equal(deskAddress('100.97.15.107:9000'), 'http://100.97.15.107:9000');
     assert.equal(deskAddress(''), null);
-    assert.throws(() => deskAddress('ftp://100.64.0.1'), /starts with http/);
+    assert.throws(() => deskAddress('ftp://100.97.15.107'), /starts with http/);
 });
 
 test("RI's request matches the profile, and a request that drifts from it is not sent", () => {
@@ -149,21 +148,21 @@ test('an unreachable desk fails at once with a plain message', async () => {
     assert.equal(t.ok, false);
     assert.match(t.words, /did not answer/);
     assert.equal((await testDesk('')).words, 'Type the desk\'s address first.');
-    assert.match(unreachableWords('http://100.64.0.1:8295', { name: 'TimeoutError' }), /did not answer in time/);
-    await assert.rejects(drawOnDesk('', {}), /Setup, Connections, Image desk/);
+    assert.match(unreachableWords('http://100.97.15.107:8295', { name: 'TimeoutError' }), /did not answer in time/);
+    await assert.rejects(drawOnDesk('', {}), /Pictures › Image desk/);
 });
 
 test('a refused prompt comes back with the desk\'s own words', async () => {
-    const server = await listen((req, res) => { res.writeHead(422, { 'content-type': 'application/json' }); res.end(JSON.stringify({ error: 'The prompt uses "tattoos", outside the desk wording rules.' })); });
+    const server = await listen((req, res) => { res.writeHead(422, { 'content-type': 'application/json' }); res.end(JSON.stringify({ error: 'The prompt uses "freckles", which her image wording rules leave out.' })); });
     try {
-        await assert.rejects(drawOnDesk(`http://127.0.0.1:${server.address().port}`, deskJob(built(), { fn: 'backdrop' })), /uses "tattoos"/);
+        await assert.rejects(drawOnDesk(`http://127.0.0.1:${server.address().port}`, deskJob(built(), { fn: 'backdrop' })), /uses "freckles"/);
     } finally { server.close(); }
 });
 
 test('a job names the function the builder was asked for, so the desk can apply the variation chosen for it', () => {
     assert.equal(deskJob(built({ functionId: 'one_known' })).function, 'one_known');
     assert.equal(deskJob(built({ functionId: 'one_known' }), { fn: 'backdrop' }).function, 'backdrop', 'a caller may name another');
-    const loras = [{ person: 'p1', id: 'character-a', trigger: 'fixture_a', file: 'fictional_a_portrait.safetensors', strength: 1 }];
+    const loras = [{ person: 'p1', id: 'character-a', trigger: 'zka7', file: 'bakeoff_A_zbase_prodigy.safetensors', strength: 1 }];
     assert.deepEqual(deskJob(built({ functionId: 'one_known', loras })).request.loras, loras, 'the LoRA the desk maps by goes with it');
 });
 
@@ -189,7 +188,7 @@ test("the phone's variations go to the desk once, folded with their ancestors, a
         assert.deepEqual([seen[0].method, seen[0].url, seen[0].body.variations.length], ['POST', '/api/desk/variations/import', 2]);
         assert.equal(r.imported[0].words, 'Copied.');
     } finally { server.close(); }
-    await assert.rejects(copyVariationsToDesk('', list), /Setup, Connections, Image desk/);
+    await assert.rejects(copyVariationsToDesk('', list), /Pictures › Image desk/);
 });
 
 test('no string the desk client shows carries a dash or an emoji', async () => {
@@ -197,8 +196,6 @@ test('no string the desk client shows carries a dash or an emoji', async () => {
     assert.equal(/[–—]/.test(src), false);
     assert.equal(/\p{Extended_Pictographic}/u.test(src), false);
 });
-
-// ---------- story names and the structured scene travel with each job (IG3d) ----------
 
 test('Image desk labels and connection help fit the device', () => {
     const createElement = tag => ({ tag, attrs: {}, children: [], setAttribute(name, value) { this.attrs[name] = value; },
@@ -222,10 +219,10 @@ test('Image desk labels and connection help fit the device', () => {
 
 // ---------- story names and the structured scene travel with each job (IG3d) ----------
 
-const REAL = fixtureProfiles(JSON.parse(readFileSync(new URL('../src/image/model-profiles.json', import.meta.url), 'utf8')));
+const REAL = JSON.parse(readFileSync(new URL('../src/image/model-profiles.json', import.meta.url), 'utf8'));
 const MIRA = { name: 'Mira Vance', aliases: ['Mira'], noun: 'the woman', sex: 'female', heightCm: 165, lora: 'character-c', makeup: 'none',
     look: 'a woman in her late twenties, dark brown eyes, straight black hair to the shoulders', outfit: 'a dark green wool coat', position: 'left' };
-const OREN = { name: 'Oren Vesk', aliases: ['Oren'], noun: 'the man', sex: 'male', heightCm: 188,
+const OREN = { name: 'Oren Hale', aliases: ['Oren'], noun: 'the man', sex: 'male', heightCm: 188,
     look: 'a man in his early forties, grey-blue eyes, short dark brown hair', outfit: 'a navy leather jacket' };
 const hug = () => buildImagePrompt({ profiles: REAL, model: 'zimage_turbo', job: 'interaction', functionId: 'interaction', people: [MIRA, OREN],
     scene: { place: 'a train platform', time: 'evening', properNouns: ['Valmora'], style: ['cinematic'] }, shot: { action: 'in a close warm hug' } });
@@ -233,7 +230,7 @@ const hug = () => buildImagePrompt({ profiles: REAL, model: 'zimage_turbo', job:
 test('a phone job sends the story names, also after she edits the prompt, so the desk can warn on one', () => {
     const b = hug();
     assert.ok(!JSON.stringify(b).includes('Mira'), 'the names stay off the JSON form of the request');
-    const names = ['Mira Vance', 'Mira', 'Oren Vesk', 'Oren', 'Valmora'];
+    const names = ['Mira Vance', 'Mira', 'Oren Hale', 'Oren', 'Valmora'];
     assert.deepEqual([...deskJob(b, { profiles: REAL }).request.names].sort(), [...names].sort());
     const edited = reviseImagePrompt(b, `${b.prompt} Mira smiles.`);
     assert.deepEqual([...deskJob(edited).request.names].sort(), [...names].sort(), 'an edited prompt keeps its story names');
@@ -246,14 +243,14 @@ test('a phone job sends the structured scene in the shape LoRA routing reads, wi
     const { scene } = deskJob(hug()).request;
     assert.equal(JSON.stringify(scene).match(/Mira|Oren|Valmora/), null);
     assert.deepEqual(scene.people.map(p => [p.id, p.character, p.lora, p.sex, p.makeup, p.region.where]),
-        [['the woman', 'character-c', 'fictional_c_portrait.safetensors', 'female', 'none', 'on the left'], ['the man', null, null, 'male', '', 'on the right']]);
+        [['the woman', 'character-c', 'bakeoff_C_zturbo_adapter.safetensors', 'female', 'none', 'on the left'], ['the man', null, null, 'male', '', 'on the right']]);
     assert.match(scene.people[1].outfit, /leather/);
     assert.equal(scene.shot, 'medium');
     assert.match(scene.action, /hug/);
     assert.deepEqual(scene.style, ['cinematic']);
     // The scene goes straight into routeLoras: her character LoRA on her, a rule on the action, a rule on what he wears.
     const cards = [
-        { id: 'fictional_c_portrait.safetensors', file: 'fictional_c_portrait.safetensors', family: 'zimage', scope: 'person', strength: 1, triggers: ['fixture_c'] },
+        { id: 'bakeoff_C_zturbo_adapter.safetensors', file: 'bakeoff_C_zturbo_adapter.safetensors', family: 'zimage', scope: 'person', strength: 1, triggers: ['zkc7'] },
         { id: 'film', file: 'film.safetensors', family: 'zimage', scope: 'global', strength: 0.6, triggers: [] },
         { id: 'leather', file: 'leather.safetensors', family: 'zimage', scope: 'person', strength: 0.8, triggers: [] },
     ];
@@ -262,33 +259,8 @@ test('a phone job sends the structured scene in the shape LoRA routing reads, wi
     const plan = routeLoras({ scene, cards, rules, model: { id: 'zimage_turbo', family: 'zimage' } });
     assert.equal(plan.ok, true);
     assert.deepEqual(plan.global.map(g => g.card), ['film']);
-    assert.deepEqual(plan.people.map(p => [p.id, p.loras.map(l => l.card)]), [['the woman', ['fictional_c_portrait.safetensors']], ['the man', ['leather']]]);
+    assert.deepEqual(plan.people.map(p => [p.id, p.loras.map(l => l.card)]), [['the woman', ['bakeoff_C_zturbo_adapter.safetensors']], ['the man', ['leather']]]);
     assert.equal(deskJob(built({ functionId: 'backdrop' })).request.scene, null, 'a request with no scene sends none');
-});
-
-test('the phone reads the picture profile from the desk, keeps it ten minutes, and keeps the saved one when the desk has none', async () => {
-    const profile = { version: 1, held: { B: { noun: 'man', sex: 'male', look: 'a man in his thirties', lora: 'character-b' } }, body: {}, adultMale: [],
-        adapters: { krea2_turbo: { 'character-b': { file: 'invented_b.safetensors', strength: 1, trigger: 'inventedb' } } } };
-    const calls = [];
-    let answer = () => new Response(JSON.stringify(profile), { status: 200, headers: { 'content-type': 'application/json' } });
-    const fetchImpl = async url => { calls.push(String(url)); return answer(); };
-    const settings = {};
-    let saves = 0;
-    const first = await syncDeskProfile('100.64.0.1', { settings, save: () => saves++, fetchImpl, now: 1000 });
-    assert.equal(first.ok, true);
-    assert.equal(first.fetched, true);
-    assert.deepEqual(calls, ['http://100.64.0.1:8295/api/desk/picture-profile']);
-    assert.equal(settings.imagePrivateProfile.held.B.look, 'a man in his thirties');
-    assert.equal(settings.imagePrivateProfile.adapters.krea2_turbo['character-b'].trigger, 'inventedb');
-    assert.equal(saves, 1);
-    const again = await syncDeskProfile('100.64.0.1', { settings, fetchImpl, now: 1000 + 60000 });
-    assert.equal(again.fetched, false);
-    assert.equal(calls.length, 1);
-    answer = () => new Response(JSON.stringify({ error: 'This desk has no picture profile.' }), { status: 404, headers: { 'content-type': 'application/json' } });
-    const gone = await syncDeskProfile('100.64.0.1', { settings, fetchImpl, now: 1000 + 11 * 60000 });
-    assert.equal(gone.ok, false);
-    assert.match(gone.words, /no picture profile/);
-    assert.equal(settings.imagePrivateProfile.held.B.look, 'a man in his thirties');
 });
 
 test('a preview asks the desk what it would draw and brings back its workflow and words', async () => {

@@ -5,31 +5,31 @@ globalThis.SillyTavern = { getContext: () => ({ chat, chatMetadata, extensionSet
 const S = await import('../../src/state.js');
 const { convertRecord } = await import('../../src/legacy-retire.js');
 const msg = rec => ({ extra: { roleplay_instructions: rec } });
-chat.push(msg({ scene: { present: 'Vesk', where: 'Inn', environment: 'Broken window' }, stateChanges: [{ name: 'Vesk', fields: { mind: 'Wait', body: 'Sore' } }] }));
-chat.push(msg({ scene: { present: 'Vesk', where: 'Inn' }, stateChanges: [{ name: 'Vesk', fields: { mind: 'Leave' } }] }));
-assert(S.editState(1, 'Vesk', 'mind', 'Stay', true));
+chat.push(msg({ scene: { present: 'Hale', where: 'Inn', environment: 'Broken window' }, stateChanges: [{ name: 'Hale', fields: { mind: 'Wait', body: 'Sore' } }] }));
+chat.push(msg({ scene: { present: 'Hale', where: 'Inn' }, stateChanges: [{ name: 'Hale', fields: { mind: 'Leave' } }] }));
+assert(S.editState(1, 'Hale', 'mind', 'Stay', true));
 assert(S.editScene('where', 'Tower', true));
-assert.equal(S.stateAt().vesk.fields.mind, 'Stay');
+assert.equal(S.stateAt().hale.fields.mind, 'Stay');
 assert.equal(S.sceneAt().where, 'Tower');
 assert.equal(S.sceneAt(2).where, 'Inn');
-assert.equal(S.snapshotState(1).vesk.fields.mind, 'Leave');
+assert.equal(S.snapshotState(1).hale.fields.mind, 'Leave');
 assert(S.editSceneSnapshot(0, 'where', 'Cellar'));
 assert.equal(S.snapshotScene(0).where, 'Cellar');
 assert.equal(S.sceneAt().where, 'Tower');
-assert(S.editSnapshot(0, 'Vesk', 'body', 'Bruised'));
-assert.equal(S.snapshotState(0).vesk.fields.body, 'Bruised');
-assert.equal(S.stateAt().vesk.fields.body, 'Sore');
+assert(S.editSnapshot(0, 'Hale', 'body', 'Bruised'));
+assert.equal(S.snapshotState(0).hale.fields.body, 'Bruised');
+assert.equal(S.stateAt().hale.fields.body, 'Sore');
 chat.pop();
-assert.equal(S.stateAt().vesk.fields.mind, 'Stay');
+assert.equal(S.stateAt().hale.fields.mind, 'Stay');
 assert.equal(S.sceneAt().where, 'Tower');
 assert.match(S.statePrompt('swipe'), /Stay/);
 assert.match(S.statePrompt(), /Tower/);
-assert(S.editState(0, 'Vesk', 'mind', 'Stay', false));
-chat.push(msg({ stateChanges: [{ name: 'Vesk', fields: { mind: 'Walk' } }] }));
-assert.equal(S.stateAt().vesk.fields.mind, 'Walk');
+assert(S.editState(0, 'Hale', 'mind', 'Stay', false));
+chat.push(msg({ stateChanges: [{ name: 'Hale', fields: { mind: 'Walk' } }] }));
+assert.equal(S.stateAt().hale.fields.mind, 'Walk');
 assert(S.editScene('where', 'Tower', false));
 assert.equal(S.sceneAt().where, 'Tower');
-chat.push(msg({ scene: { present: 'Vesk', where: 'Garden' } }));
+chat.push(msg({ scene: { present: 'Hale', where: 'Garden' } }));
 assert.equal(S.sceneAt().where, 'Garden');
 const converted = { profiles: [{ name: 'Mira', now: { thinks: 'Plans a voyage', feels: 'Anxious', private: 'Wants to leave', willnot: 'Never sails' } }] };
 assert(convertRecord(converted), 'a Legacy profile block converts once');
@@ -39,12 +39,12 @@ assert.deepEqual(S.stateAt().mira.fields, { mind: 'Plans a voyage', heart: 'Anxi
 assert(saves >= 5);
 console.log('metadata corrections, snapshot isolation, scene edits, legacy cards: passed');
 const root = { stateOverrides: {}, sceneOverrides: {}, correctionHistory: [
- {kind:'state',key:'vesk\u0000mind',anchor:'record:1',entry:{name:'Vesk',field:'mind',value:'Earlier',protected:true,anchor:'record:1'}},
- {kind:'state',key:'vesk\u0000mind',anchor:'record:2',entry:{name:'Vesk',field:'mind',value:'Later',protected:true,anchor:'record:2'}},
+ {kind:'state',key:'hale\u0000mind',anchor:'record:1',entry:{name:'Hale',field:'mind',value:'Earlier',protected:true,anchor:'record:1'}},
+ {kind:'state',key:'hale\u0000mind',anchor:'record:2',entry:{name:'Hale',field:'mind',value:'Later',protected:true,anchor:'record:2'}},
  {kind:'scene',key:'where',anchor:'seed',entry:{value:'Inherited',protected:true,anchor:'seed'}},
 ] };
 assert.equal(S.trimBranchOverrides(root,[{extra:{roleplay_instructions:{time:1}}}]),1);
-assert.equal(root.stateOverrides['vesk\u0000mind'].value,'Earlier');
+assert.equal(root.stateOverrides['hale\u0000mind'].value,'Earlier');
 assert.equal(root.sceneOverrides.where.value,'Inherited');
 console.log('branch restores earlier protected correction and preserves inherited seed: passed');
 

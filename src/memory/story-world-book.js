@@ -107,7 +107,7 @@ const TITLE_KINDS = new Map([...Object.entries(LABEL).map(([kind, label]) => [la
 
 /**
  * A standalone copy for another chat or for play with the extension off (DESIGN 2.2, Export): a book of SillyTavern's own
- * fields with every entry enabled and no marker of ours on any entry; the book itself carries ri_export. SillyTavern has no holder rule, so a secret fires by keyword there;
+ * fields with every entry enabled and no marker of ours on any entry; the book itself carries ri_export (B78). SillyTavern has no holder rule, so a secret fires by keyword there;
  * leaveSecretsOut (on by default) leaves the secrets out. Returns { name, data, file, filename, secretsLeftOut }.
  */
 export function standaloneBook(result, { chatName = '', leaveSecretsOut = true } = {}) {
@@ -164,7 +164,7 @@ export function filterGeneratedEntries(arrays, owned = () => true) {
         for (let index = entries.length - 1; index >= 0; index--) {
             const entry = entries[index];
             const marker = markerOf(entry);
-            // the Tracker book feeds the model on purpose, so only the Story World book is held back here
+            // the Tracker book (B21) feeds the model on purpose, so only the Story World book is held back here
             if (!(marker && marker.book === 'story-world') && !isStoryWorldName(entry?.world)) continue;
             if (!owned(entry?.world)) continue;
             entries.splice(index, 1);
@@ -231,7 +231,7 @@ export async function deleteGeneratedBook(name, { load, remove, chatExists, owne
 // ---------------------------------------------------------------- the Story World book of one chat
 
 /**
- * host: { chat(), chatInfo(), books: { load, save }, now() } over the open chat. store: the memory record store. A chat info
+ * host: { chat(), chatInfo(), books: { load, save }, now() } over the open chat. store: createStore(...) of MB2. A chat info
  * is { id, name, avatar, group }.
  */
 export function createStoryWorld({ store, host, writer = createBookWriter({ loadBook: host.books.load, saveBook: host.books.save, create: host.books.create, resolve: host.books.resolve, now: host.now }) }) {

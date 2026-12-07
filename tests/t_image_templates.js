@@ -1,9 +1,9 @@
 // IG8 items 8 and 9: editable prompt defaults (one override per template, named variations chosen per function), the
 // edited-prompt check, and the workflows block make_api.py reads. Run with: node --test tests/t_image_templates.js
+// Invented people only; nothing here reads C:\image-bench (the desktop check is tools\workflows\check_profiles.py there).
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { fixtureProfiles } from './image_fixtures.js';
 import { ImagePromptError, buildImagePrompt, reviseImagePrompt } from '../src/image/prompt-builder.js';
 import { render, slotsOf } from '../src/image/prompt-templates.js';
 import { resolveTemplate, workflowFor } from '../src/image/template-resolve.js';
@@ -14,13 +14,12 @@ import {
 } from '../src/image/template-store.js';
 
 const profiles = JSON.parse(readFileSync(new URL('../src/image/model-profiles.json', import.meta.url), 'utf8'));
-const configured = fixtureProfiles(profiles);
 const ref = (who, ...views) => views.map(view => ({ view, file: `invented/${who}_${view}.png` }));
 const MIRA = { name: 'Mira Vance', aliases: ['Mira'], noun: 'the woman', sex: 'female', heightCm: 165, refs: ref('mira', 'face', 'three_quarter', 'body'),
     look: 'a woman in her late twenties, dark brown eyes, straight black hair to the shoulders', outfit: 'a dark green wool coat' };
-const OREN = { name: 'Oren Vesk', aliases: ['Oren'], noun: 'the man', sex: 'male', heightCm: 188, refs: ref('oren', 'face', 'body'),
+const OREN = { name: 'Oren Hale', aliases: ['Oren'], noun: 'the man', sex: 'male', heightCm: 188, refs: ref('oren', 'face', 'body'),
     look: 'a man in his early forties, grey-blue eyes, short dark brown hair', outfit: 'a navy work jacket' };
-const NAMES = ['Mira Vance', 'Mira', 'Oren Vesk', 'Oren', 'Valmora'];
+const NAMES = ['Mira Vance', 'Mira', 'Oren Hale', 'Oren', 'Valmora'];
 const SCENE = { place: 'a train platform', time: 'evening' };
 const one = (extra = {}) => buildImagePrompt({ profiles, model: 'flux3', job: 'one_known', scene: SCENE, people: [MIRA], shot: { framing: 'medium' }, ...extra });
 const pair = (extra = {}) => buildImagePrompt({ profiles, model: 'flux3', job: 'interaction', scene: SCENE, people: [MIRA, OREN], shot: { action: 'in a close warm hug' }, ...extra });
@@ -101,7 +100,7 @@ test('her own wording saves: a negation, skin words, a dash or accents; a story 
     assert.match(store.state.templates['flux3|one_known'].main, /in Valmora\./, 'saved with the warning');
     const q = profiles.templates.families.qwen.one_known.parts.main;
     const pale = saveTemplate(profiles, 'qwenedit', 'one_known', { main: q.replace('Photograph of one person.', 'Photograph of one person with pale skin.') }, { store, names: NAMES });
-    assert.match(pale.warnings[0].message, /"skin", "pale", which this model may exaggerate/);
+    assert.match(pale.warnings[0].message, /"skin", "pale", which her ratings found this model draws exaggerated/);
 });
 
 test('the default store keeps overrides in the extension settings (settings().imagePrompts) and saves through SillyTavern', () => {
@@ -159,7 +158,7 @@ test('an edited prompt is hers: kept as typed with warnings, refused only when t
     assert.match(reviseImagePrompt(plain, `${plain.prompt} Oren waits.`, { names: NAMES }).warnings[0], /"Oren"/);
     // On a model with the exaggeration practice, her edit is kept and its words are named.
     const q = buildImagePrompt({ profiles, model: 'qwenedit', job: 'one_known', people: [MIRA], scene: { place: 'a kitchen' }, shot: {} });
-    assert.match(reviseImagePrompt(q, `${q.prompt} Freckles on her nose.`).warnings[0], /"freckles", which this model may exaggerate/);
+    assert.match(reviseImagePrompt(q, `${q.prompt} Freckles on her nose.`).warnings[0], /"freckles", which her ratings found this model draws exaggerated/);
 });
 
 // ---------- named variations ----------
@@ -223,7 +222,7 @@ test('a variation chosen for a function is what the builder uses, its model incl
         parts: { main: shipped.main.replace('Photograph of', 'Calm photograph of') }, settings: { steps: 30 } }, opts);
     chooseVariation(profiles, v.id, 'interaction', opts);
     const custom = customState({ store });
-    // No model named: the chosen variation's model draws, in place of the default (FLUX 3 full).
+    // No model named: the chosen variation's model draws, in place of her ratings' choice (FLUX 3 full).
     const r = buildImagePrompt({ profiles, functionId: 'interaction', custom, scene: SCENE, people: [MIRA, OREN], shot: { action: 'in a close warm hug' } });
     assert.equal(r.model, 'hidream');
     assert.match(r.prompt, /^Calm photograph of exactly two people\./);
@@ -270,20 +269,20 @@ test('every workflow names a model or variant, its characters\' LoRAs exist, and
         for (const m of models) {
             for (const p of people.filter(x => x.lora)) {
                 const lm = r.loraModel || modelOf(m);
-                assert.ok(configured.models[lm].loras[`character-${p.character.toLowerCase()}`], `${id}: ${lm} has a LoRA for ${p.character}`);
+                assert.ok(profiles.models[lm].loras[`character-${p.character.toLowerCase()}`], `${id}: ${lm} has a LoRA for ${p.character}`);
             }
         }
         const text = r.prompt || (r.promptFrom && R.list[r.promptFrom].prompt) || r.request;
         assert.ok(text, id);
         if (r.size) assert.ok(r.size[0] % 16 === 0 && r.size[1] % 16 === 0, `${id}: size`);
     }
-    assert.equal(Object.keys(R.list).length, 16);
-    assert.deepEqual([R.list.one_person_krea.model, R.list.one_person_krea.job], ['krea2_turbo', 'one_known']);
+    assert.equal(Object.keys(R.list).length, 16, 'the Krea 2 default for A, B and C alone and the Z-Image Base one it replaced (kept as its previous default) are one workflow each for three characters, then workflows 4 to 16 (13 and 14 are IG6\'s one person from photos and face fix, 15 the Krea 2 test arm and 16 the Qwen-Image-Edit test arm of 1 December), and the Krea 2 restore for A and B of 3 December');
+    // Two restores: Krea 2 for A and B, Qwen-Image-Edit for C (her votes of 3 December). The extension asks for neither.
     assert.deepEqual([R.list.training_restore_krea.model, R.list.training_restore_krea.for, R.list.training_restore.model], ['krea2_turbo', ['A', 'B'], 'qwenedit']);
     // The Qwen test arm is drawn as one_known on the desk; its job is test_arm so the extension's own Qwen one_known requests name no workflow.
     assert.equal(R.list.qwen_photo.job, 'test_arm');
     assert.equal(workflowFor(profiles, 'qwenedit', 'one_known'), null);
-    // Each character sheet view has its own model, seed and size.
+    // Workflow 12, her ruling of 30 November ("Z-Image portrait, Krea sheet"): each sheet view names its own model, seed and size.
     const nc = R.list.new_character;
     assert.equal(nc.model, 'zimage_base');
     for (const st of nc.chain.slice(1)) {
@@ -291,27 +290,28 @@ test('every workflow names a model or variant, its characters\' LoRAs exist, and
         assert.ok(st.size[0] % 16 === 0 && st.size[1] % 16 === 0, `${st.id}: size`);
     }
     assert.deepEqual(R.list.one_person.characters, ['C', 'A', 'B']);
-    // The Regional QKV workflow uses the bf16 variant.
+    // Her untU14b ranking (30 November): both people from their own Base LoRAs by Regional QKV, on the bf16 Turbo file, since the
+    // QKV node matches no layers on the nvfp4 file (LESSON-813).
     assert.deepEqual(workflowFor(profiles, 'zimage_turbo', 'interaction'), { id: 'two_people_regional', label: R.list.two_people_regional.label, model: 'zimage_turbo_bf16' });
     const two = R.list.two_people_regional;
     assert.deepEqual([two.loraModel, two.people.map(p => [p.character, p.lora])], ['zimage_base', [['C', true], ['A', true]]]);
 });
 
-test('the profile uses workflow labels and keeps the ComfyUI save prefixes', () => {
+test('the profile says workflow, in her words of 29 November ("Words: ComfyUI\'s"); only ComfyUI\'s own folder names keep "recipes"', () => {
     const raw = readFileSync(new URL('../src/image/model-profiles.json', import.meta.url), 'utf8');
     assert.ok(!('recipes' in profiles), 'the workflows block is named workflows');
     for (const [id, m] of Object.entries(profiles.practice.models)) assert.ok(!('recipes' in m), `practice.models.${id} lists workflows`);
-    // The save prefixes identify the ComfyUI output folder.
+    // Left as they are: the save prefixes into ComfyUI's output\recipes folder, and v2.py's qwenrecipe (a code name in another file).
     const left = [...raw.matchAll(/(\w*)(recipes?)(\/?)/gi)].filter(m => m[3] !== '/' && m[1].toLowerCase() !== 'qwen').map(m => m[0]);
     assert.deepEqual(left, []);
 });
 
-test('workflow settings specify steps, CFG, sampler, LoRA and size', () => {
+test('the workflow settings match what she rated: steps, CFG, sampler, LoRA and size, each from its cited source', () => {
     const m = profiles.models;
     assert.deepEqual([m.zimage_base.settings.steps, m.zimage_base.settings.cfg, m.zimage_base.settings.sampler, m.zimage_base.settings.shift, m.zimage_base.settings.cfgNorm], [50, 4.0, 'res_multistep', 3.0, 1.0]);
     assert.deepEqual([m.juggernaut_z.settings.steps, m.juggernaut_z.settings.cfg, m.juggernaut_z.settings.scheduler, m.juggernaut_z.settings.shift, m.juggernaut_z.settings.refine], [22, 5.0, 'beta', null, { steps: 3, denoise: 0.15, scheduler: 'normal' }]);
-    assert.deepEqual(configured.models.zimage_base.loras['character-c'], { file: 'fictional_c_portrait.safetensors', strength: 1, trigger: 'fixture_c' });
-    // FLUX 3 uses the int8 model.
+    assert.deepEqual(m.zimage_base.loras['character-c'], { file: 'bakeoff_C_zbase_prodigy.safetensors', strength: 1.0, trigger: 'zkc7', source: m.zimage_base.loras['character-c'].source });
+    // Her ruling of 28 November: FLUX 3 runs on the int8 file for every picture job, so the model blocks name it themselves.
     assert.equal(m.flux3_distilled.settings.unet, 'flux3-image-klein-int8-convrot.safetensors');
     assert.equal(profiles.workflows.list.character_sheet.model, 'flux3_distilled');
     assert.equal(m.flux3_distilled.settings.steps, 16);

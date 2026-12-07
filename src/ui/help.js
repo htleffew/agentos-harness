@@ -1,4 +1,4 @@
-// Setup, Help. The reference guide with its word search, a Help link in every page header that opens that page's
+// B58: Setup, Help. The reference guide with its word search, a Help link in every page header that opens that page's
 // entry, the help route chain she orders, and the help assistant's chat sheet. Answers are read only: each lists the
 // guide pages it was given and offers a link that opens the right page with the control in view; she makes every change.
 import { h, button, toggle, field, select, howItWorks } from './dom.js';
@@ -302,7 +302,7 @@ const transcripts = new Map();
 const chatKey = () => String(ctx().chatId || ctx().getCurrentChatId?.() || 'no chat');
 let current = null;
 
-/** A fallback note names the earlier route and the route that answered. */
+/** A note when an earlier route did not answer and a later one did (MB1's fallback note). Names come from her chain. */
 export function fallbackNote(attempts = [], chain = []) {
     const name = attempt => (chain[attempt.n - 1] ? stepName(chain[attempt.n - 1]) : attempt.label);
     const answered = attempts.find(item => item.outcome === 'completed');

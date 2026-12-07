@@ -1,4 +1,3 @@
-import needsDocs from './needs-docs.cjs';
 // MB12 behavior books use a fake host and recorded model requests in process.
 //   node --test tests/t_behavior_books.js
 // The fixture is a third-party behavior book in SillyTavern 1.19's own shape (tests/fixtures/mb12). The section 13 row
@@ -22,7 +21,7 @@ const t0 = Date.parse('2026-11-24T12:00:00Z');
 
 const books = new Map();
 const host = {
-    chat: [], chatMetadata: {}, extensionSettings: {}, name1: 'Selka', name2: 'Vesk of Belmere', characters: [{ name: 'Vesk of Belmere' }], characterId: 0,
+    chat: [], chatMetadata: {}, extensionSettings: {}, name1: 'Heather', name2: 'Hale of Verath', characters: [{ name: 'Hale of Verath' }], characterId: 0,
     getCurrentChatId: () => host.chatId || 'mb12-chat', saveChat: async () => {}, saveSettingsDebounced() {}, saveMetadataDebounced() {}, saveMetadata: async () => {},
     loadWorldInfo: async name => structuredClone(books.get(name) || null), saveWorldInfo: async (name, data) => { books.set(name, structuredClone(data)); },
     getWorldInfoNames: () => [...books.keys()], updateWorldInfoList: async () => {},
@@ -48,15 +47,15 @@ const fixtureText = fs.readFileSync(FIXTURE, 'utf8');
 const fixture = () => JSON.parse(fixtureText);
 
 let clock = t0;
-function message(i, text, user = false, name = user ? 'Selka' : 'Vesk of Belmere') {
+function message(i, text, user = false, name = user ? 'Heather' : 'Hale of Verath') {
     const send_date = new Date(t0 + i * 60000).toISOString();
     return { name, is_user: user, mes: text, send_date, swipe_id: 0, swipes: [text], swipe_info: [{ send_date, extra: {} }], extra: {} };
 }
 /** A fresh chat of `replies` exchanges with its memory in chat data, and a store over it. */
 function freshChat(replies = 8, { id = 'mb12-chat', texts = [] } = {}) {
     host.chatId = id;
-    host.chat = [message(0, 'Vesk waits at the gatehouse of Elerian Keep.')];
-    for (let r = 1; r <= replies; r++) host.chat.push(message(2 * r - 1, `I ask about turn ${r}.`, true), message(2 * r, texts[r - 1] || `Reply ${r}: the column rides on toward Fenbury.`));
+    host.chat = [message(0, 'Hale waits at the gatehouse of Elerian Keep.')];
+    for (let r = 1; r <= replies; r++) host.chat.push(message(2 * r - 1, `I ask about turn ${r}.`, true), message(2 * r, texts[r - 1] || `Reply ${r}: the column rides on toward Saltmar.`));
     host.chatMetadata = { [F.MEMORY]: { v: 1, seq: 0, log: [], imported: true } };
     const store = S.createStore({ chat: () => host.chat, meta: () => host.chatMetadata, chatId: () => host.getCurrentChatId(), save: async () => {}, now: () => (clock += 1000) });
     store.marks();
@@ -69,8 +68,8 @@ const io = () => ({ load: ST.loadBook, save: (name, data, id) => ST.saveBook(nam
 const fileRecord = (store, index, record) => store.recordOnReply(index, [{ op: 'add', record: { status: 'current', importance: 6, ...record }, origin: { type: 'capture', route: 'desktop' } }]);
 
 /** File a chapter record over replies from..to (chat indices) with seeds, as the chapter call does. */
-async function closeChapter(store, from, to, seeds, { title = 'The road to Fenbury', people = ['Vesk', 'Ser Corven Fenwick'], places = ['Fenbury'] } = {}) {
-    const answer = { evidence: [{ message: F.storedMark(host.chat[from]), quote: String(host.chat[from].mes).slice(0, 30) }], title, summary: 'Vesk rode to Fenbury. '.repeat(40), people, places, event_seeds: seeds };
+async function closeChapter(store, from, to, seeds, { title = 'The road to Saltmar', people = ['Hale', 'Ser Marten Drey'], places = ['Saltmar'] } = {}) {
+    const answer = { evidence: [{ message: F.storedMark(host.chat[from]), quote: String(host.chat[from].mes).slice(0, 30) }], title, summary: 'Hale rode to Saltmar. '.repeat(40), people, places, event_seeds: seeds };
     const record = SF.chapterRecord(answer, { chat: host.chat, from, to });
     await store.record([{ op: 'add', record, origin: { type: 'chapter', route: 'desktop' }, anchor: { mark: record.to }, reason: 'Closed in the test.' }]);
     return record;
@@ -105,8 +104,8 @@ test('a third-party book with chance, groups and timing is still a Base book', a
 // ---------------------------------------------------------------- 2. entries the extension creates
 
 test('entries the extension creates: event, style and chance fields, at depth 1 with the system role', () => {
-    const ev = BB.entryFields('event', { title: 'Courier', content: 'A courier from Willowport arrives asking for Vesk.', keys: ['Willowport'] });
-    assert.deepEqual([ev.useProbability, ev.probability, ev.group, ev.cooldown, ev.constant, ev.key], [true, 10, 'Story events', 10, false, ['Willowport']]);
+    const ev = BB.entryFields('event', { title: 'Courier', content: 'A courier from Valen arrives asking for Hale.', keys: ['Valen'] });
+    assert.deepEqual([ev.useProbability, ev.probability, ev.group, ev.cooldown, ev.constant, ev.key], [true, 10, 'Story events', 10, false, ['Valen']]);
     const anywhere = BB.entryFields('event', { title: 'Storm', content: 'A storm breaks.', keys: [] });
     assert.equal(anywhere.constant, true, 'an event that names no place or person is Constant');
     const style = BB.entryFields('style', { title: 'Terse', content: 'Short sentences.', weight: 60 });
@@ -128,11 +127,11 @@ test('export holds only SillyTavern fields and round-trips byte-identical apart 
     const store = freshChat(8);
     const stored = JSON.stringify(books.get(name));
     assert.equal(BB.exportText(books.get(name)), stored, 'exporting the imported book writes what SillyTavern stored');
-    await fileRecord(store, reply(2), { id: 'p-willowport', kind: 'place', subject: 'Willowport', text: 'Willowport is a port city east of Fenbury.' });
-    const ch = await closeChapter(store, 1, reply(4), ['A courier from Willowport arrives with a sealed letter for Vesk.']);
+    await fileRecord(store, reply(2), { id: 'p-valen', kind: 'place', subject: 'Valen', text: 'Valen is a port city east of Saltmar.' });
+    const ch = await closeChapter(store, 1, reply(4), ['A courier from Valen arrives with a sealed letter for Hale.']);
     const result = view();
     const chapter = result.byId.get(ch.id);
-    const known = ES.knownNames(result.current, ['Selka', 'Vesk of Belmere']);
+    const known = ES.knownNames(result.current, ['Heather', 'Hale of Verath']);
     const planned = ES.seedItems(chapter, { known, entries: Object.values(books.get(name).entries) });
     const log = A.additionsLog(host.chatMetadata);
     const applied = ES.applySeeds(name, books.get(name), planned.items, { chapter, log, at: clock });
@@ -223,21 +222,21 @@ test('a host that sends no report of fired entries falls back to the final promp
 
 test('with a behavior entry in the scan, the extension\'s own entries do not recurse into your book', () => {
     const book = fixture();
-    const own = { uid: 0, world: 'RI Tracker, chat', constant: true, content: 'Scene: Vesk at the gate.', preventRecursion: false };
+    const own = { uid: 0, world: 'RI Tracker, chat', constant: true, content: 'Scene: Hale at the gate.', preventRecursion: false };
     const isOwn = e => e.world.startsWith('RI Tracker');
     const lore = { chatLore: [own, ...Object.values(book.entries).map(e => ({ ...e, world: 'Story events and styles' }))], globalLore: [], characterLore: [], personaLore: [] };
     assert.equal(FE.sealOwnEntries(lore, { isOwn }), 1);
     assert.equal(own.preventRecursion, true, 'the tracker entry no longer feeds the recursion scan');
     assert.ok(lore.chatLore.slice(1).every(e => e.preventRecursion === false), 'your entries keep their own settings');
     const plain = { uid: 0, world: 'RI Tracker, chat', constant: true, content: 'Scene.', preventRecursion: false };
-    assert.equal(FE.sealOwnEntries({ chatLore: [plain, { ...BW.ENTRY_DEFAULTS, uid: 1, world: 'Plain', key: ['Vesk'] }] }, { isOwn }), 0, 'without a behavior entry nothing changes');
+    assert.equal(FE.sealOwnEntries({ chatLore: [plain, { ...BW.ENTRY_DEFAULTS, uid: 1, world: 'Plain', key: ['Hale'] }] }, { isOwn }), 0, 'without a behavior entry nothing changes');
 });
 
 test('the fired ids reach capture; a reply that acts on the event files it as a Thread', async () => {
-    const store = freshChat(2, { texts: ['A courier rode in from Willowport with a sealed letter. Vesk broke the seal at the gate.', 'Reply 2.'] });
+    const store = freshChat(2, { texts: ['A courier rode in from Valen with a sealed letter. Hale broke the seal at the gate.', 'Reply 2.'] });
     const m = host.chat[reply(1)];
     FE.storeFired(m, [{ book: 'Story events and styles', uid: '0', title: 'Event: rival courier', behavior: true }]);
-    setMode({ capture: { decisions: { durable_change: true, scene_ended: false, out_of_character: false }, ops: [{ op: 'add', id: 'courier-letter', target: [], kind: 'thread', thread_type: 'Open', subject: 'Courier from Willowport', text: 'A courier from Willowport brought Vesk a sealed letter.', quote: 'A courier rode in from Willowport with a sealed letter' }], state: {} } });
+    setMode({ capture: { decisions: { durable_change: true, scene_ended: false, out_of_character: false }, ops: [{ op: 'add', id: 'courier-letter', target: [], kind: 'thread', thread_type: 'Open', subject: 'Courier from Valen', text: 'A courier from Valen brought Hale a sealed letter.', quote: 'A courier rode in from Valen with a sealed letter' }], state: {} } });
     const before = mockRows().length;
     const res = await CA.runCapture([reply(1)], { runChainFn: viaMock, context: host, store, settingsValue: { memory: {} } });
     assert.ok(res.ok, res.reason);
@@ -254,42 +253,42 @@ test('the fired ids reach capture; a reply that acts on the event files it as a 
 
 test('every seed names only people, places and threads in the records; keys come from places and people; resembling seeds drop', async () => {
     const store = freshChat(8);
-    await fileRecord(store, reply(1), { id: 'p-corven', kind: 'person', subject: 'Ser Corven Fenwick', aliases: ['Corven', 'the rear knight'], text: 'Ser Corven Fenwick rides at the rear.' });
-    await fileRecord(store, reply(1), { id: 'pl-fenbury', kind: 'place', subject: 'Fenbury', text: 'Fenbury is a fort on a tidal marsh.' });
+    await fileRecord(store, reply(1), { id: 'p-marten', kind: 'person', subject: 'Ser Marten Drey', aliases: ['Marten', 'the rear knight'], text: 'Ser Marten Drey rides at the rear.' });
+    await fileRecord(store, reply(1), { id: 'pl-saltmar', kind: 'place', subject: 'Saltmar', text: 'Saltmar is a fort on a tidal marsh.' });
     await fileRecord(store, reply(2), { id: 't-toll', kind: 'thread', subject: 'Toll at the ford', threadType: 'Pending', text: 'The toll at the ford is due at dawn.' });
     const ch = await closeChapter(store, 1, reply(4), [
-        'Ser Corven Fenwick brings word from Fenbury that the toll at the ford has doubled.',
+        'Ser Marten Drey brings word from Saltmar that the toll at the ford has doubled.',
         'A rider named Corvane Ashgrove arrives from Quillhaven.',
-        'Rumors from Fenbury reach Vesk at the gate.',
-        'A fourth seed past the limit about Fenbury.',
+        'Rumors from Saltmar reach Hale at the gate.',
+        'A fourth seed past the limit about Saltmar.',
     ]);
     const result = view();
-    const known = ES.knownNames(result.current, ['Selka', 'Vesk of Belmere', 'Vesk']);
-    const g = ES.groundSeed('Ser Corven Fenwick brings word from Fenbury that the toll at the ford has doubled.', known);
+    const known = ES.knownNames(result.current, ['Heather', 'Hale of Verath', 'Hale']);
+    const g = ES.groundSeed('Ser Marten Drey brings word from Saltmar that the toll at the ford has doubled.', known);
     assert.ok(g.ok);
-    assert.deepEqual(g.keys, ['Ser Corven Fenwick', 'Fenbury'], 'keys are the person and the place; the longer name wins');
+    assert.deepEqual(g.keys, ['Ser Marten Drey', 'Saltmar'], 'keys are the person and the place; the longer name wins');
     const invented = ES.groundSeed('A rider named Corvane Ashgrove arrives from Quillhaven.', known);
     assert.deepEqual([invented.ok, invented.unknown], [false, ['Corvane', 'Ashgrove', 'Quillhaven']]);
-    assert.deepEqual(ES.groundSeed('Rumors from Fenbury reach Vesk at the gate.', known).keys, ['Fenbury'], 'the cast is known but not a key');
+    assert.deepEqual(ES.groundSeed('Rumors from Saltmar reach Hale at the gate.', known).keys, ['Saltmar'], 'the cast is known but not a key');
     const planned = ES.seedItems(result.byId.get(ch.id), { known, entries: [] });
     assert.equal(planned.items.length, 2, 'two grounded seeds, the invented one dropped, the fourth past the limit');
     assert.match(planned.dropped[0].why, /Corvane/);
     const again = ES.seedItems(result.byId.get(ch.id), { known, entries: planned.items.map(i => ({ key: i.keys, content: i.content })) });
     assert.equal(again.items.length, 0, 'a seed that resembles an entry already in the book is dropped');
     assert.ok(again.dropped.every(d => d.why === 'names no one in the records: Corvane, Ashgrove, Quillhaven' || /resembles/.test(d.why)));
-    const near = ES.seedItems({ seeds: ['Ser Corven Fenwick brings word from Fenbury that the toll at the ford has tripled.'] }, { known, entries: planned.items.map(i => ({ key: i.keys, content: i.content })) });
+    const near = ES.seedItems({ seeds: ['Ser Marten Drey brings word from Saltmar that the toll at the ford has tripled.'] }, { known, entries: planned.items.map(i => ({ key: i.keys, content: i.content })) });
     assert.equal(near.items.length, 0, 'near wording with the same keys (Dice 0.85 or more) drops');
-    const otherKeys = ES.seedItems({ seeds: ['Ser Corven Fenwick brings word that the toll at the ford has doubled.'] }, { known, entries: planned.items.map(i => ({ key: i.keys, content: i.content })) });
+    const otherKeys = ES.seedItems({ seeds: ['Ser Marten Drey brings word that the toll at the ford has doubled.'] }, { known, entries: planned.items.map(i => ({ key: i.keys, content: i.content })) });
     assert.equal(otherKeys.items.length, 1, 'a similar text with other keys is kept');
     out.checks.grounding = { kept: planned.items.map(i => ({ content: i.content, keys: i.keys })), dropped: planned.dropped };
 });
 
 test('seeds reach an Instruction book or stay in review', async () => {
-    const seeds = ['Ser Corven Fenwick brings word from Fenbury that the toll has doubled.'];
+    const seeds = ['Ser Marten Drey brings word from Saltmar that the toll has doubled.'];
     const setup = async () => {
         const store = freshChat(8);
-        await fileRecord(store, reply(1), { id: 'p-corven', kind: 'person', subject: 'Ser Corven Fenwick', aliases: ['Corven'], text: 'Ser Corven Fenwick rides at the rear.' });
-        await fileRecord(store, reply(1), { id: 'pl-fenbury', kind: 'place', subject: 'Fenbury', text: 'Fenbury is a fort on a tidal marsh.' });
+        await fileRecord(store, reply(1), { id: 'p-marten', kind: 'person', subject: 'Ser Marten Drey', aliases: ['Marten'], text: 'Ser Marten Drey rides at the rear.' });
+        await fileRecord(store, reply(1), { id: 'pl-saltmar', kind: 'place', subject: 'Saltmar', text: 'Saltmar is a fort on a tidal marsh.' });
         await closeChapter(store, 1, reply(4), seeds);
         return store;
     };
@@ -303,7 +302,7 @@ test('seeds reach an Instruction book or stay in review', async () => {
     let r = await ES.seedChapters({ context: host, store, io: io() });
     assert.deepEqual([r.route, r.added.length, r.review.length], ['direct', 1, 0]);
     const made = books.get('RI Story events').entries[0];
-    assert.deepEqual([made.probability, made.group, made.cooldown, made.depth, made.role, made.position, made.key], [10, 'Story events', 10, 1, 0, 4, ['Ser Corven Fenwick', 'Fenbury']]);
+    assert.deepEqual([made.probability, made.group, made.cooldown, made.depth, made.role, made.position, made.key], [10, 'Story events', 10, 1, 0, 4, ['Ser Marten Drey', 'Saltmar']]);
     assert.equal(st.memory.behavior.oneShot['RI Story events#0'].book, (await ST.ownedBook('RI Story events')).id);
     let rows = U.historyRows(host.chat, host.chatMetadata, { jobs: ['additions'] });
     assert.equal(rows[0].label, 'Entry added: RI Story events');
@@ -347,10 +346,10 @@ test('a chapter removed by a delete or a branch removes the event entries it cre
     const name = 'RI Story events';
     const run = async () => {
         const store = freshChat(8);
-        await fileRecord(store, reply(1), { id: 'pl-fenbury', kind: 'place', subject: 'Fenbury', text: 'Fenbury is a fort on a tidal marsh.' });
-        await fileRecord(store, reply(1), { id: 'p-corven', kind: 'person', subject: 'Ser Corven Fenwick', text: 'Ser Corven Fenwick rides at the rear.' });
-        await closeChapter(store, 1, reply(3), ['Ser Corven Fenwick brings word from Fenbury that the toll has doubled.', 'A boat from Fenbury runs aground on the marsh.']);
-        await closeChapter(store, reply(3) + 1, reply(6), ['Ser Corven Fenwick loses his horse at the Fenbury causeway.'], { title: 'The causeway' });
+        await fileRecord(store, reply(1), { id: 'pl-saltmar', kind: 'place', subject: 'Saltmar', text: 'Saltmar is a fort on a tidal marsh.' });
+        await fileRecord(store, reply(1), { id: 'p-marten', kind: 'person', subject: 'Ser Marten Drey', text: 'Ser Marten Drey rides at the rear.' });
+        await closeChapter(store, 1, reply(3), ['Ser Marten Drey brings word from Saltmar that the toll has doubled.', 'A boat from Saltmar runs aground on the marsh.']);
+        await closeChapter(store, reply(3) + 1, reply(6), ['Ser Marten Drey loses his horse at the Saltmar causeway.'], { title: 'The causeway' });
         books.get(name).entries = {};
         BB.chatBehavior(host.chatMetadata).receive = name;
         const r = await ES.seedChapters({ context: host, store, io: io() });
@@ -362,10 +361,10 @@ test('a chapter removed by a delete or a branch removes the event entries it cre
     host.chat.splice(reply(3), 1);
     let rec = await ES.reconcileSeeds({ context: host, io: io() });
     assert.equal(rec.removed.length, 2, 'the deleted chapter\'s two entries are removed');
-    assert.deepEqual(Object.values(books.get(name).entries).map(e => e.content), ['Ser Corven Fenwick loses his horse at the Fenbury causeway.'], 'the other chapter\'s entry stays');
+    assert.deepEqual(Object.values(books.get(name).entries).map(e => e.content), ['Ser Marten Drey loses his horse at the Saltmar causeway.'], 'the other chapter\'s entry stays');
     // an entry you edited stays
     await run();
-    books.get(name).entries[0].content += ' Vesk sends a rider after it.';
+    books.get(name).entries[0].content += ' Hale sends a rider after it.';
     host.chat.splice(reply(3), 1);
     rec = await ES.reconcileSeeds({ context: host, io: io() });
     assert.deepEqual([rec.removed.length, rec.kept.length], [1, 1]);
@@ -385,8 +384,8 @@ test('a chapter removed by a delete or a branch removes the event entries it cre
     assert.equal(rec.removed.length, 2, 'a chapter that is no longer in force takes its entries with it');
     // a review flag leaves with its chapter
     const s2 = freshChat(8);
-    await fileRecord(s2, reply(1), { id: 'pl-fenbury', kind: 'place', subject: 'Fenbury', text: 'Fenbury is a fort.' });
-    await closeChapter(s2, 1, reply(3), ['A boat from Fenbury runs aground on the marsh.']);
+    await fileRecord(s2, reply(1), { id: 'pl-saltmar', kind: 'place', subject: 'Saltmar', text: 'Saltmar is a fort.' });
+    await closeChapter(s2, 1, reply(3), ['A boat from Saltmar runs aground on the marsh.']);
     BB.chatBehavior(host.chatMetadata).receive = '';
     await ES.seedChapters({ context: host, store: s2, io: io() });
     assert.equal(FL.reviewList(host.chat, host.chatMetadata, view()).filter(f => f.kind === 'event-seed').length, 1);
@@ -401,17 +400,17 @@ test('a one-shot event the extension created is disabled after it plays, with Un
     const name = 'RI Story events';
     books.get(name).entries = {};
     await BB.saveDrafts(name, [
-        { kind: 'event', title: 'Courier', content: 'A courier from Willowport arrives with a letter for Vesk.', keys: ['Willowport'], once: true },
+        { kind: 'event', title: 'Courier', content: 'A courier from Valen arrives with a letter for Hale.', keys: ['Valen'], once: true },
         { kind: 'event', title: 'Toll', content: 'A toll collector stops the column at the ford.', keys: ['ford'], once: true },
     ]);
-    books.set('Mine', { entries: { 0: { ...BW.ENTRY_DEFAULTS, uid: 0, key: ['Willowport'], content: 'Willowport is a port.', useProbability: true, probability: 50 } } });
+    books.set('Mine', { entries: { 0: { ...BW.ENTRY_DEFAULTS, uid: 0, key: ['Valen'], content: 'Valen is a port.', useProbability: true, probability: 50 } } });
     const st = host.extensionSettings.roleplay_instructions.memory.behavior;
     st.oneShot['Mine#0'] = st.oneShot[`${name}#0`];
-    freshChat(3, { texts: ['A rider from Willowport hands Vesk a letter at the gate.', 'The column waits at the gate.', 'Reply 3.'] });
-    const fired = [{ book: name, uid: '0', title: 'Courier', behavior: true }, { book: name, uid: '1', title: 'Toll', behavior: true }, { book: 'Mine', uid: '0', title: 'Willowport', behavior: true }];
+    freshChat(3, { texts: ['A rider from Valen hands Hale a letter at the gate.', 'The column waits at the gate.', 'Reply 3.'] });
+    const fired = [{ book: name, uid: '0', title: 'Courier', behavior: true }, { book: name, uid: '1', title: 'Toll', behavior: true }, { book: 'Mine', uid: '0', title: 'Valen', behavior: true }];
     FE.storeFired(host.chat[reply(1)], fired);
     FE.storeFired(host.chat[reply(2)], [fired[1]]);
-    const rows = await FE.settleOneShots(reply(1), { context: host, io: io(), filed: ['A rider from Willowport brought Vesk a letter.'] });
+    const rows = await FE.settleOneShots(reply(1), { context: host, io: io(), filed: ['A rider from Valen brought Hale a letter.'] });
     assert.deepEqual(rows.map(r => r.uid), ['0'], 'only the event the reply acted on, and only the extension\'s');
     assert.equal(books.get(name).entries[0].disable, true);
     assert.equal(books.get(name).entries[1].disable, false, 'the toll event the reply did not act on stays enabled');
@@ -437,7 +436,7 @@ test('a one-shot event the extension created is disabled after it plays, with Un
 test('Draft entries from a description: one Writer call through the mock, reviewed before saving, at depth 1', async () => {
     freshChat(2);
     setMode({ behaviorDraft: { entries: [
-        { kind: 'event', title: 'Rival courier', content: 'A rival courier from Willowport turns up asking for Vesk.', people: [], places: ['Willowport'], once: true },
+        { kind: 'event', title: 'Rival courier', content: 'A rival courier from Valen turns up asking for Hale.', people: [], places: ['Valen'], once: true },
         { kind: 'style', title: 'Terse', content: 'Write in short plain sentences.', weight: 70 },
         { kind: 'chance', title: 'Complication', content: 'A complication arises on the road.', chance: 20, group: '' },
     ] } });
@@ -468,7 +467,7 @@ test('Draft entries from a description: one Writer call through the mock, review
 
 // ---------------------------------------------------------------- 8. the section 13 row on the MB11 harness
 
-test('section 13, Behavior books: the same entries fire with the extension on and off over 200 seeded turns', needsDocs.options(['docs/ux-overhaul/memory/evidence/m1g/harness/mb11/ref/engine.js']), () => {
+test('section 13, Behavior books: the same entries fire with the extension on and off over 200 seeded turns', { skip: !fs.existsSync(HARNESS) && 'docs/ is not present' }, () => {
     const require = createRequire(import.meta.url);
     const B = require(path.join(HARNESS, 'ref', 'behavior.js'));
     const { rng } = require(path.join(HARNESS, 'ref', 'util.js'));

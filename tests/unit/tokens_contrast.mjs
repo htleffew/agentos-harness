@@ -91,7 +91,10 @@ test('teal Direction #14B8A6 passes with the figures in 1.3', () => {
 });
 
 const groupIds = buildDock(buildTree([{ id:'scene-pictures', group:'story', label:'Scene pictures' },
-    { id:'voices', group:'story', label:'Voice' }])).map(group => group.id);
+    { id:'voices', group:'story', label:'Voice' },
+    { id:'quick-bar', group:'quick', tab:'bar', label:'Bar' },
+    { id:'quick-library', group:'quick', tab:'library', label:'Library' },
+    { id:'presets', group:'setup', tab:'presets', label:'Preset prompts' }])).map(group => group.id);
 
 const rgb = color => [1, 3, 5].map(index => parseInt(color.slice(index, index + 2), 16));
 function hue(color) {

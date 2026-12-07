@@ -38,7 +38,7 @@ async function readApp(page) {
         const tree = D.buildTree(R.registeredPages());
         const pages = [];
         for (const top of tree) for (const nested of top.nested) {
-            const listed = nested.pages.filter(p => !p.bridge);
+            const listed = nested.pages;
             listed.forEach(p => pages.push({ id: p.id, label: p.label, top: top.label, nested: nested.label, sub: !!p.sub,
                 lead: listed.filter(x => !x.sub)[0]?.id === p.id, help: p.help || nested.help || '' }));
         }

@@ -1,7 +1,7 @@
 // Upkeep (memory DESIGN 7.1 levels 0 and 4, 7.3 to 7.5, 3.5). Code first, then one Cleanup call, then the review list.
 //
 // Level 0, every reply, in code with no model: merge identical duplicates (normalized text, kind, subject and attribute equal,
-// the main record kept); group near duplicates and candidate pairs for a model
+// the main record kept); queue near duplicates and the M1f candidate pairs (supersede?, merge?) as clusters for a model
 // ruling; rank each open thread's likely closing exchange; prune the recall pool; hold out records that repeat your World
 // Info entries; add alias keywords to your entries where the book allows (additions.js).
 //
@@ -52,7 +52,7 @@ const firstIndex = r => r.versions?.[0]?.index ?? Infinity;
 /** Story order: the reply each record first came from, then save time. */
 const storyOrder = records => [...records].sort((a, b) => (firstIndex(a) - firstIndex(b)) || (firstAt(a) - firstAt(b)));
 
-/** The main record of a cluster: one you locked, else the one cited most, else the earliest (DESIGN 3.5, 3). */
+/** The main record of a cluster: one you locked, else the one cited most, else the earliest (DESIGN 3.5, M1f 3). */
 export function mainOf(records) {
     return [...records].sort((a, b) => (Number(!!b.locked) - Number(!!a.locked)) || ((b.entries?.length || 0) - (a.entries?.length || 0))
         || (firstIndex(a) - firstIndex(b)) || (firstAt(a) - firstAt(b)) || (String(a.id) < String(b.id) ? -1 : 1))[0];
@@ -89,7 +89,7 @@ export function codeMergeInput(group) {
 
 /**
  * Clusters for a model ruling: near duplicates (Dice 0.85 with the same subject and kind) that are not identical, and
- * candidate pairs joined where they share a record. keep: pairs judged to describe two separate facts.
+ * the M1f candidate pairs supersede? and merge?, joined where they share a record. keep: pair keys ruled two true facts.
  * Returns [{ id, ids, verdicts, why }].
  */
 export function clustersFor(records, { names = [], keep = new Set(), maxSize = 6 } = {}) {
@@ -115,7 +115,7 @@ const hashIds = ids => { let h = 0; for (const ch of ids.join('|')) h = (Math.im
 
 /**
  * Each open thread's likely closing exchanges after it opened, by BM25 over the exchange and its scene header; exchanges
- * with a completion cue score 1.5 times. exchanges: [{ index, text, header }]. Returns { threadId: [index] }.
+ * with a completion cue score 1.5 times (M1f 5.4). exchanges: [{ index, text, header }]. Returns { threadId: [index] }.
  */
 export function threadCandidates(records, exchanges, { top = 3 } = {}) {
     const CUE = /\b(paid|counted out|met them|came out|crossed|reached|arrived|handed over|found|returned|delivered|caught|ended|finished|settled|signed)\b/i;
@@ -133,7 +133,7 @@ export function threadCandidates(records, exchanges, { top = 3 } = {}) {
 
 /**
  * The recall pool: records eligible for recall. Retired, replaced, merged and suspect records leave; a thread that closed
- * ages out once a chapter closed after it; the rest are scored by importance and recency.
+ * ages out once a chapter closed after it; the rest are scored by importance and recency (M1c rule 14).
  */
 export function recallPool(result, { chapters = [] } = {}) {
     const lastChapterEnd = Math.max(-1, ...chapters.map(c => c.toIndex ?? -1));
@@ -144,7 +144,7 @@ export function recallPool(result, { chapters = [] } = {}) {
 }
 
 /**
- * One copy of a fact across your books and the records: the ids of records that only repeat one of your
+ * One copy of a fact across your books and the records (M1c rule 5): the ids of records that only repeat one of your
  * World Info entries, held out at injection. entries: [{ content }].
  */
 export function repeatsOfEntries(records, entries, { spec } = {}) {
@@ -230,7 +230,7 @@ export function details(text) {
     return [...new Set([...nums, ...names.map(stem), ...long])];
 }
 
-/** The claim check: every detail of every source in the merged text, which is 600 characters or fewer. */
+/** The claim check (M1f question 7): every detail of every source in the merged text, which is 600 characters or fewer. */
 export function claimCheck(sources, merged) {
     const have = new Set(contentWords(merged));
     const flat = ` ${bare(merged)} `;
@@ -453,13 +453,13 @@ export async function afterReply({ context, store, force = false } = {}) {
     const chapters = result.current.filter(r => r.kind === 'chapter');
     const atClose = chapters.length > (state.chapters || 0);
     state.chapters = chapters.length;
-    // The extension's own copies of records in your books follow the records first, so they never contradict them.
+    // The extension's own copies of records in your books follow the records first, so they never contradict them (B78).
     await refreshAdditions({ io: bookIo(st), meta, byId: result.byId }).catch(() => ({ refreshed: [] }));
     const added = await runAdditions({ books: await yourBooks(), io: bookIo(st), meta, records: result.current, chapters, atClose }).catch(() => ({ made: [] }));
     const chat = c.chat || [];
     const repliesTo = i => chat.slice(0, i + 1).filter(m => m && !m.is_user && !m.is_system).length;
     const flagAt = new Map(everyEntry(chat, meta).map(({ e, index }) => [e.id, index]));
-    // a story event waiting for a book is not a clash for Tidy to rule on
+    // a story event waiting for a book (MB12) is not a clash for Tidy to rule on
     const oldest = Math.min(Infinity, ...result.flags.filter(f => f.kind !== 'event-seed').map(f => flagAt.get(f.entry)).filter(Number.isInteger).map(repliesTo));
     const due = tidyDue(state, { reply: repliesTo(chat.length - 1), oldestFlagReply: oldest, force });
     await (c.saveChat?.() ?? c.saveMetadata?.());
@@ -478,7 +478,7 @@ async function queueTidy(c, why) {
 }
 
 /**
- * Take the flags about entries the extension wrote off the review list, once. Each goes with a revert entry whose
+ * Take the flags about entries the extension wrote off the review list, once (B78). Each goes with a revert entry whose
  * reason names the entry, its book and why it is the extension's; the review list shows it under "Taken off your list"
  * with Put it back. books: [{ name, data }] already loaded (others named by a flag are loaded here). Returns { cleared }.
  */
@@ -518,7 +518,7 @@ export async function runTidy({ context, store, runChainFn, books, signal, now =
     const result = foldChat(c.chat || [], meta);
     const kept = keptPairs(c.chat || [], meta, result);
     const raised = raisedPairs(result);
-    // Only entries you wrote are paired; the extension's own copies follow the records in code instead (refreshAdditions).
+    // Only entries you wrote are paired (B78); the extension's own copies follow the records in code instead (refreshAdditions).
     const pairs = entryPairs(loaded.filter(b => b.data), result.records, { kept: new Set([...kept, ...raised]), additions: meta[MEMORY]?.additions || [] });
     const run = runChainFn || (options => routing.runChain(routing.chainFor('tidy'), { job: 'tidy', ...options }));
     const quotes = quotesOf(c.chat || [], meta, result);
@@ -576,7 +576,7 @@ export async function restoreRecord(recordId, { store } = {}) {
 }
 
 // One pass at a time: a batch capture ends several replies at once, and two passes must not merge the same pair twice.
-// Behavior book jobs (story events, one-shot events) run in the same line, so two jobs never load and save one
+// Instruction book jobs (MB12: story events, one-shot events) run in the same line, so two jobs never load and save one
 // book at once.
 let pass = Promise.resolve();
 /** Run fn after every upkeep pass queued before it. Returns the pass. */

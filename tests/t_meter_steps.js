@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-const host = { chat: [], chatMetadata: {}, extensionSettings: {}, name1: 'Selka', name2: 'Vesk', characters: [], characterId: 0, getCurrentChatId: () => 'b40', eventSource: { on() {} }, eventTypes: {}, saveSettingsDebounced() {}, saveMetadataDebounced() {} };
+const host = { chat: [], chatMetadata: {}, extensionSettings: {}, name1: 'Heather', name2: 'Hale', characters: [], characterId: 0, getCurrentChatId: () => 'b40', eventSource: { on() {} }, eventTypes: {}, saveSettingsDebounced() {}, saveMetadataDebounced() {} };
 globalThis.SillyTavern = { getContext: () => host };
 globalThis.toastr = { warning() {}, info() {}, error() {}, success() {} };
 
@@ -19,12 +19,12 @@ const every = K.captureFields(K.normalizeConfig((() => {
     return all;
 })()));
 const meterFields = every.filter(f => f.type === 'meter' || f.type === 'gauge');
-const mk = (extra = {}) => ({ name: 'Vesk', is_user: false, mes: 'x', swipe_id: 0, swipes: ['x'], swipe_info: [{ extra: {} }], extra });
+const mk = (extra = {}) => ({ name: 'Hale', is_user: false, mes: 'x', swipe_id: 0, swipes: ['x'], swipe_info: [{ extra: {} }], extra });
 const withTracker = tracker => mk({ [KEY]: { tracker } });
 const move = (step, reason = 'r') => ({ step, reason });
 const stateOf = (axes, level) => ({
-    emotions: [{ name: 'Vesk', axes }],
-    relationships: [{ name: 'Vesk', level }],
+    emotions: [{ name: 'Hale', axes }],
+    relationships: [{ name: 'Hale', level }],
 });
 
 const EIGHT = ['happy', 'angry', 'sad', 'scared', 'energy', 'pain', 'arousal', 'intoxication'];
@@ -50,7 +50,7 @@ test('the request asks for { step, reason } with step -5 to 5 and no absolute me
 });
 
 test('value = previous value + step, held between 0 and 10; a missing previous value starts at 5', () => {
-    const chat = [mk(), mk(), withTracker({ emotions: [{ name: 'Vesk', axes: { happy: 9, angry: 1, scared: 5, sad: 5 } }], relationships: [{ name: 'Vesk', level: 8 }] }), mk()];
+    const chat = [mk(), mk(), withTracker({ emotions: [{ name: 'Hale', axes: { happy: 9, angry: 1, scared: 5, sad: 5 } }], relationships: [{ name: 'Hale', level: 8 }] }), mk()];
     const state = stateOf({ happy: move(4, 'she took his hand'), angry: move(-5, 'he laughed'), scared: move(2), sad: move(0) }, move(-3, 'she left the table'));
     const out = C.applySteps(state, meterFields, { chat, index: 3, key: KEY });
     assert.deepEqual(out.state.emotions[0].axes, { happy: 10, angry: 0, sad: 5, scared: 7, energy: 5, pain: 5, arousal: 5, intoxication: 5 });
@@ -63,7 +63,7 @@ test('value = previous value + step, held between 0 and 10; a missing previous v
     assert.equal(first.state.emotions[0].axes.angry, 5);
     assert.equal(first.state.relationships[0].level, 6);
     // the chat's starting inference replaces 5
-    const meta = { ri_memory: { meterStart: { relationships: { vesk: { level: 2 } } } } };
+    const meta = { ri_memory: { meterStart: { relationships: { hale: { level: 2 } } } } };
     const seeded = C.applySteps(stateOf({}, move(1)), meterFields, { chat: [mk(), mk()], index: 1, key: KEY, meta });
     assert.equal(seeded.state.relationships[0].level, 3);
 });
@@ -80,7 +80,7 @@ test('a step outside -5..5 is clamped and logged; a missing step counts as 0', (
 });
 
 test('old chats: the last absolute value is the starting point and nothing is rewritten; fury and dread carry over as angry and scared (B76)', () => {
-    const old = withTracker({ emotions: [{ name: 'Vesk', axes: { tenderness: 3, fury: 8, dread: 0, yearning: 6 } }], relationships: [{ name: 'Vesk', level: { v: 7, from: 12 }, change: 'trust up' }] });
+    const old = withTracker({ emotions: [{ name: 'Hale', axes: { tenderness: 3, fury: 8, dread: 0, yearning: 6 } }], relationships: [{ name: 'Hale', level: { v: 7, from: 12 }, change: 'trust up' }] });
     const before = structuredClone(old);
     const chat = [mk(), old, mk()];
     const out = C.applySteps(stateOf({ happy: move(1), angry: move(-1) }, move(1)), meterFields, { chat, index: 2, key: KEY });
@@ -92,7 +92,7 @@ test('old chats: the last absolute value is the starting point and nothing is re
 
 test('each swipe recomputes from its own previous value', () => {
     // two replies; reply 2 has two swipes, each captured against reply 1's showing value, and reply 3 follows the showing one
-    const chat = [mk(), withTracker({ relationships: [{ name: 'Vesk', level: 5 }] }), mk()];
+    const chat = [mk(), withTracker({ relationships: [{ name: 'Hale', level: 5 }] }), mk()];
     const swipeA = C.applySteps(stateOf({}, move(3, 'a')), meterFields, { chat, index: 2, key: KEY });
     const swipeB = C.applySteps(stateOf({}, move(-2, 'b')), meterFields, { chat, index: 2, key: KEY });
     const stamp = (message, applied, swipe) => {
@@ -113,8 +113,8 @@ test('each swipe recomputes from its own previous value', () => {
 });
 
 test('a value she sets by hand locks it; later steps start from her value', () => {
-    const reply1 = withTracker({ emotions: [{ name: 'Vesk', axes: { happy: 4, angry: 4, scared: 4, sad: 4 } }] });
-    assert.ok(C.setMeterByHand(reply1, KEY, { card: 'emotions', name: 'Vesk', field: 'axes', axis: 'angry', value: 9 }));
+    const reply1 = withTracker({ emotions: [{ name: 'Hale', axes: { happy: 4, angry: 4, scared: 4, sad: 4 } }] });
+    assert.ok(C.setMeterByHand(reply1, KEY, { card: 'emotions', name: 'Hale', field: 'axes', axis: 'angry', value: 9 }));
     assert.equal(reply1.extra[KEY].tracker.emotions[0].axes.angry, 9);
     // a repeat capture of the same reply keeps her value over previous + step
     const again = C.applySteps(stateOf({ angry: move(-4) }, move(0)), meterFields, { chat: [mk(), reply1], index: 1, key: KEY, own: reply1.extra[KEY].tracker });
@@ -125,8 +125,8 @@ test('a value she sets by hand locks it; later steps start from her value', () =
 });
 
 test('emotion records step too: op axes become whole values from the record before', () => {
-    const records = [{ id: 'vesk-mood', kind: 'emotion', subject: 'Vesk', axes: { happy: 6, angry: 2, scared: 2, sad: 2 } }];
-    const out = C.stepOps([{ op: 'revise', id: 'vesk-mood', subject: 'Vesk', axes: { happy: move(-9), angry: move(3) } }], { records, chat: [mk(), mk()], index: 1, key: KEY });
+    const records = [{ id: 'hale-mood', kind: 'emotion', subject: 'Hale', axes: { happy: 6, angry: 2, scared: 2, sad: 2 } }];
+    const out = C.stepOps([{ op: 'revise', id: 'hale-mood', subject: 'Hale', axes: { happy: move(-9), angry: move(3) } }], { records, chat: [mk(), mk()], index: 1, key: KEY });
     assert.deepEqual(out.ops[0].axes, { happy: 1, angry: 5 });
     assert.ok(out.notes.length === 1);
 });
@@ -145,27 +145,27 @@ test('B76: the instructions name the eight meters with their meanings and none o
 });
 
 test('B76: an old lock, start value and emotion record on fury or dread carry over as angry or scared', () => {
-    const reply1 = withTracker({ emotions: [{ name: 'Vesk', axes: { tenderness: 4, fury: 9, dread: 4, yearning: 4 } }], locks: ['emotions|vesk|axes|fury'] });
+    const reply1 = withTracker({ emotions: [{ name: 'Hale', axes: { tenderness: 4, fury: 9, dread: 4, yearning: 4 } }], locks: ['emotions|hale|axes|fury'] });
     const again = C.applySteps(stateOf({ angry: move(-4) }, move(0)), meterFields, { chat: [mk(), reply1], index: 1, key: KEY, own: reply1.extra[KEY].tracker });
     assert.equal(again.state.emotions[0].axes.angry, 9, 'her lock on fury holds Angry');
-    const meta = { ri_memory: { meterStart: { emotions: { vesk: { dread: 2, tenderness: 9 } } } } };
+    const meta = { ri_memory: { meterStart: { emotions: { hale: { dread: 2, tenderness: 9 } } } } };
     const seeded = C.applySteps(stateOf({ scared: move(1), happy: move(0) }, move(0)), meterFields, { chat: [mk(), mk()], index: 1, key: KEY, meta });
     assert.equal(seeded.state.emotions[0].axes.scared, 3);
     assert.equal(seeded.state.emotions[0].axes.happy, 5, 'a tenderness start does not seed Happy');
-    const records = [{ id: 'vesk-mood', kind: 'emotion', subject: 'Vesk', axes: { tenderness: 6, fury: 2, dread: 7, yearning: 2 } }];
-    const out = C.stepOps([{ op: 'revise', id: 'vesk-mood', subject: 'Vesk', axes: { angry: move(3), scared: move(-2), happy: move(1) } }], { records, chat: [mk(), mk()], index: 1, key: KEY });
+    const records = [{ id: 'hale-mood', kind: 'emotion', subject: 'Hale', axes: { tenderness: 6, fury: 2, dread: 7, yearning: 2 } }];
+    const out = C.stepOps([{ op: 'revise', id: 'hale-mood', subject: 'Hale', axes: { angry: move(3), scared: move(-2), happy: move(1) } }], { records, chat: [mk(), mk()], index: 1, key: KEY });
     assert.deepEqual(out.ops[0].axes, { happy: 6, angry: 5, scared: 5 });
 });
 
-test('B76: a legacy chat carries dread over as Scared and leaves tenderness out, without altering the stored axes', async () => {
-    const { buildLegacyChat, CHARACTER } = await import('./fixtures/mb2/legacy-chat.mjs');
+test('B76: the M1a fixture chat from before the eight meters carries dread over as Scared and leaves tenderness out, untouched on disk', async () => {
+    const { buildM1aChat } = await import('./fixtures/mb2/m1a-chat.mjs');
     const M = await import('../src/memory/meters.js');
-    const { messages } = buildLegacyChat();
+    const { messages } = buildM1aChat();
     const item = messages.flatMap(m => m.extra?.[KEY]?.v10Changes || []).find(c => c.kind === 'emotion' && c.axes);
     assert.deepEqual(item.axes, { tenderness: 7, dread: 5 }, 'the fixture holds the old axes');
     const kept = structuredClone(item.axes);
     assert.deepEqual(M.liveAxes(item.axes), { scared: 5 }, 'the Emotions card shows Scared 5 and no tenderness');
-    const records = [{ ...item, subject: item.subject || CHARACTER }];
+    const records = [{ ...item, subject: item.subject || 'Hale of Verath' }];
     const out = C.stepOps([{ op: 'revise', id: item.id, subject: records[0].subject, axes: { scared: move(1), happy: move(1) } }], { records, chat: messages, index: messages.length, key: KEY });
     assert.deepEqual(out.ops[0].axes, { happy: 6, scared: 6 }, 'Scared steps from the old dread; Happy starts at 5, not from tenderness');
     assert.deepEqual(item.axes, kept, 'the stored record keeps its history as it was');

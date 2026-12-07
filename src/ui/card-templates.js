@@ -51,7 +51,7 @@ export function sectionHead(text, { icon: name, count } = {}) {
 }
 
 /**
- * A meter drawn as a styled bar: a track, a fill as wide as the value, and the figure after it, so a screen reader
+ * A meter drawn as a styled bar (B80): a track, a fill as wide as the value, and the figure after it, so a screen reader
  * and a glance both get the number. `blocks` sets the segments a story style may cut the fill into (`data-steps`);
  * `tone` 2 draws with the style's second accent (the body meters). The story style draws the track and fill.
  */
@@ -65,7 +65,7 @@ export function blockMeter(value, { max = 10, blocks = 10, label = '', tone } = 
 }
 
 /**
- * A small named meter for a closed row: the meter's name, its bar, the figure and the change since the last
+ * A small named meter for a closed row (B80): the meter's name, its bar, the figure and the change since the last
  * record as an arrow and number. Used where a row shows the strongest feelings at a glance.
  */
 export function meterChip(label, value, { max = 10, delta, tone } = {}) {
@@ -199,7 +199,7 @@ export function emblem(faculty, raw) {
 }
 
 /**
- * The Roll card uses the one-line template for who, the attempt, the stat, the
+ * The one-line roll template (6.9). B22 builds its Roll card from this: who, the attempt, the stat, the
  * difficulty, the total against it and the degree, with the die and modifier at the end of the same line.
  */
 export function rollLine({ who, attempt, stat, difficulty, total, against, degree, die, modifier }) {

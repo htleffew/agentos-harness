@@ -76,11 +76,11 @@ function answer(body, config = mode()) {
         const { scene, ...answer } = m.capture || { ops: [], chapters: [] };
         const exchanges = (all.match(/^Scene records to write by exchange number: ([\d, ]+)/m)?.[1] || '').split(', ').filter(Boolean).map(Number);
         return JSON.stringify({ ...answer, scenes: exchanges.map(exchange => ({
-            exchange, scene: scene || { place: 'The mock scene', present: ['Vesk'] }, characters: [],
+            exchange, scene: scene || { place: 'The mock scene', present: ['Hale'] }, characters: [],
         })) });
     }
     if (/You keep the records of a roleplay story/.test(all)) return JSON.stringify(m.capture || { decisions: { durable_change: false, scene_ended: false, out_of_character: false }, ops: [],
-        state: { scene: { place: 'The mock scene', time: 'Day 1, evening', present: ['Vesk'] } } });
+        state: { scene: { place: 'The mock scene', time: 'Day 1, evening', present: ['Hale'] } } });
     // MB7: the Cleanup call. Each cluster is ruled from mode.tidy.clusters (keyed by its record ids joined with "|" in the
     // order listed), else merged with every record's text joined and quoted in full. Each entry pair is ruled from
     // mode.tidy.entries (keyed by pair), else "fine".
@@ -118,7 +118,7 @@ function answer(body, config = mode()) {
     // MB12: Draft entries from a description. mode.behaviorDraft is the answer; else one event keyed on the first name.
     if (/You draft the entries of a behavior book/.test(all)) {
         if (m.behaviorDraft) return JSON.stringify(m.behaviorDraft);
-        return JSON.stringify({ entries: [{ kind: 'event', title: 'Rival courier', content: 'A rival courier from Willowport arrives asking for Vesk.', people: [], places: ['Willowport'], once: false }] });
+        return JSON.stringify({ entries: [{ kind: 'event', title: 'Rival courier', content: 'A rival courier from Valen arrives asking for Hale.', people: [], places: ['Valen'], once: false }] });
     }
     if (/Condense these stored chapter records/.test(all)) {
         const parts = [...all.matchAll(/^\[(\S+)\] target (\d+) words\. (.+)$/gm)].map(x => ({ id: x[1], text: x[3].split(/\s+/).slice(0, Number(x[2])).join(' ') }));

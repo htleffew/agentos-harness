@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 const KEY = 'roleplay_instructions';
-const NAMES = { char: 'Vesk of Belmere', user: 'Mira' };
+const NAMES = { char: 'Hale of Verath', user: 'Mira' };
 const t0 = Date.parse('2026-11-25T10:00:00Z');
 globalThis.SillyTavern = { getContext: () => ({ extensionSettings: { [KEY]: {} }, chatMetadata: {}, getCurrentChatId: () => 'x', eventSource: { on() {} }, eventTypes: {} }) };
 globalThis.localStorage = { getItem: () => null, setItem() {}, removeItem() {} };
@@ -23,11 +23,11 @@ function message(i, text, user = false) {
     const send_date = new Date(t0 + i * 60000).toISOString();
     return { name: user ? NAMES.user : NAMES.char, is_user: user, mes: text, send_date, swipe_id: 0, swipes: [text], swipe_info: [{ send_date, extra: {} }], extra: {} };
 }
-const replyText = i => `Vesk checked the harbor ledger entry ${i} before the tide came in at the east pier. The rope store held ${i + 40} coils for the morning crews. Selwyn signed the receipt and sealed the crate without a word.`;
+const replyText = i => `Hale checked the harbor ledger entry ${i} before the tide came in at the east pier. The rope store held ${i + 40} coils for the morning crews. Brannic signed the receipt and sealed the crate without a word.`;
 
 /** A parent chat of 120 exchanges whose records are filed by hand: people, a trait, a place, an item, a thread, a secret, a locked stat sheet. */
 async function parent() {
-    const chat = [message(0, 'Vesk waits at the east pier.')];
+    const chat = [message(0, 'Hale waits at the east pier.')];
     for (let i = 1; i <= 120; i++) chat.push(message(chat.length, `I ask about entry ${i}.`, true), message(chat.length + 1, replyText(i)));
     const meta = {};
     const store = S.createStore({ chat: () => chat, meta: () => meta, chatId: () => 'parent-chat', save: async () => {}, now: () => t0 });
@@ -37,18 +37,18 @@ async function parent() {
     // a sentence of the old chat, copied word for word into a record, which the book must not carry
     const copied = replyText(120).split('. ')[0] + '.';
     await store.record([
-        { op: 'add', record: { id: 'vesk', kind: 'person', subject: 'Vesk of Belmere', aliases: ['Vesk', 'the warden'], text: 'Vesk is the warden of the east pier.', importance: 9 }, origin: { type: 'capture' }, anchor: at },
-        { op: 'add', record: { id: 'selwyn', kind: 'person', subject: 'Selwyn', text: 'Selwyn is the harbor clerk who keeps the ledger.', importance: 7 }, origin: { type: 'capture' }, anchor: at },
-        { op: 'add', record: { id: 'trait-vesk', kind: 'trait', subject: 'Vesk', text: 'Vesk pays in silver and keeps every receipt.' }, origin: { type: 'capture' }, anchor: at },
-        { op: 'add', record: { id: 'rel-vesk-selwyn', kind: 'relationship', subject: 'Vesk', other: 'Selwyn', text: 'Vesk trusts Selwyn with the ledger.' }, origin: { type: 'capture' }, anchor: at },
+        { op: 'add', record: { id: 'hale', kind: 'person', subject: 'Hale of Verath', aliases: ['Hale', 'the warden'], text: 'Hale is the warden of the east pier.', importance: 9 }, origin: { type: 'capture' }, anchor: at },
+        { op: 'add', record: { id: 'brannic', kind: 'person', subject: 'Brannic', text: 'Brannic is the harbor clerk who keeps the ledger.', importance: 7 }, origin: { type: 'capture' }, anchor: at },
+        { op: 'add', record: { id: 'trait-hale', kind: 'trait', subject: 'Hale', text: 'Hale pays in silver and keeps every receipt.' }, origin: { type: 'capture' }, anchor: at },
+        { op: 'add', record: { id: 'rel-hale-brannic', kind: 'relationship', subject: 'Hale', other: 'Brannic', text: 'Hale trusts Brannic with the ledger.' }, origin: { type: 'capture' }, anchor: at },
         { op: 'add', record: { id: 'east-pier', kind: 'place', subject: 'East pier', aliases: ['the pier'], text: 'The east pier has six berths and a toll booth.' }, origin: { type: 'capture' }, anchor: at },
         { op: 'add', record: { id: 'copied', kind: 'fact', subject: 'Harbor ledger', text: copied }, origin: { type: 'capture' }, anchor: at },
-        { op: 'add', record: { id: 'rope', kind: 'item', subject: 'Rope store', holder: 'Vesk', text: 'The rope store holds 160 coils.' }, origin: { type: 'capture' }, anchor: at },
+        { op: 'add', record: { id: 'rope', kind: 'item', subject: 'Rope store', holder: 'Hale', text: 'The rope store holds 160 coils.' }, origin: { type: 'capture' }, anchor: at },
         { op: 'add', record: { id: 'toll', kind: 'thread', threadType: 'Plotline', subject: 'Missing toll', text: 'Forty silver pieces of toll are missing from the booth.', endsWhen: 'the thief is named', importance: 8 }, origin: { type: 'capture' }, anchor: at },
-        { op: 'add', record: { id: 'secret-toll', kind: 'secret', subject: 'Toll thief', text: 'Selwyn took the missing toll to pay a debt.', holders: ['Selwyn', 'Vesk'], importance: 9 }, origin: { type: 'capture' }, anchor: at },
-        { op: 'add', record: { id: 'sheet:vesk', kind: 'stat sheet', subject: 'Vesk of Belmere', text: 'Strength 2, Wits 1, Will 3' }, origin: { type: 'inference' }, anchor: at },
+        { op: 'add', record: { id: 'secret-toll', kind: 'secret', subject: 'Toll thief', text: 'Brannic took the missing toll to pay a debt.', holders: ['Brannic', 'Hale'], importance: 9 }, origin: { type: 'capture' }, anchor: at },
+        { op: 'add', record: { id: 'sheet:hale', kind: 'stat sheet', subject: 'Hale of Verath', text: 'Strength 2, Wits 1, Will 3' }, origin: { type: 'inference' }, anchor: at },
     ]);
-    await store.lock(['sheet:vesk']);
+    await store.lock(['sheet:hale']);
     return { chat, meta, store, copied };
 }
 
@@ -73,7 +73,7 @@ async function harness({ answer, fail = false } = {}) {
             cur.chat = [message(0, 'The greeting of the card.')];
             cur.meta = { [F.MEMORY]: { v: 1, imported: { v: 1 }, log: [], seq: 0 } };
         },
-        chatInfo: () => ({ id: cur.id, name: cur.id, avatar: 'vesk.png', group: '' }),
+        chatInfo: () => ({ id: cur.id, name: cur.id, avatar: 'hale.png', group: '' }),
         childStore: () => S.createStore({ chat: () => cur.chat, meta: () => cur.meta, chatId: () => cur.id, save: async () => {}, now: () => t0 }),
         loadBook: async name => books.get(name) || { entries: {} }, saveBook: async (name, data) => { books.set(name, structuredClone(data)); },
         bindBook: name => { cur.meta.world_info = name; }, markRecall: name => state.recall.push(name),
@@ -84,8 +84,8 @@ async function harness({ answer, fail = false } = {}) {
 }
 
 const goodAnswer = () => ({
-    synopsis: 'Vesk of Belmere holds the east pier as warden. The pier has six berths and a toll booth, and forty silver pieces of toll are missing from the booth. Selwyn keeps the harbor ledger and Vesk lets him hold it. Vesk pays in silver and keeps every receipt. The rope store holds 160 coils for the morning crews. The warden wants the thief named before the next tide, and the clerk has agreed to open the ledger to him. Mira has been asking about each entry in the ledger, one at a time, and Vesk has answered each one with the figure from the ledger. The next step is the count of the toll booth, which Vesk set for dawn.',
-    opening: 'Dawn found Vesk at the toll booth with the ledger open on the counter and the keys in his hand. He counted the silver twice and set the tally beside the entries Selwyn had signed. When he was done he waved Mira over to the counter and read the figures aloud, one berth at a time, so that she could check them against her own notes before the crews arrived at the east pier for the morning tide.',
+    synopsis: 'Hale of Verath holds the east pier as warden. The pier has six berths and a toll booth, and forty silver pieces of toll are missing from the booth. Brannic keeps the harbor ledger and Hale lets him hold it. Hale pays in silver and keeps every receipt. The rope store holds 160 coils for the morning crews. The warden wants the thief named before the next tide, and the clerk has agreed to open the ledger to him. Mira has been asking about each entry in the ledger, one at a time, and Hale has answered each one with the figure from the ledger. The next step is the count of the toll booth, which Hale set for dawn.',
+    opening: 'Dawn found Hale at the toll booth with the ledger open on the counter and the keys in his hand. He counted the silver twice and set the tally beside the entries Brannic had signed. When he was done he waved Mira over to the counter and read the figures aloud, one berth at a time, so that she could check them against her own notes before the crews arrived at the east pier for the morning tide.',
 });
 
 const runsOf = h => CO.replyRuns(h.p.chat);
@@ -142,25 +142,25 @@ test('Continue in a new chat leaves the parent as it was and binds a carry-over 
     assert.equal(synopsis.constant, true);
     assert.match(synopsis.content, /warden/);
     // a main character, a keyword entry and a thread
-    const vesk = Object.values(book.entries).find(e => e.comment === 'Character: Vesk of Belmere');
-    assert.deepEqual(vesk.key, ['Vesk of Belmere', 'Vesk', 'the warden']);
-    assert.match(vesk.content, /Traits: Vesk pays in silver/);
-    assert.match(vesk.content, /Standing: Vesk trusts Selwyn/);
+    const hale = Object.values(book.entries).find(e => e.comment === 'Character: Hale of Verath');
+    assert.deepEqual(hale.key, ['Hale of Verath', 'Hale', 'the warden']);
+    assert.match(hale.content, /Traits: Hale pays in silver/);
+    assert.match(hale.content, /Standing: Hale trusts Brannic/);
     assert.ok(Object.values(book.entries).some(e => e.comment === 'Place: East pier' && e.key.includes('the pier')));
     assert.ok(Object.values(book.entries).some(e => e.comment === 'Thread: Missing toll' && /Ends when the thief is named/.test(e.content)));
     // every entry is an ordinary World Info entry, so the book opens in SillyTavern's World Info screen with the extension off
     for (const e of Object.values(book.entries)) {
         assert.ok(Number.isInteger(e.uid) && Array.isArray(e.key) && typeof e.content === 'string' && typeof e.comment === 'string', `entry ${e.uid} has the fields World Info reads`);
     }
-    assert.equal(h.state.opening.startsWith('Dawn found Vesk'), true, 'the opening replaces the card greeting in the new chat');
+    assert.equal(h.state.opening.startsWith('Dawn found Hale'), true, 'the opening replaces the card greeting in the new chat');
     assert.equal(h.cur.meta[F.MEMORY].carry.parent.name, 'parent-chat');
     assert.equal(h.state.saves, 1);
 });
 
 test('the book and the opening share no run of eight words with the parent\'s last 50 replies', async () => {
     const dirty = goodAnswer();
-    dirty.synopsis += ' Vesk checked the harbor ledger entry 120 before the tide came in at the east pier.';
-    dirty.opening = `${dirty.opening} The rope store held 160 coils for the morning crews and Selwyn signed the receipt.`;
+    dirty.synopsis += ' Hale checked the harbor ledger entry 120 before the tide came in at the east pier.';
+    dirty.opening = `${dirty.opening} The rope store held 160 coils for the morning crews and Brannic signed the receipt.`;
     const h = await harness({ answer: dirty });
     const out = await h.runner.start({ opening: true });
     const runs = runsOf(h);
@@ -182,25 +182,25 @@ test('a secret keeps the fixed holder line the holder rule reads, and the book c
     const out = await h.runner.start({});
     const book = h.books.get(out.book);
     const secret = Object.values(book.entries).find(e => e.comment === 'Secret: Toll thief');
-    assert.match(secret.content, /\nKnown to: Selwyn, Vesk\.$/);
-    assert.equal(SE.loreHolderOk(secret.content, 'Selwyn'), true);
+    assert.match(secret.content, /\nKnown to: Brannic, Hale\.$/);
+    assert.equal(SE.loreHolderOk(secret.content, 'Brannic'), true);
     assert.equal(SE.loreHolderOk(secret.content, 'Mira'), false, 'a character who does not hold it is not sent it');
     // the stat sheet is a disabled entry that names its lock
-    const sheet = Object.values(book.entries).find(e => e.comment === 'Stats: Vesk of Belmere');
+    const sheet = Object.values(book.entries).find(e => e.comment === 'Stats: Hale of Verath');
     assert.equal(sheet.disable, true);
     assert.match(sheet.content, /Strength 2, Wits 1, Will 3\nLocked: all\./);
     const quiet = await harness({ answer: goodAnswer() });
     const bare = await quiet.runner.start({ leaveSecretsOut: true });
     const noSecrets = Object.values(quiet.books.get(bare.book).entries);
     assert.equal(noSecrets.some(e => /^Secret:/.test(e.comment)), false);
-    assert.equal(noSecrets.some(e => /Selwyn took the missing toll/.test(e.content)), false);
+    assert.equal(noSecrets.some(e => /Brannic took the missing toll/.test(e.content)), false);
 });
 
 test('the stat sheets start in the new chat from the book, locked where they were locked', async () => {
     const h = await harness({ answer: goodAnswer() });
     await h.runner.start({});
     const child = F.fold(h.cur.chat, h.cur.meta, { cache: false });
-    const sheet = child.byId.get('sheet:vesk');
+    const sheet = child.byId.get('sheet:hale');
     assert.equal(sheet.kind, 'stat sheet');
     assert.equal(sheet.text, 'Strength 2, Wits 1, Will 3');
     assert.equal(sheet.locked, true);
@@ -216,9 +216,9 @@ test('the new chat finds what the parent found: each probe fires the entry that 
     const probes = [
         ['Where is the warden of the pier these days?', /warden of the east pier/i],
         ['What happened to the toll in the booth?', null],
-        ['Who keeps the ledger? Selwyn does.', /harbor clerk who keeps the ledger/i],
+        ['Who keeps the ledger? Brannic does.', /harbor clerk who keeps the ledger/i],
         ['How many berths does the east pier have?', /six berths/i],
-        ['Does Vesk still pay in silver?', /pays in silver/i],
+        ['Does Hale still pay in silver?', /pays in silver/i],
     ];
     const parentView = F.fold(h.p.chat, h.p.meta, { cache: false }).current;
     for (const [probe, expect] of probes) {
@@ -239,7 +239,7 @@ test('a Writer call that no route answers starts nothing: no new chat, no book, 
     assert.equal(h.books.size, 0);
     assert.equal(JSON.stringify([h.p.chat, h.p.meta]), before);
     // an answer the checks cut to nothing is refused the same way
-    const empty = await harness({ answer: { synopsis: 'Vesk checked the harbor ledger entry 120 before the tide came in at the east pier.', opening: '' } });
+    const empty = await harness({ answer: { synopsis: 'Hale checked the harbor ledger entry 120 before the tide came in at the east pier.', opening: '' } });
     await assert.rejects(() => empty.runner.start({}), /too short after the checks/);
     assert.equal(empty.state.newChats, 0);
 });
@@ -247,19 +247,19 @@ test('a Writer call that no route answers starts nothing: no new chat, no book, 
 test('the Writer prompt holds records and chapter accounts in the report register and names no secret', async () => {
     const h = await harness({ answer: goodAnswer() });
     const plan = h.runner.prepare({ opening: true, wish: 'Open at dawn.' });
-    assert.match(plan.request.user, /People:\n- Vesk of Belmere \(also: Vesk, the warden\)/);
+    assert.match(plan.request.user, /People:\n- Hale of Verath \(also: Hale, the warden\)/);
     assert.match(plan.request.user, /Open threads:\n- Missing toll \(Plotline\)/);
     assert.match(plan.request.user, /What the player wants from the new chat: Open at dawn\./);
     assert.match(plan.request.user, /incident report/);
     assert.match(plan.request.user, /Name no secret in it/);
-    assert.doesNotMatch(plan.request.user, /Selwyn took the missing toll/);
+    assert.doesNotMatch(plan.request.user, /Brannic took the missing toll/);
     assert.equal(plan.request.schema.additionalProperties, false);
     const without = h.runner.prepare({});
     assert.match(without.request.user, /"opening": an empty string/);
 });
 
 test('the report register applies to the synopsis: a sentence with mood outside a stated line is cut', () => {
-    const out = CO.readSynopsis({ synopsis: `Vesk holds the east pier as warden. Vesk felt terrified and the mood was ominous. The pier has six berths and a toll booth, and forty silver pieces of toll are missing. ${'Selwyn keeps the harbor ledger for the pier and the booth. '.repeat(4)}`, opening: '' }, new Set());
+    const out = CO.readSynopsis({ synopsis: `Hale holds the east pier as warden. Hale felt terrified and the mood was ominous. The pier has six berths and a toll booth, and forty silver pieces of toll are missing. ${'Brannic keeps the harbor ledger for the pier and the booth. '.repeat(4)}`, opening: '' }, new Set());
     assert.doesNotMatch(out.synopsis, /terrified|ominous/);
     assert.match(out.synopsis, /six berths/);
     assert.equal(out.moods, 1);

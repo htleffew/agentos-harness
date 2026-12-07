@@ -80,7 +80,7 @@ export function draftToAction(draft) {
 }
 
 /**
- * save `text` as the standing prompt of a saved action, through the Library editor's own path
+ * B79: save `text` as the standing prompt of a saved action, through the Library editor's own path
  * (draftOf, draftError, draftToAction, saveQuickAction), so the bar's sheet and the Library always hold the
  * same text and the same Undo. Throws the editor's own error words when the save is refused.
  */
@@ -95,7 +95,7 @@ export function saveStandingPrompt(id, text) {
     return saveQuickAction(draftToAction(draft));
 }
 
-/** Put a built-in's shipped prompt back, saved the same way. */
+/** B79: put a built-in's shipped prompt back, saved the same way. */
 export function restoreStandingPrompt(id) {
     const action = readQuickAction(id);
     const prompt = action && standingPrompt(action);
@@ -180,7 +180,7 @@ function iconPicker(draft, onChange) {
     return h('div', { class: 'ri-qa-icon-picker' }, current, panel);
 }
 
-// Setup, Prompts mirrors every prompt. Until it registers an editor here, the prompt field is a plain text area and a link.
+// Setup, Prompts (B9) mirrors every prompt. Until it registers an editor here, the prompt field is a plain text area and a link.
 let promptEditorProvider = null;
 export const setPromptEditorProvider = provider => { promptEditorProvider = typeof provider === 'function' ? provider : null; };
 

@@ -1,4 +1,4 @@
-// The long-range story outline runs every 40 replies or when you tap
+// The long-range story outline (B52; audit A20 rec. 5; her ruling of 25 November). Every 40 replies, or when she taps
 // Write the outline now, one call reads the chat's records, its open threads with their "ends when" lines (B49) and her
 // story rules, and writes a short outline of possible next chapters. The writer reads it only as lines of the Director's
 // desk entry in the Tracker book (tracker-book.js); she reads, edits and clears it on Direction, Goal.

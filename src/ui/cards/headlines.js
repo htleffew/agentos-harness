@@ -1,4 +1,7 @@
-// Collapsed reply cards show a headline derived from the current chat state.
+// The closed rows of the reply tray (B80). Heather, 1 December, looking at a tray whose rows read "As of reply 2" and
+// nothing else: "How did we come to decide that this was really cool and beautiful considering all the example presets
+// I've shown you?" Each card now gives its closed row its own most useful headline, read in code from what the chat
+// already saved (no model call): the strongest feelings with their meters, the closest relationship shift, the newest
 // secret, the active plot thread, the latest story change, who is here with their mood. The layout takes its cue from
 // the presets' own trackers: Pura's Director puts the values in each tracker's closed summary, and Deus Ex Machina
 // draws bond meters with the change since the last turn.

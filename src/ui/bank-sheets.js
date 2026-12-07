@@ -1,4 +1,4 @@
-// Option bank controls on Random story events and Random writing styles: the pool sheet (one multi-select over
+// Option bank controls on Random story events and Random writing styles (B37): the pool sheet (one multi-select over
 // a category's bank, opened as a partial sheet so the page behind stays in view) and the import box ("Import options
 // from a preset or plugin file"). The import reads the file on the device and writes only to "RI Option banks" and
 // the block bank.
@@ -132,7 +132,7 @@ export function importBox(state, type, redraw) {
                     }
                 });
                 const blocks = await sendBlocksToBlockBank(found.blocks);
-                // Compare what was read with what was stored; the sheet opens only when something was lost.
+                // B46: compare what was read with what was stored; the sheet opens only when something was lost.
                 const now = new Map([...banksNow().values()].flatMap(b => b.items.map(it => [it.id, it])));
                 const report = reportImport({ found, picked, group, sent: blocks, items: now });
                 if (report) openImportReport(report);

@@ -1,4 +1,4 @@
-// The roll record of one rolled event or writing style: the seed, the bank version, each category's pool and
+// The roll record of one rolled event or writing style (B37): the seed, the bank version, each category's pool and
 // pick count at roll time and the values drawn, with "Roll again with this seed" to reproduce it. Shown in What was
 // sent and in the editor's roll preview. Replaying makes no request.
 import { h, button } from './dom.js';

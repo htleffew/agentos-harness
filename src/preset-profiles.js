@@ -1,4 +1,4 @@
-// Preset cleanup stores each retired preset's context size and image settings that
+// Per-model profiles (DESIGN.md 7, ticket B23). B18 stores each retired preset's context size, and image settings that
 // differed, as a model profile in extensions.roleplay_instructions.modelProfiles on the preset that stays. This module
 // applies the matching profile to SillyTavern's live settings when the selected model or preset changes. The saved preset
 // file never changes: values go to the live settings object and the host's own controls only.
@@ -20,7 +20,7 @@ const bareModel = model => lower(model).split('/').pop();
 
 /**
  * The profile that follows a model. An exact match names the model itself (the whole id or its name without the provider);
- * otherwise the closest model family match applies (a tag such as glm inside the model name).
+ * otherwise the closest family match of B18 applies (a tag such as glm inside the model name).
  * Returns { profile, match: 'exact' | 'family' } or null.
  */
 export function matchProfile(data, model) {

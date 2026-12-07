@@ -55,7 +55,7 @@ const captureState = (place, names, extra = {}) => ({
         out.book = name;
 
         // ------------------------------------------------------------ written after each capture
-        L.mode({ capture: captureState('The Copper Lantern, taproom', present) });
+        L.mode({ capture: captureState('The Gilded Hound, taproom', present) });
         await turn(page, 'I step into the taproom and ask for the quiet table.');
         let data = await waitBook(page, name, d => titles(d).includes('Scene'));
         check('after the capture one book named for the chat holds the values', !!data && titles(data).includes('Scene'), `${name}: ${titles(data).join(' | ')}`);
@@ -112,13 +112,13 @@ const captureState = (place, names, extra = {}) => ({
 
         // ------------------------------------------------------------ the request
         L.resetLog();
-        L.mode({ capture: captureState('The Copper Lantern, taproom', present) });
+        L.mode({ capture: captureState('The Gilded Hound, taproom', present) });
         await turn(page, 'I ask who sits by the fire.');
         const req = chatRequest();
         const msgs = req.messages.map(textOf);
         const all = msgs.join('\n');
-        const hits = (all.match(/Place: The Copper Lantern, taproom/g) || []).length;
-        const tracker = msgs.findIndex(t => /Place: The Copper Lantern, taproom/.test(t));
+        const hits = (all.match(/Place: The Gilded Hound, taproom/g) || []).length;
+        const tracker = msgs.findIndex(t => /Place: The Gilded Hound, taproom/.test(t));
         const recall = msgs.findIndex(t => /<recall>/.test(t));
         check('the final request carries each tracker value once', hits === 1 && (all.match(/Counting exits/g) || []).length === 1 && (all.match(/happy 2/g) || []).length === 1, `${hits} hits of the place`);
         check('the tracker entries are the depth-1 block, with the recall block before them', tracker >= 0 && (recall < 0 || tracker >= recall) && (recall < 0 || tracker - recall <= 1), `recall at ${recall}, tracker at ${tracker}`);
@@ -132,10 +132,10 @@ const captureState = (place, names, extra = {}) => ({
         await page.evaluate(() => { const swipe = document.querySelector('#chat .mes.last_mes .swipe_right'); swipe?.click(); });
         await settle(page);
         data = await waitBook(page, name, d => /cellar stairs/.test(sceneOf(d)));
-        check('a new swipe rewrites the book to the values of the swipe shown', /cellar stairs/.test(sceneOf(data)) && !/Copper Lantern/.test(sceneOf(data)), sceneOf(data));
+        check('a new swipe rewrites the book to the values of the swipe shown', /cellar stairs/.test(sceneOf(data)) && !/Gilded Hound/.test(sceneOf(data)), sceneOf(data));
         await page.evaluate(() => { document.querySelector('#chat .mes.last_mes .swipe_left')?.click(); });
-        data = await waitBook(page, name, d => /Copper Lantern/.test(sceneOf(d)));
-        check('swiping back rewrites it to the first swipe\'s values', /Copper Lantern/.test(sceneOf(data)), sceneOf(data));
+        data = await waitBook(page, name, d => /Gilded Hound/.test(sceneOf(d)));
+        check('swiping back rewrites it to the first swipe\'s values', /Gilded Hound/.test(sceneOf(data)), sceneOf(data));
         // an edit: capture reads the edited reply again
         L.mode({ capture: captureState('The attic', present) });
         await page.evaluate(async () => {
@@ -156,7 +156,7 @@ const captureState = (place, names, extra = {}) => ({
         await page.evaluate(async () => { const c = globalThis.SillyTavern.getContext(); await c.executeSlashCommandsWithOptions('/del 1'); });
         await settle(page);
         data = await waitBook(page, name, d => !/attic/.test(sceneOf(d)));
-        check('a delete rewrites the book to the reply before it', !!data && /Copper Lantern/.test(sceneOf(data)), sceneOf(data));
+        check('a delete rewrites the book to the reply before it', !!data && /Gilded Hound/.test(sceneOf(data)), sceneOf(data));
 
         // ------------------------------------------------------------ an edit typed in the book is replaced at the next rewrite
         await page.evaluate(async name => {
@@ -170,7 +170,7 @@ const captureState = (place, names, extra = {}) => ({
         check('an edit made in the World Info editor is saved', /typed in the editor/.test(sceneOf(typed)));
         await page.evaluate(async B => { const { trackerBook } = await import(`${B}/src/tracker-book.js`); await trackerBook().write(); }, B);
         data = await readBook(page, name);
-        check('the next rewrite replaces it', /Copper Lantern/.test(sceneOf(data)) && !/typed in the editor/.test(sceneOf(data)), sceneOf(data));
+        check('the next rewrite replaces it', /Gilded Hound/.test(sceneOf(data)) && !/typed in the editor/.test(sceneOf(data)), sceneOf(data));
 
         // ------------------------------------------------------------ Theirs
         await page.evaluate(async B => { const V = await import(`${B}/src/v10.js`); V.setModuleOwner(V.activePreset(), 'state', 'preset'); const { trackerBook } = await import(`${B}/src/tracker-book.js`); await trackerBook().write(); }, B);
@@ -188,7 +188,7 @@ const captureState = (place, names, extra = {}) => ({
         data = await waitBook(page, branchName, d => titles(d).includes('Scene'), 15000);
         const probe = await page.evaluate(async B => { const { trackerBook } = await import(`${B}/src/tracker-book.js`); const c = globalThis.SillyTavern.getContext(); const b = trackerBook(); return { receipts: b.receipts().slice(-3), name: b.name(), imported: !!c.chatMetadata?.ri_memory?.imported, tb: c.chatMetadata?.ri_memory?.trackerBook?.name, msgs: c.chat.length, hasTracker: c.chat.map(m => !!m.extra?.roleplay_instructions?.tracker) }; }, B);
         out.dumps.branchProbe = probe;
-        check('a branch has its own Tracker book, with the copied values', branchName !== name && !!data && /Copper Lantern/.test(sceneOf(data)), `${branchName}: ${sceneOf(data)} ${JSON.stringify(probe)}`);
+        check('a branch has its own Tracker book, with the copied values', branchName !== name && !!data && /Gilded Hound/.test(sceneOf(data)), `${branchName}: ${sceneOf(data)} ${JSON.stringify(probe)}`);
         await turn(page, 'In the branch I climb to the roof.');
         data = await waitBook(page, branchName, d => /roof/.test(sceneOf(d)));
         const trunk = JSON.stringify(await readBook(page, name));

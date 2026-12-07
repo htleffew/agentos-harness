@@ -222,7 +222,7 @@ export const foreignFields = data => Object.entries(data?.entries || {}).flatMap
 /** A book with every live addition of `rows` taken back: what you wrote, byte for byte when nothing of yours changed. */
 export const withoutAdditions = (data, rows) => takeBack(data, rows, () => true).data;
 
-// ---------------------------------------------------------------- keeping the extension's own copies current
+// ---------------------------------------------------------------- keeping the extension's own copies current (B78, pure)
 
 /**
  * Where a record stands now: { record, status } for the record that holds in its place. A replaced or merged record leads
@@ -237,7 +237,7 @@ export function holderOf(id, byId) {
 }
 
 /**
- * The extension's own copies of records in one book, brought in line with the records. An entry or a line the
+ * The extension's own copies of records in one book, brought in line with the records (B78). An entry or a line the
  * extension added copies one record. When that record was revised, replaced or merged, the copy takes the text of the
  * record that holds now; when it was retired, the copy is taken back the way a deleted reply takes it back. Only a copy
  * still exactly as the extension wrote it changes: one you edited is yours and stays. Story events are not copies of a
@@ -332,7 +332,7 @@ export async function reconcileAdditions({ io, meta, chat, undo = [] }) {
 }
 
 /**
- * Keep the extension's own copies of records current in every book the log names. Saves each book it
+ * Keep the extension's own copies of records current in every book the log names (B78, refreshBook). Saves each book it
  * changed and updates the log: a refreshed row takes the new text (so Undo and take-back still find it) and the id of the
  * record that holds now; a row taken back because its record was retired leaves with that note. Returns
  * { refreshed, removed, kept }.

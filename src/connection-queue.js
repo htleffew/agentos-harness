@@ -1,8 +1,8 @@
-// A queue per connection. Every request the extension sends to a model takes a slot on its connection first: a saved
+// B67: a queue per connection. Every request the extension sends to a model takes a slot on its connection first: a saved
 // connection profile, a direct source with its model, the Main API, or a model server's address (the desktop). One request
 // is in flight per connection unless her setting on Setup, Connections, Background jobs allows more. While the connection
 // is full, a request waits in line or moves down its chain at once, as its job or function is set:
-//   - background jobs wait in the queue;
+//   - background jobs wait in the queue (her ruling of 28 November);
 //   - tapped functions wait up to 5 s, then use the next route;
 //   - judgment calls use the next route at once, since they have a deadline;
 //   - a job with only one route always waits.
@@ -118,7 +118,7 @@ export function connectionKey(entry, target) {
 
 const SOURCE_NAMES = { nanogpt: 'NanoGPT', openrouter: 'OpenRouter', makersuite: 'Google AI Studio', custom: 'Custom' };
 
-/** A label for the Main API, a local server or a named provider and model. */
+/** A connection in her words: "the Main API", "the model server at 100.97.15.107:11434", "NanoGPT (glm-5.3)". */
 export function connectionName(key) {
     const text = String(key || '');
     if (text === 'main') return 'the Main API';

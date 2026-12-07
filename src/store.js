@@ -80,7 +80,7 @@ function fill(target, defaults) {
 export const HOME_BOOK = 'Roleplay Instructions';
 
 // The settings object already filled with DEFAULTS. settings() is read thousands of times while a long chat opens, and
-// the deep fill was its top cost in a profile of desktop TauriTavern,
+// the deep fill was its top cost in a profile of desktop TauriTavern (1 December, her report of freezing on the phone),
 // so a filled object is filled again only when it is a new object or a top-level default is missing.
 let filled = null;
 const TOP_KEYS = Object.keys(DEFAULTS);

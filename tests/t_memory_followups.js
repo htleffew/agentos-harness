@@ -16,7 +16,7 @@ const width = Number(process.env.RI_WIDTH || 390), height = Number(process.env.R
 const out = { run: new Date().toISOString(), viewport: { width, height }, checks: {}, shots: [] };
 const B = L.BASE;
 
-const answer = (ops, scene = { place: 'Elerian Keep gatehouse', time: 'Day 1, dawn', present: ['Vesk'] }) => ({
+const answer = (ops, scene = { place: 'Elerian Keep gatehouse', time: 'Day 1, dawn', present: ['Hale'] }) => ({
     decisions: { durable_change: ops.length > 0, scene_ended: false, out_of_character: false }, ops, state: { scene } });
 
 async function shot(page, name) {
@@ -94,12 +94,12 @@ async function sheetBeforeCall(page, name, label) {
             await W.saveWorld(id, data);
         }, B);
         L.mode({ capture: answer([
-            { op: 'add', id: 'vesk', target: [], kind: 'person', subject: 'Vesk', text: 'Vesk is the gate warden of Elerian Keep.', quote: 'Reply' },
+            { op: 'add', id: 'hale', target: [], kind: 'person', subject: 'Hale', text: 'Hale is the gate warden of Elerian Keep.', quote: 'Reply' },
             { op: 'add', id: 'smugglers', target: [], kind: 'thread', thread_type: 'Open', subject: 'Smugglers at the docks', text: 'Smugglers unload crates at the east dock at night.', quote: 'Reply' },
         ]) });
-        await L.send(page, 'I check the gate with Vesk.');
+        await L.send(page, 'I check the gate with Hale.');
         await settle(page);
-        await page.waitForFunction(async B => { const F = await import(`${B}/src/memory/fold.js`); const c = SillyTavern.getContext(); const f = F.fold(c.chat, c.chatMetadata, { cache: false }); return ['vesk', 'smugglers'].every(id => f.byId.get(id)); }, B, { timeout: 30000 });
+        await page.waitForFunction(async B => { const F = await import(`${B}/src/memory/fold.js`); const c = SillyTavern.getContext(); const f = F.fold(c.chat, c.chatMetadata, { cache: false }); return ['hale', 'smugglers'].every(id => f.byId.get(id)); }, B, { timeout: 30000 });
         L.mode({ capture: answer([]) });
         await L.send(page, 'We walk to the docks.');
         await settle(page);

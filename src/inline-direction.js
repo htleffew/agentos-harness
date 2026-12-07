@@ -1,6 +1,6 @@
 // Inline notes (B42). Text she wraps as [[OOC: plain words]] inside her own message is cut from the message
 // before it is saved, and goes out once, for that reply, as a private direction that keeps its OOC: prefix.
-// Each note is queued as a Private direction (src/quick-action-chat.js), so it shows in the
+// The delivery is B2's: each note is queued as a Private direction (src/quick-action-chat.js), so it shows in the
 // queue, rides the request like any queued direction and is listed in the Sent card.
 // The wrap helpers at the end serve the bar's three wrap buttons.
 import { settings, saveSettings } from './store.js';

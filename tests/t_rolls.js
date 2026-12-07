@@ -2,11 +2,10 @@
 // A fake SillyTavern host records every model request. Covers: the request log over the 54-turn M1g story plus fixtures
 // (no judgment call on a turn with no action by anyone; an attempt without attempt words still reaches the call); the six
 // degrees at every band edge; each swipe's own roll, switching swipes, delete, edit and branch (memory DESIGN 13, Dice row,
-// during swipes); capture reading the turn's rolls; the phone route with the desktop unreachable,
+// as DECISIONS 2026-11-26 rules swipes); capture reading the turn's rolls; the phone route with the desktop unreachable,
 // its route and timing kept with the reply; and judgment and stat sheet spend in the month's total.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import needsDocs from './needs-docs.cjs';
 import fs from 'node:fs';
 
 const KEY = 'roleplay_instructions';
@@ -18,8 +17,8 @@ const sent = [];
 const host = {
     extensionSettings: { [KEY]: {}, connectionManager: { profiles }, disabledExtensions: [] },
     saveSettingsDebounced() {}, saveMetadata() {}, saveMetadataDebounced() {}, saveChat: async () => {}, saveChatDebounced() {},
-    getCurrentChatId: () => 'chat-1', chat: [], chatMetadata: {}, name1: 'Mira', name2: 'Captain Vesk', characterId: 0,
-    characters: [{ avatar: 'vesk.png', description: 'A scarred harbor captain, strong as an ox.', personality: '', scenario: '' }],
+    getCurrentChatId: () => 'chat-1', chat: [], chatMetadata: {}, name1: 'Mira', name2: 'Captain Hale', characterId: 0,
+    characters: [{ avatar: 'hale.png', description: 'A scarred harbor captain, strong as an ox.', personality: '', scenario: '' }],
     powerUserSettings: { persona_description: 'Mira is a quick-witted smuggler.' },
     mainApi: 'openai', chatCompletionSettings: { chat_completion_source: 'openrouter', custom_include_body: '' },
     getRequestHeaders: () => ({ 'Content-Type': 'application/json' }),
@@ -91,12 +90,11 @@ function reset() {
 }
 
 const user = text => ({ is_user: true, name: 'Mira', mes: text, extra: {} });
-const reply = text => ({ is_user: false, name: 'Captain Vesk', mes: text, swipe_id: 0, swipes: [text], swipe_info: [{ extra: {} }], extra: {} });
+const reply = text => ({ is_user: false, name: 'Captain Hale', mes: text, swipe_id: 0, swipes: [text], swipe_info: [{ extra: {} }], extra: {} });
 
 // ---------------------------------------------------------------- the request log
 
-const storyPath = 'docs/ux-overhaul/memory/evidence/MB11/fixtures/story100.json';
-const storyFixture = needsDocs.options([storyPath]);
+const STORY = JSON.parse(fs.readFileSync(new URL('../docs/ux-overhaul/memory/evidence/MB11/fixtures/story100.json', import.meta.url), 'utf8'));
 
 // Turns of talk alone send nothing; an attempt written with no attempt word still reaches the call.
 const NO_ACTION = [
@@ -113,12 +111,11 @@ const PLAIN_ATTEMPTS = [
     'I vault the fence and sprint for the trees.',
 ];
 
-test('request log records judgment on the action turns of the 54-turn replay', storyFixture, async () => {
+test('request log: no judgment call on a turn with no action by anyone; every other turn of the 54-turn story and every plain attempt reaches it', async () => {
     reset();
-    const story = JSON.parse(fs.readFileSync(new URL('../' + storyPath, import.meta.url), 'utf8'));
     const log = [];
-    let lastReply = story.greeting;
-    for (const t of story.turns.slice(0, 54)) {
+    let lastReply = STORY.greeting;
+    for (const t of STORY.turns.slice(0, 54)) {
         judged.length = 0;
         const input = { message: t.player, lastReply, scene: '', npcNames: [] };
         const screen = judgeMod.screenDiceTurn(input);
@@ -132,15 +129,11 @@ test('request log records judgment on the action turns of the 54-turn replay', s
     const skipped = log.filter(r => r.skipped);
     console.log(`54-turn story: ${calls} judgment calls, ${skipped.length} turns of talk alone with none (turns ${skipped.map(r => r.n).join(', ')})`);
     assert.equal(calls + skipped.length, 54);
-    // This turn describes an action without using an attempt word.
+    // a turn of the story with an action and no attempt word: "I go with Hale to the stable to look at Night."
     assert.equal(log.find(r => r.n === 2).calls, 1);
-});
-
-test('judgment checks actions and ongoing threats', async () => {
-    reset();
     for (const message of NO_ACTION) {
         judged.length = 0;
-        const { receipt, rolls: made } = await judgeMod.judgeTurn({ message, lastReply: 'Vesk pours the tea.' }, { deps: desktopDeps });
+        const { receipt, rolls: made } = await judgeMod.judgeTurn({ message, lastReply: 'Hale pours the tea.' }, { deps: desktopDeps });
         assert.equal(judged.length, 0, `no call: ${message}`);
         assert.equal(receipt.skipped, true);
         assert.equal(made.length, 0);
@@ -153,7 +146,7 @@ test('judgment checks actions and ongoing threats', async () => {
     }
     // talk alone while an NPC's threat is still under way keeps the call
     judged.length = 0;
-    await judgeMod.judgeTurn({ message: '"You will not have it," I say.', lastReply: 'Selwyn tries to wrestle the satchel from your hands.', npcNames: ['Selwyn'] }, { deps: desktopDeps });
+    await judgeMod.judgeTurn({ message: '"You will not have it," I say.', lastReply: 'Brannic tries to wrestle the satchel from your hands.', npcNames: ['Brannic'] }, { deps: desktopDeps });
     assert.equal(judged.length, 1, 'an open NPC move keeps the call');
     judged.length = 0;
     await judgeMod.judgeTurn({ message: '"Wait," I say.', threads: [{ kind: 'pending', status: 'open', by: 'npc', threat: true }] }, { deps: desktopDeps });
@@ -219,7 +212,7 @@ test('B73: no roll is saved with the chat; a swipe rolls afresh and swiping back
     await emit('MESSAGE_RECEIVED', 1);
     assert.match(judged[0], /Player message: I try to climb the rope\./, 'the edited message is judged');
     assert.deepEqual([rolls.rollsAt(m)[0].attempt, rolls.rollsAt(m)[0].stat], ['climb the rope', 'Strength'], 'a new roll for the edited attempt');
-    // a continue judges and rolls again
+    // a continue judges and rolls again (her answer of 30 November)
     judged.length = 0;
     judgeAnswer = () => ({ attempts: [{ actor: 'user', attempt: 'climb the rope', stat: 'Wits', difficulty: 'Fair', stance: 'neutral' }] });
     await emit('GENERATION_AFTER_COMMANDS', 'continue', {}, false);

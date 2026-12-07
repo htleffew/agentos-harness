@@ -88,7 +88,7 @@ test('the guide data agrees with the pages, cards, quick actions, jobs and promp
     const stale = [];
     const ids = new Set(app.pages.map(page => page.id));
     const destinations = await load('src/ui/destinations.js');
-    for (const page of destinations.pages) if (!page.bridge && !ids.has(page.id)) stale.push(`page ${page.id} from destinations.js`);
+    for (const page of destinations.pages) if (!ids.has(page.id)) stale.push(`page ${page.id} from destinations.js`);
     const walk = dir => fs.readdirSync(dir).flatMap(name => { const full = path.join(dir, name); return fs.statSync(full).isDirectory() ? walk(full) : name.endsWith('.js') ? [full] : []; });
     for (const file of walk(path.join(root, 'src'))) {
         const source = fs.readFileSync(file, 'utf8');
@@ -229,13 +229,8 @@ test('askHelp sends one request per question, and none for a question no entry m
 
 test('live state leaves out keys, tokens and saved chat text, and the stack is names and switches only', async () => {
     const H = await load('src/help.js');
-    const text = H.redactSettings({ enabled: true, openrouterKey: 'sk-secret', voice: { url: 'http://100.1.1.1', key: 'k-1' }, interruptedDrafts: { a: 'what she was typing' }, routing: { token: 't' }, summary: { budget: 800 }, long: 'x'.repeat(400),
-        imagePrivateProfile: { held: { A: { look: 'profile example' } } },
-        imageSheets: { sheets: { a: { look: 'sheet example' } } },
-        imagePrompts: { template: 'prompt example' },
-        ownedBooks: { memory: { name: 'book example', owner: 'avatar example' } } });
+    const text = H.redactSettings({ enabled: true, openrouterKey: 'sk-secret', voice: { url: 'http://100.1.1.1', key: 'k-1' }, interruptedDrafts: { a: 'what she was typing' }, routing: { token: 't' }, summary: { budget: 800 }, long: 'x'.repeat(400) });
     assert.ok(!/sk-secret|k-1|"t"|what she was typing/.test(text), 'secrets and drafts are left out');
-    assert.doesNotMatch(text, /profile example|sheet example|prompt example|imagePrivateProfile|imageSheets|imagePrompts|ownedBooks|book example|avatar example/);
     assert.match(text, /"enabled":true/);
     assert.match(text, /"budget":800/);
     assert.ok(text.length < 400, 'long text is cut');

@@ -39,7 +39,7 @@ export const EXECUTION_STAGES = Object.freeze({
     additional: { label:'Additional model call', icon:'▲' },
 });
 
-/** The choices for a tapped function when its connection is busy; 'tap' (wait 5 s, then the next route) is the default. */
+/** B67: the choices for a tapped function when its connection is busy; 'tap' (wait 5 s, then the next route) is the default. */
 export const BUSY_SETTINGS = Object.freeze(['tap','wait','next']);
 
 const recent = new Map();
@@ -70,7 +70,7 @@ export function executionSetting(operation) {
     const mode = def?.mainOnly ? 'fixed' : value?.mode==='auto' || value?.mode==='fixed' ? value.mode
         : isJobBacked(operation) && !profileId ? 'auto' : 'fixed';
     const automatic = !!def?.automatic && (typeof value?.automatic === 'boolean' ? value.automatic : def.automaticDefault === true);
-    // When its connection is busy, a tapped function waits 5 s, then uses the next route ('tap', the default), waits in
+    // B67: when its connection is busy, a tapped function waits 5 s, then uses the next route ('tap', the default), waits in
     // the connection's queue ('wait'), or uses the next route at once ('next').
     const busy = BUSY_SETTINGS.includes(value?.busy) ? value.busy : 'tap';
     return { mode, profileId:mode==='fixed' ? profileId : '', fallback:mode==='fixed' && !def?.mainOnly && value?.fallback === true, automatic, busy };
@@ -117,7 +117,7 @@ const autoChain = operation => {
 };
 
 /**
- * The route chain for one model function, and the one source the settings screen and the receipts name.
+ * The route chain for one model function (M1e 7.3), and the one source the settings screen and the receipts name.
  * Automatic follows the tier chain from the first run, with no approval step. Fixed sends to her pick and nowhere else
  * unless "Fall back if this fails" is on, which continues down the Automatic chain after her pick.
  */
@@ -162,7 +162,7 @@ export function chainSummary(chain) {
  */
 export async function runOperationChain(operation, { receipt, tap = false, ...options } = {}) {
     const chain = resolveChain(operation);
-    // A tapped function stands in line as a tap and follows its own choice for a busy connection; one an automatic
+    // B67: a tapped function stands in line as a tap and follows its own choice for a busy connection; one an automatic
     // trigger sent follows its job's choice.
     const result = await runChain(chain, { job:chainJob(operation), background:true, ...(tap ? { tap:true, busy:executionSetting(operation).busy } : {}), ...options });
     if (receipt) {

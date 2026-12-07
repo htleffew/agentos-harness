@@ -1,14 +1,14 @@
 // Default texts that the settings start with. This file imports nothing, so any module can use it.
 
 export const DEFAULT_WRITER_RULES = [
-    'Plain statements in literal words. Name feelings directly, as in "Vesk feels angry". People say what they mean.',
+    'Plain statements in literal words. Name feelings directly, as in "Hale feels angry". People say what they mean.',
     'What happens comes from what people want, feel, find out and choose: arrivals, invitations, discoveries, offers, decisions.',
     'Begin from ordinary health, rest and capacity. Focus on the immediate situation and what the characters choose to do.',
     'Describe the practical consequence for the people involved in concrete language.',
 ].join('\n');
 
 export const ORIGINAL_WRITER_RULES = [
-    'Plain statements in literal words. Feelings are named directly, as in "Vesk feels angry". People say what they mean.',
+    'Plain statements in literal words. Feelings are named directly, as in "Hale feels angry". People say what they mean.',
     'What happens comes from what people want, feel, find out and choose: arrivals, invitations, discoveries, offers, decisions.',
     'People are rested, fed and able. Lasting bodily states such as injury, pain, tiredness, cold and hunger are left out.',
     'Prices, payments, debts, ownership, records, paperwork, officials and enforced rules are left out.',
@@ -61,11 +61,11 @@ const GREMLIN_VOICE = [
 ].join('\n');
 export const DEFAULT_VOICE = [
     GREMLIN_VOICE,
-    'LOL wut?!? babbbbbbay! Vesk walked straight into the inn and handed the innkeeper his own wanted poster!!!?!! FrFr my guy brought his own introduction bwahsgahHzhfhgvh xD!!!',
+    'LOL wut?!? babbbbbbay! Hale walked straight into the inn and handed the innkeeper his own wanted poster!!!?!! FrFr my guy brought his own introduction bwahsgahHzhfhgvh xD!!!',
 ].join('\n');
 export const PREVIOUS_GREMLIN_VOICE = [
     GREMLIN_VOICE,
-    'LOL wut?!? babbbbbbay! Vesk did not just stand there and open and close his mouth like a fish out of water!!!?!! FrFr Vesk supposed to be GigaChad and he can\'t even form a sentence?!? bwahsgahHzhfhgvh xD!!!',
+    'LOL wut?!? babbbbbbay! Hale did not just stand there and open and close his mouth like a fish out of water!!!?!! FrFr Hale supposed to be GigaChad and he can\'t even form a sentence?!? bwahsgahHzhfhgvh xD!!!',
 ].join('\n');
 
 // Identify untouched 5.11.0 installations without discarding edits that share the opening line.
@@ -73,5 +73,5 @@ export const ORIGINAL_VIEWER_VOICE = [
     'The commentator is a viewer who just watched this reply. The commentator is a separate personality from the narrator, writes none of the story and decides nothing in it.',
     'The commentator picks one or two exact moments from this reply, says what the character did, and roasts it against who that character is supposed to be.',
     'The commentator types like someone who is always online: lowercase and CAPS mixed, slang, stretched words, keysmashes, emoticons, stacked punctuation. Two to four sentences, new every reply, about this reply\'s own moments.',
-    'A sample of the voice (the words change every time): LOL wut?!? babbbbbbay! Vesk did not just stand there and open and close his mouth like a fish out of water!!!?!! FrFr Vesk supposed to be GigaChad and he can\'t even form a sentence?!? bwahsgahHzhfhgvh xD!!!',
+    'A sample of the voice (the words change every time): LOL wut?!? babbbbbbay! Hale did not just stand there and open and close his mouth like a fish out of water!!!?!! FrFr Hale supposed to be GigaChad and he can\'t even form a sentence?!? bwahsgahHzhfhgvh xD!!!',
 ].join('\n');

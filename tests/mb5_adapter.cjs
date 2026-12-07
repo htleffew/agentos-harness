@@ -26,7 +26,7 @@ async function install({ embedder }) {
     const staticPrefix = () => (staticCache ||= [...refStatic().filter(m => m.content !== ref.MEMORY_INSTRUCTION), { role: 'system', content: inject.MEMORY_INSTRUCTION }]);
 
     async function assemble(engine, question, opts = {}) {
-        const o = { size: 'mid', pov: 'Vesk', ...opts };
+        const o = { size: 'mid', pov: 'Hale', ...opts };
         const r = await retrieve(engine, question, { ...(o.retrieval || {}), tokenCap: inject.SIZE_CAPS[o.size].recall, embedder: o.embedder, pov: o.pov, staticText: o.staticText, holderRule: engine.faults.has('noHolderRule') ? false : undefined });
         const recall = search.renderBlock(r.items, { scene: mb4.sceneOf(engine), sceneLine: o.sceneLine !== false });
         const view = ref.chapterView(engine, o.size, o.pov, o.chapterScale || 1);

@@ -37,7 +37,7 @@ const textOf = nodes => flat(nodes).map(node => node.textContent).join('\n');
 const sections = nodes => flat(nodes).flatMap(node => node.find(el => el.attrs['data-person']));
 const buttonsNamed = (root, label) => flat(root).flatMap(node => node.find(el => el.tagName === 'BUTTON' && el.textContent === label));
 
-host = { name1: 'Selka', name2: 'Vesk of Belmere', extensionSettings: {}, chat: [], chatMetadata: {}, characters: [], getCurrentChatId: () => 'chat-a',
+host = { name1: 'Heather', name2: 'Hale of Verath', extensionSettings: {}, chat: [], chatMetadata: {}, characters: [], getCurrentChatId: () => 'chat-a',
     saveSettingsDebounced() {}, saveMetadataDebounced() {} };
 globalThis.SillyTavern = { getContext: () => host };
 
@@ -50,7 +50,7 @@ const { buildTree, pathName } = await import('../src/ui/destinations.js');
 
 beforeEach(() => {
     saves = 0;
-    host = { name1: 'Selka', name2: 'Vesk of Belmere', extensionSettings: {}, chat: [], chatMetadata: {}, characters: [], getCurrentChatId: () => 'chat-a',
+    host = { name1: 'Heather', name2: 'Hale of Verath', extensionSettings: {}, chat: [], chatMetadata: {}, characters: [], getCurrentChatId: () => 'chat-a',
         saveSettingsDebounced() {}, saveMetadataDebounced() { saves++; } };
     globalThis.SillyTavern = { getContext: () => host };
 });
@@ -68,10 +68,10 @@ const characters = (v, config = catalog.normalizeConfig(undefined)) => cards.bui
 
 test('pins are saved in the chat, per chat, and survive a reload', () => {
     assert.deepEqual(cards.pinnedCharacters(), []);
-    assert.equal(cards.setPinnedCharacter('Corven', true), true);
-    assert.equal(cards.setPinnedCharacter('Brinton', true), true);
-    assert.equal(cards.setPinnedCharacter('corven', true), true, 'the same name in another case pins once');
-    assert.deepEqual(cards.pinnedCharacters(), ['Brinton', 'corven']);
+    assert.equal(cards.setPinnedCharacter('Marten', true), true);
+    assert.equal(cards.setPinnedCharacter('Edren', true), true);
+    assert.equal(cards.setPinnedCharacter('marten', true), true, 'the same name in another case pins once');
+    assert.deepEqual(cards.pinnedCharacters(), ['Edren', 'marten']);
     assert.ok(saves >= 3, 'each change is saved');
     // A host that can write the chat file at once is asked to, so a reload right after the tap keeps the pin.
     let immediate = 0;
@@ -82,45 +82,45 @@ test('pins are saved in the chat, per chat, and survive a reload', () => {
     delete host.saveMetadata;
     // A reload hands the same chat file back: the chat metadata round-trips through JSON.
     host.chatMetadata = JSON.parse(JSON.stringify(host.chatMetadata));
-    assert.deepEqual(cards.pinnedCharacters(), ['Brinton', 'corven']);
+    assert.deepEqual(cards.pinnedCharacters(), ['Edren', 'marten']);
     // Another chat has its own pins.
     const here = host.chatMetadata;
     host.chatMetadata = {};
     assert.deepEqual(cards.pinnedCharacters(), []);
     host.chatMetadata = here;
-    cards.setPinnedCharacter('Brinton', false);
-    assert.deepEqual(cards.pinnedCharacters(), ['corven']);
+    cards.setPinnedCharacter('Edren', false);
+    assert.deepEqual(cards.pinnedCharacters(), ['marten']);
     host.getCurrentChatId = () => '';
-    assert.equal(cards.setPinnedCharacter('Vesk', true), false, 'with no chat open nothing is pinned');
+    assert.equal(cards.setPinnedCharacter('Hale', true), false, 'with no chat open nothing is pinned');
 });
 
 test('the card shows up to 3 present characters plus every pinned one, pinned first', () => {
-    const names = ['Vesk', 'Corven', 'Brinton', 'Sera', 'Joss'];
+    const names = ['Hale', 'Marten', 'Edren', 'Sera', 'Joss'];
     host.chat = [reply(), user(), reply()];
     const people = names.map(name => person(name));
     let card = characters(view(2, people));
-    assert.deepEqual(sections(card.body()[0]).map(node => node.attrs['data-person']), ['Vesk', 'Corven', 'Brinton'], 'three, the rest folded');
+    assert.deepEqual(sections(card.body()[0]).map(node => node.attrs['data-person']), ['Hale', 'Marten', 'Edren'], 'three, the rest folded');
     assert.match(textOf(card.body()), /2 more characters/);
     // B80: the closed row names who is here (up to three, then a count), each with a mood when one is recorded.
-    assert.equal(card.first, 'Vesk, Corven, Brinton +2');
+    assert.equal(card.first, 'Hale, Marten, Edren +2');
     cards.setPinnedCharacter('Joss', true);
     card = characters(view(2, people));
     const drawn = sections(card.body()[0]).map(node => node.attrs['data-person']);
-    assert.deepEqual(drawn, ['Joss', 'Vesk', 'Corven', 'Brinton'], 'a present pinned character leads and takes no slot');
+    assert.deepEqual(drawn, ['Joss', 'Hale', 'Marten', 'Edren'], 'a present pinned character leads and takes no slot');
     assert.match(textOf(card.body()), /1 more character(?!s)/);
     assert.equal(sections(card.body()).find(node => node.attrs['data-person'] === 'Joss').attrs['data-pinned'], 'true');
 });
 
 test('every character row has Pin or Unpin and the control changes the pin', () => {
     host.chat = [reply(), user(), reply()];
-    const v = view(2, [person('Vesk'), person('Corven')]);
+    const v = view(2, [person('Hale'), person('Marten')]);
     let card = characters(v);
     const pins = buttonsNamed(card.body(), 'Pin');
     assert.equal(pins.length, 2, 'one Pin per row');
     assert.equal(pins[0].attrs['aria-pressed'], 'false');
-    assert.match(pins[0].attrs['aria-label'], /Pin Vesk to the Characters card/);
+    assert.match(pins[0].attrs['aria-label'], /Pin Hale to the Characters card/);
     pins[1].click();
-    assert.deepEqual(cards.pinnedCharacters(), ['Corven']);
+    assert.deepEqual(cards.pinnedCharacters(), ['Marten']);
     assert.equal(v.redrawn, 1, 'the tray redraws');
     card = characters(v);
     const unpin = buttonsNamed(card.body(), 'Unpin');
@@ -135,47 +135,47 @@ test('a pinned character absent from the reply shows its last values muted as fr
     host.chat = [
         { is_user: false, mes: 'Opening', extra: {} },
         user(),
-        reply({ stateChanges: [state('Vesk', { mind: 'Counting the riders', heart: 'Irritated' }), state('Corven', { mind: 'Carrying the steward\'s message', body: 'Wet from the yard' })],
-            tracker: { characters: [{ name: 'Corven', outfit: 'Wet wool cloak', thoughts: 'The steward will not forgive this.' }] } }),
+        reply({ stateChanges: [state('Hale', { mind: 'Counting the riders', heart: 'Irritated' }), state('Marten', { mind: 'Carrying the steward\'s message', body: 'Wet from the yard' })],
+            tracker: { characters: [{ name: 'Marten', outfit: 'Wet wool cloak', thoughts: 'The steward will not forgive this.' }] } }),
         user(),
-        reply({ stateChanges: [state('Vesk', { heart: 'Calm' })] }),
+        reply({ stateChanges: [state('Hale', { heart: 'Calm' })] }),
     ];
-    cards.setPinnedCharacter('Corven', true);
+    cards.setPinnedCharacter('Marten', true);
     let config = catalog.setOn(catalog.setOn(catalog.normalizeConfig(undefined), 'characters:now', true), 'characters.thoughts', true);
     config = catalog.setOn(config, 'characters.outfit', true);
-    const here = [person('Vesk', { mind: 'Counting the riders', heart: 'Calm' })];
+    const here = [person('Hale', { mind: 'Counting the riders', heart: 'Calm' })];
     const card = characters(view(4, here), config);
-    const [corven, vesk] = sections(card.body());
-    assert.equal(corven.attrs['data-person'], 'Corven');
-    assert.equal(corven.attrs['data-absent'], 'true');
-    const body = textOf(corven);
+    const [marten, hale] = sections(card.body());
+    assert.equal(marten.attrs['data-person'], 'Marten');
+    assert.equal(marten.attrs['data-absent'], 'true');
+    const body = textOf(marten);
     assert.match(body, /not in this reply, last seen in reply 1/);
     assert.match(body, /Carrying the steward's message.*from reply 1/s);
     assert.match(body, /Wet wool cloak.*from reply 1/s);
     assert.match(body, /The steward will not forgive this\..*from reply 1/s);
-    const rows = corven.find(el => el.className.split(' ').includes('ri-c-row'));
+    const rows = marten.find(el => el.className.split(' ').includes('ri-c-row'));
     assert.ok(rows.length >= 4 && rows.every(row => row.attrs['data-carried'] === 'true'), 'every row is marked carried, which mutes it');
-    assert.equal(vesk.attrs['data-absent'], undefined, 'a present character is not marked absent');
-    assert.match(textOf(vesk), /Calm/);
+    assert.equal(hale.attrs['data-absent'], undefined, 'a present character is not marked absent');
+    assert.match(textOf(hale), /Calm/);
 });
 
 test('a pinned character with nothing recorded still shows, and a pin alone keeps the card', () => {
     host.chat = [{ is_user: false, mes: 'Opening', extra: {} }, user(), reply()];
-    cards.setPinnedCharacter('Brinton', true);
+    cards.setPinnedCharacter('Edren', true);
     const card = characters(view(2, [], { presentNames: [] }));
     assert.ok(card, 'the card shows with nobody present');
-    const [brinton] = sections(card.body());
-    assert.equal(brinton.attrs['data-person'], 'Brinton');
-    assert.match(textOf(brinton), /not in this reply/);
-    assert.match(textOf(brinton), /No values recorded for this character yet/);
-    cards.setPinnedCharacter('Brinton', false);
+    const [edren] = sections(card.body());
+    assert.equal(edren.attrs['data-person'], 'Edren');
+    assert.match(textOf(edren), /not in this reply/);
+    assert.match(textOf(edren), /No values recorded for this character yet/);
+    cards.setPinnedCharacter('Edren', false);
     assert.equal(characters(view(2, [], { presentNames: [] })), undefined, 'no pin and nobody present: no card');
 });
 
 test('no pinned character leaves the card as it was and draws no emoji', () => {
     host.chat = [reply(), user(), reply()];
-    const card = characters(view(2, [person('Vesk')]));
-    assert.deepEqual(sections(card.body()).map(node => node.attrs['data-person']), ['Vesk']);
+    const card = characters(view(2, [person('Hale')]));
+    assert.deepEqual(sections(card.body()).map(node => node.attrs['data-person']), ['Hale']);
     assert.doesNotMatch(textOf(card.body()), /\p{Emoji_Presentation}/u);
 });
 

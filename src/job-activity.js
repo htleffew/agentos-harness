@@ -1,4 +1,4 @@
-// Part 1: the longer background jobs in the composer bar. A job shows a small indicator with its short name while it
+// B66 part 1: the longer background jobs in the composer bar. A job shows a small indicator with its short name while it
 // runs, a brief done mark when it finishes and a failed mark when it fails; a tap opens the running and recently finished
 // jobs with their route and time. A finished job leaves one note that says what is ready, with a tap to the page that
 // holds the result, and its last successful run is kept per chat for the pages that own each result.
@@ -184,7 +184,7 @@ export async function trackJob(job, fn, { chatId = currentChat(), text = null, r
     }
 }
 
-/** A shown job waits on something outside the queue (the image desk); the words show in the bar until it runs. */
+/** A shown job waits on something outside the queue (IG9: the image desk); the words show in the bar until it runs. */
 export function setJobWaiting(id, text = '') {
     const entry = state.running.get(id);
     if (!entry) return;
@@ -211,7 +211,7 @@ export async function queueEvent(event, { queue = desktopQueue(), plan = catchUp
     const family = watchedJob(event?.kind);
     if (!family) return;
     const isCatchUp = family === 'catchUp';
-    // A catch-up shows from the moment its part is queued, so a part that waits behind other jobs still has its chip.
+    // B70: a catch-up shows from the moment its part is queued, so a part that waits behind other jobs still has its chip.
     if (isCatchUp && (event.type === 'add' || event.type === 'replace') && plan()?.state === 'running') {
         const running = [...state.running.values()].find(entry => entry.chatId === event.chatId && (entry.job === 'catchUp' || entry.job === 'rebuild'));
         if (running) { running.key = event.key; return; }
@@ -310,8 +310,8 @@ async function syncBar() {
 }
 
 /**
- * a shown job that waits for its connection says so, with its place in line ("Waiting for the model server at
- * 100.64.0.1:11434, 2nd in line"); the words clear once it is sent. Returns true when a shown job changed.
+ * B67: a shown job that waits for its connection says so, with its place in line ("Waiting for the model server at
+ * 100.97.15.107:11434, 2nd in line"); the words clear once it is sent. Returns true when a shown job changed.
  */
 export function connectionWaits(queues) {
     const waits = Object.values(queues || {}).flatMap(line => line.waiting.map(w => ({ ...w, name: line.name })));

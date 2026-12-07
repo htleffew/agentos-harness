@@ -1,8 +1,20 @@
-// A character sheet holds a description, height, approved photos, selected face and body references and an identity LoRA.
-// Scene pictures read the sheet and LoRA training uses its approved pictures. The reply capture call can fill the look
-// line. The Image Desk stores the image files. The extension keeps their file names and addresses.
+// IG4: character sheets. Every person RI draws has one sheet: a plain description of how they look, their height, their
+// approved photos by view, her face and body picks, and their LoRA once one exists. The scene picture (IG6) reads the
+// sheet through sheetPeople(), and LoRA training (IG5) starts from it.
+//
+// Her rulings this file follows (DECISIONS): nothing is drawn without her tap (27 November); she alone judges pictures and
+// every picture goes to her rating page (29 and 30 November), so no code here ranks, passes or holds a picture; the sheet
+// lives in RI's settings and the photos stay on the desk, the phone keeping only file names and addresses (O10, 28
+// November); "Z-Image portrait, Krea sheet" for a new character (30 November); her IG4 answers of 30 November: "treat
+// character C as Persona A", no ChatGPT in the extension, Keep face yes, and both kinds of sheet for a side character's
+// first uploads (the FLUX kind waits for its desk workflow, see the ticket).
+//
+// Paths considered (AGENTS.md): the look line is the one part that needs model output, and the capture call after a reply
+// already reads the exchange, so capture writes it inside its own call (capture.js lookRequest) and no call is added.
+// The significance test, heights, the look rules, the upload size rules and every desk job body are code.
+//
+// Pure: runs in node (tests/t_sheets.js). The person page is sheets-page.js.
 import { BANDS, TYPICAL_CM, personHeight, plainWords, screenBody, shortLook } from './prompt-builder.js';
-import { PICTURE_LETTERS, privatePictureProfile } from './private-profile.js';
 // The desk calls load on first use: desk-client.js registers its Setup page when a page is present, which reads the model
 // profiles, and capture.js imports this file, so a static import would add that read to every page that loads capture.
 const drawOnDesk = (...a) => import('./desk-client.js').then(m => m.drawOnDesk(...a));
@@ -10,8 +22,13 @@ const followOnDesk = (...a) => import('./desk-client.js').then(m => m.followOnDe
 
 export const SHEET_FUNCTION = 'new_character_sheet';
 export const KINDS = Object.freeze({ character: 'Character', persona: 'Persona', side: 'Side character' });
-// The sheet lists four standard eye-level views and several high and low camera angles.
-// The page shows a gap when the desk has no workflow step for an angle. The view descriptions follow the Krea 2 identity workflow.
+// The sheet's views. The first four are the eye-level views the new character workflow draws today (model-profiles.json
+// new_character, steps 2 to 5), in its order. Her ruling of 30 November adds high-angle (camera above) and low-angle
+// (camera below) views with the person looking up, down, to each side and back over the shoulder, in varied poses, worded
+// per each model's creator. Those views have no step on the desk yet, so the person page shows each as a gap (her answer:
+// a view the desk can't make shows as a gap). Their words follow the Krea 2 identity edit's own form, the one the desk's
+// sheet steps use ("Show the person from the photo, {description}, ..."; the card's single-person restage), so a desk step
+// can take them as written; another model's wording comes from its creator when a workflow for it is added.
 export const VIEWS = Object.freeze([
     { id: 'facefront', label: 'Face, front', ref: 'face', angle: 'eye level', desk: true },
     { id: 'facethreequarter', label: 'Face, three-quarter', ref: 'face_three_quarter', angle: 'eye level', desk: true },
@@ -34,15 +51,37 @@ export const VIEWS = Object.freeze([
 ]);
 /** A view's request in the Krea 2 identity edit's form, for a desk step to take as written. */
 export const viewWords = (view, description) => `Show the person from the photo, ${description}, ${view.words}. Keep the exact face and identity of the person from the photo.`;
-// The person page can change this starting portrait count.
+// Claude's default, hers to change on the person page (the ticket's Create look criterion).
 export const CANDIDATES_DEFAULT = 4;
 export const CANDIDATES_MAX = 8;
-// Side character references use a larger minimum on the short side. Training references use separate upload limits.
+// Upload sizes (design 6.3 and 6.6): a side character's reference photo is at least 800 px on its short side (Claude's
+// default, her answer 12 of 29 November); for A, B, C and her personas the training-set sizes apply.
 export const SIDE_MIN_PX = 800;
 export const TRAIN_AS_IS_PX = 768;
 export const TRAIN_MIN_PX = 250;
 
-export const LETTERS = PICTURE_LETTERS;
+/**
+ * Characters A, B and C: their LoRA ids (model-profiles.json loras), the photos their desk workflows use (make_api.py
+ * photo(): the face and full-body photos in ComfyUI's input folder) and their look lines as her ratings drew them
+ * and their look lines in her words, from the briefs she pasted on 1 December (DECISIONS 2026-12-01, "Her characters in
+ * her words"): A has blue-gray eyes, long thick wavy ash-blond hair past his shoulders, often in partial braids, a short
+ * ash-blond and light brown beard and mustache, and is 6'6" (198 cm); B has hazel-green eyes, thick medium-length naturally
+ * wavy dark brown hair and short dark stubble; C is 5'2" (157 cm) with warm brown eyes and no freckles. C's look keeps her
+ * hair and eyes only, since her photos or her LoRA carry her body, and it names no hair colour, since her LoRA or photos
+ * draw her (her answer on C's hair, 1 December). A and B carry no build words: she picked the plain wording over the build
+ * wording for both on 3 December, and her note on A's picture drawn with them reads "crazy overly muscular build". toneTag is her skin tone tag for pictures only (her words of 1 December:
+ * "purely tags used only for the model generation"), never a story fact. heightCm sets each person's height band and the eye-line between
+ * two people.
+ */
+export const HELD = Object.freeze({
+    A: { letter: 'A', lora: 'character-a', sex: 'male', noun: 'man', heightCm: 198, toneTag: 'Nordic', photos: { face: 'Character A face.png', body: 'Character A full body.png' },
+        look: 'a man in his thirties, tall, with blue-gray eyes, long thick wavy ash-blond hair past his shoulders in partial braids and a short ash-blond and light brown beard and mustache' },
+    B: { letter: 'B', lora: 'character-b', sex: 'male', noun: 'man', toneTag: 'Mediterranean', photos: { face: 'Character B face.png', body: 'Character B full body.png' },
+        look: 'a man in his thirties, tall, with hazel-green eyes, thick medium-length naturally wavy dark brown hair and short dark stubble' },
+    C: { letter: 'C', lora: 'character-c', sex: 'female', noun: 'woman', heightCm: 157, toneTag: 'British Isles', photos: { face: 'Character C face.png', body: 'Character C full body.png' },
+        look: 'warm brown eyes and long thick wavy hair', hairAndEyesOnly: true },
+});
+export const LETTERS = Object.keys(HELD);
 
 export const foldName = s => String(s ?? '').toLocaleLowerCase().normalize('NFKD').replace(/[̀-ͯ]/g, '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 const tidy = s => String(s ?? '').replace(/\s+/g, ' ').replace(/\s+([,.;])/g, '$1').replace(/^[\s,;]+|[\s,;]+$/g, '').trim();
@@ -77,12 +116,11 @@ export function newSheet({ kind = 'side', name, aliases = [], avatar = '', story
 /** The sheet with its linked letter filled in: a field she or capture set wins; the letter gives the rest. */
 export function resolve(sheet) {
     if (!sheet) return null;
-    const held = sheet.letter ? privatePictureProfile().held[sheet.letter] : null;
+    const held = sheet.letter ? HELD[sheet.letter] : null;
     const pick = (k, fallback) => (sheet[k] !== null && sheet[k] !== undefined && sheet[k] !== '' ? sheet[k] : fallback);
     const look = held?.hairAndEyesOnly && !sheet.edited?.look ? hairAndEyes(pick('look', held.look)) : pick('look', held?.look || '');
     const out = { ...sheet, noun: pick('noun', held?.noun || ''), sex: pick('sex', held?.sex || ''), look, lora: pick('lora', held?.lora || null), heightCm: pick('heightCm', held?.heightCm ?? null), toneTag: pick('toneTag', held?.toneTag || '') };
-    const album = Object.fromEntries(Object.entries(held?.photos || {}).map(([view, file]) => [view, { file, from: 'album' }]));
-    out.photos = { ...album, ...approvedPhotos(sheet) };
+    out.photos = { ...(held ? { face: { file: held.photos.face, from: 'album' }, body: { file: held.photos.body, from: 'album' } } : {}), ...approvedPhotos(sheet) };
     out.lookShort = sheet.lookShort || (look ? shortLook(look) : '');
     out.beforeLora = !out.lora && Object.keys(out.photos).length > 0;
     return out;
@@ -100,7 +138,7 @@ export function approvedPhotos(sheet) {
     return out;
 }
 
-/** Keep hair and eye details when a linked profile requests that filter. */
+/** C's look rule: only the clauses about hair and eyes stay (her photos or her LoRA carry her body). */
 export function hairAndEyes(text) {
     const parts = String(text || '').split(/\s*,\s*|\s+with\s+|\s+and\s+(?=\S+\s+(?:\S+\s+)?(?:eyes|hair)\b)/i).map(p => tidy(p.replace(/^(?:with|and)\s+/i, ''))).filter(Boolean);
     const kept = parts.filter(p => /\b(hair|eyes?)\b/i.test(p)).map(p => p.replace(/^(?:a|an)\s+(?:woman|man|person)\b.*?\b(?=\w+\s+(?:eyes|hair)\b)/i, ''));
@@ -126,9 +164,10 @@ export function editSheet(sheet, changes, { by = 'her', now = Date.now() } = {})
 }
 
 /**
- * Show Use the trained look when a sheet overrides its linked look description.
+ * Whether a sheet linked to Character A, B or C carries its own look line, which replaces the look held for that letter (the one
+ * her LoRA and ratings go with), so the page offers Use the trained look.
  */
-export const ownLookOverHeld = sheet => !!(sheet?.letter && privatePictureProfile().held[sheet.letter]?.look && String(sheet.look || '').trim());
+export const ownLookOverHeld = sheet => !!(sheet?.letter && HELD[sheet.letter] && String(sheet.look || '').trim());
 
 /** Use the trained look: her look line and its short form are cleared, and the edited marks with them, so resolve() falls back to the letter's held look. */
 export function useTrainedLook(sheet, { now = Date.now() } = {}) {
@@ -188,7 +227,7 @@ export function sheetPeople(sheets, scene = {}, { allViews = false } = {}) {
             sex: r.sex || 'unknown', look: r.look, lookShort: r.lookShort, heightCm: r.heightCm ?? null, heightBand: r.heightBand ?? null,
             outfit: here.outfit ?? '', doing: here.doing ?? '', holding: here.holding ?? '', makeup: here.makeup ?? '', position: here.position, refs };
         if (r.lora) person.lora = r.lora;
-        // The persona is the viewer of a first-person picture (prompt-builder.js buildImagePrompt, pov).
+        // IG11: the persona is the viewer of a first-person picture (prompt-builder.js buildImagePrompt, pov).
         if (s.kind === 'persona') person.persona = true;
         return person;
     });
@@ -233,7 +272,7 @@ export function linkSheet(store, { kind, avatar, name, letter = '', now = Date.n
     return sheet;
 }
 
-// ---------- the significance test ----------
+// ---------- the significance test (DECISIONS 2026-11-25, image survey calls; 2026-11-26 review item 9) ----------
 
 const SAID = '(?:said|says|asked|asks|replied|replies|answered|answers|whispered|whispers|muttered|mutters|called|calls|shouted|shouts|added|adds|told|tells|murmured|murmurs|snapped|snaps|laughed|laughs)';
 const isReply = m => m && !m.is_user && !m.is_system;
@@ -294,7 +333,7 @@ export const PATH_WORDS = Object.freeze({ scenes: 'named and seen in a second sc
 
 /**
  * After a capture: every person record of the story that passes the test gets a side sheet (if it has none) marked for a
- * look line in the next capture, and is offered a LoRA. The story's card and her persona have their own sheets and
+ * look line in the next capture, and is offered a LoRA (IG5). The story's card and her persona have their own sheets and
  * are left out. Returns the sheets newly marked.
  */
 export function markSignificant(store, { records = [], chat = [], key = '', story = '', defined = [], definedText = '', skip = [], now = Date.now() }) {
@@ -342,7 +381,7 @@ export function lookRequests(store, story = '') {
  * characters with every story name taken out, a sex of female, male or unknown, and a noun of one to three words. Her
  * edits stay as she wrote them. Returns { stored: [id], dropped: [{ name, why }] }.
  */
-// The tone tag uses an ethnicity or region and excludes colors.
+// A tone tag that names a colour is not kept (her word ban of 1 December says skin tone by ethnicity or region).
 const TONE_COLOUR = /\b(pale|fair|light|dark|olive|tan|tanned|brown|black|white|pink|red|golden|ivory|ebony|caramel|honey|peach)\b/i;
 
 export function applyLooks(store, answer, asked, { names = [], now = Date.now() } = {}) {
@@ -358,7 +397,7 @@ export function applyLooks(store, answer, asked, { names = [], now = Date.now() 
         if (['female', 'male'].includes(a.sex) && !sheet.edited?.sex) sheet.sex = a.sex;
         const noun = tidy(String(a.noun || '')).toLowerCase();
         if (noun && noun.split(/\s+/).length <= 3 && !sheet.edited?.noun) sheet.noun = noun;
-        // Keep a tone tag the user already set.
+        // Her skin tone tag for pictures (1 December): a few words, never a colour; her own tag stays.
         const tag = tidy(String(a.toneTag || ''));
         if (tag && tag.split(/\s+/).length <= 3 && !TONE_COLOUR.test(tag) && !sheet.edited?.toneTag && !sheet.toneTag) sheet.toneTag = tag;
         const cm = heightFromText(a.look);
@@ -395,11 +434,8 @@ export function portraitJob(sheet, { seed, batch, names = [] }) {
 export function viewsJob(sheet, photo, { names = [], everyVariation = false } = {}) {
     if (!photo) throw new Error('The sheet views start from a photo on the desk.');
     const body = { source: 'ri', function: SHEET_FUNCTION, seed: null, request: { ...baseRequest(sheet, names), stage: 'views', photo } };
-    // The desk adds angle comparisons when the user enables every variation.
-    if (everyVariation) {
-        body.variations = 'all';
-        body.comparisonRequested = true;
-    }
+    // While her testing setting is on, the desk adds its angle arms (fal and Anygles) for the high and low cells.
+    if (everyVariation) body.variations = 'all';
     return body;
 }
 
@@ -491,7 +527,7 @@ export async function makeViews(sheet, photo, { address, names = [], everyVariat
 }
 
 /**
- * When angle comparisons are enabled, each finished image goes in the cell its
+ * The desk's angle arms beside a views job (her testing setting): each finished arm puts its picture in the cell its
  * receipt names (testArm.view, highup or lowdown). The first arm to land fills an empty cell; another goes to its backups.
  */
 export async function landArms(sheet, { address, follow = followOnDesk, onChange = () => {} }) {
@@ -554,7 +590,7 @@ export async function pickFace(sheet, candidate, { fromJob }) {
 }
 
 /**
- * Keep face starts a side character sheet from a scene picture. The picture
+ * Keep face (her answer of 30 November): a face she likes in a scene picture starts a side character's sheet. The picture
  * becomes a photo on the desk and the sheet's face pick; she confirms the face crop and makes the views from it.
  */
 export async function keepFace(store, { name, story = '', job, index = 0, fromJob, now = Date.now() }) {
@@ -566,7 +602,8 @@ export async function keepFace(store, { name, story = '', job, index = 0, fromJo
 }
 
 /**
- * Use one key for the original and any numbered album copies, regardless of file extension.
+ * One key per album photo: Google Photos keeps some photos two to four times, as "name~2.jpg" to "name~4.jpg" (her note
+ * of 30 November), so the copy marks and the extension are taken off and every copy has the same key.
  */
 export const photoKey = name => String(name || '').toLowerCase().replace(/\.[a-z0-9]+$/, '').replace(/\s*~\s*\d+$/, '').trim();
 

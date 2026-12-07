@@ -4,7 +4,7 @@
 //      until it is listed here with its check.
 //   2. runChain meters a tapped paid step as it meters a background one; at the ceiling a tap reads CEILING_LINE and
 //      sends nothing, and a free route later in the chain still answers.
-//   3. The four buttons that start a request (Write a chapter now, Close the chapter here, Write the synopsis and start,
+//   3. The four tapped buttons her ruling names (Write a chapter now, Close the chapter here, Write the synopsis and start,
 //      Draft entries) and a Fixed Main API or Connection Profile sent directly: refused at the ceiling with no paid request,
 //      and each adds its cost below it.
 // A fake host sends through a recording OpenAI-compatible mock, as t_routing.js does. No real model is called.
@@ -69,7 +69,7 @@ const INVENTORY = {
     'src/memory/carry-over.js': { counts: { runChain: 2 }, how: ['chain'], note: 'Write the synopsis and start' },
     'src/memory/catchup.js': { counts: { runChain: 4 }, how: ['chain'], note: 'Catch-up, its route test, rebuild Tidy' },
     'src/memory/decide.js': { counts: { askFull: 1, runChain: 1, fetchImpl: 1 }, how: ['local', 'chain', 'reserve'], note: 'Judgment calls: desktop, Jev router, Jev decisions' },
-    'src/memory/embed.js': { counts: { fetchImpl: 2 }, how: ['noModel'], note: 'Search runtime download and the desktop embedding booster' },
+    'src/memory/embed.js': { counts: { fetchImpl: 1 }, how: ['noModel'], note: 'The desktop embedding booster' },
     'src/memory/phone-model.js': { counts: { fetchImpl: 1 }, how: ['noModel'], note: 'On-phone model download' },
     'src/music.js': { counts: { fetchImpl: 4 }, how: ['noModel'], note: 'Spotify login and the song playing now, and LRCLIB lyrics; no model call' },
     'src/memory/queue.js': { counts: { askFull: 1 }, how: ['local'], note: 'Desktop warm-up' },

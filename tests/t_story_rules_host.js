@@ -14,7 +14,7 @@ const B = L.BASE;
 const out = { width: WIDTH, checks: [], dumps: {} };
 const check = (name, pass, detail = '') => { out.checks.push({ name, pass: !!pass, detail: String(detail) }); console.log(pass ? 'PASS' : 'FAIL', name, detail ? `| ${detail}` : ''); if (!pass) process.exitCode = 1; };
 
-const DIRECTION = 'RULE_DIRECTION_ALPHA: Vesk offers the key.';
+const DIRECTION = 'RULE_DIRECTION_ALPHA: Hale offers the key.';
 const textOf = m => (typeof m.content === 'string' ? m.content : JSON.stringify(m.content));
 const replyRequests = () => L.requests('all').filter(r => /^Reply \d+\./.test(r.answer || ''));
 const lastReplyText = () => (replyRequests().at(-1)?.messages || []).map(textOf).join('\n');

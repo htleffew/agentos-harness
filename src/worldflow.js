@@ -449,7 +449,7 @@ export async function prepareWorld(type, replyNo, { quiet = false, scale = 100, 
         rememberStory(carried);
         return { id: '', notes: { text, tokens: Math.round(text.length / 4), ids: [], extra: [], present: [], missing: [], place: '', location: '', how: '' }, order: null, ...(offers ? { offers } : {}) };
     }
-    // A chat's records come from chat data, the same fold the Story World page reads. Only a chat whose first
+    // A chat's records come from chat data, the same fold the Story World page reads (MB2, MB3). Only a chat whose first
     // open has not moved it over yet (the settings backup failed) still reads its book.
     const data = inData ? await currentWorldData(id,{before:worldBeforeGeneration(type)}) : await loadEffectiveWorld(id,{before:worldBeforeGeneration(type)}).catch(() => null);
     if (!data) return null;
@@ -459,7 +459,7 @@ export async function prepareWorld(type, replyNo, { quiet = false, scale = 100, 
     const policy = recallPolicy(id,type);
     const eligible = list.filter(row=>policy(row).on);
     const meta = { chat: String(ctx().getCurrentChatId() || ''), n: replyNo };
-    // Who is present comes from the notes when they go out, and from the scene itself when memory has retired them.
+    // Who is present comes from the notes when they go out, and from the scene itself when memory has retired them (MB5).
     const present = notes?.present || scenePresence(list, type);
     // What a story event item may ask for: an open thread, a kept secret or a plan of someone in the scene. A chat whose
     // memory lives in chat data reads capture's records from the same fold recall just read.
@@ -1021,14 +1021,6 @@ export const syncWorld = (onDone) => {
 
 /** What makes this chat this chat: SillyTavern gives every new chat and every branch its own integrity mark. */
 const chatMark = () => String(ctx().chatMetadata?.integrity || ctx().getCurrentChatId?.() || '');
-
-/** Mark the open chat as the owner of the world it uses now (a new chat, a chat that picked a world, a new chapter). */
-export function claimWorld() {
-    const cs = chatState();
-    if (!cs) return;
-    cs.worldOwner = chatMark();
-    saveChatState();
-}
 
 /** Every record of a message, on the message and on each of its swipes. */
 function allRecords() {

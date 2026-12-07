@@ -1,4 +1,5 @@
-// Hide or show selected messages in bulk. SillyTavern sets is_system and leaves the message in place,
+// B75: hide and show several messages at once, her ask of 1 December ("a multi-select hide and unhide for prior
+// messages, including an all button"). Hiding is SillyTavern's own: the message keeps its place with is_system set,
 // shows greyed with its eye icon, and SillyTavern leaves it out of what it sends. Selection starts from a message's
 // menu (that message ticked) or from the Select messages quick action; a bar above the composer holds the count with
 // All, None, Hide, Show and Done. All of it runs in code with no model call.

@@ -1,6 +1,6 @@
 // B3 touch pass: Quick actions, Bar and Quick actions, Library on a real SillyTavern 1.19.0 host with touch input at
 // 523 x 1021 (cover screen) and 1006 x 909 (inner screen). Both sizes get SillyTavern's phone layout, since B45 gives
-// it to any touch screen (Selka's ruling: mobile first).
+// it to any touch screen (Heather's ruling: mobile first).
 //
 // Environment:
 //   RI_HOST_URL      SillyTavern with this checkout installed (default http://127.0.0.1:8143)

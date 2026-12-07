@@ -13,7 +13,7 @@
 //                                 the condensed targets shrink before a full chapter is cut, so the newest is always there.
 import { MEMORY, OUT_OF_FORCE, hashText, proseOf, revisionOf, storedMark } from './fold.js';
 
-/** Default chapter closing thresholds. */
+/** Chapter close rules. MB11 measured 6 to 20 exchanges as the best setting (results.md 4.2); 8 and 30 were the starting values. */
 export const CLOSE_DEFAULTS = Object.freeze({ minExchanges: 6, maxExchanges: 20, ceilingShare: 0.5 });
 
 /** Sizes by chat model (DESIGN 5.3). The chapter view cap and the request ceiling. */
@@ -45,10 +45,10 @@ const body = text => clean(text).replace(/</g, '‹').replace(/>/g, '›');
 
 // ---------------------------------------------------------------- the report register
 
-// The report register: facts, names, numbers, places and terms, with no emotion, inner thought,
-// opinion or mood; a feeling enters only as a stated line or an action. The words come from the register scorer.
+// The report register (DECISIONS, 23 November): facts, names, numbers, places and terms, with no emotion, inner thought,
+// opinion or mood; a feeling enters only as a stated line or an action. The words come from the MB11 register scorer.
 export const REGISTER_RULE = 'Write it as an incident report: who did what, when, where, how many, on what terms and with what result. Keep names, numbers, places, distances, deadlines and agreements exact. Leave out emotions, inner thoughts, opinions, motives and descriptions of mood. A feeling may appear only as an action someone took or a line someone said, in quotation marks.';
-export const REGISTER_EXAMPLE = 'Selka counted 30 supply wagons on the way to the ford. She rode east to the camp before the gates closed at dusk.';
+export const REGISTER_EXAMPLE = 'The general said Heather had to marry Lord Valyren in 10 days in exchange for 30 warships. She fled the keep on a stolen horse through the eastern gate and reached the vanguard camp 20 miles east.';
 const MOOD_WORDS = ['terrified', 'terror', 'afraid', 'fear', 'feared', 'fearful', 'dread', 'dreaded', 'anxious', 'anxiety', 'worried', 'worry', 'nervous', 'panic', 'panicked',
     'tears', 'tearful', 'wept', 'sobbed', 'longing', 'yearned', 'yearning', 'ached', 'aching', 'felt', 'feeling', 'feelings', 'hoped', 'hopeful', 'wished',
     'adored', 'cherished', 'hated', 'despair', 'desperate', 'desperately', 'grief', 'grieved', 'sorrow', 'sorrowful', 'joy', 'joyful', 'happy', 'sad', 'sadly', 'bitterly',
@@ -192,7 +192,7 @@ export function manualSpan(chat, chapters, to = -1, { isStory = storyMessage } =
 
 // ---------------------------------------------------------------- the chapter call (6.2)
 
-/** The Writer's answer for one chapter. Evidence comes first, so the model quotes before it writes. */
+/** The Writer's answer for one chapter. Evidence comes first, so the model quotes before it writes (M1c rule 13). */
 export const CHAPTER_SCHEMA = Object.freeze({
     name: 'chapter_record',
     value: {
@@ -402,7 +402,7 @@ export const CONDENSED_SCHEMA = Object.freeze({
 
 export const CONDENSED_SYSTEM = 'You condense the stored chapter records of a roleplay story into a shorter account. You answer with one JSON object only.';
 
-/** A stored record as the condensed call reads it: its own fields only, never an earlier condensed account. */
+/** A stored record as the condensed call reads it: its own fields only, never an earlier condensed account (M1c rule 12). */
 function recordLine(rec) {
     const when = [rec.when?.start, rec.when?.end].filter(Boolean).join(' to ');
     return `${rec.title || rec.subject || 'Chapter'}${when ? ` (${when})` : ''}: ${rec.text || ''}`;
@@ -495,7 +495,7 @@ export function arcPrompt(chapters, { error = '', previous = '' } = {}) {
     ].filter(Boolean).join('\n\n');
 }
 
-/** Check an arc answer: every quote is in the record it names or in that chapter's source messages. */
+/** Check an arc answer: every quote is in the record it names or in that chapter's source messages (M1c rule 7). */
 export function checkArc(answer, chapters, sourceOf = () => '') {
     const problems = [];
     const evidence = Array.isArray(answer?.evidence) ? answer.evidence : [];

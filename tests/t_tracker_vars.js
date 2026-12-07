@@ -62,11 +62,11 @@ const part = text => String(text).toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '-')
         const charKey = part(names.char), pairKey = part(`${names.char} and ${names.persona}`);
 
         // ------------------------------------------------------------ set after capture, with stable names
-        L.mode({ capture: captureState('The Copper Lantern, taproom', present) });
+        L.mode({ capture: captureState('The Gilded Hound, taproom', present) });
         await turn(page, 'I step into the taproom and ask for the quiet table.');
         let v = await waitVars(page, x => x.ri_scene_place);
         out.dumps.vars = v;
-        check('the Scene values are set with stable names', v.ri_scene_place === 'The Copper Lantern, taproom' && /Day 3/.test(v.ri_scene_time) && v.ri_scene_weather === 'rain, cold', JSON.stringify(v).slice(0, 300));
+        check('the Scene values are set with stable names', v.ri_scene_place === 'The Gilded Hound, taproom' && /Day 3/.test(v.ri_scene_time) && v.ri_scene_weather === 'rain, cold', JSON.stringify(v).slice(0, 300));
         check('a present character gets ri_character_<name>_<field>', v[`ri_character_${charKey}_mind`] === 'Counting exits', Object.keys(v).join(' '));
         check('a relationship gets ri_rel_<pair>_level', String(v[`ri_rel_${pairKey}_level`]) === '3', Object.keys(v).join(' '));
         check('an emotion gets ri_emo_<name>_<field>', Object.keys(v).some(k => k.startsWith(`ri_emo_${charKey}_`)), Object.keys(v).join(' '));
@@ -81,7 +81,7 @@ const part = text => String(text).toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '-')
         await turn(page, 'I ask who sits by the fire.');
         let req = chatRequest();
         let all = req.messages.map(textOf).join('\n');
-        check('a preset block with getvar sends the current place in the request', /PROBE_PLACE\[The Copper Lantern, taproom\]/.test(all), (all.match(/PROBE_PLACE\[[^\]]*\]/) || ['none'])[0]);
+        check('a preset block with getvar sends the current place in the request', /PROBE_PLACE\[The Gilded Hound, taproom\]/.test(all), (all.match(/PROBE_PLACE\[[^\]]*\]/) || ['none'])[0]);
         v = await waitVars(page, x => x.ri_scene_place === 'The wine cellar');
         check('after the next capture the variables hold that reply\'s place', v.ri_scene_place === 'The wine cellar', v.ri_scene_place);
 
@@ -96,13 +96,13 @@ const part = text => String(text).toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '-')
         check('swiping back resets them to the first swipe, before any rewrite of the book', v.ri_scene_place === 'The wine cellar', v.ri_scene_place);
         await page.evaluate(async () => { const c = globalThis.SillyTavern.getContext(); await c.executeSlashCommandsWithOptions('/del 1'); });
         await settle(page);
-        v = await waitVars(page, x => x.ri_scene_place === 'The Copper Lantern, taproom');
-        check('a delete resets them to the reply before it', v.ri_scene_place === 'The Copper Lantern, taproom', v.ri_scene_place);
+        v = await waitVars(page, x => x.ri_scene_place === 'The Gilded Hound, taproom');
+        check('a delete resets them to the reply before it', v.ri_scene_place === 'The Gilded Hound, taproom', v.ri_scene_place);
         L.resetLog();
         L.mode({ capture: captureState('The roof', present) });
         await turn(page, 'I climb to the roof.');
         all = chatRequest().messages.map(textOf).join('\n');
-        check('the next request reads the reset value', /PROBE_PLACE\[The Copper Lantern, taproom\]/.test(all), (all.match(/PROBE_PLACE\[[^\]]*\]/) || ['none'])[0]);
+        check('the next request reads the reset value', /PROBE_PLACE\[The Gilded Hound, taproom\]/.test(all), (all.match(/PROBE_PLACE\[[^\]]*\]/) || ['none'])[0]);
         await waitVars(page, x => x.ri_scene_place === 'The roof');
 
         // ------------------------------------------------------------ no model call

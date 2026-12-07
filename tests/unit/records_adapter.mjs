@@ -14,14 +14,14 @@ const V = await import('../../src/v10.js');
 
 // An existing Story World book, written by today's code, loads through the adapter and saves back unchanged.
 const book = { entries: {} };
-for (const [kind, name, key, text] of [['character', 'Vesk', 'who', 'A captain'], ['place', 'Gate', 'what', 'The gate is open.'], ['thread', 'Open matter', 'what', 'Who took the ledger.']]) {
+for (const [kind, name, key, text] of [['character', 'Hale', 'who', 'A captain'], ['place', 'Gate', 'what', 'The gate is open.'], ['thread', 'Open matter', 'what', 'Who took the ledger.']]) {
     const entry = R.entries.blank(book, kind);
     entry.name = name; entry.fields[key] = text; entry.locked = kind === 'place';
     R.entries.put(book, entry, 'World');
 }
 const stored = JSON.parse(JSON.stringify(book));
 const listed = R.entries.list(book, 'World');
-assert.deepEqual(listed.map(item => [item.kind, item.name]), [['character', 'Vesk'], ['place', 'Gate'], ['thread', 'Open matter']]);
+assert.deepEqual(listed.map(item => [item.kind, item.name]), [['character', 'Hale'], ['place', 'Gate'], ['thread', 'Open matter']]);
 assert.deepEqual(listed, W.listWorld(book, 'World'), 'the adapter lists what the world module lists');
 for (const entry of listed) R.entries.put(book, entry, 'World');
 assert.deepEqual(book, stored, 'loading and saving every entry leaves the book unchanged');

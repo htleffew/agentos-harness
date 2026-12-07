@@ -56,11 +56,6 @@ export function wasPromoted(data,world,pending) {
     return Object.hasOwn(data.extensions?.riPendingWrites || {},pendingWriteId(world,pending));
 }
 
-export function markPromoted(data,world,pending) {
-    data.extensions ||= {};
-    (data.extensions.riPendingWrites ||= {})[pendingWriteId(world,pending)] = true;
-}
-
 export function unmarkPromoted(data,world,pending) {
     if (data.extensions?.riPendingWrites) delete data.extensions.riPendingWrites[pendingWriteId(world,pending)];
 }

@@ -19,7 +19,6 @@ import { selectPictureRegion } from './region-editor.js';
 import { registerPage } from '../ui/page-registry.js';
 import { INTERCEPTOR } from '../hide.js';
 import { indoorsOf, loadProfiles } from './prompt-builder.js';
-import { withPrivatePictureProfile } from './private-profile.js';
 import { isPersonaSheet, newSheet, resolve, sheetFor, sheetId, sheetStore } from './sheets.js';
 import { POV_SETTINGS, choosePov, chatPovSetting, setChatPov } from './pov.js';
 import { cancelDeskJob, deskCard, drawOnDesk, followOnDesk, getDeskJob, previewOnDesk, trainOnDesk } from './desk-client.js';
@@ -41,7 +40,7 @@ const save = async () => { try { await ctx().saveChat?.(); } catch { /* saved wi
 const foldName = s => String(s ?? '').toLocaleLowerCase().normalize('NFKD').replace(/[̀-ͯ]/g, '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 const value = v => (v && typeof v === 'object' && !Array.isArray(v) && Object.hasOwn(v, 'v') ? v.v : v);
 const sceneReads = new WeakMap();
-const profiles = async () => withPrivatePictureProfile(state.profiles ||= await loadProfiles());
+const profiles = async () => (state.profiles ||= await loadProfiles());
 const keyOf = message => `${message?.send_date || ''}|${String(message?.mes || '').slice(0, 40)}`;
 // A reply can hold several pictures, each drawing on its own: running jobs, job entries and notes are kept per picture.
 const pictureKey = (message, number) => `${keyOf(message)}#${number ?? ''}`;

@@ -1,4 +1,7 @@
-// Tracked characters have eight meters, each on a scale from 0 to 10. These replace the four older axes.
+// B76: the eight meters every tracked character carries, from 0 to 10, in this order. Her list of 1 December ("Happy,
+// Angry, Sad, Scared, Energy, Pain, Arousal, Intoxication"); the meanings and the two groups are the lead's wording in
+// docs/ux-overhaul/tickets/B76.md. They replace the four axes of decision 12 of docs/v10-vexa-decision-log.md
+// (tenderness, fury, dread, yearning), which that log called candidate dimensions and never finished.
 //
 // Old chats: a stored fury reads as Angry and a stored dread as Scared, since the meaning holds. Tenderness and yearning
 // have no new meter; their values stay in the record history and leave the live meters.

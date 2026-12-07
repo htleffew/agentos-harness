@@ -1,4 +1,4 @@
-// Setup, Presets, Cleanup (DESIGN.md 7): back up every Chat Completion preset, review the copies and Evening Truth
+// Setup, Presets, Cleanup (DESIGN.md 7, B18): back up every Chat Completion preset, review the copies and Evening Truth
 // groups, confirm once, and restore the backup in one step. Nothing changes until she taps the confirm button.
 import { h, button, download } from './dom.js';
 import { registerPage } from './page-registry.js';

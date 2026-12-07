@@ -107,10 +107,10 @@ async function unit() {
     const LOG = await import(src('log.js'));
 
     // Attribution: named by a speech verb, the nearest name in the paragraph, and the main character.
-    const cast = [{ name: 'Seraphina', key: 'char:s', kind: 'character' }, { name: 'Sam Reyes', key: 'persona:Sam', kind: 'persona' }, { name: 'Vesk', key: 'char:h', kind: 'character' }];
-    const reply = '"Stay close," Seraphina whispered.\n\nSam looked back. "Who is there?" "Answer me." He waited.\n\n"Run." The word hung in the dark.\n\nVesk stepped out. "I owe Mr. Vance $17 million by 3:30."';
+    const cast = [{ name: 'Seraphina', key: 'char:s', kind: 'character' }, { name: 'Sam Reyes', key: 'persona:Sam', kind: 'persona' }, { name: 'Hale', key: 'char:h', kind: 'character' }];
+    const reply = '"Stay close," Seraphina whispered.\n\nSam looked back. "Who is there?" "Answer me." He waited.\n\n"Run." The word hung in the dark.\n\nHale stepped out. "I owe Mr. Vance $17 million by 3:30."';
     const quotes = T.quoteSpeakers(reply, { cast, main: cast[0] });
-    check(quotes.map(q => `${q.speaker?.name}/${q.how}`).join('|') === 'Seraphina/named|Sam Reyes/nearest name|Sam Reyes/nearest name|Seraphina/main character|Vesk/nearest name',
+    check(quotes.map(q => `${q.speaker?.name}/${q.how}`).join('|') === 'Seraphina/named|Sam Reyes/nearest name|Sam Reyes/nearest name|Seraphina/main character|Hale/nearest name',
         `each quote goes to its speaker, an unattributed one to the main character: ${quotes.map(q => `${q.speaker?.name}/${q.how}`).join('|')}`);
     const lines = T.replyLines(reply, { cast, main: cast[0] });
     check(lines.at(-1).text === 'I owe Mister Vance seventeen million dollars by three thirty.', `numbers and abbreviations are spelled out: ${lines.at(-1).text}`);
@@ -149,16 +149,16 @@ async function unit() {
     const wav = A.wavBytes(new Float32Array([0, 0.5, -0.5]));
     check(String.fromCharCode(...wav.slice(0, 4)) === 'RIFF' && wav.length === 50 && A.pcm16ToFloat(wav.slice(44))[1] > 0.49, 'clips are sent as 16-bit WAV');
 
-    // The voice route accepts local and tailnet addresses.
-    const refused = ['https://desk.tailnet-example.ts.net', 'https://desk.tailnet-example.ts.net:8443', 'https://desk.tailnet-example.ts.net:10000', 'http://192.168.1.2:8125', 'https://voice.example.com', 'http://100.128.0.1:8125', 'ftp://100.64.0.1'];
+    // The voice route stays on her devices.
+    const refused = ['https://msi-aegis.tail7b1d19.ts.net', 'https://msi-aegis.tail7b1d19.ts.net:8443', 'https://msi-aegis.tail7b1d19.ts.net:10000', 'http://192.168.1.20:8125', 'https://voice.example.com', 'http://100.128.0.1:8125', 'ftp://100.97.15.107'];
     check(refused.every(url => R.voiceUrlProblem(url)), 'Funnel ports, LAN addresses and public hosts are refused as the voice address');
-    const allowed = ['http://100.64.0.1:8125', 'http://[fd7a:115c:a1e0::1]:8125', 'http://desk.tailnet-example.ts.net:8125', 'http://127.0.0.1:9000'];
+    const allowed = ['http://100.97.15.107:8125', 'http://[fd7a:115c:a1e0::6401:fc5]:8125', 'http://msi-aegis.tail7b1d19.ts.net:8125', 'http://127.0.0.1:9000'];
     check(allowed.every(url => !R.voiceUrlProblem(url)), 'tailnet addresses, a ts.net name on its own port and this machine are allowed');
     check(/Funnel/.test(R.voiceUrlProblem('https://x.ts.net:8443')), 'the refusal names Funnel');
     check(R.ROUTES.voice?.kind === 'voice' && !('voice' in R.detectRoutes()), 'the voice route is its own route and joins no text chain');
 
-    // The client sends changed settings and reads the server response.
-    settingsStore.roleplay_instructions.voice = { url: 'http://100.64.0.1:8125', key: 'k', voices: {} };
+    // The client sends only what she changed and reads the server's answer.
+    settingsStore.roleplay_instructions.voice = { url: 'http://100.97.15.107:8125', key: 'k', voices: {} };
     const ok = stubFetch();
     const probed = await C.probe({ fetcher: ok.fetcher });
     check(probed.ok && probed.mode === 'direct' && probed.status.speed === false, 'the probe reaches the server directly and reads its defaults');
@@ -320,7 +320,9 @@ async function streamedReply({ host, C, P, T, LOG }) {
         check(asked.length === 4 && asked.every(path => ['/status', '/v1/models', '/v1/audio/speech'].includes(path)) && stray === 0,
             `reading a whole reply makes the voice requests and no other request: ${asked.join(' ')}`);
 
-        // The idle timeout resets when a piece of audio arrives. A fake clock advances the wait.
+        // The time limit on a streamed passage runs between pieces of audio, not over the whole passage: a 1,500 character
+        // passage is about 90 seconds of sound and arrives at about the speed it plays (measured 3 December 2026).
+        // The wait is counted by hand here, so three minutes pass in no time.
         const clocks = { set: globalThis.setTimeout, clear: globalThis.clearTimeout };
         let waiting = [], passed = 0;
         globalThis.setTimeout = (run, ms) => { const timer = { run, due: passed + ms }; waiting.push(timer); return timer; };
@@ -653,7 +655,7 @@ async function browserHalf() {
             await page.evaluate(async ({ BASE }) => { const { app } = await import(BASE + '/src/ui/panel.js'); await app.openPage('voices', { focusPage: true }); await app.setExpanded(true); }, { BASE });
             await page.waitForSelector('#ri-voice-page', { timeout: 10000 });
             const urlBox = page.locator('#ri-voice-page input[type="url"]');
-            await urlBox.fill('https://desk.tailnet-example.ts.net:8443');
+            await urlBox.fill('https://msi.tail7b1d19.ts.net:8443');
             await urlBox.dispatchEvent('change');
             check(/Funnel/.test(await page.locator('.ri-voice-url-problem').textContent()), `${tag}: a Funnel address is refused on the page`);
             await urlBox.fill(voiceUrl);
@@ -663,7 +665,7 @@ async function browserHalf() {
             await tap(page.getByRole('button', { name: 'Test the connection' }));
             await page.waitForFunction(() => /Connected|unavailable|refused/.test(document.querySelector('.ri-voice-probe')?.textContent || ''), null, { timeout: 10000 });
             const probeText = await page.locator('.ri-voice-probe').textContent();
-            check(/Connected directly\. Defaults: expressiveness 0\.65, closeness 0\.5, variety 0\.8, 24 vocoder steps, tone-match EQ/.test(probeText), `${tag}: the test shows the server defaults: ${probeText}`);
+            check(/Connected directly\. Defaults: expressiveness 0\.65, closeness 0\.5, variety 0\.8, 24 vocoder steps, tone-match EQ/.test(probeText), `${tag}: the test names the default settings: ${probeText}`);
             const charCard = page.locator(`.ri-voice-card[data-ri-voice-member^="char:"]`).first();
             const personaCard = page.locator(`.ri-voice-card[data-ri-voice-member^="persona:"]`).first();
             check(await charCard.count() === 1 && await personaCard.count() === 1, `${tag}: one card for the character and one for the persona`);

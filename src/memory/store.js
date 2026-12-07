@@ -22,14 +22,29 @@ function replyHolders(message) {
     return out;
 }
 
-const chains = new Map();   // chat id -> the tail of its commit chain
+const chains = new Map();   // chat id -> the tail of its commit chain, least recently committed first
+const CHAINS_MAX = 20;
 
 /** Run fn after every earlier commit of the same chat. */
 function serial(chatId, fn) {
-    const tail = chains.get(chatId) || Promise.resolve();
+    const tail = chains.get(chatId)?.tail || Promise.resolve();
     const run = tail.then(fn, fn);
-    chains.set(chatId, run.then(() => {}, () => {}));
+    const entry = { tail: run.then(() => {}, () => {}), done: false };
+    const settle = () => { entry.done = true; pruneChains(); };
+    run.then(settle, settle);
+    // Re-inserting puts this chat last, so the least recently used settled chat goes first.
+    chains.delete(chatId);
+    chains.set(chatId, entry);
     return run;
+}
+
+/** Keep the chain list small; a settled chat starts again from Promise.resolve(). */
+function pruneChains() {
+    if (chains.size <= CHAINS_MAX) return;
+    for (const [chatId, entry] of chains) {
+        if (chains.size <= CHAINS_MAX) break;
+        if (entry.done) chains.delete(chatId);
+    }
 }
 
 /** Append frozen entries to the showing swipe of a message: into its extra and its swipe slot together. */

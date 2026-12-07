@@ -9,7 +9,7 @@ import test from 'node:test';
 
 const KEY = 'roleplay_instructions';
 const t0 = Date.parse('2026-11-25T10:00:00Z');
-const NAMES = { char: 'Vesk of Belmere', user: 'Mira' };
+const NAMES = { char: 'Hale of Verath', user: 'Mira' };
 
 function message(i, text, user = false) {
     const send_date = new Date(t0 + i * 60000).toISOString();
@@ -36,15 +36,15 @@ const C = await import('../src/memory/capture.js');
 
 const THINGS = ['salt', 'rope', 'lantern', 'ledger', 'barge', 'toll', 'gate', 'cart', 'seal', 'tar'];
 function replyText(i) {
-    const sentences = [`Vesk counted ${i * 3} crates of salt at the Salt Dock on day ${Math.ceil(i / 10)}.`];
+    const sentences = [`Hale counted ${i * 3} crates of salt at the Salt Dock on day ${Math.ceil(i / 10)}.`];
     for (let k = 0; sentences.join(' ').length < 1500; k++) sentences.push(`The ${THINGS[(i + k) % 10]} ledger listed ${i * 7 + k} entries for the ${THINGS[(i * 3 + k) % 10]} barge number ${i + k}.`);
     if (i % 10 === 0) sentences.push('\n\n* * *');
     return sentences.join(' ');
 }
-const userText = i => `I ask Vesk about shipment ${i}, and I check the ${THINGS[i % 10]} list for the day.`;
+const userText = i => `I ask Hale about shipment ${i}, and I check the ${THINGS[i % 10]} list for the day.`;
 
 function build(exchanges = 300) {
-    const chat = [message(0, 'Vesk waits at the Salt Dock.')];
+    const chat = [message(0, 'Hale waits at the Salt Dock.')];
     for (let i = 1; i <= exchanges; i++) chat.push(message(chat.length, userText(i), true), message(chat.length + 1, replyText(i)));
     return chat;
 }
@@ -57,7 +57,7 @@ function model({ calls = [], mood = false, repeat = false, keepOpen = false } = 
         const shown = [...options.user.matchAll(/Exchange (\d+) \[(new|recorded)\]\n\[([^\]]+)\] Player: ([\s\S]*?)\n\[([^\]]+)\] [^:\n]+: ([\s\S]*?)(?=\n\nExchange \d+ \[|\n\nScene records to write)/g)]
             .map(m => ({ n: Number(m[1]), status: m[2], pmark: m[3], rmark: m[5], prose: m[6], i: Number((m[6].match(/counted (\d+) crates/) || [])[1]) / 3 }));
         const ops = shown.filter(x => x.status === 'new' && x.i % 5 === 0).map(x => ({
-            op: 'add', id: `shipment-${x.i}`, target: [], kind: 'fact', subject: `Shipment ${x.i}`, text: mood ? `Vesk felt terrified about shipment ${x.i}.` : `Vesk counted ${x.i * 3} crates of salt for shipment ${x.i}.`,
+            op: 'add', id: `shipment-${x.i}`, target: [], kind: 'fact', subject: `Shipment ${x.i}`, text: mood ? `Hale felt terrified about shipment ${x.i}.` : `Hale counted ${x.i * 3} crates of salt for shipment ${x.i}.`,
             quote: `counted ${x.i * 3} crates of salt`, exchange: x.n,
         }));
         if (repeat) ops.push(...ops);
@@ -67,19 +67,19 @@ function model({ calls = [], mood = false, repeat = false, keepOpen = false } = 
         for (let g = 1; g <= groups; g++) {
             const part = shown.slice((g - 1) * 10, g * 10);
             if (g === groups && shown.length % 10 === 0 && (keepOpen || !/The last exchange ends a scene/.test(options.user))) break;
-            const lines = part.map(x => `Vesk counted ${x.i * 3} crates of salt at the Salt Dock in the tally for day ${Math.ceil(x.i / 10)}.`);
+            const lines = part.map(x => `Hale counted ${x.i * 3} crates of salt at the Salt Dock in the tally for day ${Math.ceil(x.i / 10)}.`);
             for (let k = 0; k < 6; k++) lines.push(`Mira checked ledger line ${part[0].i + k} against the dock tally.`);
             chapters.push({
                 first_exchange: part[0].n, last_exchange: part.at(-1).n, title: `Shipments ${part[0].i} to ${part.at(-1).i}`, start_time: '', end_time: '',
                 evidence: [part[0], part[4], part[9]].map(x => ({ message: x.rmark, quote: `counted ${x.i * 3} crates of salt` })),
-                summary: mood ? `${lines.join(' ')} Vesk felt terrified and the mood was ominous.` : lines.join(' '), people: ['Vesk', 'Mira'], places: ['Salt Dock'], threads_opened: [], threads_closed: [], importance: 5, secrets: [],
+                summary: mood ? `${lines.join(' ')} Hale felt terrified and the mood was ominous.` : lines.join(' '), people: ['Hale', 'Mira'], places: ['Salt Dock'], threads_opened: [], threads_closed: [], importance: 5, secrets: [],
             });
         }
         const requested = new Set((options.user.match(/Scene records to write by exchange number: ([\d, ]+)/)?.[1] || '').split(', ').map(Number));
         const scenes = shown.filter(x => requested.has(x.n)).map(x => ({
             exchange: x.n,
-            scene: { place: 'Salt Dock', time: `Day ${Math.ceil(x.i / 10)}`, present: x.i % 10 === 0 ? ['Vesk'] : ['Vesk', 'Mira'] },
-            characters: [{ name: 'Vesk', ...(x.i === 2 ? { conditions: 'sprained ankle (moderate)', location: 'by the rope store', doing: 'counting crates' } : {}) }],
+            scene: { place: 'Salt Dock', time: `Day ${Math.ceil(x.i / 10)}`, present: x.i % 10 === 0 ? ['Hale'] : ['Hale', 'Mira'] },
+            characters: [{ name: 'Hale', ...(x.i === 2 ? { conditions: 'sprained ankle (moderate)', location: 'by the rope store', doing: 'counting crates' } : {}) }],
         }));
         return { ok: true, value: { ops, chapters, scenes }, route: entry.route, model: entry.model || 'scripted', attempts: [] };
     };
@@ -215,7 +215,7 @@ test('every map call after the first sends the stored records as an exclusion li
     assert.match(calls[0].user, /Stored records[^\n]*\n\(none yet\)/);
     assert.match(calls[0].user, /nothing is on record yet/);
     assert.ok(calls.length >= 2);
-    assert.match(calls[1].user, /\| fact \| Shipment \d+ \| Vesk counted/, 'the second call lists what the first filed');
+    assert.match(calls[1].user, /\| fact \| Shipment \d+ \| Hale counted/, 'the second call lists what the first filed');
     assert.match(calls[1].user, /Scene before the exchanges:\n.*"place":"Salt Dock"/);
     assert.match(calls[1].user, /\[recorded\]/, 'exchanges of an open scene come back as context');
     // a model that answers with the same records again adds none of them twice
@@ -440,7 +440,7 @@ test('what the model returns passes the capture checks and the report register b
     for (const chapter of result.current.filter(r => r.kind === 'chapter')) assert.deepEqual(SF.moodHits(chapter.text), [], 'mood sentences are cut out of a chapter before it is filed');
     assert.ok(result.current.filter(r => r.kind === 'chapter').length > 0, 'the rest of each chapter is filed');
     assert.ok(t.runner.plan().dropped > 0);
-    assert.equal(CU.stripMood('Vesk counted 12 crates. Vesk felt terrified. He said "I am afraid".'), 'Vesk counted 12 crates. He said "I am afraid".');
+    assert.equal(CU.stripMood('Hale counted 12 crates. Hale felt terrified. He said "I am afraid".'), 'Hale counted 12 crates. He said "I am afraid".');
 });
 
 test('an answer the checks cannot use files nothing for those exchanges and the part retries', async () => {
@@ -787,14 +787,14 @@ test('catch-up saves the scene of each reply, including one with older memory an
     host.chatMetadata = t.state.meta;
     try {
         assert.equal(ST.sceneAt(3).where, 'Salt Dock');
-        assert.equal(ST.sceneAt(20).present, 'Vesk, Mira');
-        assert.equal(ST.sceneAt(21).present, 'Vesk');
-        assert.equal(ST.sceneAt(23).present, 'Vesk, Mira');
+        assert.equal(ST.sceneAt(20).present, 'Hale, Mira');
+        assert.equal(ST.sceneAt(21).present, 'Hale');
+        assert.equal(ST.sceneAt(23).present, 'Hale, Mira');
     } finally { host.chat = []; host.chatMetadata = {}; }
 });
 
 test('rebuild preserves existing character facts and fills missing scene snapshots', async () => {
-    const card = [{ name: 'Vesk', outfit: 'a salt-stained coat' }];
+    const card = [{ name: 'Hale', outfit: 'a salt-stained coat' }];
     const withCard = build(40);
     for (const m of withCard.slice(1).filter(m => !m.is_user)) m.extra[KEY] = { tracker: { characters: structuredClone(card) } };
     const a = setup({ chat: withCard });
@@ -805,7 +805,7 @@ test('rebuild preserves existing character facts and fills missing scene snapsho
     assert.ok(replies.every(m => sceneOf(m)?.place === 'Salt Dock'), 'the scene joins each reply\'s card');
     const withScene = build(40);
     for (const m of withScene.slice(1).filter(m => !m.is_user)) {
-        C.storeReplyTracker(m, KEY, { characters: structuredClone(card), scene: { place: 'Old Wharf', present: ['Vesk'] }, sceneTracked: true });
+        C.storeReplyTracker(m, KEY, { characters: structuredClone(card), scene: { place: 'Old Wharf', present: ['Hale'] }, sceneTracked: true });
         m.extra.ri_memory = { capture: { route: 'desktop', hash: 'x' } };
     }
     const b = setup({ chat: withScene });

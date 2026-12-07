@@ -1,6 +1,6 @@
 // The device database (memory DESIGN 2.1): only what can be rebuilt from chat data. Each item is keyed by a hash of
 // the text it was made from, so a branch reuses its parent's items and clearing the database costs a rebuild and
-// nothing else. IndexedDB holds the search vectors. MiniSearch builds the word index in memory from the fold. The fold is cached in
+// nothing else. It holds the search vectors of MB4; the word index is MiniSearch, built in memory from the fold (src/memory/index.js). The fold is cached in
 // memory under a key of every message's text hash and the log's length (fold.js). The job queue keeps its own tables
 // (queue.js).
 

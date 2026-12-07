@@ -33,7 +33,7 @@ export const QUICK_ACTION_KINDS = Object.freeze({
     review: { name: 'Review', family: 'review', ink: 'review', icon: 'fa-magnifying-glass', call: 'code', sheet: false },
     // IG6: a scene picture of the newest reply, drawn on her desktop (the shot call is the added request).
     picture: { name: 'Picture', family: 'picture', ink: 'review', icon: 'fa-image', call: 'extra', sheet: false },
-    // Tick messages to hide or show them together (src/ui/message-select.js), in code.
+    // B75: tick messages to hide or show them together (src/ui/message-select.js), in code.
     select: { name: 'Select messages', family: 'select', ink: 'review', icon: 'fa-list-check', call: 'code', sheet: false },
     find: { name: 'Find in chat', family: 'find', ink: 'review', icon: 'fa-magnifying-glass', call: 'code', sheet: false },
 });
@@ -48,7 +48,7 @@ export const BAR_DEFAULT_PINS = Object.freeze(['builtin:options:npc', 'builtin:s
 
 /** The kind of a stored action; older records carry only their family. */
 export const kindOf = action => (action?.kind && QUICK_ACTION_KINDS[action.kind] ? action.kind : kindByFamily[action?.family]) || '';
-// With Dice off, the die button (Action check) leaves the bar and More.
+// B22: with Dice off, the die button (Action check) leaves the bar and More.
 const diceHidden = action => kindOf(action) === 'check' && !diceOn();
 
 /** Cost words of DESIGN.md 1.8 for a kind, with the connection name when known. */
@@ -131,7 +131,7 @@ const builtinActions = [
     builtIn('steer', 'conflict', 'Bring in conflict', sharedDirections.find(([key]) => key === 'conflict')[2], { kind: 'direction', barOnly: true }),
 ];
 const builtinById = new Map(builtinActions.map(action => [action.id, action]));
-/** The quick actions that ship with the extension, as the guide lists them. */
+/** The quick actions that ship with the extension, as the guide lists them (B58). */
 export const builtinQuickActions = () => builtinActions.map(action => ({ id: action.id, family: action.family, kind: kindOf(action), title: action.title }));
 
 export function actionLibrary() {
@@ -191,7 +191,7 @@ function publicAction(id, saved) {
     const base = saved?.baseline || actionFields(shipped || saved);
     const current = { ...actionFields(shipped || saved), ...clone(saved || {}) };
     const fields = actionFields(current);
-    // A field the editor writes as empty, and a kind the family already implies, count as unchanged (an
+    // A field the editor writes as empty, and a kind the family already implies, count as unchanged (B79: an
     // older built-in saved from the Library or the bar's sheet with its shipped wording reads as Default).
     const family = shipped?.family || current.family;
     const blank = value => value === undefined || value === '' || value === false;
@@ -230,7 +230,7 @@ export function listQuickActions(family = '', { includeHidden = false, allKinds 
 }
 
 /**
- * the standing prompt a bar action sends, as its Generate sheet shows it. `field` is the stored field
+ * B79: the standing prompt a bar action sends, as its Generate sheet shows it. `field` is the stored field
  * the Library editor edits for that kind (Options: Prompt; Swipe and Continue: Direction text; Impersonate:
  * Prompt, or Direction text when only that one holds wording). `original` is the shipped text of a
  * built-in, null for her own actions. Kinds with no Generate sheet have no standing prompt here.
@@ -249,7 +249,7 @@ export function standingPrompt(action) {
     };
 }
 
-/** A copy of the action whose standing prompt is `text`, for one run; nothing is saved. */
+/** B79: a copy of the action whose standing prompt is `text`, for one run; nothing is saved. */
 export function withStandingPrompt(action, text) {
     const prompt = standingPrompt(action);
     return prompt ? { ...action, [prompt.field]: content(text) } : action;
@@ -838,7 +838,7 @@ export async function editQuickActionSource(source, text) {
     return data;
 }
 
-// The composer bar (DESIGN.md 4.1, 4.7, 4.9 and 4.11). Pins are global. This chat pins belong to the current chat.
+// The composer bar (DESIGN.md 4.1, 4.7, 4.9 and 4.11). Pins are global; This chat pins are B3's.
 const legacySuggestion = { label: 'Introduce an NPC', icon: 'fa-user-plus', count: 4, prompt: NPC_OPTIONS_PROMPT, set: '' };
 const legacyFamilyPins = { swipe: 'builtin:swipe:plain', continue: 'builtin:continue:plain', draft: 'builtin:draft:plain' };
 

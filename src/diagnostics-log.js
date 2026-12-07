@@ -1,4 +1,4 @@
-// Diagnostics log: why a block or a World Info entry was not sent. A switch in Review, off by default, keeps for each
+// Diagnostics log (B47): why a block or a World Info entry was not sent. A switch in Review, off by default, keeps for each
 // reply a short list of what the request left out and the reason. Nothing here calls a model. The reasons come from two places:
 //   the stack plan   the cards the stack holds, read where the working copy is applied (preset-workbench.js noteStack): a card
 //                    switched off, a card taken out of the stack, an extension card whose feature is off for the chat, and a
@@ -9,7 +9,7 @@
 // Only the reply's own scan counts: the scan the engine already ties to the generation in progress (the FIXRB guard), and
 // only the first final pass of it, so a token-count dry run never stands in for the reply's.
 //
-// The log is stored per swipe in message.extra.ri_diag and in the matching
+// The log is stored with the reply the way MB12 stores fired entries, per swipe: in message.extra.ri_diag and in the matching
 // swipe_info slot together, so a swipe keeps its own log, a branch copies it and a delete takes it away. It is capped: at most
 // ROW_CAP rows and BYTE_CAP characters of JSON per reply; entries that matched no key are counted, not listed. With the switch
 // off nothing is recorded and no request changes: every entry point returns before it reads anything.

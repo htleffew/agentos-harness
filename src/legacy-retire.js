@@ -1,4 +1,4 @@
-// The Legacy workflow's retirement. Before anything Legacy is read for the last time, one
+// The Legacy workflow's retirement (B13, DESIGN.md section 8). Before anything Legacy is read for the last time, one
 // backup of the extension settings is saved as a file in SillyTavern's user files; it holds every custom prompt,
 // including the retired Legacy scene, profile and dice prompts, and it can be read back in from Setup, Connections.
 // After that backup exists, each chat converts once on its first open: the scene and character state a Legacy reply

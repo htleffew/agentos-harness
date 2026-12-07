@@ -28,7 +28,7 @@ import { setRiGroupReader } from './v10.js';
 import { changesFromProfiles, sceneUpdate, sceneFromReplyHeader, sceneAt, statePrompt, stripSceneTracker, blockedEventTags, reanchorRemovedCorrections } from './state.js';
 // What happens on each reply: which instructions are sent, which version, the record of what was sent,
 // and the check that it happened. World Info rolls chance, timing and groups; this module works on the result.
-import { ctx, on, KEY, LOG, sub, scanLength, isReply, notePromptSent, isChatOpen, parseJson, names, triggerSwipe, triggerContinuation, restoreReplySnapshot, loadBook, isGenerating, toast, withSingleHostRequest } from './st.js';
+import { ctx, on, KEY, LOG, sub, scanLength, isReply, isChatOpen, parseJson, names, triggerSwipe, triggerContinuation, restoreReplySnapshot, loadBook, isGenerating, toast, withSingleHostRequest } from './st.js';
 import { request, isOwnPrompt } from './ai.js';
 import { settings, saveSettings, chatState, saveChatState, applyPronouns } from './store.js';
 import { isEvent, isStyle, rollEvent, rerollCategory, eventAllowed, withPreset, checkRules, burnStatus } from './events.js';
@@ -88,7 +88,7 @@ const keyOf = e => `${e.world}.${e.uid}`;
 const setOf = e => isGoal(e) ? GOAL_WORLD : isNotes(e) ? NOTES_WORLD : isAsk(e) ? ASK_WORLD : isOrder(e) ? ORDER_WORLD : isPace(e) ? PACE_WORLD : setOfEntry(e);
 const isManaged = e => !!setOf(e);
 // The gated items of an event set (hidden subtext, ambient pulse) that roll on their own go out as a copy of the event's entry
-// keyed "<book>.<uid>#gates".
+// keyed "<book>.<uid>#gates" (B32).
 const GATES = '#gates';
 const gateEntry = e => ({ ...e, uid: `${e.uid}${GATES}`, comment: `${e.comment || `Instruction ${e.uid}`}: hidden subtext and ambient pulse` });
 /** The managed entry of a key in this scan's sorted entries; a gate key gives the copy of its event's entry. */
@@ -284,7 +284,7 @@ async function onEntriesLoaded(lore) {
                 }
             }
         }
-        // Structured is the one workflow: every chat with chat state gets the extension's story request.
+        // Structured is the one workflow (B13): every chat with chat state gets the extension's story request.
         const native = !!cs;
         const quiet = !!(gen && !gen.dryRun && gen.skip);
         if (native && gen && !gen.handled && !quiet && !isOocTurn() && !replyProgress()) {
@@ -336,7 +336,7 @@ async function onEntriesLoaded(lore) {
         if (native && !quiet && !isOocTurn() && Array.isArray(lore.chatLore)) {
             v10Rows = await rowsForWorld(kind).catch(() => []);
             if (!isCurrent()) return;
-            // A swipe and a continue roll the action check afresh; nothing earlier is stored to reuse.
+            // B73: a swipe and a continue roll the action check afresh; nothing earlier is stored to reuse.
             const check = modules.dice ? (gen?.check ?? null) : null;
             v10Turn = prepareTurn(v10Rows,{where:activeScene.location,present:activeScene.present},kind,modules,check,{schedule,recallFacts:memoryComponents().world,base:bases});
             if (schedule && !v10Turn.offer && !flow?.order) {
@@ -815,7 +815,7 @@ function onScanDone(args) {
                 items.push(makeItem(e, sentAs, version, 0, continuing.includes(e) ? 'continuing' : 'new'));
             }
 
-            // Hidden subtext and ambient pulse switched on from the bank page roll every reply on their own earliest
+            // Hidden subtext and ambient pulse switched on from the bank page (B32) roll every reply on their own earliest
             // reply, die and rest, whether or not their event set rolls. They go out as an item of their own, keyed apart
             // from the event, so the event's timing, kept text and category state stay as they were.
             for (const e of sorted) {
@@ -1075,7 +1075,7 @@ function onMessageReceived(id, type) {
                 }
                 reanchorRemovedCorrections();
             }
-            // Keeping a guided replacement removes the version it replaced, with Undo in the bar. The world changes of
+            // B69: keeping a guided replacement removes the version it replaced, with Undo in the bar. The world changes of
             // that version were undone before the swipe, so its log entry goes with it.
             if ((guidedAttempt.operation || 'swipe') === 'swipe') {
                 if (guidedAttempt.tx) acceptGuidedSwipe(guidedAttempt.tx);
@@ -1085,7 +1085,7 @@ function onMessageReceived(id, type) {
             }
         }
         if (autoReplacing && autoReplacing.message === m && ctx().chat === autoReplacing.chat && m.swipe_id !== autoReplacing.swipe) {
-            // An automatic replacement of a missed reply removes the reply it replaced the same way.
+            // B69: an automatic replacement of a missed reply removes the reply it replaced the same way.
             const replacing = autoReplacing;
             autoReplacing = null;
             removeReplacedVersion({ index:id, swipe:replacing.swipe, texts:replacing.texts, rec, receipt:replacing.receipt, kind:'automatic' });
@@ -1268,7 +1268,7 @@ async function autoRegenerate({ id, rec, chatId, missed }) {
     const saveReceipt=value=>{
         if (ctx().chat!==chat || chat[id]!==message) return;
         rec.automaticSwipeExecution=value;
-        // Once the replaced reply is removed, its slot holds another swipe, so only the new reply gets the receipt.
+        // Once the replaced reply is removed (B69), its slot holds another swipe, so only the new reply gets the receipt.
         const archived=message.extra?.[KEY]?.replacedVersion ? null : message.swipe_info?.[swipe]?.extra?.[KEY];
         const current=message.extra?.[KEY];
         if (archived) archived.automaticSwipeExecution=value;
@@ -1397,7 +1397,7 @@ function onPromptReady(data) {
                 entries:lore.length,confirmed:lore.filter(entry=>entry.confirmed).length,
             });
         }
-        if (record) { notePromptSent(data.chat); captureContext(data.chat, { items: pending?.items || [], ask: plan.contextAsk || '', lore:pending?.lore || [] }); }
+        if (record) captureContext(data.chat, { items: pending?.items || [], ask: plan.contextAsk || '', lore:pending?.lore || [] });
     } catch (e) { console.error(LOG, 'prompt-ready', e); }
 }
 
@@ -1638,7 +1638,7 @@ export function overdueList() {
 // ---------- wiring ----------
 
 export function init() {
-    // The extension's own cards: the bank gets one card per feature, and the request reads the order and wording of the
+    // The extension's own cards (B31): the bank gets one card per feature, and the request reads the order and wording of the
     // extension's guidance from the RI group of the stack.
     installRiCards(setRiGroupReader);
     const missing = ['WORLDINFO_ENTRIES_LOADED', 'WORLDINFO_SCAN_DONE'].filter(n => !on(n, n === 'WORLDINFO_SCAN_DONE' ? onScanDone : onEntriesLoaded));

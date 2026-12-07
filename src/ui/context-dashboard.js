@@ -27,12 +27,12 @@ const approx = n => `~${number(n)} tokens`;
 const row = (name, value, help = '') => h('div', { class: 'ri-context-metric' }, h('div', { class: 'ri-context-metric-label' }, name), h('strong', {}, value), help ? h('div', { class: 'ri-help' }, help) : null);
 
 const catchUpPlan = () => { try { return ctx().chatMetadata?.ri_memory?.catchup || null; } catch { return null; } };
-// A part waiting in the queue names the route it will run on, read from the same down-until time as Spend.
+// B70: a part waiting in the queue names the route it will run on, read from the same down-until time as Spend.
 const describePlan = plan => describe(plan, Date.now(), { nextRoute: nextPartRoute(plan, chainFor, route => routeDownUntil(route) > 0) });
 const catchUpWaiting = () => { try { const c = ctx(); return pending(c.chat || [], { result: foldMemory(c.chat || [], c.chatMetadata || {}), key: KEY }).count; } catch { return 0; } };
 
 /**
- * The words of a catch-up plan for the page: the line in a polite live region, and while a part runs, its time against
+ * The words of a catch-up plan for the page (B68): the line in a polite live region, and while a part runs, its time against
  * the route's limit in a line of its own beside it that counts up each second. Only that line's text changes on the tick, so
  * nothing redraws under a tap and a screen reader is not read the clock every second.
  */
@@ -77,7 +77,7 @@ function historyTools(app, components) {
         if (begun) toast('info', begun);
         try { const out = await work(); if (done) toast('success', done(out)); }
         catch (error) { toast('error', error.message); }
-        finally { refreshUnderReplies(); paint(); }
+        finally { refreshUnderReplies(); paintAfterClick(); }
     };
     const runner = () => catchUpRunner();
     const catchUpButton = executionAction(button('Catch up this chat', () => run(async () => (await runner()).startTapped(), plan => `Catching up on ${routeWord(plan.route)}. The status line shows each part.`, 'Checking which route can catch up.'), { kind: 'primary' }), 'Catch-up calls, counted when the route is checked');
@@ -121,7 +121,7 @@ function historyTools(app, components) {
                     view.state === 'asking' ? button('Wait for the desktop', () => run(async () => (await runner()).waitForDesktop()), { kind: 'ghost' }) : null,
                     button('Not now', () => run(async () => (await runner()).notNow()), { kind: 'ghost' }))));
         }
-        // The plan's own controls share one row with the page's spacing; Resume sat loose above Catch up this chat and
+        // B71: the plan's own controls share one row with the page's spacing; Resume sat loose above Catch up this chat and
         // touched it on her desktop and phone.
         const planControls = [
             running ? button('Cancel', () => run(async () => (await runner()).cancel(), () => 'Catch-up cancelled. What was filed stays.'), { kind: 'ghost' }) : null,
@@ -145,6 +145,15 @@ function historyTools(app, components) {
         refreshCosts();
     }
 
+    // A tap's click has to finish before the page under it is rebuilt, so the clicked button stays in the page
+    // through the host's own click handling and nothing is pulled out from under the tap (B63, B88). The
+    // repaint waits for the next task, and a page that has since left the screen is left alone.
+    let repaint = 0;
+    function paintAfterClick() {
+        clearTimeout(repaint);
+        repaint = setTimeout(() => { if (holder.isConnected) paint(); }, 0);
+    }
+
     /** Fill the Cost chips from the route check (no model call): calls, time and cost on the route a tap would use. */
     async function refreshCosts() {
         if (!on) return;
@@ -160,7 +169,7 @@ function historyTools(app, components) {
     // the Continue form is built once, so a repaint while you type keeps its text, its checkboxes and whether it is open
     const form = continueForm();
     paint();
-    if (on) runner().then(r => { const off = r.onChange(() => { if (!holder.isConnected) off(); else paint(); }); }).catch(() => {});
+    if (on) runner().then(r => { const off = r.onChange(() => { if (!holder.isConnected) off(); else paintAfterClick(); }); }).catch(() => {});
     return home('catch-up', section('This chat',
         h('p', { class: 'ri-help' }, 'Reads the replies memory has not filed yet, in order, and writes records and chapters from them. Chapters then hide the messages they cover, as the Chapters settings say.'),
         components.chapters ? null : h('p', { class: 'ri-note' }, 'Chapter summaries are off for this chat, so catch-up files records and the chapters it writes do not hide messages until you turn them on.'),

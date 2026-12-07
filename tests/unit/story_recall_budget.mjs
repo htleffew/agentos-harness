@@ -65,7 +65,7 @@ test('includes formatting in both budgets and suppresses chapters covered by a r
 test('keeps the newest chapter when two long chapters exceed the story budget', () => {
     settings().summary.budget = 800;
     settings().summary.keep = 2;
-    const first = row('chapter','The gate at dusk',{summary:'Vesk waited at the gate. '.repeat(70)},{span:{chat:'current',from:1,to:20}});
+    const first = row('chapter','The gate at dusk',{summary:'Hale waited at the gate. '.repeat(70)},{span:{chat:'current',from:1,to:20}});
     const second = row('chapter','The river crossing',{summary:'The column crossed the river at dawn. '.repeat(45)},{span:{chat:'current',from:21,to:40}});
     const notes = buildNotes([first,second],'normal',{budget:4000,lookback:4},{chapters:true});
     assert.ok(notes.ids.includes(second.uid), 'newest chapter reaches the request');

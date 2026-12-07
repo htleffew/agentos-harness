@@ -1,5 +1,9 @@
 # Changelog
 
+## 10.0.114
+- Tapping Catch up this chat, Rebuild from all chat history or Run now keeps the Extensions drawer open. The Generate sheet those buttons open first was drawn on the page body, outside the drawer, so SillyTavern's own tap handler read the Generate tap as an outside tap and closed the drawer under it. The sheet now keeps those taps to itself, so the status line and its Cancel and Resume stay in view while the job runs (B88, her words of 4 December: "if you select something in the extension like 'Catch up now,' that shouldn't just close the extension"). `tests/unit/drawer_hold.mjs` covers it.
+- The quick action bar and the composer bar do less work on each reply. The bar redraws once per frame, the fold handle measures one candidate spot, and log entries write to storage in one burst, flushed when the page hides. Touch stylesheets that carry no change are skipped.
+
 ## 10.0.113
 
 - The Spend page's desktop setup guide link opens the guide that ships with the extension. The README no longer links to internal developer documents.
@@ -267,7 +271,7 @@
 
 - Added nine individually editable commentator voices, including the original v9 Gremlin. Each keeps its own default and saved wording.
 - Added native preset block editing, placement, ordering, per-block restoration and a four-way source selector beside matched extension modules.
-- Added optional single-request comparison, manual pairings and configurable structured module instruction order. Interactive audit
+- Added optional single-request comparison, manual pairings and configurable structured module instruction order. [Interactive audit](docs/ui-audit-10.0.32.md)
 
 ## 10.0.31
 
@@ -278,20 +282,20 @@
 - Clarified which extension default a chat follows and which setting a reset restores in **Setup → Preset & Extension**.
 - Setup refreshes when the host changes presets, including while a module selector has focus. The reply-plan control appears with the companion preset.
 - Show the source selector before the extension module switch. A module managed by host prompt blocks shows their status and text. The extension switch appears when the extension can run the module. The source description now accounts for a module switched off in the chat.
-- Setup audit and phone screenshots.
+- [Setup audit and phone screenshots](docs/ui-audit-10.0.30.md).
 
 ## 10.0.29
 
 - The generating reply uses the saved cards’ layout. Character fields, scene details, emotion meters and story changes fill in as their sections arrive. Roast, planning and World Info keep their own positions. Once filing completes, the cards open into their saved details.
 - On narrow screens the handoff keeps the end of the prose in view when the host has followed the reply to the bottom.
-- Phone-width verification and screenshots.
+- [Phone-width verification and screenshots](docs/ui-audit-10.0.29.md).
 
 ## 10.0.28
 
 - Added mobile section navigation to Story World and directions for selecting the companion in a fresh host. Clarified the instruction-set chooser, actor/target choices and book origins.
 - Fixed accessible field names, mobile disclosure sizes, caption contrast, stray null text in the entry editor and stale minimum/maximum duration values in event and style editors.
 - Fixed branch book creation with a previously reserved book name. Restored character cards from legacy profile fields and honored the separate scene and character tracking settings in the legacy display.
-- Interactive verification and evidence.
+- [Interactive verification and evidence](docs/ui-audit-10.0.27.md).
 
 ## 10.0.27
 

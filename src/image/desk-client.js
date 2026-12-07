@@ -1,27 +1,29 @@
-// Send picture jobs to Image Desk, which keeps the picture and receipt. The extension fetches each finished picture to show it in chat.
+// IG3: the extension's route to the image desk, Heather's desktop web app beside the graphics card (her O7 ruling of
+// 29 November). A picture job goes from RI on her phone to the desk over her tailnet; the desk takes turns on the card,
+// draws, keeps the picture and its receipt on the desktop, and RI fetches the picture to show it. No picture is stored on
+// the phone by this file (O10).
 //
 // The logic here runs in node as well as in the browser (tests/t_desk_client.js); the Setup page section is registered
 // only when a page is present.
 
 import { profileFor, referenceLimit, variationContent } from './template-resolve.js';
-import { importPrivatePictureProfile, privatePictureProfile, withPrivatePictureProfile } from './private-profile.js';
 import { onPhone } from '../st.js';
 
 export const DESK_PORT = 8295;
 export const DESK_PAGE = 'image-desk';
 
-/** Normalize the user-entered desk address to a base URL. */
+/** Her typed address as a base URL: "100.97.15.107" and "100.97.15.107:8295" become "http://100.97.15.107:8295". */
 export function deskAddress(text) {
     const raw = String(text ?? '').trim().replace(/\/+$/, '');
     if (!raw) return null;
     let url;
-    try { url = new URL(/^[a-z]+:\/\//i.test(raw) ? raw : `http://${raw}`); } catch { throw new Error(`"${raw}" is not an address. Type the desk's address, for example 100.64.0.1:8295.`); }
+    try { url = new URL(/^[a-z]+:\/\//i.test(raw) ? raw : `http://${raw}`); } catch { throw new Error(`"${raw}" is not an address. Type the desk's address, for example 100.97.15.107:8295.`); }
     if (url.protocol !== 'http:' && url.protocol !== 'https:') throw new Error('The desk\'s address starts with http.');
     if (!url.port) url.port = String(DESK_PORT);
     return `${url.protocol}//${url.host}`;
 }
 
-// The same canonical FNV-1a the image prompt builder stamps on each request, so a request can be checked against its profile.
+// The same canonical FNV-1a the image prompt builder (IG8) stamps on each request, so a request can be checked against its profile.
 export function profileHash(value) {
     const canon = v => Array.isArray(v) ? `[${v.map(canon).join(',')}]` : v && typeof v === 'object'
         ? `{${Object.keys(v).sort().map(k => `${JSON.stringify(k)}:${canon(v[k])}`).join(',')}}` : JSON.stringify(v);
@@ -53,9 +55,16 @@ export function profileMismatches(built, profiles) {
 }
 
 /**
- * Send the builder request and seed under the requested function. The desk maps that function to its recipe and variation.
- * Names and aliases let the desk warn about story names in the final prompt. The structured scene supplies the cast,
- * clothing, regions, shot, action and style for LoRA routing.
+ * The body RI sends: the extension function, the built request as it is, and the seed. The function is the one the
+ * builder was asked for (built.functionId) unless the caller names another; the desk maps the extension's function names
+ * onto its own and applies the variation chosen there (IG3, the lead's decision of 29 November: one variation store,
+ * the desk's), so her per-prompt edits travel in the prompt and everything else comes from the desk.
+ *
+ * request.names carries the story's names (everyone present, their aliases and the scene's proper nouns), which the
+ * builder keeps off the JSON form; the desk's final check warns when the prompt as sent still names one (her answer of
+ * 28 November, "Strip names; LoRA trigger in"). request.scene is the structured scene LoRA routing reads
+ * (lora-routing.js routeLoras: people with character, LoRA, sex, look, outfit and region; shot, action, style), so the
+ * desk can apply her routing rules and list each rule that fired on the receipt. A caller may pass either one in.
  */
 export function deskJob(built, { fn = built?.functionId, seed, profiles, names = built?.names, scene = built?.loraScene } = {}) {
     if (!fn) throw new Error('A desk job names the extension function it is for.');
@@ -64,7 +73,7 @@ export function deskJob(built, { fn = built?.functionId, seed, profiles, names =
         if (bad.length) throw new Error(`The picture request does not match its model profile. ${bad.join(' ')}`);
     }
     const { model, job, prompt, negative, settings, width, height, refs, slots, upsample, boxes, layout, loras, summary, profileHash: hash } = built;
-    // The point of view travels with every job (third where the builder set none), and with first person the facts
+    // IG11: the point of view travels with every job (third where the builder set none), and with first person the facts
     // a prompt-writing step needs (built.view: the view, whose eyes, which parts of the viewer may show).
     const request = { model, job, prompt, negative, settings, width, height, refs: refs || [], slots, upsample, boxes, layout, loras, summary, profileHash: hash,
         names: [...new Set((names || []).filter(Boolean))], scene: scene || null, pov: built.pov === 'first' ? 'first' : 'third' };
@@ -124,28 +133,6 @@ export async function testDesk(address, { fetchImpl, timeoutMs = 8000 } = {}) {
 }
 
 /**
- * Read the private picture profile (each character's look and LoRAs) from the desk and keep it in settings. Her choice of
- * 5 December: the phone fetches it whenever the desk answers, so she never imports a file. A copy fresher than maxAgeMs is
- * kept; a desk that is down or has no profile leaves the saved one as it is. Returns { ok, words, fetched }.
- */
-export async function syncDeskProfile(address, { settings, save = () => {}, fetchImpl, maxAgeMs = 10 * 60000, now = Date.now(), force = false } = {}) {
-    let base;
-    try { base = deskAddress(address); } catch (err) { return { ok: false, words: err.message }; }
-    if (!base || !settings) return { ok: false, words: 'Type the desk\'s address first.' };
-    const at = Number(settings.imageDesk?.profileFetchedAt) || 0;
-    if (!force && at && now - at < maxAgeMs && privatePictureProfile(settings).version === 1) return { ok: true, fetched: false, words: '' };
-    try {
-        const data = await call(base, '/api/desk/picture-profile', { fetchImpl, timeoutMs: 8000 });
-        importPrivatePictureProfile(settings, JSON.stringify(data));
-        settings.imageDesk = { ...(settings.imageDesk || {}), profileFetchedAt: now };
-        save();
-        return { ok: true, fetched: true, words: 'Your characters\' looks and LoRAs came from the desk.' };
-    } catch (err) {
-        return { ok: false, fetched: false, words: err.status === 404 ? 'The desk has no picture profile, so pictures of your characters use only what their sheets say.' : err.message };
-    }
-}
-
-/**
  * What the desk would draw for this job, without drawing it: { recipeName, variationName, prompt, people, ... }. Her choice
  * of 5 December: the picture panel shows the desk's own workflow and words.
  */
@@ -162,7 +149,7 @@ export async function previewOnDesk(address, body, { fetchImpl, timeoutMs = 1500
  */
 export async function drawOnDesk(address, body, { fetchImpl, onNote, pollMs = 2000, timeoutMs = 45 * 60000, signal } = {}) {
     const base = deskAddress(address);
-    if (!base) throw new Error('Set the image desk\'s address in Setup, Connections, Image desk.');
+    if (!base) throw new Error('Set the image desk\'s address in Pictures › Image desk.');
     const view = await call(base, '/api/desk/jobs', { fetchImpl, method: 'POST', body, signal });
     // The desk's answer to the post names the test arms it queued beside this job (extras); later polls do not repeat them.
     const extras = Array.isArray(view.extras) ? view.extras : [];
@@ -170,12 +157,12 @@ export async function drawOnDesk(address, body, { fetchImpl, onNote, pollMs = 20
 }
 
 /**
- * Follow a job the desk already has to its picture, by its id (a backdrop sent before the chat reloaded picks up
+ * Follow a job the desk already has to its picture, by its id (IG9: a backdrop sent before the chat reloaded picks up
  * the same job, so the desk draws it once). Same result and errors as drawOnDesk.
  */
 export async function followOnDesk(address, id, { fetchImpl, onNote, pollMs = 2000, timeoutMs = 45 * 60000, signal, view = null } = {}) {
     const base = deskAddress(address);
-    if (!base) throw new Error('Set the image desk\'s address in Setup, Connections, Image desk.');
+    if (!base) throw new Error('Set the image desk\'s address in Pictures › Image desk.');
     view ||= await call(base, `/api/desk/jobs/${encodeURIComponent(id)}`, { fetchImpl, signal });
     let last;
     const tell = v => { const w = waitingNote(v); if (w !== last) { last = w; try { onNote?.(w, v); } catch { /* a listener must not stop the job */ } } };
@@ -214,16 +201,16 @@ export function phoneVariations(state, profiles, { done = [] } = {}) {
 /** Copy them to the desk once. Returns the desk's answer: { imported: [{ id, words }], skipped: [{ id, words }] }. */
 export async function copyVariationsToDesk(address, list, opts = {}) {
     const base = deskAddress(address);
-    if (!base) throw new Error('Set the image desk\'s address in Setup, Connections, Image desk.');
+    if (!base) throw new Error('Set the image desk\'s address in Pictures › Image desk.');
     return call(base, '/api/desk/variations/import', { ...opts, method: 'POST', body: { variations: list }, timeoutMs: opts.timeoutMs ?? 30000 });
 }
 
-// ---------- photos on the desk (Use a picture, the face pick, Keep face) ----------
+// ---------- photos on the desk (IG4: Use a picture, the face pick, Keep face) ----------
 
 /** Send one photo from the phone to the desk's photo folder. Resolves { photo } (its path in ComfyUI's input folder). */
 export async function uploadDeskPhoto(address, name, blob, { fetchImpl = globalThis.fetch, timeoutMs = 120000 } = {}) {
     const base = deskAddress(address);
-    if (!base) throw new Error('Set the image desk\'s address in Setup, Connections, Image desk.');
+    if (!base) throw new Error('Set the image desk\'s address in Pictures › Image desk.');
     let res;
     try {
         res = await fetchImpl(`${base}/api/desk/photos?name=${encodeURIComponent(name)}`, { method: 'POST', body: blob, headers: { 'content-type': blob?.type || 'application/octet-stream' }, signal: AbortSignal.timeout(timeoutMs) });
@@ -242,7 +229,7 @@ export const deskHeads = (address, photo, opts = {}) => call(deskAddress(address
 /** The address of a photo in the desk's photo folder, for the phone to show it. */
 export const deskPhotoUrl = (address, photo) => `${deskAddress(address)}/api/desk/photo?p=${encodeURIComponent(photo)}`;
 
-/** Add or remove a picture from the character's training list on the desk. Resolves { img, on }. */
+/** Put a picture the desk drew on its character's training list on the rating page, or take it off. Resolves { img, on }. */
 export const trainOnDesk = (address, id, { file = 0, on = true } = {}, opts = {}) => call(deskAddress(address), `/api/desk/jobs/${encodeURIComponent(id)}/train`, { ...opts, method: 'POST', body: { file, on } });
 
 /** Whether the desk holds the graphics card now (drawing: a picture is drawing or more wait). Resolves { held, drawing, holders }. */
@@ -252,17 +239,17 @@ export const deskCard = (address, opts = {}) => call(deskAddress(address), '/api
 export const cancelDeskJob = (address, id, opts = {}) => call(deskAddress(address), `/api/desk/jobs/${encodeURIComponent(id)}/cancel`, { ...opts, method: 'POST', body: {} });
 export const getDeskJob = (address, id, opts = {}) => call(deskAddress(address), `/api/desk/jobs/${encodeURIComponent(id)}`, opts);
 
-// ---------- Setup, Connections, Image desk ----------
+// ---------- Pictures › Image desk ----------
 
 /**
  * The desk's address field with Test. store is { get: () => address, set: address => void }; phone, when given, is
  * { list: () => phoneVariations(...), markDone: ids => void } and adds the one-time copy of the phone's variations.
  */
-export function renderDeskSetup(body, store, { fetchImpl, phone = null, privateConfig = null, syncProfile = null, mobile = onPhone() } = {}) {
+export function renderDeskSetup(body, store, { fetchImpl, phone = null, mobile = onPhone() } = {}) {
     const doc = body.ownerDocument;
     const el = (tag, attrs = {}, ...kids) => { const e = doc.createElement(tag); for (const [k, v] of Object.entries(attrs)) { if (k === 'text') e.textContent = v; else e.setAttribute(k, v); } e.append(...kids); return e; };
     const input = el('input', { id: 'ri-desk-address', type: 'url', inputmode: 'url', autocomplete: 'off', spellcheck: 'false',
-        placeholder: mobile ? '100.64.0.1:8295' : 'http://127.0.0.1:8295', class: 'text_pole', 'aria-describedby': 'ri-desk-address-help' });
+        placeholder: mobile ? '100.97.15.107:8295' : 'http://127.0.0.1:8295', class: 'text_pole', 'aria-describedby': 'ri-desk-address-help' });
     input.value = store.get() || '';
     const status = el('div', { class: 'ri-hint', role: 'status', 'aria-live': 'polite' });
     const test = el('button', { type: 'button', class: 'menu_button' }, 'Test');
@@ -276,8 +263,7 @@ export function renderDeskSetup(body, store, { fetchImpl, phone = null, privateC
         test.disabled = true;
         status.textContent = 'Asking the desk.';
         const r = await testDesk(a, { fetchImpl });
-        const synced = r.ok && syncProfile ? await syncProfile(a) : null;
-        status.textContent = [r.words, synced?.words].filter(Boolean).join(' ');
+        status.textContent = r.words;
         test.disabled = false;
     });
     body.append(
@@ -286,26 +272,6 @@ export function renderDeskSetup(body, store, { fetchImpl, phone = null, privateC
             ? 'The image desk draws and saves pictures on your PC. Enter its Tailscale address. TauriTavern may ask you to trust it the first time.'
             : 'The image desk draws and saves pictures on the PC. Enter its address. If it runs on this computer, use http://127.0.0.1:8295.' }),
         el('div', { class: 'ri-row' }, input, test), status);
-    if (privateConfig) {
-        const file = el('input', { type: 'file', accept: 'application/json,.json', hidden: '', 'aria-label': 'Private picture profile file' });
-        const chooseFile = el('button', { type: 'button', class: 'menu_button' }, 'Import a private picture profile');
-        chooseFile.addEventListener('click', () => file.click());
-        const note = el('div', { class: 'ri-hint', role: 'status', 'aria-live': 'polite',
-            text: privateConfig.loaded() ? 'Your characters\' looks and LoRAs are saved on this device. The extension refreshes them from the desk.' : 'The extension reads your characters\' looks and LoRAs from the desk once it answers. You can also import a version 1 JSON file.' });
-        file.addEventListener('change', async () => {
-            const selected = file.files?.[0];
-            if (!selected) return;
-            try {
-                await privateConfig.import(await selected.text());
-                note.textContent = 'Private picture profile saved. Picture jobs now use it on your configured Image Desk.';
-            } catch (err) {
-                note.textContent = err.message;
-            } finally {
-                file.value = '';
-            }
-        });
-        body.append(chooseFile, file, note);
-    }
     // The one-time offer: variations saved on this phone go to the desk, which keeps every variation from now on.
     const pending = phone?.list() || [];
     let copy = null;
@@ -342,17 +308,12 @@ if (typeof document !== 'undefined') {
         let profiles = null;
         loadProfiles().then(p => { profiles = p; }).catch(err => console.error('[RI] model profiles not loaded for the image desk page', err));
         const phone = {
-            list: () => (profiles ? phoneVariations(settings().imagePrompts, withPrivatePictureProfile(profiles), { done: desk().copiedVariations || [] }) : []),
+            list: () => (profiles ? phoneVariations(settings().imagePrompts, profiles, { done: desk().copiedVariations || [] }) : []),
             markDone: ids => { settings().imageDesk = { ...desk(), copiedVariations: [...new Set([...(desk().copiedVariations || []), ...ids])] }; saveSettings(); },
         };
         registerPage({ id: DESK_PAGE, group: 'setup', tab: 'connections', subgroup: 'Connections', label: 'Image desk', withoutChat: true, order: 3,
             help: 'Connect to the desktop service that draws images and copy saved image variations to it.',
             aliases: 'image desk pictures comfyui tailscale address desktop picture variations copy',
-            render: b => renderDeskSetup(b, store, { phone, syncProfile: a => syncDeskProfile(a, { settings: settings(), save: saveSettings, force: true }), privateConfig: {
-                loaded: () => privatePictureProfile(settings()).version === 1,
-                import: text => { importPrivatePictureProfile(settings(), text); saveSettings(); },
-            } }) });
-        // A saved desk address brings the profile in at load, so the sheets show each character before the first picture.
-        if (desk().address) syncDeskProfile(desk().address, { settings: settings(), save: saveSettings }).catch(() => {});
+            render: b => renderDeskSetup(b, store, { phone }) });
     }).catch(err => console.error('[RI] image desk page not registered', err));
 }

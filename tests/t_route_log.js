@@ -264,7 +264,7 @@ test('the visibility setting: three levels, Small marker by default', () => {
     assert.deepEqual(Object.keys(V.NOTICE_WORDS), ['invisible', 'marker', 'full']);
 });
 
-// ---- Background jobs warnings and the Test button ----
+// ---- From the live pass in her TauriTavern (28 November): Background jobs warnings and Test ----
 
 const BJ = await import('../src/ui/background-jobs.js');
 
@@ -388,7 +388,7 @@ test('B71: a desktop row names the Ollama found on this computer, or why the loo
 });
 
 // B72: TauriTavern 2.4.0 sends nothing to a local address until she trusts it once in its "Allow custom endpoint?"
-// window; the desktop row names that step, and Test waits for a response.
+// window; the desktop row names that step, and Test waits for her answer.
 test('B72: the desktop row names the one step, says what Test waits for, and reads a cancelled window', async () => {
     reset();
     const realFetch = globalThis.fetch;

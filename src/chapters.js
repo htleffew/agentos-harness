@@ -252,7 +252,7 @@ export async function writeChapter(from, to, why, {automatic=false} = {}) {
 
 /** After a reply: is a chapter due? Runs by itself in the background. replyNo: the number of the reply just written. */
 export function chapterAfterReply(time, replyNo, onDone) {
-    // A chat whose memory lives in chat data closes its chapters there; the Story World chapter path below is for
+    // A chat whose memory lives in chat data closes its chapters there (MB6); the Story World chapter path below is for
     // a chat that has not moved over yet.
     if (memoryActive()) return queueChapterWork({ onDone });
     const o = settings().summary;
@@ -643,7 +643,7 @@ export function addStarterWorld(ops) {
     },{propagate:true});
 }
 
-// ---------- chapters in chat data (memory DESIGN 6) ----------
+// ---------- chapters in chat data (memory DESIGN 6, MB6) ----------
 // A chat whose memory lives in chat data keeps its chapters as range records in the chat log (src/memory/store.js).
 // After each reply code decides whether the open chapter closes (6.1) and queues a chapter job; the job runs on the
 // Writer chain (routing.js, desktop first), quotes its evidence first, is checked by code with one repair retry, and on
@@ -651,22 +651,22 @@ export function addStarterWorld(ops) {
 // rebuilds the condensed account from the stored chapter records, so the chapter, the condensed account and the
 // messages they replace reach the request at the same close (6.4, 6.5). Messages leave a request only at assembly, in
 // the generate interceptor, while a valid chapter covers them (6.3). A stale chapter (an edit, a swipe or a delete inside
-// it) sends its messages raw. The queue rebuilds the chapter when the Writer route is free.
+// it) sends its messages raw and is rebuilt when the Writer route is free: MB2 queues its job, and this file runs it.
 
-// The generated Story World book rewrites after each chapter close. Tests hand in their own book.
+// The generated Story World book (MB13) rewrites after each chapter close. Tests hand in their own book.
 let storyWorldBook = storyWorld;
 export const useStoryWorldBook = fn => { storyWorldBook = typeof fn === 'function' ? fn : storyWorld; };
 
 const WRITER_INPUT_TOKENS = 12000;   // a 16K desktop context less the answer and the instructions (DESIGN 10, context size)
 const FAILURES_KEPT = 5;
 
-/** Chapter jobs run automatically unless you turn them off. */
+/** Is a chapter job of this chat allowed to run without a tap? On by default (MB6 scope); off when you turned it off. */
 function autoChapters() {
     const saved = settings().execution?.functions?.chapterSummary;
     return saved && Object.hasOwn(saved, 'automatic') ? saved.automatic !== false : true;
 }
 
-/** Use these default chapter closing rules when the chat has no saved rules. */
+/** The close rules: the defaults of memory DESIGN 6.1 as MB11 measured them, or your own values in Setup. */
 function closeRules() {
     const o = settings().summary || {};
     const num = (value, fallback) => (Number.isFinite(Number(value)) && Number(value) > 0 ? Math.round(Number(value)) : fallback);
@@ -756,7 +756,7 @@ function closeJob(chat, from, to, why, payload = {}) {
 /**
  * After a reply, a swipe, an edit or a delete: queue what the chapters of this chat need. A close when a rule says so,
  * a chapter for each span a removed chapter left uncovered, and the condensed account when it no longer matches the
- * chapters it stands for. Stale chapters are queued by the memory store and run here.
+ * chapters it stands for. Stale chapters are queued by the memory store (MB2) and run here.
  */
 export async function queueChapterWork({ onDone } = {}) {
     try {
@@ -860,7 +860,7 @@ async function writeChapterJob(span, { why = '', manual = false, signal } = {}) 
     const sources = spanSources(chat, span.from, span.to);
     const base = { chat, from: span.from, to: span.to, cast, textOf: chapterText };
     // Replies still uncaptured inside the chapter ride in this call, so they are filed before their messages leave the
-    // request (memory DESIGN 7.2): their exchanges follow the chapter input and the answer carries them in "capture".
+    // request (memory DESIGN 7.2, MB3): their exchanges follow the chapter input and the answer carries them in "capture".
     const remainder = span.rebuild ? null : await remainderForChapter(span.to, { from: span.from }).catch(() => null);
     const withRemainder = remainder ? chapterWithCapture(remainder) : null;
     const call = await writerCall('chapter', { system: withRemainder ? `${SF.CHAPTER_SYSTEM}\n\n${withRemainder.system}` : SF.CHAPTER_SYSTEM,
@@ -965,7 +965,7 @@ export async function closeChapterHere(index = -1) {
     const span = SF.manualSpan(state.chat, state.chapters, index);
     if (!span) throw new Error('No reply is open after the last chapter.');
     busy = true;
-    // The bar shows the chapter while it is written and says when it is filed. Every tap path (Story World, the
+    // B66: the bar shows the chapter while it is written and says when it is filed. Every tap path (Story World, the
     // message menu, Write a chapter now in a memory chat) comes through here.
     const write = async () => {
         const res = await writeChapterJob(span, { why: 'you asked for it', manual: true });

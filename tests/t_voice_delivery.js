@@ -43,11 +43,11 @@ async function unit() {
     const store = { roleplay_instructions: {} };
     globalThis.toastr = { info() {}, warning() {}, error() {}, success() {} };
     const host = {
-        extensionSettings: store, saveSettingsDebounced() {}, chatMetadata: {}, characters: [{ name: 'Vesk', avatar: 'vesk.png' }],
-        characterId: 0, name1: 'Sam', name2: 'Vesk', getCurrentChatId: () => 'chat-v2', eventSource: { on() {} }, eventTypes: {},
+        extensionSettings: store, saveSettingsDebounced() {}, chatMetadata: {}, characters: [{ name: 'Hale', avatar: 'hale.png' }],
+        characterId: 0, name1: 'Sam', name2: 'Hale', getCurrentChatId: () => 'chat-v2', eventSource: { on() {} }, eventTypes: {},
         chat: [
-            { name: 'Vesk', is_user: false, swipe_id: 0, mes: '"Get down!" Vesk shouted. "They are coming over the ridge."\n\nSam crouched. "How many?" Sam asked.' },
-            { name: 'Vesk', is_user: false, swipe_id: 0, mes: '"Three of them," Vesk said.' },
+            { name: 'Hale', is_user: false, swipe_id: 0, mes: '"Get down!" Hale shouted. "They are coming over the ridge."\n\nSam crouched. "How many?" Sam asked.' },
+            { name: 'Hale', is_user: false, swipe_id: 0, mes: '"Three of them," Hale said.' },
         ],
     };
     globalThis.SillyTavern = { getContext: () => host };
@@ -55,21 +55,21 @@ async function unit() {
     const C = await import(src('voice/client.js'));
     const P = await import(src('voice/player.js'));
     const LOG = await import(src('log.js'));
-    store.roleplay_instructions.voice = { url: 'http://100.64.0.1:8125', key: 'k', verify: true, voices: {
-        'char:vesk.png': { id: 'ri-char-vesk', delivery: { ...D.DELIVERY_DEFAULT } },
+    store.roleplay_instructions.voice = { url: 'http://100.97.15.107:8125', key: 'k', verify: true, voices: {
+        'char:hale.png': { id: 'ri-char-hale', delivery: { ...D.DELIVERY_DEFAULT } },
         'persona:Sam': { id: 'ri-persona-sam', delivery: { ...D.DELIVERY_DEFAULT } },
     } };
     const voices = C.voiceSettings().voices;
 
     // Criterion 1: each slider changes the request as stated, and no speed value is sent.
-    check(JSON.stringify(D.knobsFor(D.DELIVERY_DEFAULT)) === JSON.stringify({ exaggeration: 0.65, cfg_weight: 0.5, temperature: 0.8 }), 'the sliders start at the default delivery settings');
+    check(JSON.stringify(D.knobsFor(D.DELIVERY_DEFAULT)) === JSON.stringify({ exaggeration: 0.65, cfg_weight: 0.5, temperature: 0.8 }), 'the default delivery uses the default voice settings');
     const sent = async delivery => {
         const r = recorder();
-        await C.speak({ text: 'Hold on.', voice: 'ri-char-vesk', seed: 3, knobs: D.knobsFor(delivery), fetcher: r.fetcher });
+        await C.speak({ text: 'Hold on.', voice: 'ri-char-hale', seed: 3, knobs: D.knobsFor(delivery), fetcher: r.fetcher });
         return r.speech()[0];
     };
     const base = await sent(D.DELIVERY_DEFAULT);
-    check(!('exaggeration' in base.body) && !('cfg_weight' in base.body) && !('temperature' in base.body), 'default delivery leaves the server settings in effect');
+    check(!('exaggeration' in base.body) && !('cfg_weight' in base.body) && !('temperature' in base.body), 'the default sends no knob, the server defaults apply');
     const livelier = await sent({ ...D.DELIVERY_DEFAULT, expressiveness: 0.9 });
     check(livelier.body.exaggeration === 0.9 && !('cfg_weight' in livelier.body) && !('temperature' in livelier.body), `Expressiveness 0.9 sends exaggeration 0.9 alone (${JSON.stringify(livelier.body)})`);
     const flatter = await sent({ ...D.DELIVERY_DEFAULT, expressiveness: 0.3 });
@@ -90,7 +90,7 @@ async function unit() {
 
     // The Pace test line is read one sentence per call, with the paced pause between.
     const sample = recorder();
-    const paced = await P.playSample({ text: D.TEST_LINES.pace, voice: 'ri-char-vesk', delivery: { ...D.DELIVERY_DEFAULT, pace: -1 }, fetcher: sample.fetcher });
+    const paced = await P.playSample({ text: D.TEST_LINES.pace, voice: 'ri-char-hale', delivery: { ...D.DELIVERY_DEFAULT, pace: -1 }, fetcher: sample.fetcher });
     check(paced.lines === 2 && sample.speech().length === 2 && paced.pause === 0.44 && sample.speech().every(entry => entry.body.cfg_weight === 0.42 && !/speed/i.test(entry.raw)),
         `the Pace test line plays two sentences at cfg_weight 0.42 with a 0.44 s pause (${paced.lines} lines, ${paced.pause} s)`);
 
@@ -154,7 +154,7 @@ async function unit() {
     check(C.voiceSettings().lift === undefined && P.planReading(host.chat[0], host).every(line => line.lift === 0), 'the line lift is off by default');
     const lifted = P.planReading(host.chat[0], host, { lift: true });
     check(lifted[0].text === 'Get down!' && lifted[0].lift === 0.2 && lifted[0].knobs.exaggeration === 0.85 && /exclamation/.test(lifted[0].liftWhy.join()) && /shouted/.test(lifted[0].liftWhy.join()),
-        `"Get down!" Vesk shouted lifts that line by 0.2 (${lifted[0].lift}: ${lifted[0].liftWhy.join(', ')})`);
+        `"Get down!" Hale shouted lifts that line by 0.2 (${lifted[0].lift}: ${lifted[0].liftWhy.join(', ')})`);
     check(lifted[1].lift === 0.1 && lifted[2].lift === 0, `the quote's second sentence keeps the shout verb's lift, and Sam's plain question has none (${lifted[1].lift}, ${lifted[2].lift})`);
     check(D.liftFor('Do NOT touch that.').lift === 0.05 && D.liftFor('What?!').lift === 0.15 && D.liftFor('Fine.', 'she whispered').lift === 0, 'capitals and "?!" lift a little; a whisper lifts nothing');
     store.roleplay_instructions.voice.lift = true;
@@ -167,18 +167,18 @@ async function unit() {
     // V1's raw knobs read back into the three settings.
     const migrated = D.deliveryOf({ knobs: { exaggeration: 0.8, temperature: 0.7, cfg_weight: 0.55 } });
     check(JSON.stringify(migrated) === JSON.stringify({ expressiveness: 0.8, steadiness: 1, pace: 0 }), `a V1 voice's knobs carry over (${JSON.stringify(migrated)})`);
-    check(D.deliveryOf({ knobs: { cfg_weight: 0.66 } }).pace === 2 && D.deliveryOf(null).expressiveness === 0.65, 'a V1 cfg_weight reads back as pace, and a missing voice uses default delivery');
+    check(D.deliveryOf({ knobs: { cfg_weight: 0.66 } }).pace === 2 && D.deliveryOf(null).expressiveness === 0.65, 'a V1 cfg_weight reads back as pace, and no voice reads as the default');
     check(D.deliveryOf({ delivery: { expressiveness: 2, steadiness: 9, pace: 'x' } }).expressiveness === 1 && D.deliveryOf({ delivery: { steadiness: 9 } }).steadiness === 2, 'stored settings are held to the sliders');
 
     // Presets.
     const config = { presets: [] };
     check(D.savePreset(config, '  ', D.DELIVERY_DEFAULT) !== '', 'a preset needs a name');
-    check(D.savePreset(config, 'Vesk, angry', { expressiveness: 0.95, steadiness: -1, pace: 1 }) === '' && D.savePreset(config, 'Vesk, tired', { expressiveness: 0.4, steadiness: 1, pace: -1 }) === '', 'two presets save');
-    D.savePreset(config, 'vesk, ANGRY', { expressiveness: 1, steadiness: -1, pace: 1 });
+    check(D.savePreset(config, 'Hale, angry', { expressiveness: 0.95, steadiness: -1, pace: 1 }) === '' && D.savePreset(config, 'Hale, tired', { expressiveness: 0.4, steadiness: 1, pace: -1 }) === '', 'two presets save');
+    D.savePreset(config, 'hale, ANGRY', { expressiveness: 1, steadiness: -1, pace: 1 });
     const listed = D.listPresets(config);
-    check(listed.length === 2 && listed.find(item => item.name === 'vesk, ANGRY')?.expressiveness === 1, 'saving under the same name replaces the preset');
-    D.removePreset(config, 'Vesk, tired');
-    check(D.listPresets(config).map(item => item.name).join() === 'vesk, ANGRY', 'a preset deletes');
+    check(listed.length === 2 && listed.find(item => item.name === 'hale, ANGRY')?.expressiveness === 1, 'saving under the same name replaces the preset');
+    D.removePreset(config, 'Hale, tired');
+    check(D.listPresets(config).map(item => item.name).join() === 'hale, ANGRY', 'a preset deletes');
 
     // Writing standard: no em or en dash and no emoji in the strings she reads.
     for (const file of ['voice/delivery.js', 'voice/play-sheet.js', 'voice/ui.js', 'voice/player.js']) {
@@ -338,10 +338,10 @@ async function browserHalf() {
             check(a && b && !('exaggeration' in a.request) && b.request.exaggeration === 0.9 && a.request.seed === b.request.seed, `${tag}: A and B differ only in the sliders, with one seed`);
 
             // A preset: save under a name, then use it on the persona's card.
-            await card.locator('.ri-voice-preset-name').fill('Vesk, angry');
+            await card.locator('.ri-voice-preset-name').fill('Hale, angry');
             await tap(card.getByRole('button', { name: 'Save as preset' }));
             const presets = await page.evaluate(async ({ BASE }) => (await import(`${BASE}/src/voice/client.js`)).voiceSettings().presets, { BASE });
-            check(presets.length === 1 && presets[0].name === 'Vesk, angry' && presets[0].expressiveness === 0.9, `${tag}: the preset saves`);
+            check(presets.length === 1 && presets[0].name === 'Hale, angry' && presets[0].expressiveness === 0.9, `${tag}: the preset saves`);
             const persona = page.locator(`.ri-voice-card[data-ri-voice-member^="persona:"]`);
             await tap(persona.locator('.ri-voice-delivery > summary'));
             await tap(persona.getByRole('button', { name: 'Use preset' }));

@@ -1,6 +1,6 @@
 // The Generate sheet (DESIGN.md 4.4): one small bottom sheet with an optional text box and one
 // Generate button, for Options, Swipe, Continue and Impersonate. Opening it makes no request.
-import { h } from './dom.js';
+import { h, holdOpenDrawer } from './dom.js';
 import { costWords, QUICK_ACTION_KINDS } from '../quick-actions.js';
 
 const truncate = (text, length = 70) => {
@@ -34,7 +34,7 @@ export function sheetText(kind, action, connection = '') {
 
 /**
  * Pin a fixed surface's bottom edge to a viewport y. Its containing block can differ from the
- * viewport, so the edge is measured and
+ * viewport (B16 found a test host where it sat above the screen), so the edge is measured and
  * corrected after it is placed.
  */
 export function fitBottom(element, bottomY) {
@@ -43,7 +43,7 @@ export function fitBottom(element, bottomY) {
     element.style.bottom = `${Math.round(offset * 100) / 100}px`;
 }
 
-/** The help line under the standing prompt, by its state. Pure, so it can be tested without a page. */
+/** B79: the help line under the standing prompt, by its state. Pure, so it can be tested without a page. */
 export function promptNote({ kind, saved = '', edited = false, follows = false, original = null, justSaved = false } = {}) {
     if (justSaved) return 'Saved as this action’s prompt. The Library shows the same text.';
     if (edited) return 'Edited. Generate uses your edit for this run only, unless you save it.';
@@ -58,7 +58,7 @@ export function promptNote({ kind, saved = '', edited = false, follows = false, 
 }
 
 /**
- * the action's standing prompt, folded to three lines, editable for this run or saved as the action's
+ * B79: the action's standing prompt, folded to three lines, editable for this run or saved as the action's
  * prompt through the Library's own store. `prompt` is { field, text, original, follows, kind, draft,
  * save(text) -> saved text, restore() -> saved text }.
  */
@@ -151,7 +151,7 @@ export const generateSheetOpen = () => current;
  * @param {(text:string)=>void} [options.onClose] receives the box text, which the caller keeps as the draft
  * @param {()=>void} [options.onEdit] opens the quick action's settings
  * @param {HTMLElement} [options.returnFocus]
- * @param {object} [options.prompt] the action's standing prompt (see promptBlock); the sheet shows it above the box
+ * @param {object} [options.prompt] B79: the action's standing prompt (see promptBlock); the sheet shows it above the box
  */
 export function openGenerateSheet({ kind, action, connection = '', draft = '', onGenerate, onClose, onEdit, returnFocus, prompt }) {
     current?.close({ reason: 'replaced' });
@@ -222,7 +222,7 @@ export function openGenerateSheet({ kind, action, connection = '', draft = '', o
         kind, action, element, box, results, generateButton: generate,
         closed: false,
         get text() { return box.value; },
-        /** The edited standing prompt for this run, or null when it is unchanged. */
+        /** B79: the edited standing prompt for this run, or null when it is unchanged. */
         get promptEdit() { return standing?.edited ? standing.text : null; },
         generate() {
             if (generate.disabled) return;
@@ -243,7 +243,7 @@ export function openGenerateSheet({ kind, action, connection = '', draft = '', o
                 controls.length ? h('span', { class: 'ri-gsheet-actions' }, controls) : null);
             error.hidden = false;
         },
-        /** Mount point for the Options results list. */
+        /** Mount point for the Options results list (B2 renders into it). */
         showResults(...nodes) {
             results.replaceChildren(...nodes);
             results.hidden = !nodes.length;
@@ -268,6 +268,9 @@ export function openGenerateSheet({ kind, action, connection = '', draft = '', o
             onClose?.(box.value, reason, standing?.edited ? standing.text : null);
         },
     };
+    // The sheet is drawn on the body so it can sit above the Extensions drawer; a tap on its own controls
+    // must not count as an outside tap and close that drawer (B88).
+    holdOpenDrawer(element);
     doc.body.append(element);
     grow();
     place();

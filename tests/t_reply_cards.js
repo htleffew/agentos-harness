@@ -7,6 +7,7 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import needsDocs from './needs-docs.cjs';
+needsDocs('t_reply_cards', ['docs/ux-overhaul/DESIGN.md']);
 import { beforeEach, test } from 'node:test';
 
 // A small DOM, enough for the templates: elements, text, attributes, classes and text content.
@@ -54,14 +55,12 @@ const { setChatStoryStyle } = await import('../src/story-style.js');
 const settingsUi = await import('../src/ui/tray-settings.js');
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
-const designPath = 'docs/ux-overhaul/DESIGN.md';
-const designFixture = needsDocs.options([designPath]);
-const design = designFixture.skip ? '' : readFileSync(join(root, designPath), 'utf8');
+const design = readFileSync(join(root, 'docs/ux-overhaul/DESIGN.md'), 'utf8');
 const EMOJI = /\p{Emoji_Presentation}|️/u;
 
 let host;
 beforeEach(() => {
-    host = { name1: 'Selka', name2: 'Vesk of Belmere', extensionSettings: {}, chat: [], chatMetadata: {}, characters: [], getCurrentChatId: () => 'chat-a',
+    host = { name1: 'Heather', name2: 'Hale of Verath', extensionSettings: {}, chat: [], chatMetadata: {}, characters: [], getCurrentChatId: () => 'chat-a',
         saveSettingsDebounced() {}, saveMetadataDebounced() {} };
     globalThis.SillyTavern = { getContext: () => host };
     document.activeElement = null;
@@ -169,7 +168,7 @@ function presetRows() {
     return out;
 }
 
-test('the catalog lists every card of 6.2 in its order, with its family and icon', designFixture, () => {
+test('the catalog lists every card of 6.2 in its order, with its family and icon', () => {
     const table = cardTable();
     assert.equal(table.length, 23, 'the 6.2 table has 23 cards');
     assert.deepEqual(catalog.CARDS.map(card => card.label), table.map(row => row.card));
@@ -182,7 +181,7 @@ test('the catalog lists every card of 6.2 in its order, with its family and icon
     assert.equal(new Set(catalog.CARDS.map(card => card.id)).size, catalog.CARDS.length, 'no duplicate card');
 });
 
-test('Plot lists the sections the 6.2 table names', designFixture, () => {
+test('Plot lists the sections the 6.2 table names', () => {
     const plot = cardTable().find(row => row.card === 'Plot');
     for (const name of ['Open threads', 'Plotlines', 'Tracks', 'Elsewhere', 'Planted details', 'Pending events']) {
         assert.ok(plot.sections.includes(name), `6.2 names ${name}`);
@@ -190,7 +189,7 @@ test('Plot lists the sections the 6.2 table names', designFixture, () => {
     }
 });
 
-test('every row of the 6.3 tables has a home in the catalog, owned by the ticket the table names', designFixture, () => {
+test('every row of the 6.3 tables has a home in the catalog, owned by the ticket the table names', () => {
     const rows = presetRows();
     assert.ok(rows.length >= 55, `read ${rows.length} rows`);
     const fields = catalog.allFields();
@@ -321,10 +320,10 @@ test('every template draws, with no emoji and no text below 12 px set inline', (
         T.row('Mind', 'Getting the column out by the second bell'),
         T.blockMeter(6, { label: 'Tenderness' }),
         T.changeChip(2, 'she kept the secret'), T.changeChip(-1), T.gauge(7, { label: 'Level', delta: 1, reason: 'trust' }),
-        T.chipList(['Vesk', 'Corven']), T.timelineRows([{ text: 'The column rides at the second bell.', status: 'open' }, { text: 'Wagon loaded', status: 'done', note: 'reply 2' }]),
-        T.quoteBlock('He wants an audience for it.', { italic: true }), T.avatar('Vesk of Belmere'), T.textGrid(['#####', '#.@.#']),
+        T.chipList(['Hale', 'Marten']), T.timelineRows([{ text: 'The column rides at the second bell.', status: 'open' }, { text: 'Wagon loaded', status: 'done', note: 'reply 2' }]),
+        T.quoteBlock('He wants an audience for it.', { italic: true }), T.avatar('Hale of Verath'), T.textGrid(['#####', '#.@.#']),
         T.starRow(3), T.severityMark('severe', 'Bruised shoulder'), ...T.FACULTIES.map(item => T.emblem(item, 7)),
-        T.rollLine({ who: 'Selka', attempt: 'Persuade the lord', stat: 'Charm', difficulty: 'Very hard', total: 15, against: 17, degree: 'Partial failure', die: 12, modifier: 3 }),
+        T.rollLine({ who: 'Heather', attempt: 'Persuade the lord', stat: 'Charm', difficulty: 'Very hard', total: 15, against: 17, degree: 'Partial failure', die: 12, modifier: 3 }),
         T.bulletList(['A cart with a split axle', 'The bell is cracked']),
     ];
     for (const node of nodes) {
@@ -340,11 +339,11 @@ test('every template draws, with no emoji and no text below 12 px set inline', (
     assert.equal(T.blockMeter(3, { max: 5, blocks: 5 }).byClass('ri-c-bar')[0].getAttribute('data-steps'), '5');
     assert.equal(T.blockMeter(7, { tone: 2 }).getAttribute('data-tone'), '2', 'body meters take the second accent');
     assert.match(text(T.meterChip('Scared', 4, { delta: 2 })), /^Scared4.*2$/);
-    assert.match(text(T.personChip('Vesk', 'wary')), /^VVeskwary$/);
+    assert.match(text(T.personChip('Hale', 'wary')), /^HHalewary$/);
     assert.equal(text(T.starRow(3)), '★★★☆☆', 'typographic stars');
     assert.equal(T.blockMeter('x'), null);
-    assert.match(text(T.rollLine({ who: 'Selka', attempt: 'Persuade the lord', stat: 'Charm', difficulty: 'Very hard', total: 15, against: 17, degree: 'Partial failure', die: 12, modifier: 3 })),
-        /Selka: Persuade the lord, Charm, Very hard: 15 vs 17, partial failure\s*d20 12 \+3/);
+    assert.match(text(T.rollLine({ who: 'Heather', attempt: 'Persuade the lord', stat: 'Charm', difficulty: 'Very hard', total: 15, against: 17, degree: 'Partial failure', die: 12, modifier: 3 })),
+        /Heather: Persuade the lord, Charm, Very hard: 15 vs 17, partial failure\s*d20 12 \+3/);
     assert.match(text(T.changeChip(2, 'trust')), /\+2 trust/);
     assert.match(text(T.changeChip(-1)), /−1/);
     assert.match(text(T.severityMark('severe', 'Bruised shoulder')), /Bruised shoulder.*Severe/);
@@ -381,23 +380,23 @@ function chatOf(...records) {
 }
 
 const view = (over = {}) => ({ id: 1, rec: host.chat?.[1]?.extra?.roleplay_instructions || {}, modules: { state: true, emotions: true, relationships: true, plots: true, knowledge: true },
-    snapshot: { where: 'Elerian Keep stables', time: '6:40 AM', date: 'Springtide 14, 348', weather: 'light rain', present: 'Vesk of Belmere, Corven', environment: 'Rain on the stable roof.' },
-    showState: true, people: [{ name: 'Vesk of Belmere', fields: { mind: 'Getting the column out', heart: 'Protective' }, protected: {} }], profiles: [{ subject: 'Vesk of Belmere', facet: 'Dry', voice: 'Clipped', text: 'A marcher lord' }],
-    records: [], planning: '', roast: '', strip: { place: 'Elerian Keep stables', time: '6:40 AM', present: ['Vesk of Belmere'], source: 'header' }, presentNames: ['Vesk of Belmere'],
+    snapshot: { where: 'Elerian Keep stables', time: '6:40 AM', date: 'Blossomtide 14, 348', weather: 'light rain', present: 'Hale of Verath, Marten', environment: 'Rain on the stable roof.' },
+    showState: true, people: [{ name: 'Hale of Verath', fields: { mind: 'Getting the column out', heart: 'Protective' }, protected: {} }], profiles: [{ subject: 'Hale of Verath', facet: 'Dry', voice: 'Clipped', text: 'A marcher lord' }],
+    records: [], planning: '', roast: '', strip: { place: 'Elerian Keep stables', time: '6:40 AM', present: ['Hale of Verath'], source: 'header' }, presentNames: ['Hale of Verath'],
     saved: null, redraw() {}, extras: {}, ...over });
 
 test('Blend cast uses this reply, retains real zeroes and follows meter and clothing switches',()=>{
-    const person='Vesk of Belmere';
-    const old=reply({v10Changes:[{kind:'emotion',id:'vesk',subject:person,axes:{fury:2,dread:3}}]});
+    const person='Hale of Verath';
+    const old=reply({v10Changes:[{kind:'emotion',id:'hale',subject:person,axes:{fury:2,dread:3}}]});
     const now=reply({tracker:{characters:[{name:person,outfit:'Green coat'}]},v10Changes:[
-        {kind:'emotion',id:'vesk',subject:person,axes:{angry:4,scared:0}}]});
-    const later=reply({v10Changes:[{kind:'emotion',id:'vesk',subject:person,axes:{angry:10}}]});
+        {kind:'emotion',id:'hale',subject:person,axes:{angry:4,scared:0}}]});
+    const later=reply({v10Changes:[{kind:'emotion',id:'hale',subject:person,axes:{angry:10}}]});
     chatOf(old,now,later);
     let config=catalog.setOn(catalog.setMode(catalog.normalizeConfig(),'emotions','tray'),'characters.outfit',true);
-    const cast=(cfg=config, v={})=>buildTrayCards(view({id:2,rec:now.extra.roleplay_instructions,presentNames:[person,'Tavin'],...v}),cfg).find(card=>card.id==='characters').cast();
+    const cast=(cfg=config, v={})=>buildTrayCards(view({id:2,rec:now.extra.roleplay_instructions,presentNames:[person,'Jory'],...v}),cfg).find(card=>card.id==='characters').cast();
     assert.deepEqual(cast()[0].meters.map(m=>[m.id,m.value,m.delta]),[['angry',4,2],['scared',0,-3]]);
     assert.equal(cast()[0].outfit,'Green coat');
-    assert.equal(cast()[1].name,'Tavin');
+    assert.equal(cast()[1].name,'Jory');
     assert.deepEqual(cast()[1].meters,[]);
     assert.deepEqual(cast(catalog.setMode(config,'emotions','strip'))[0].meters,[]);
     assert.deepEqual(cast(config,{modules:{emotions:false}})[0].meters,[]);
@@ -413,13 +412,13 @@ test('the builder draws cards in the saved order and mode, from saved values', (
     const cards = buildTrayCards(view(), config);
     assert.deepEqual(cards.map(card => card.id), ['scene', 'characters']);
     const scene = cards[0];
-    assert.equal(scene.first, 'Elerian Keep stables · Springtide 14, 348, 6:40 AM');
+    assert.equal(scene.first, 'Elerian Keep stables · Blossomtide 14, 348, 6:40 AM');
     const body = all(scene.body().flat(5).filter(node => node instanceof Node_));
     assert.match(body, /Observable facts/);
     assert.match(body, /A cart with a split axle/);
     assert.match(body, /Gatehouse arch/);
     assert.match(body, /stable hands/);
-    assert.equal(cards[1].names[0], 'Vesk of Belmere');
+    assert.equal(cards[1].names[0], 'Hale of Verath');
     const off = buildTrayCards(view(), catalog.setMode(config, 'scene', 'off'));
     assert.deepEqual(off.map(card => card.id), ['characters']);
     const stripOnly = buildTrayCards(view(), catalog.setMode(config, 'scene', 'strip'));
@@ -439,7 +438,7 @@ test('a card with nothing in it is left out, and a switched-off field is not dra
 });
 
 test('characters show the faculty set, the thoughts and avatars only when their switches are on', () => {
-    chatOf(reply({ tracker: { characters: [{ name: 'Vesk of Belmere', doing: 'Checking the girth', thoughts: 'He wants an audience.', ego: 7, nerve: 4, faculty_body: 8, faculty_psyche: 5 }] } }));
+    chatOf(reply({ tracker: { characters: [{ name: 'Hale of Verath', doing: 'Checking the girth', thoughts: 'He wants an audience.', ego: 7, nerve: 4, faculty_body: 8, faculty_psyche: 5 }] } }));
     const plain = buildTrayCards(view(), catalog.normalizeConfig(undefined)).find(card => card.id === 'characters');
     const plainText = all(plain.body().flat(5).filter(node => node instanceof Node_));
     assert.doesNotMatch(plainText, /Ego|Nerve|audience|Checking/);
@@ -456,15 +455,15 @@ test('characters show the faculty set, the thoughts and avatars only when their 
 });
 
 test('values carried from an earlier reply say which reply they came from', () => {
-    const first = reply({ time: 'a', stateChanges: [{ name: 'Vesk of Belmere', fields: { mind: 'Getting the column out', heart: 'Protective' } }] });
-    const second = reply({ time: 'b', stateChanges: [{ name: 'Vesk of Belmere', fields: { heart: 'Wary' } }] });
+    const first = reply({ time: 'a', stateChanges: [{ name: 'Hale of Verath', fields: { mind: 'Getting the column out', heart: 'Protective' } }] });
+    const second = reply({ time: 'b', stateChanges: [{ name: 'Hale of Verath', fields: { heart: 'Wary' } }] });
     chatOf({ is_user: true, mes: 'go', extra: {} }, first, { is_user: true, mes: 'on', extra: {} }, second);
     assert.equal(replyNumber(2), 1);
     assert.equal(replyNumber(4), 2);
-    assert.equal(carriedFrom(4, 'Vesk of Belmere', 'mind'), 1, 'mind was set in reply 1');
-    assert.equal(carriedFrom(4, 'Vesk', 'heart'), null, 'a short name does not match; heart was set here for the full name only');
-    assert.equal(carriedFrom(4, 'Vesk of Belmere', 'heart'), null, 'heart was set in this reply');
-    const cards = buildTrayCards(view({ id: 4, rec: second.extra.roleplay_instructions, people: [{ name: 'Vesk of Belmere', fields: { mind: 'Getting the column out', heart: 'Wary' }, protected: {} }] }), catalog.normalizeConfig(undefined));
+    assert.equal(carriedFrom(4, 'Hale of Verath', 'mind'), 1, 'mind was set in reply 1');
+    assert.equal(carriedFrom(4, 'Hale', 'heart'), null, 'a short name does not match; heart was set here for the full name only');
+    assert.equal(carriedFrom(4, 'Hale of Verath', 'heart'), null, 'heart was set in this reply');
+    const cards = buildTrayCards(view({ id: 4, rec: second.extra.roleplay_instructions, people: [{ name: 'Hale of Verath', fields: { mind: 'Getting the column out', heart: 'Wary' }, protected: {} }] }), catalog.normalizeConfig(undefined));
     const characters = cards.find(card => card.id === 'characters');
     const body = all(characters.body().flat(5).filter(node => node instanceof Node_));
     assert.match(body, /Getting the column out.*from reply 1/s);
@@ -473,13 +472,13 @@ test('values carried from an earlier reply say which reply they came from', () =
 
 test('B80: each closed row carries its own headline, never "As of reply N" alone', () => {
     const earlier = reply({ time: 'a', v10Changes: [
-        { kind: 'emotion', id: 'vesk-feel', subject: 'Vesk of Belmere', axes: { angry: 4, scared: 3 } },
+        { kind: 'emotion', id: 'hale-feel', subject: 'Hale of Verath', axes: { angry: 4, scared: 3 } },
         { kind: 'fact', id: 'east-gate', text: 'The east gate is barred at night' },
-        { kind: 'knowledge', id: 'vesk-knows', subject: 'Vesk of Belmere', text: 'Corven carries the forged seal' },
+        { kind: 'knowledge', id: 'hale-knows', subject: 'Hale of Verath', text: 'Marten carries the forged seal' },
     ] });
     const latest = reply({ time: 'b', v10Changes: [
-        { kind: 'emotion', id: 'vesk-feel', subject: 'Vesk of Belmere', axes: { angry: 6, scared: 3, happy: 1, pain: 2 } },
-        { kind: 'relationship', id: 'vesk-selka', subject: 'Vesk of Belmere', other: 'Selka', level: 7, change: { delta: 1, reason: 'she kept the secret' } },
+        { kind: 'emotion', id: 'hale-feel', subject: 'Hale of Verath', axes: { angry: 6, scared: 3, happy: 1, pain: 2 } },
+        { kind: 'relationship', id: 'hale-heather', subject: 'Hale of Verath', other: 'Heather', level: 7, change: { delta: 1, reason: 'she kept the secret' } },
     ] });
     chatOf({ is_user: true, mes: 'go', extra: {} }, earlier, { is_user: true, mes: 'on', extra: {} }, latest);
     let config = catalog.normalizeConfig(undefined);
@@ -489,17 +488,17 @@ test('B80: each closed row carries its own headline, never "As of reply N" alone
     const cards = buildTrayCards(view({ id: 4, rec: latest.extra.roleplay_instructions, saved, records: [], capture: { pending: true, label: 'As of reply 1' } }), config);
     const byId = id => cards.find(card => card.id === id);
     const nodes = card => card.headline().flat(4).filter(node => node instanceof Node_);
-    assert.equal(byId('emotions').first, 'Vesk of Belmere: Angry 6, Scared 3, Pain 2', 'the strongest feelings, highest first');
+    assert.equal(byId('emotions').first, 'Hale of Verath: Angry 6, Scared 3, Pain 2', 'the strongest feelings, highest first');
     const meters = nodes(byId('emotions')).flatMap(node => node.byClass('ri-c-meterchip'));
     assert.equal(meters.length, 3);
     assert.equal(meters[0].byClass('ri-c-bar-fill')[0].style.width, '60%', 'drawn as a bar');
     assert.ok(meters[0].byClass('ri-c-trend').length, 'Angry moved up 2 since the earlier record');
     assert.equal(meters[2].getAttribute('data-tone'), '2', 'Pain is a body meter');
-    assert.match(byId('relationships').first, /Vesk of Belmere → Selka · closeness 7 · \+1 · she kept the secret/);
-    assert.match(byId('knowledge').first, /Corven carries the forged seal/, 'the newest thing learned, from an earlier reply');
+    assert.match(byId('relationships').first, /Hale of Verath → Heather · closeness 7 · \+1 · she kept the secret/);
+    assert.match(byId('knowledge').first, /Marten carries the forged seal/, 'the newest thing learned, from an earlier reply');
     assert.match(all(nodes(byId('knowledge'))), /reply 1/, 'with the reply it came from');
     assert.equal(byId('changes').first, 'The east gate is barred at night', 'the newest fact instead of "Facts on record"');
-    assert.match(byId('characters').first, /Vesk of Belmere \(Protective\)/, 'who is here with their mood');
+    assert.match(byId('characters').first, /Hale of Verath \(Protective\)/, 'who is here with their mood');
     for (const card of cards) {
         assert.doesNotMatch(card.first || '', /As of reply/, `${card.id} names no reply in its row`);
         if (card.family === 'story' && !['lore', 'changes'].includes(card.id)) assert.equal(card.asOf, 'As of reply 1', `${card.id} carries the note for the banner`);

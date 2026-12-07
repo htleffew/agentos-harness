@@ -131,12 +131,15 @@ function splitRandom(s) {
 }
 
 const parseCache = new Map();
+const PARSE_CACHE_MAX = 400;
+const PARSE_CACHE_MAX_TEXT = 20000;
 
 /** Read an entry's text as { sentAs, versions[] } (versions in panel form). Works for lorebooks this extension did not write. */
 export function parseContent(content, role = null) {
     const s = String(content ?? '').trim();
     const cacheKey = `${role}|${s}`;
-    if (parseCache.has(cacheKey)) return structuredClone(parseCache.get(cacheKey));
+    const cacheable = s.length <= PARSE_CACHE_MAX_TEXT;
+    if (cacheable && parseCache.has(cacheKey)) return structuredClone(parseCache.get(cacheKey));
     let result;
     const unwrap = (text) => {
         for (const k of ['system', 'ooc']) {
@@ -152,8 +155,10 @@ export function parseContent(content, role = null) {
     } else {
         result = { sentAs: outer.sentAs, versions: outer.body ? [toEdit(outer.body)] : [] };
     }
-    if (parseCache.size > 500) parseCache.clear();
-    parseCache.set(cacheKey, result);
+    if (cacheable) {
+        while (parseCache.size >= PARSE_CACHE_MAX) parseCache.delete(parseCache.keys().next().value);
+        parseCache.set(cacheKey, result);
+    }
     return structuredClone(result);
 }
 

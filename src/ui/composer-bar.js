@@ -103,7 +103,7 @@ export function setBarStatus(next) {
 export const barStatus = () => state.status;
 
 /**
- * A note in the status slot while the bar is idle (a route fallback, a route back, the spend warning).
+ * A note in the status slot while the bar is idle (B19: a route fallback, a route back, the spend warning).
  * notice: null, or { id, label, text, tone, count, actions: [{ label, run }], onDismiss }. The slot shows the short label;
  * a tap opens a popover with the full text, the actions and Dismiss. Running, ready and failed states take the slot first.
  */
@@ -289,7 +289,7 @@ function picturePopover(action, anchor) {
 
 /**
  * Tap on release, cancel on move-off, scroll or hold; keyboard activation uses click.
- * `keepFocus` never lets the control take focus from the message box (the wrap buttons).
+ * `keepFocus` never lets the control take focus from the message box (the wrap buttons, B42).
  */
 function wirePress(control, onTap, onHold, { keepFocus = false } = {}) {
     const tracker = createPressTracker({ onTap: () => { if (!control.disabled) onTap(); }, onHold });
@@ -326,7 +326,7 @@ function wirePress(control, onTap, onHold, { keepFocus = false } = {}) {
     });
 }
 
-// ---------- The wrap buttons ----------
+// ---------- The wrap buttons (B42) ----------
 
 function wrapPopover(wrap, anchor) {
     openPopover(anchor, [
@@ -351,6 +351,7 @@ function wrapButton(wrap) {
 
 function noticeButton(notice) {
     const full = notice.count > 1 ? `${notice.text} (${notice.count} notes)` : notice.text;
+    // B66: the label sits in its own span so a long one ends in an ellipsis inside the chip's padding, never cut at its edge.
     // Her ask of 4 December: a note is one small icon, the size of the other buttons; its words and Dismiss open on a tap.
     const control = h('button', { type: 'button', class: 'ri-bar-status-button ri-bar-notice ri-bar-alert', 'data-tone': notice.tone || 'problem',
         'aria-label': full, 'aria-haspopup': 'dialog', title: full }, icon(notice.icon || 'fa-circle-info'));
@@ -365,7 +366,7 @@ function noticeButton(notice) {
     return control;
 }
 
-// ---------- Background job activity ----------
+// ---------- Background job activity (B66) ----------
 
 /**
  * The longer background jobs, as src/job-activity.js reports them. activity: null, or { running: [...], recent: [...],
@@ -439,7 +440,7 @@ function activityButton(activity) {
     return control;
 }
 
-/** The status slot. While it has nothing to say, the wrap buttons take its reserved width, clear of the middle of the bar. */
+/** The status slot. While it has nothing to say, the wrap buttons (B42) take its reserved width, clear of the middle of the bar. */
 function statusSlot(wraps) {
     const { status } = state;
     const slot = h('div', { class: 'ri-bar-status' });
@@ -497,7 +498,7 @@ function layoutPins(row, pins, more) {
     const styles = getComputedStyle(row);
     const gap = parseFloat(styles.columnGap) || 0;
     const padding = parseFloat(styles.paddingLeft) + parseFloat(styles.paddingRight);
-    // The queue chip and the job activity chip each take their width and one gap before the pins get theirs.
+    // The queue chip and the job activity chip (B66) each take their width and one gap before the pins get theirs.
     const activity = row.querySelector(':scope > .ri-bar-activity');
     const wraps = row.querySelector(':scope > .ri-bar-wraps');
     const fitted = () => {
@@ -526,21 +527,23 @@ export async function saveSettingsNow() {
     try { await (await import('/script.js')).saveSettings(); } catch { /* the delayed save still runs */ }
 }
 
-// ---------- The fold handle and other fixed controls ----------
+// ---------- The fold handle and other fixed controls (B25) ----------
 
 const HANDLE_EDGE_PX = 4;
 const HANDLE_STEP_PX = 8;
 const CLICKABLE = 'button, a, input, select, textarea, summary, label, [role="button"], [tabindex], [onclick]';
 const clickable = node => node.matches?.(CLICKABLE) || getComputedStyle(node).cursor === 'pointer';
 
-/** The elements that sit above the fold handle at five by three points of its hit box. */
-function handleBlockers(fold) {
-    const box = fold.getBoundingClientRect();
+/**
+ * The elements that sit above the fold's own layer at five by three points of a spot. `probe` stands in for the
+ * fold at a spot it has not moved to yet, so the whole test is reads.
+ */
+function handleBlockers(probe, rect) {
     const found = new Set();
     for (const fx of [0.1, 0.3, 0.5, 0.7, 0.9]) {
         for (const fy of [0.15, 0.5, 0.85]) {
-            const stack = document.elementsFromPoint(box.x + box.width * fx, box.y + box.height * fy);
-            const mine = stack.findIndex(node => fold.contains(node));
+            const stack = document.elementsFromPoint(rect.x + rect.width * fx, rect.y + rect.height * fy);
+            const mine = stack.indexOf(probe);
             for (const node of mine < 0 ? stack : stack.slice(0, mine)) if (!state.root.contains(node)) found.add(node);
         }
     }
@@ -591,24 +594,43 @@ export function clearFoldHandle() {
     const now = Date.now();
     if (sig === lastFoldCheck.sig && now - lastFoldCheck.at < 250) return;
     lastFoldCheck = { sig, at: now };
-    const set = (shift, z) => {
-        fold.style.setProperty('--ri-fold-shift', `${shift}px`);
-        if (z) fold.style.setProperty('--ri-fold-z', String(z)); else fold.style.removeProperty('--ri-fold-z');
-    };
-    set(0, 0);
-    if (!handleBlockers(fold).length) return;
-    const limit = Math.floor((root.getBoundingClientRect().width - fold.getBoundingClientRect().width) / 2) - HANDLE_EDGE_PX;
-    for (let step = 0; step <= limit; step += HANDLE_STEP_PX) {
-        for (const shift of step ? [-step, step] : [0]) {
-            set(shift, 0);
-            const covering = handleBlockers(fold);
-            if (covering.some(clickable)) continue;
-            if (covering.length) set(shift, zAbove(covering));
-            lastFoldCheck.sig = sig.replace(/[^|]+$/, fold.style.getPropertyValue('--ri-fold-shift') || '0');
-            return;
-        }
+
+    // One read of the fold, then hit-test every candidate spot against a probe at the fold's own layer, so the page
+    // lays out once instead of once per step. Writing the shift between tests was the O(N) freeze.
+    const current = Math.abs(parseFloat(fold.style.getPropertyValue('--ri-fold-shift'))) || 0;
+    const box = fold.getBoundingClientRect();
+    const bar = root.getBoundingClientRect();
+    const height = box.height, width = box.width;
+    const x0 = box.x - current; // the fold's spot with no shift
+    const limit = Math.floor((bar.width - width) / 2) - HANDLE_EDGE_PX;
+    const holder = fold.parentElement;
+    let probe = null;
+    if (holder && document.createElement) {
+        const top = box.top - holder.getBoundingClientRect().top;
+        probe = document.createElement('div');
+        probe.setAttribute('aria-hidden', 'true');
+        probe.style.cssText = `position:absolute;left:0;right:0;pointer-events:auto;background:transparent;top:${top}px;height:${height}px;z-index:2;`;
+        holder.append(probe);
     }
-    set(0, 0);
+    let chosen = null;
+    if (probe) {
+        for (let step = 0; step <= limit && !chosen; step += HANDLE_STEP_PX) {
+            for (const shift of step ? [-step, step] : [0]) {
+                const covering = handleBlockers(probe, { x: x0 + shift, y: box.y, width, height });
+                if (covering.some(clickable)) continue;
+                chosen = { shift, covering };
+                break;
+            }
+        }
+        probe.remove();
+    } else {
+        chosen = { shift: 0, covering: handleBlockers(fold, box) };
+    }
+    const shift = chosen ? chosen.shift : 0;
+    const z = chosen && chosen.covering.length ? zAbove(chosen.covering) : 0;
+    fold.style.setProperty('--ri-fold-shift', `${shift}px`);
+    if (z) fold.style.setProperty('--ri-fold-z', String(z)); else fold.style.removeProperty('--ri-fold-z');
+    lastFoldCheck.sig = sig.replace(/[^|]+$/, `${shift}px`);
 }
 
 /** Re-check the handle when the page resizes or another extension changes the send area. */
@@ -672,8 +694,9 @@ export function renderBar() {
     root.replaceChildren(h('div', { class: 'ri-bar-handle-row' }, context.enabled && fold), row,
         h('div', { class: 'ri-bar-strip', 'aria-hidden': 'true' }), state.live);
     let overflow = [];
-    // The two-row button shows when pins are hidden for lack of room, and while two rows are on.
-    const relayout = () => { rows.hidden = false; overflow = layoutPins(row, pins, more); rows.hidden = !twoRows && !overflow.length; if (rows.hidden) overflow = layoutPins(row, pins, more); };
+    // The two-row button shows when pins are hidden for lack of room, and while two rows are on. When nothing
+    // overflows every pin already fits, so hiding the button needs no second fit.
+    const relayout = () => { rows.hidden = false; overflow = layoutPins(row, pins, more); rows.hidden = !twoRows && !overflow.length; };
     relayout();
     state.relayout = relayout;
     wirePress(more, () => moreMenu(more, overflow), () => moreMenu(more, overflow));

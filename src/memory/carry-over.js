@@ -1,4 +1,4 @@
-// Continue in a new chat (memory DESIGN 8.3). The story's canon and its current state move into a carry-over book bound to
+// Continue in a new chat (memory DESIGN 8.3, MB9). The story's canon and its current state move into a carry-over book bound to
 // the fresh chat; the old chat's habits stay behind.
 //
 //   1. Code collects what the story holds now: the current-state set, open threads, the chapter view, stat sheets and the alias
@@ -8,7 +8,7 @@
 //   3. Code drops every sentence of the synopsis, the opening and the book that shares a run of eight words with the parent's
 //      last 50 replies, then writes the book "RI Carry-over, <new chat name>" through the shared book writer (book-writer.js):
 //      a Constant synopsis; one entry per main character; keyword entries for facts, places, items and open threads, keyed by
-// subject and aliases; secrets with their holders in a fixed last line ("Known to: Vesk, Selwyn."); stat sheets as
+//      subject and aliases; secrets with their holders in a fixed last line ("Known to: Hale, Brannic."); stat sheets as
 //      disabled entries with their locks; a disabled first entry that names the parent chat and the message the book reflects.
 //   4. The book is bound to the new chat (SillyTavern's chat book), "Recall manages this book" is on for it, and the stat
 //      sheets start in the new chat's records, locked where they were locked in the parent.

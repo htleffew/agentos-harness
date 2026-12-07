@@ -46,8 +46,7 @@ export const tabs = [
 ];
 
 // Pages, in nested-tab order. A nested tab with several pages shows them as a row of sections until
-// Merges them. A bridge stands in for a nested tab whose page another ticket builds, and links to
-// where its settings live today; a registered page with the nested tab's name replaces it.
+// B6 merges them. A registered page with the nested tab's name leads that tab.
 const PAGES = [
     { id:'state', tab:'scene', label:'Current scene', help:'Edit where the scene is, who’s there or how someone is doing.',
         explain: {
@@ -192,26 +191,6 @@ const PAGES = [
                 { icon: 'fa-list-check', label: 'Read the notes', description: 'The extension checks for stock phrases like “jaw clenched” on your device and can show matches in the Notes card under the reply.' },
             ],
         } },
-    { id:'bridge-bar', tab:'bar', label:'Bar', help:'Find the bar settings and see when Reply suggestions calls a model.', withoutChat:true, aliases:'pins composer toolbar Options Reply suggestions',
-        explain: {
-            caption: 'The quick action bar is the row above the message box where you can keep quick actions such as Continue.',
-            steps: [
-                { icon: 'fa-bars-staggered', label: 'Find the settings', description: 'You can tap Open Setup, Advanced below and find Quick action bar.' },
-                { icon: 'fa-thumbtack', label: 'Pin a quick action', description: 'Under Quick action bar, you can open Library and pin the quick actions you want to use in chat.' },
-                { icon: 'fa-comment', label: 'Generate reply suggestions', description: 'You can open a pinned Reply suggestions quick action to see its prompt, then tap Generate to send a separate model call.' },
-            ],
-        },
-        bridge:{ page:'v10', anchor:'#ri-composer-settings', text:'The bar’s pins are set in Setup, Advanced, Quick action bar until this page is built.' } },
-    { id:'bridge-library', tab:'library', label:'Library', help:'Find a quick action you can copy, edit and pin above the message box.', withoutChat:true, aliases:'manage quick actions saved actions Options Reply suggestions',
-        explain: {
-            caption: 'A quick action is a saved way to do something like continuing a reply or sending an instruction with it.',
-            steps: [
-                { icon: 'fa-layer-group', label: 'Quick actions by task', description: 'You can tap Open Setup, Advanced below to find the Library link under Quick action bar.' },
-                { icon: 'fa-pen', label: 'Your own wording', description: 'You can tap Duplicate to make a separate quick action, then change the instruction to send under Next-reply guidance.' },
-                { icon: 'fa-thumbtack', label: 'Keep it nearby', description: 'You can pin the quick action to the bar above the message box.' },
-            ],
-        },
-        bridge:{ page:'v10', anchor:'#ri-composer-library', text:'The library opens from Setup, Advanced, Quick action bar until this page is built.' } },
     { id:'sent', tab:'replies', label:'Reply guidance history', help:'Look up what you asked the model to do and queue an instruction to send again.', legacyLabel:'What was sent', aliases:'receipt review reply notes swipe alternate version',
         explain: {
             caption: 'A reply receipt is the saved record of the instructions sent with one reply and any checks that ran.',
@@ -249,26 +228,6 @@ const PAGES = [
                 { icon: 'fa-circle-info', label: 'Find the version', description: 'The extension version, and links to the preset and the quick action bar.' },
             ],
         } },
-    { id:'bridge-presets', tab:'presets', label:'Preset prompts', help:'Choose and reorder prompts for the active Chat Completion preset.', withoutChat:true, aliases:'Presets',
-        explain: {
-            caption: 'You can choose and reorder the prompts for the active Chat Completion preset.',
-            steps: [
-                { icon: 'fa-layer-group', label: 'Choose a preset', description: 'You can choose the active preset in SillyTavern’s Chat Completion settings.' },
-                { icon: 'fa-terminal', label: 'Edit its prompts', description: 'You can edit the advanced prompts for that preset in Setup, Advanced.' },
-                { icon: 'fa-arrow-up-arrow-down', label: 'Reorder the blocks', description: 'You can set the order the preset’s blocks are sent in.' },
-            ],
-        },
-        bridge:{ page:'v10', match:'Active preset', text:'The active preset is shown in Setup, Advanced until this page is built.' } },
-    { id:'bridge-memory', tab:'memory', label:'Memory', help:'Find the settings for chapter summaries and looking up facts in World Info.', withoutChat:true, aliases:'budget recall',
-        explain: {
-            caption: 'The saved story record holds this chat’s details and the summaries you keep as you play.',
-            steps: [
-                { icon: 'fa-book-open', label: 'Find the controls', description: 'You can follow the link below to Setup, Memory.' },
-                { icon: 'fa-list-check', label: 'Summarize a chapter', description: 'In Chapters, you can allow a model call when you close a chapter or when it reaches a limit on replies or length.' },
-                { icon: 'fa-magnifying-glass', label: 'Look up book entries', description: 'Under Recall, you can turn on World Info recall and see which books you’ve switched on for recall in World Info permissions.' },
-            ],
-        },
-        bridge:{ page:'memory', anchor:'#ri-memory-settings', text:'Memory settings sit in Setup, Memory.' } },
     { id:'settings', tab:'connections', label:'Connections', help:'Choose a model connection for each job and decide which jobs can run on their own.', aliases:'connection profile provider request automation more room writer rules word list', withoutChat:true,
         explain: {
             caption: 'A connection is how you reach a model, a Connection Profile is one saved in SillyTavern, and a route pairs a connection with a model.',
@@ -299,16 +258,6 @@ const PAGES = [
                 { icon: 'fa-comment', label: 'Without a match', description: 'If the extension finds no match, you’ll see a message saying so and it sends no model call.' },
             ],
         } },
-    { id:'bridge-prompts', tab:'prompts', label:'Prompts', help:'Find a prompt and open the editor where you can change its wording.', withoutChat:true, aliases:'prompt manager instructions',
-        explain: {
-            caption: 'An extension prompt is the wording for a model job such as planning the next scene.',
-            steps: [
-                { icon: 'fa-book-open', label: 'Find it by feature', description: 'You can find the prompt under its feature below and tap Edit to go to the editor.' },
-                { icon: 'fa-list-check', label: 'Find writing prompts', description: 'You can find prompts for planning and writing replies under Advanced prompts in Features.' },
-                { icon: 'fa-pen', label: 'Save the wording', description: 'You can tap Update to save the wording for every chat using that prompt, or every chat using the version you edited if it has several.' },
-            ],
-        },
-        bridge:{ page:'v10', anchor:'#ri-planning-prompts', text:'Each page lists its own prompts at its foot. The advanced prompts sit in Setup, Advanced until this page is built.' } },
 ];
 
 // Registered modules keep their renderers. Their menu explanations are keyed by the same page IDs.
@@ -670,7 +619,7 @@ export function placeRegistered(entry) {
 
 /**
  * The tree with registered pages placed: each top tab's nested tabs, each nested tab's pages in order.
- * A registered page that leads a nested tab comes first there and replaces that tab's bridge.
+ * A registered page that leads a nested tab comes first there.
  */
 export function buildTree(registered = []) {
     const extra = new Map();
@@ -688,7 +637,6 @@ export function buildTree(registered = []) {
             const leading = own.filter(page => page.leads);
             const rest = own.filter(page => !page.leads).sort((a,b)=>(a.order ?? 999)-(b.order ?? 999));
             let list = [...leading, ...base, ...rest];
-            if (own.length) list = list.filter(page => !page.bridge);
             if (item.id === 'scene' && hints.openingFirst()) list = [...list.filter(page => page.id === 'opening'), ...list.filter(page => page.id !== 'opening')];
             return { ...item, top:top.id, pages:list.map(page => ({ ...page, subgroup:item.label })) };
         });
@@ -725,7 +673,7 @@ export function pathName(tree, id) {
 export function findDestinations(query) {
     const words = String(query).toLowerCase().match(/[\p{L}\p{N}]+/gu)?.filter(word=>!['a','an','the'].includes(word)) || [];
     if (!words.length) return [];
-    return pages.filter(page=>!page.bridge).flatMap(page=>{
+    return pages.flatMap(page=>{
         const name = page.label.toLowerCase();
         const terms = [name,page.section,page.subgroup,page.help,page.legacyLabel,page.aliases].join(' ').toLowerCase();
         if (!words.every(word=>terms.includes(word))) return [];

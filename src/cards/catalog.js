@@ -1,5 +1,6 @@
 // The card catalog (DESIGN.md 6.2 and 6.3): every card, section and field the reply tray can show, as data.
-// Capture reads captureFields(). Each field has a capture hint and its reply card reads the corresponding value.
+// It is the single list of fields capture asks for. MB3 reads `captureFields()`; B20 built its rows (renderers in
+// src/ui/cards/, one module per card) and gives each of them a capture hint (HINTS below); B22 draws the Roll and Stats cards.
 //
 // Saved values (the per-reply tracker values of the memory design, 3.3) live in the reply's own record, one
 // set per swipe, under `rec.tracker`:
@@ -230,7 +231,7 @@ export function allFields() {
     return CARDS.flatMap(card => card.sections.flatMap(section => section.fields.map(field => ({ card, section, field, key: fieldKey(card.id, field.id) }))));
 }
 
-/** A card is available when its renderer registers. */
+/** Whether a card, section or field is built: its owner is B11 or B20, whose renderers ship. B22 flips its own on adding a renderer. */
 const built = new Set(['B11', 'B20']);
 export function markBuilt(owner) { built.add(owner); }
 export const isBuilt = item => built.has(item.owner);
@@ -336,7 +337,7 @@ export function captureFields(config, modules = {}) {
  */
 export const HINTS = Object.freeze({
     'scene.detail': 'one concrete detail of the world this reply shows, in one sentence',
-    'map.grid': 'the current room as a text grid of at most 12 lines and 32 columns, one letter per person or object, then one legend line per letter, "V: Vesk"',
+    'map.grid': 'the current room as a text grid of at most 12 lines and 32 columns, one letter per person or object, then one legend line per letter, "H: Hale"',
     'characters.conditions': 'each condition with its severity, mild, moderate or severe, separated by semicolons: "sprained ankle (moderate); fever (mild)"',
     'emotions.side': 'the side of the character this moment brings out',
     'emotions.read': 'how the character reads the moment',

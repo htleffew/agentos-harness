@@ -1,10 +1,16 @@
-// Review compares the user-authored portion of a World Info entry. Entries written by the extension are excluded.
-// How each writer marks what it wrote:
+// Whose World Info entry is this (B78). Only an entry Heather wrote counts as "your entry" for the review list: the
+// clash and duplicate pairs Tidy rules on (flags.js entryPairs) leave out every entry the extension wrote, and an entry
+// of hers that the extension appended lines to is compared on her own text only.
+//
+// Her words, 1 December: "And now I'm getting all of these clashes with your entry, but I didn't write any personal
+// entries. These are entries that the extension wrote."
+//
+// How each writer marks what it wrote (B78 ticket Notes list every path):
 //   - the shared book writer (Story World, Tracker, carry-over books): the book's extensions.ri_generated with its kind,
 //     and on each entry extensions.ri_generated with a checksum of the text it wrote (book-writer.js);
 //   - Export as World Info book: the book's extensions.ri_export with a checksum per entry (story-world-book.js); an
-// older export can lack the marker and is known by its name, "Story World export, <chat>";
-//   - additions to books ("Story may add to this book") and story events from chapters: rows of the additions log in
+//     export saved before B78 has no marker and is known by its name, "Story World export, <chat>";
+//   - additions to her books ("Story may add to this book") and story events from chapters: rows of the additions log in
 //     chat metadata, ri_memory.additions (additions.js, event-seeds.js);
 //   - the older Story World sets: extensions.ri.type "world" with auto or rollup on entries code filed (world.js).
 // An entry the extension wrote that she changed since is hers: its text no longer matches the checksum, or no longer
@@ -84,14 +90,6 @@ export function entryAuthor({ name, data, entry, additions = [] }) {
     }
     if (!own.trim()) return ext('Only lines the extension added are in it.');
     return mine(own, lines.length ? 'your text, without the lines the extension added' : '');
-}
-
-/** Whether a book is the extension's own: 'generated', 'export' or '' for a book of hers. */
-export function bookAuthor(name, data) {
-    const book = bookMarkerOf(data);
-    if (book) return 'generated';
-    if (exportMarkerOf(data) || isExportName(name)) return 'export';
-    return '';
 }
 
 /**

@@ -68,29 +68,6 @@ export function replyLabels(chat = ctx().chat || []) {
 /** A message of the story, yours or not, whether or not it is hidden from the AI now. */
 export const isStory = m => !!m && (!m.is_system || isHidden(m));
 
-// How many chat messages were in the finished prompt of the last reply. It is counted from the prompt itself, after
-// every extension (Message Limit included) has had its turn, so it is what the AI was really sent.
-let handed = null;
-/** Record the finished prompt. messages: the prompt's list of { role, content }. */
-export function notePromptSent(messages) {
-    try {
-        const chat = ctx().chat || [];
-        const n = messages.filter(m => m && (m.role === 'user' || m.role === 'assistant')).length;
-        const open = chat.filter(m => m && !m.is_system).length;
-        handed = { n, open, chatId: String(ctx().getCurrentChatId?.() || '') };
-    } catch { /* only a count */ }
-}
-
-/** What the AI is sent from this chat: how many messages there are, how many are hidden, and how many went out last. */
-export function chatReach() {
-    const chat = ctx().chat || [];
-    const hidden = chat.filter(isHidden).length;
-    const open = chat.filter(m => m && !m.is_system).length;
-    const mine = handed && handed.chatId === String(ctx().getCurrentChatId?.() || '') ? handed : null;
-    // One message of slack: a swipe leaves out the reply being replaced.
-    return { total: chat.length, hidden, open, last: mine ? mine.n : null, cut: mine ? Math.max(0, mine.open - mine.n - 1) : 0 };
-}
-
 /** Number of messages World Info counts for the scan of this generation. */
 export function scanLength(type) {
     const chat = ctx().chat || [];
@@ -207,7 +184,7 @@ export function overridePayloadFor(source, { schema, mode = 'schema', effort = '
     const payload = {};
     // A saved profile may name Google AI Studio 'google' or 'makersuite'; Vertex AI is 'vertexai'. All three reach Gemini.
     const gemini = geminiSource(source);
-    // The schema form: 'native' as written, 'gemini' the Gemini-safe subset (a Gemini model behind NanoGPT,
+    // The schema form (B65): 'native' as written, 'gemini' the Gemini-safe subset (a Gemini model behind NanoGPT,
     // OpenRouter or a Custom relay may be handed the schema unconverted), 'prompt' no schema field at all (askFull states
     // the schema in the system text). A Gemini source always gets the converted responseSchema.
     const shape = form || (gemini || geminiModel(model, source) ? 'gemini' : 'native');
@@ -219,7 +196,7 @@ export function overridePayloadFor(source, { schema, mode = 'schema', effort = '
         payload.json_schema = { name: String(schema.name || 'answer'), strict: !(safe && !gemini), value: safe && !gemini ? geminiSchema(schema.value) : schema.value,
             ...(schema.description ? { description: String(schema.description) } : {}) };
         // SillyTavern sends responseSchema to Gemini in place of json_schema.value when the request carries one, and
-        // still sets the JSON mime type from json_schema.
+        // still sets the JSON mime type from json_schema (B65).
         if (gemini) payload.responseSchema = geminiSchema(schema.value);
     }
     if (schema?.value && mode === 'tool' && shape !== 'prompt') {
@@ -240,7 +217,7 @@ export function overridePayloadFor(source, { schema, mode = 'schema', effort = '
         if (source === 'custom') payload.custom_include_body = includeBodyWith(includeBody, 'reasoning_effort', effort);
         else if (source === 'nanogpt') payload.reasoning_effort = NANOGPT_EFFORT[effort] || effort;
         else if (gemini !== 'makersuite' || raised) payload.reasoning_effort = effort;
-        // Reasoning off also turns off SillyTavern's "Request model reasoning" a saved preset may carry, which the
+        // B70: reasoning off also turns off SillyTavern's "Request model reasoning" a saved preset may carry, which the
         // server reads as thinking on for Claude, Gemini, Moonshot and Z.AI.
         if (source === 'openrouter' || effort === 'none') payload.include_reasoning = false;
         else if (raised && (gemini || source === 'claude')) payload.include_reasoning = true;
@@ -270,7 +247,7 @@ export async function probeCustomUrl(url, { timeoutMs = 4000, signal } = {}) {
     return (await probeStatus({ chat_completion_source: 'custom', custom_url: String(url) }, { timeoutMs, signal })).ok;
 }
 
-// TauriTavern (2.4.0 and later) turns a failed status command into a red "Backend Error" toast from its Rust side,
+// B64: TauriTavern (2.4.0 and later) turns a failed status command into a red "Backend Error" toast from its Rust side,
 // whoever asked: the command logs a user-visible error, the bridge (backend-error-bridge.js) calls
 // `window.dispatchEvent(new CustomEvent('tauritavern:backend-error'))`, and the listener script.js added at startup calls
 // toastr. A listener of RI's cannot stop it: on window, listeners run in the order they were added, capture or not
@@ -280,13 +257,13 @@ export async function probeCustomUrl(url, { timeoutMs = 4000, signal } = {}) {
 // answered with an error); a probe that answers holds none, so her own status checks still toast.
 const HOST_ERROR_EVENT = 'tauritavern:backend-error';
 const STATUS_ERROR = /status/i;
-// The host shows "Failed to generate chat completion" when a model request fails.
+// B66: the toast a failed model request raises ("Failed to generate chat completion: ...", her phone, 28 November).
 const REQUEST_ERROR = /chat completion|generat|request/i;
 const quietTickets = [];
 let quietWrapped = false;
 let hostDispatch = null;
 
-// While one of RI's own model requests is in flight, a host error toast is held back for HELD_MS. A request of RI's
+// B66: while one of RI's own model requests is in flight, a host error toast is held back for HELD_MS. A request of RI's
 // that fails claims one held toast and drops it; a toast nobody claims is shown when its time is up, so an error of her
 // own (a reply that failed while a capture ran) still reaches her, a moment late. TauriTavern raises the toast just
 // before the error reaches RI, and a ticket (below) catches one that comes just after.
@@ -338,7 +315,7 @@ function wrapHostErrors() {
 }
 
 /**
- * Send one of RI's own model requests without the host's error toast. The background jobs, route tests and the
+ * Send one of RI's own model requests without the host's error toast (B66). The background jobs, route tests and the
  * taps she waits on all send through here, so a chain of failed routes raises no stack of "Backend Error" toasts; a tap
  * that fails shows its one error from RI, on the page that started it. A request RI stopped (its time limit or her Stop)
  * holds a two-minute ticket, since the host's command can still end later with an error.
@@ -393,7 +370,7 @@ export async function probeStatus(body, { timeoutMs = 4000, signal, clock = Date
         if (answered) { quiet(); if (kind !== 'ok') quietHostError(STATUS_ERROR, 5000); }
         return { ok: kind === 'ok', kind, models: [], message: '', ms: clock() - started, ...extra };
     };
-    // A hard limit. TauriTavern 2.4.0's status command for a Custom address waits, with no time limit, for an answer
+    // B72: a hard limit. TauriTavern 2.4.0's status command for a Custom address waits, with no time limit, for an answer
     // in its own "Allow custom endpoint?" window, and a host fetch need not end when its signal aborts; so the probe
     // stops waiting at its limit whatever the host does.
     let expire;
@@ -440,7 +417,7 @@ export async function ollamaLoaded(url, model, { timeoutMs = 2500 } = {}) {
     let expire;
     const expired = new Promise((_, reject) => { expire = reject; });
     expired.catch(() => {});
-    // A hard limit, as for probeStatus: the look ends at its limit even when the host's fetch ignores the abort.
+    // B72: a hard limit, as for probeStatus: the look ends at its limit even when the host's fetch ignores the abort.
     const timer = setTimeout(() => { controller.abort(); expire(new Error('timed out')); }, timeoutMs);
     try {
         const response = await Promise.race([globalThis.fetch(`${serverRoot(url)}/api/ps`, { signal: controller.signal }), expired]);
@@ -490,7 +467,7 @@ const HTTP_STATUS = Object.freeze({ 'Bad Request': 400, Unauthorized: 401, 'Paym
     'Internal Server Error': 500, 'Bad Gateway': 502, 'Service Unavailable': 503, 'Gateway Timeout': 504 });
 
 /**
- * a provider's sentence kept whole. Text up to max characters stays as it is; a longer text ends at the last sentence
+ * B71: a provider's sentence kept whole. Text up to max characters stays as it is; a longer text ends at the last sentence
  * end before max (a period, question or exclamation mark followed by a space), else at the last word with an ellipsis.
  * NanoGPT's quota message lost its tail mid-sentence ("... at nano-gpt.com/subscription to .") at a fixed 200 characters.
  */
@@ -506,7 +483,7 @@ export function wholeSentences(text, max = 600) {
 }
 
 /**
- * The provider's own words from an error SillyTavern's request services threw, kept whole to 600 characters.
+ * The provider's own words from an error SillyTavern's request services threw, kept whole to 600 characters (B65, B71).
  * ConnectionManagerRequestService.sendRequest throws "API request failed" with the real error as its cause;
  * ChatCompletionService.sendRequest throws json.error.message: Google's own message for makersuite and vertexai, and only
  * the HTTP status text ("Bad Request") for OpenAI-compatible sources, whose body SillyTavern 1.19 logs on its server only.
@@ -541,7 +518,7 @@ async function withProviderError(send, signal) {
     }
 }
 
-// ---------------------------------------------------------------- the schema form ladder
+// ---------------------------------------------------------------- the schema form ladder (B65)
 
 /** The schema forms in the order a refusal steps through them. */
 export const SCHEMA_FORMS = Object.freeze(['native', 'gemini', 'prompt']);

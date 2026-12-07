@@ -1,11 +1,11 @@
-// Story rules. A short list of rules per chat or per story event set, each one sentence built from
+// Story rules (B41, audit A13 rec. 2). A short list of rules per chat or per story event set, each one sentence built from
 // pickers: When [a condition] then [an effect], [once | each time it becomes true | at most every N replies]. Code checks
 // the rules after each capture commit (to show what the next reply will carry) and before each reply (to decide); nothing
 // calls a model.
 //
 // Conditions read what capture already stored on the replies of the showing swipes:
-// field one of a character's eight meters is at least or at most a number
-// step one of a character's meters moved by a step of (-5 to +5) in the newest captured reply
+//   field    one of a character's eight meters (B76) is at least or at most a number
+//   step     one of a character's meters moved by a step of B40 (-5 to +5) in the newest captured reply
 //   due      a Pending thread is due within a story time (its due time read against the story clock)
 //   replies  the reply being written is reply N or later
 // Effects:
@@ -31,14 +31,16 @@ export const STEP_MAX = 5;
 const PER_SUBJECT = new Set(['emotions', 'relationships', 'characters']);
 
 /**
- * Each condition reads one of the eight meters on a scale from 0 to 10.
+ * The numbers a condition can read: the eight meters of src/memory/meters.js, each 0 to 10 (B76). Her list of 1 December
+ * named the eight; Ego, Nerve, Body (faculty) and Psyche (faculty) were not in it, and on the relationship level her
+ * answer the same day was "Drop it from rules". Capture still keeps the level for the Story World page.
  */
 export const NUMBERS = Object.freeze(METERS.map(m => Object.freeze({ id: `emotions.axes.${m.id}`, card: 'emotions', field: 'axes', axis: m.id, label: m.label, group: m.group, meaning: m.meaning, steps: true, max: 10 })));
 export const numberById = id => NUMBERS.find(n => n.id === id) || null;
 
-/** Older rules read fury as Angry and dread as Scared. */
+/** Values a rule saved before B76 reads that now carry another name: fury reads Angry, dread reads Scared. */
 export const RENAMED = Object.freeze({ 'emotions.axes.fury': 'emotions.axes.angry', 'emotions.axes.dread': 'emotions.axes.scared' });
-/** Older fields that rules no longer read. */
+/** Values a rule saved before B76 reads that the extension no longer tracks for rules. */
 export const RETIRED = Object.freeze(new Set(['emotions.axes.tenderness', 'emotions.axes.yearning', 'relationships.level',
     'characters.ego', 'characters.nerve', 'characters.faculty_body', 'characters.faculty_psyche']));
 export const STALE_NOTE = 'This rule reads a value the extension no longer tracks';
@@ -74,7 +76,7 @@ export function normalRule(r = {}) {
     const w = r.when || {};
     const kind = CONDITIONS[w.kind] ? w.kind : 'field';
     const reads = RENAMED[w.number] || w.number;
-    // a rule on a value no longer tracked keeps what it read, never fires and waits for Edit or Delete
+    // a rule on a value no longer tracked keeps what it read, never fires and waits for Edit or Delete (B76)
     const stale = (kind === 'field' || kind === 'step') && RETIRED.has(reads);
     const number = numberById(reads) || NUMBERS[0];
     const when = { kind };
@@ -105,7 +107,7 @@ export const blankRule = () => normalRule({});
 export const isStale = rule => !!normalRule(rule).when.stale;
 
 /**
- * Rewrite saved rules in place on load: a rule on fury reads Angry and one on dread reads Scared. Returns true when
+ * Rewrite saved rules in place on load: a rule on fury reads Angry and one on dread reads Scared (B76). Returns true when
  * a rule changed, so the caller saves.
  */
 export function migrateRules(list) {
@@ -206,7 +208,7 @@ export function readings(tracker, number) {
         if (!isObject(item)) continue;
         const name = PER_SUBJECT.has(number.card) ? clean(plain(item.name) ?? item.pair) : '';
         const cell = plain(item[number.field]);
-        // an old reply's fury or dread reads as Angry or Scared
+        // an old reply's fury or dread reads as Angry or Scared (B76)
         const value = number.axis ? finite(axisCell(cell, number.axis) ?? null) : finite(cell);
         const moved = item[`${number.field}_steps`];
         const stepRaw = number.axis ? axisCell(moved, number.axis)?.step : moved?.step;

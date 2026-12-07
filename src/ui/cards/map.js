@@ -1,5 +1,5 @@
 // Map (DESIGN 6.2, from Vexa's World Map): the current room as a text grid with who and what stands where. Capture
-// writes the grid lines and then one legend line per letter ("V: Vesk"); the legend draws as chips under the grid.
+// writes the grid lines and then one legend line per letter ("H: Hale"); the legend draws as chips under the grid.
 import { h } from '../dom.js';
 import { chipList, textGrid } from '../card-templates.js';
 import { read, trackerOf } from './shared.js';

@@ -49,9 +49,9 @@ function fieldOrigins(history, field, structured) {
 }
 
 /**
- * The records of the memory store as correction sources: one source per current record, read from the fold, so the
+ * The records of the memory store as correction sources (MB7): one source per current record, read from the fold, so the
  * correction search finds the same facts the request and the Story World page read. Empty until the chat's memory moved
- * into chat data.
+ * into chat data (MB2).
  */
 export function recordSources(chat, meta) {
     if (!meta?.[MEMORY]?.imported) return [];

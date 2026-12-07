@@ -1,4 +1,4 @@
-// SillyTavern's phone layout on every touch screen, however wide.
+// SillyTavern's phone layout on every touch screen, however wide (B45; DECISIONS.md, 2026-11-25).
 //
 // SillyTavern switches to its phone layout below a width breakpoint (`max-width: 1000px` in css/mobile-styles.css and
 // a few blocks of style.css), so the unfolded Fold at 1040 CSS px gets the desktop layout: a half-width chat column,
@@ -18,6 +18,8 @@ const LOG = '[Roleplay Instructions] touch layout:';
 
 /** Rules this module rewrote, with their original media text, so the switch can put them back. */
 const changed = new Map();
+/** What each sheet looked like when it was last read, so a sheet that has not changed is not walked again. */
+let scanned = new WeakMap();
 let watching = false;
 let queued = 0;
 
@@ -56,6 +58,27 @@ function rulesOf(sheet) {
     try { return sheet?.cssRules || []; } catch { return []; } // a cross-origin sheet cannot be read
 }
 
+/** The document's top-level sheets. A page or a node test may have none. */
+function sheetsOf(doc) {
+    try { return doc?.styleSheets ? Array.from(doc.styleSheets) : []; } catch { return []; }
+}
+
+/** Every sheet reachable from the document, direct @imports included, so a sheet that left the page can be told apart. */
+function liveSheets(doc) {
+    const top = sheetsOf(doc);
+    const all = new Set(top);
+    for (const sheet of top) for (const rule of rulesOf(sheet)) if (rule.styleSheet) all.add(rule.styleSheet);
+    return all;
+}
+
+/** A cheap reading of a sheet: its top-level rule count and the text of the style or the link it came from. */
+function sheetToken(sheet) {
+    let owner = '';
+    try { owner = sheet?.ownerNode?.textContent?.length ? `${sheet.ownerNode.textContent.length}` : `${sheet?.href || ''}`; }
+    catch { owner = ''; }
+    return `${rulesOf(sheet).length}|${owner}`;
+}
+
 /** Every rule with a media list, nested rules and imported sheets included. */
 function* mediaRules(rules) {
     for (const rule of rules) {
@@ -67,7 +90,7 @@ function* mediaRules(rules) {
 
 /** SillyTavern's phone breakpoint, read from its own phone stylesheet so a change there carries over. */
 export function phoneBreakpoint(doc = globalThis.document) {
-    for (const sheet of doc?.styleSheets || []) {
+    for (const sheet of sheetsOf(doc)) {
         if (!/\/css\/mobile-styles\.css(?:[?#]|$)/.test(sheet.href || '')) continue;
         for (const rule of mediaRules(rulesOf(sheet))) {
             const found = rule.media.mediaText.match(/max-width\s*:\s*(\d+)px/i);
@@ -78,34 +101,51 @@ export function phoneBreakpoint(doc = globalThis.document) {
 }
 
 /**
- * Rewrite (on) or restore (off) the media lists of every readable sheet. Rules already rewritten are left alone, so
- * running it again after a stylesheet arrives only touches the new rules. Returns how many rules changed.
+ * Rewrite (on) or restore (off) the media lists of every readable sheet. A sheet is walked once; a sheet that has not
+ * changed since its last walk is skipped, and rules whose sheet has left the page are dropped so the map cannot hold a
+ * dead stylesheet. Returns how many rules changed.
  */
 export function applyTouchLayout(on = touchLayoutOn(), doc = globalThis.document) {
     if (!doc) return 0;
     let count = 0;
     if (on) {
-        const breakpoint = phoneBreakpoint(doc);
-        for (const sheet of doc.styleSheets) for (const rule of mediaRules(rulesOf(sheet))) {
-            if (changed.has(rule)) continue;
-            const before = rule.media.mediaText;
-            const next = touchMedia(before, breakpoint);
-            if (!next) continue;
-            rule.media.mediaText = next;
-            // A browser that cannot parse a medium turns it into "not all"; put that rule back as it was.
-            if (/\bnot all\b/.test(rule.media.mediaText) && !/\bnot all\b/.test(before)) {
-                rule.media.mediaText = before;
-                console.warn(LOG, 'this browser could not read', next);
-                continue;
+        let breakpoint = 0;
+        for (const sheet of sheetsOf(doc)) {
+            const token = sheetToken(sheet);
+            if (scanned.get(sheet) === token) continue;
+            scanned.set(sheet, token);
+            breakpoint ||= phoneBreakpoint(doc);
+            for (const rule of mediaRules(rulesOf(sheet))) {
+                if (changed.has(rule)) continue;
+                const before = rule.media.mediaText;
+                const next = touchMedia(before, breakpoint);
+                if (!next) continue;
+                rule.media.mediaText = next;
+                // A browser that cannot parse a medium turns it into "not all"; put that rule back as it was.
+                if (/\bnot all\b/.test(rule.media.mediaText) && !/\bnot all\b/.test(before)) {
+                    rule.media.mediaText = before;
+                    console.warn(LOG, 'this browser could not read', next);
+                    continue;
+                }
+                changed.set(rule, before);
+                count++;
             }
-            changed.set(rule, before);
-            count++;
+        }
+        // A stylesheet that was removed or replaced leaves its rules behind; forget them with the sheet.
+        if (changed.size) {
+            const live = liveSheets(doc);
+            for (const [rule, before] of changed) {
+                if (live.has(rule.parentStyleSheet)) continue;
+                try { rule.media.mediaText = before; } catch { /* the rule is already gone */ }
+                changed.delete(rule);
+            }
         }
     } else {
-        for (const [rule, before] of changed) { rule.media.mediaText = before; count++; }
+        for (const [rule, before] of changed) { try { rule.media.mediaText = before; } catch { /* already gone */ } count++; }
         changed.clear();
+        scanned = new WeakMap();
     }
-    doc.documentElement.dataset.riTouchLayout = on ? 'on' : 'off';
+    try { doc.documentElement.dataset.riTouchLayout = on ? 'on' : 'off'; } catch { /* no documentElement */ }
     // SillyTavern and the extension measure on resize (the fold handle, the bar's pins); a switch flip is not one.
     if (count) globalThis.dispatchEvent?.(new Event('resize'));
     return count;
@@ -119,18 +159,42 @@ export function setTouchLayout(on) {
 }
 
 /** Stylesheets added later (another extension, a theme's custom CSS) get the same treatment once they load. */
+const STYLE_TAGS = new Set(['STYLE', 'LINK']);
+
+/** True when a head change can carry a stylesheet, and newer sheets are marked for a fresh walk. */
+function touchesSheets(records) {
+    let hit = false;
+    for (const record of records) {
+        if (record.type === 'characterData') {
+            const style = record.target?.parentElement;
+            if (style?.tagName !== 'STYLE') continue;
+            hit = true;
+            try { if (style.sheet) scanned.delete(style.sheet); } catch { /* not loaded yet */ }
+            continue;
+        }
+        for (const node of [...(record.addedNodes || []), ...(record.removedNodes || [])]) {
+            if (!STYLE_TAGS.has(node?.tagName)) continue;
+            hit = true;
+            try { if (node.sheet) scanned.delete(node.sheet); } catch { /* not loaded yet */ }
+        }
+    }
+    return hit;
+}
+
 function watchSheets(doc) {
-    if (watching || !doc?.head) return;
+    if (watching || !doc?.head || !globalThis.MutationObserver) return;
     watching = true;
-    const later = () => {
+    const later = records => {
+        if (!touchesSheets(records)) return;
         cancelAnimationFrame(queued);
         queued = requestAnimationFrame(() => { if (touchLayoutOn()) applyTouchLayout(true, doc); });
     };
-    new MutationObserver(later).observe(doc.head, { childList: true, subtree: true, characterData: true });
-    doc.addEventListener('load', event => { if (event.target?.tagName === 'LINK') later(); }, true);
+    new globalThis.MutationObserver(later).observe(doc.head, { childList: true, subtree: true, characterData: true });
+    doc.addEventListener('load', event => { if (event.target?.tagName === 'LINK') later([{ type: 'childList', addedNodes: [event.target] }]); }, true);
 }
 
 export function startTouchLayout(doc = globalThis.document) {
+    if (!doc) return;
     applyTouchLayout(touchLayoutOn(), doc);
     watchSheets(doc);
 }

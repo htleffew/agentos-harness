@@ -121,7 +121,7 @@ export function promptDefinition(id) {
 
 // While a builder runs under the 'clean' variant, promptText reads the shipped default and ignores her stored override (B31:
 // the extension's clean card sends the shipped wording and her version sends the stored one).
-// Under 'blank' every prompt reads as empty, so a builder shows which of its lines are fixed text (a wording card that
+// Under 'blank' every prompt reads as empty, so a builder shows which of its lines are fixed text (B32: a wording card that
 // came in a loadout sends the prompt text itself, and the feature keeps only its fixed lines).
 let variant = 'stored';
 export function withPromptVariant(name, build) {

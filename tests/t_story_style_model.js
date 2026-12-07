@@ -11,8 +11,8 @@ const { CEILING_LINE } = await import('../src/spend.js');
 let host, saved, calls;
 beforeEach(() => {
     saved = 0; calls = [];
-    host = { name1: 'Selka', name2: 'Vesk', extensionSettings: {}, chat: [{ mes: 'hi' }], chatMetadata: {}, characterId: 0,
-        characters: [{ name: 'Vesk', description: 'A detective at the precinct in 1940s Port Alder.' }],
+    host = { name1: 'Heather', name2: 'Hale', extensionSettings: {}, chat: [{ mes: 'hi' }], chatMetadata: {}, characterId: 0,
+        characters: [{ name: 'Hale', description: 'A detective at the precinct in 1940s Port Alder.' }],
         getCurrentChatId: () => 'chat-a', saveSettingsDebounced() { saved++; }, saveMetadataDebounced() { saved++; },
         getWorldInfoNames: () => [], loadWorldInfo: async () => ({ entries: {} }),
         generateQuietPrompt() { calls.push('quiet'); throw new Error('a model call'); }, generateRaw() { calls.push('raw'); throw new Error('a model call'); } };

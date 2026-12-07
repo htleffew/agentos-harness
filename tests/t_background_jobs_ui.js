@@ -166,7 +166,7 @@ const overflow = page => page.evaluate(() => { const p = document.querySelector(
             c.extensionSettings.connectionManager.profiles = c.extensionSettings.connectionManager.profiles.filter(p => p.id !== 'p-desktop');
             const R = await import(`${B}/src/routing.js`);
             R.resetRouteHealth();
-            const refused = (() => { try { R.useLocalOllama({ url: 'http://100.64.0.1:11434/v1', host: true }); return ''; } catch (error) { return error.message; } })();
+            const refused = (() => { try { R.useLocalOllama({ url: 'http://100.97.15.107:11434/v1', host: true }); return ''; } catch (error) { return error.message; } })();
             R.useLocalOllama({ url: mockUrl, host: true });
             return { refused, before: R.resolveRoute({ route: 'desktop' }) };
         }, { B, mockUrl });
@@ -180,7 +180,7 @@ const overflow = page => page.evaluate(() => { const p = document.querySelector(
         const trustStep = await page.evaluate(async B => (await import(`${B}/src/ui/background-jobs.js`)).TRUST_STEP, B);
         await page.waitForFunction(step => document.querySelector('#ri-job-list [data-job="capture"] [data-index="0"] .ri-job-local')?.textContent === step, trustStep, { timeout: 8000 });
         await page.waitForTimeout(400);
-        assert.equal(probes.length, 0, 'no probe before Test');
+        assert.equal(probes.length, 0, 'no look before her Test');
         await shot(page, 'local-ollama-trust-step');
         await rows.nth(0).locator('.ri-job-test').tap();
         await page.waitForFunction(() => /Found Ollama on this computer/.test(document.querySelector('#ri-job-list [data-job="capture"] [data-index="0"] .ri-job-result')?.textContent || ''), null, { timeout: 8000 });

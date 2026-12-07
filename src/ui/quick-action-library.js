@@ -873,7 +873,7 @@ export function renderLibraryPage(body, app) {
     if (view.mode === 'edit') host.querySelector('[data-ri-editor-title]')?.focus({ preventScroll: true });
 }
 
-// Both pages register through the page registry, so they join the panel without an edit to panel.js, and the
+// Both pages register through B1's page registry, so they join today's panel without an edit to panel.js and B5's
 // Quick actions tab places them by `tab` and `nested`.
 registerPage({ id: 'quick-bar', group: 'quick', label: 'Bar', tab: 'bar', withoutChat: true,
     help: 'Choose and arrange the quick actions above the message box for all chats or just this one. Hold an icon on the bar to move or unpin it.',

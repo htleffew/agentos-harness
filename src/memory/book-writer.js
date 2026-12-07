@@ -1,5 +1,5 @@
 // The shared book writer (memory DESIGN 2.2). One writer writes every generated World Info book from chat data: the Story
-// World book (story-world-book.js), the Tracker book and the carry-over book. It never reads a generated book
+// World book (story-world-book.js), the Tracker book (B21) and the carry-over book (MB9). It never reads a generated book
 // back as a source of records. It reads the book it wrote only to find what you changed there, and then only to hand that
 // text to a callback before the rewrite.
 //

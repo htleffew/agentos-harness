@@ -409,17 +409,6 @@ function renderPage(id, body, view) {
     else if (id === 'context') renderContext(body, view);
     else if (id === 'log') renderLog(body, view);
     else if (id === 'settings') renderSettings(body, view);
-    else {
-        const page = destination(id);
-        if (page?.bridge) renderBridge(body, page, view);
-    }
-}
-
-function renderBridge(body, page, view) {
-    if (page.id==='bridge-prompts') return renderPromptsBridge(body, view);
-    const target=page.bridge;
-    body.append(h('div',{class:'ri-note ri-shell-bridge'},h('p',{},target.text),
-        button(`Open ${pathName(tree(),target.page)}`,()=>view.openPage(target.page,{anchor:target.anchor || '',match:target.match || ''}))));
 }
 
 // ---------- Search ----------
@@ -510,42 +499,14 @@ const customizedCount = prompts => prompts.filter(item=>item.id && promptStatus(
 function promptsFoot(pageId, body) {
     const prompts=pagePrompts(body);
     if (!prompts.length) return null;
+    const target=tree().find(top=>top.id==='setup')?.nested.find(nested=>nested.id==='prompts')?.pages[0];
+    if (!target) return null;
     const label=`Prompts for this page (${customizedCount(prompts)} customized)`;
-    const target=tree().find(top=>top.id==='setup').nested.find(nested=>nested.id==='prompts').pages[0];
     return h('div',{class:'ri-shell-foot','data-ri-shell':''},
         h('button',{type:'button',class:'ri-shell-foot-link',onclick:()=>{
             app.promptsFilter={page:pageId,prompts};
             navigate(target.id,{focusPage:true});
         }},h('i',{class:'fa-solid fa-terminal','aria-hidden':'true'}),label));
-}
-
-function renderPromptsBridge(body, view) {
-    const filter=app.promptsFilter;
-    const current=tree();
-    const pageLabel=id=>pathName(current,id);
-    const row=(page,item)=>h('li',{class:'ri-shell-prompt'},
-        h('span',{},item.label),
-        h('span',{class:'ri-chip'},item.id && promptStatus(item.id).customized ? 'Customized' : 'Default'),
-        button('Edit beside its feature',()=>view.openPage(page,{anchor:`.ri-prompt-editor textarea[aria-label="${CSS.escape(item.label)}"]`})));
-    if (filter && locate(current,filter.page)) {
-        body.append(h('div',{class:'ri-section'},
-            h('div',{class:'ri-section-title'},`Prompts for ${pageLabel(filter.page)}`),
-            h('ul',{class:'ri-shell-prompts'},filter.prompts.map(item=>row(filter.page,item))),
-            button('Show every page',()=>{ app.promptsFilter=null; view.render(); },{kind:'ghost'})));
-        return;
-    }
-    const list=h('div',{},h('p',{class:'ri-help'},'Loading prompts.'));
-    const draw=()=>{
-        const byPage=[...currentControls().entries()].map(([id,entries])=>[id,entries.filter(entry=>entry.kind==='prompt')])
-            .filter(([id,entries])=>entries.length && locate(tree(),id));
-        list.replaceChildren(...byPage.map(([id,entries])=>h('div',{class:'ri-section'},
-            h('div',{class:'ri-section-title'},pageLabel(id)),
-            h('ul',{class:'ri-shell-prompts'},entries.map(entry=>row(id,{label:entry.label,id:promptIdByLabel(entry.label)}))))));
-        if (!byPage.length) list.replaceChildren(h('p',{class:'ri-help'},'No page lists a prompt in this chat.'));
-    };
-    body.append(h('p',{class:'ri-help'},'Every prompt also stays editable beside the feature that uses it.'),list,
-        h('div',{class:'ri-row'},button(`Open ${pathName(current,'v10')}, Advanced prompts`,()=>view.openPage('v10',{anchor:'#ri-planning-prompts'}),{kind:'ghost'})));
-    loadSearchGuide().then(()=>{ if (list.isConnected) draw(); });
 }
 
 // ---------- Page header, status and breadcrumbs ----------
@@ -558,7 +519,6 @@ function statusFor(page, nested) {
     if (typeof page.status==='function') {
         try { const text=page.status(); if (text) return {text:String(text).toUpperCase()}; } catch { /* fall through */ }
     }
-    if (page.bridge) return {text:'LINK',tone:'off'};
     if (!page.withoutChat && !isChatOpen()) return {text:'NO CHAT',tone:'off'};
     if (!isChatOpen()) return {text:'ON'};
     const modules=effectiveModules();
@@ -821,10 +781,10 @@ export function render() {
     });
 }
 
-// ---------- Background redraws ----------
+// ---------- Background redraws (B63) ----------
 // A background update (capture, upkeep, any job that ends while the menu is open) redraws the open page and the trays
 // under the replies. Drawn while her finger was down, it replaced the control under it: the tap went to the new copy or
-// nowhere (a mouse click lands on the parent both copies share), and a touch tap could be lost. The update now
+// nowhere (a mouse click lands on the parent both copies share), and on her phone a tap could be lost. The update now
 // waits until every pointer is up and the click it makes has run; the page redraw also waits while she types in a field
 // of the menu. Then it is applied once, keeping the scroll, open folds and focus (captureView).
 const RELEASE_MS = 150;     // a tap's click follows its release within this time

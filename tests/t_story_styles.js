@@ -19,7 +19,7 @@ const token = (css, name) => css.match(new RegExp(`${name}:\\s*([^;]+);`))[1].tr
 let host, saved;
 beforeEach(() => {
     saved = 0;
-    host = { name1: 'Selka', name2: 'Vesk', extensionSettings: {}, chat: [], chatMetadata: {}, characters: [{ name: 'Vesk' }], characterId: 0,
+    host = { name1: 'Heather', name2: 'Hale', extensionSettings: {}, chat: [], chatMetadata: {}, characters: [{ name: 'Hale' }], characterId: 0,
         getCurrentChatId: () => 'chat-a', saveSettingsDebounced() { saved++; }, saveMetadataDebounced() { saved++; } };
     globalThis.SillyTavern = { getContext: () => host };
 });

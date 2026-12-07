@@ -8,11 +8,6 @@ import { sceneTracker, storeReplyTracker } from '../src/memory/capture.js';
 import { setJobChain } from '../src/routing.js';
 import { settings } from '../src/store.js';
 
-// The published checkout ships no private character adapters. This suite picks a LoRA recipe for each tap, so it runs
-// in the working checkout that holds the adapters.
-const shippedProfiles = JSON.parse(readFileSync(new URL('../src/image/model-profiles.json', import.meta.url), 'utf8'));
-if (!Object.values(shippedProfiles.models || {}).some(model => Object.keys(model.loras || {}).length)) { console.log('SKIP t_picture_scene_facts: this checkout ships no private character adapters.'); process.exit(0); }
-
 const SHOT = { shot: 'medium', camera: 'eye level', adult: false, action: 'sitting close at the table', contactAction: 'other', viewerParts: [],
     people: [{ code: 'P1', pose: 'sitting at the kitchen table facing P2, forearms on the table', action: 'leaning on the table', touches: '', expression: 'calm', gaze: 'toward her', place: 'left' },
         { code: 'P2', pose: 'sitting across the kitchen table from P1, one hand around a mug', action: 'holding a mug', touches: '', expression: 'tired', gaze: 'toward him', place: 'right' }] };

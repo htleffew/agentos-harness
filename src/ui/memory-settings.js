@@ -2,7 +2,7 @@
 // only while its switch is on. Status, Recall, Budgets, Chapters, Upkeep, This chat and the Review list. The page header's
 // status pill reads, for example, "ON · DESKTOP · US$0.40". The settings that were here before (recall placement, the
 // budgets, the upkeep fields, catch-up and rebuild) keep their one home on this page, folded under the section they
-// belong to. Spend settings stay on Connections and models › Spend.
+// belong to. Spend settings stay on Connections and models › Spend (B19).
 import { h, button, chip, field, section, select, toggle } from './dom.js';
 import { executionAction } from './execution.js';
 import { openGenerateSheet, fitBottom } from './generate-sheet.js';
@@ -39,7 +39,7 @@ const THRESHOLD_WORDS = { diceNearDuplicate: 'Near duplicate text', jaccardNearD
 // ---------------------------------------------------------------- the Generate sheet before a model call (D1 decision 4)
 
 /**
- * Put the composer bar's Generate sheet (generate-sheet.js) in front of every model-calling button inside `node`, the
+ * Put the composer bar's Generate sheet (generate-sheet.js, B1) in front of every model-calling button inside `node`, the
  * buttons executionAction marked. A tap opens the sheet and makes no call; Generate presses the button for real, and
  * Close, Escape or Back leaves the chat untouched. Memory jobs take no direction, so the sheet shows its title, the Cost
  * chip and the Generate button without the text box. Buttons that only open a form (skip) are left alone.
@@ -152,7 +152,7 @@ export function reviewListView(app) {
         } else if (row.kind === FLAG_KINDS.eventSeed) {
             actions = row.actions.map(a => button(ACTION_LABELS[a] || a, () => run(() => resolveSeed(row, a), a === 'dismiss' ? 'Dismissed.' : out => out.reason || 'Added to the Instruction book that receives story events.'), { kind: a === 'dismiss' ? 'ghost' : 'primary' }));
         } else {
-            // A flag about an entry the extension wrote never calls it hers
+            // B78: a flag about an entry the extension wrote never calls it hers
             const theirs = row.whose === 'extension';
             const labels = theirs ? EXTENSION_ACTION_LABELS : ACTION_LABELS;
             actions = row.actions.map(a => button(labels[a] || a, () => run(() => resolveFlag(memoryStore(), row, a, {
@@ -172,7 +172,7 @@ export function reviewListView(app) {
             row.reason ? h('div', { class: 'ri-help' }, row.reason?.replace(/carry-over book/g, 'Memory book')) : null,
             h('div', { class: 'ri-row ri-review-actions' }, actions));
     };
-    // Flags about entries the extension wrote leave the list once, each with the reason and Put it back.
+    // B78: flags about entries the extension wrote leave the list once, each with the reason and Put it back.
     // Each entry flag is checked once per session here; Tidy and upkeep after each reply check too.
     app.ownFlagsChecked ||= new Set();
     const unchecked = result.flags.filter(f => [FLAG_KINDS.entryClash, FLAG_KINDS.entryDuplicate, FLAG_KINDS.entryContradiction].includes(f.kind) && !app.ownFlagsChecked.has(f.entry));
@@ -281,7 +281,7 @@ function chaptersSection(app) {
 }
 
 /**
- * "Last tidied 14:02 today, 3 merged." The bar's record of the run has the counts; Tidy's own last run in chat data
+ * B66: "Last tidied 14:02 today, 3 merged." The bar's record of the run has the counts; Tidy's own last run in chat data
  * (upkeep.js, state.last) covers runs from before it, read without writing anything into the chat.
  */
 export function lastTidyLine(now = Date.now()) {
@@ -351,7 +351,7 @@ async function undoModelMade(store) {
     return { restored: true, entries: held.count };
 }
 
-/** Memory on for this chat, and Clear this chat's memory with its one Undo (memory DESIGN 12.1; asks which on tap). */
+/** Memory on for this chat, and Clear this chat's memory with its one Undo (memory DESIGN 12.1; asks which on tap, 25 November). */
 function chatControls(app) {
     if (!isChatOpen() || !memoryActive()) return null;
     const store = memoryStore();

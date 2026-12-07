@@ -1,26 +1,27 @@
-// Check sheet fields, capture, upload rules and picture requests with a fixture cast.
+// IG4: character sheets. Run with: node --test tests/t_sheets.js
+// The sheet record and its person shape, the significance test, heights, the look rules, the upload size rules, the look
+// line inside capture (with a request recorder), and Create look and Use a picture against a fake desk on a free port.
+// No picture is drawn and nothing leaves this machine. Side characters here are invented; A, B and C are her cast's
+// sheets as the extension ships them (no picture of anyone is made).
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import http from 'node:http';
 import net from 'node:net';
 import { readFileSync } from 'node:fs';
-import needsDocs from './needs-docs.cjs';
-import { FIXTURE_CAST, seedPictureFixture } from './image_fixtures.js';
 
 const KEY = 'roleplay_instructions';
 const t0 = Date.parse('2026-11-30T10:00:00Z');
 function message(i, text, user = false) {
     const send_date = new Date(t0 + i * 60000).toISOString();
-    return { name: user ? 'Selka' : 'Vesk', is_user: user, mes: text, send_date, swipe_id: 0, swipes: [text], swipe_info: [{ send_date, extra: {} }], extra: {} };
+    return { name: user ? 'Heather' : 'Hale', is_user: user, mes: text, send_date, swipe_id: 0, swipes: [text], swipe_info: [{ send_date, extra: {} }], extra: {} };
 }
 const host = {
-    chat: [message(0, 'Vesk waits at the ferry landing.')], chatMetadata: {}, extensionSettings: {}, name1: 'Selka', name2: 'Vesk',
-    characters: [{ name: 'Vesk', avatar: 'vesk.png', description: 'Vesk runs the ferry. His sister Orla keeps the toll house.' }], characterId: 0,
+    chat: [message(0, 'Hale waits at the ferry landing.')], chatMetadata: {}, extensionSettings: {}, name1: 'Heather', name2: 'Hale',
+    characters: [{ name: 'Hale', avatar: 'hale.png', description: 'Hale runs the ferry. His sister Orla keeps the toll house.' }], characterId: 0,
     getCurrentChatId: () => 'ig4-chat', saveChat: async () => {}, saveSettingsDebounced() {}, saveMetadataDebounced() {}, saveMetadata() {},
     eventSource: { on() {} }, eventTypes: {},
 };
 globalThis.SillyTavern = { getContext: () => host };
-host.extensionSettings[KEY] = seedPictureFixture();
 globalThis.toastr = { warning() {}, info() {}, error() {}, success() {} };
 
 const S = await import('../src/image/sheets.js');
@@ -34,7 +35,7 @@ const PROFILES = JSON.parse(readFileSync(new URL('../src/image/model-profiles.js
 
 test('a sheet becomes the prompt builder\'s person shape, field for field, and builds on every model that takes the job', () => {
     const st = S.sheetStore({});
-    const side = S.newSheet({ kind: 'side', name: 'Mira Vance', aliases: ['Mira'], story: 'vesk.png' });
+    const side = S.newSheet({ kind: 'side', name: 'Mira Vance', aliases: ['Mira'], story: 'hale.png' });
     S.editSheet(side, { look: 'a woman in her forties with a wiry build, short grey hair and dark brown eyes, a narrow face', noun: 'woman', sex: 'female', heightCm: 158 });
     st.sheets[side.id] = side;
     const [p] = S.sheetPeople([side], { Mira: { outfit: 'a waxed oilskin coat', doing: 'coiling a rope', holding: 'a lantern' } });
@@ -61,41 +62,55 @@ test('a sheet becomes the prompt builder\'s person shape, field for field, and b
         assert.equal(b.refs.length, 2, model);
     }
     const face = P.buildImagePrompt({ profiles: PROFILES, job: 'face_on_body', people: [known], shot: { framing: 'close' } });
-    assert.equal(face.model, 'flux3_distilled', 'face on body is FLUX 3 fast');
+    assert.equal(face.model, 'flux3_distilled', 'face on body is FLUX 3 fast (28 November ratings)');
 });
 
-test('linked sheets use their configured LoRAs and photos, and photo-only sheets are marked before LoRA', () => {
+test('Character C is her persona by the link as well as by name, so a story name that draws C is her', () => {
     const st = S.sheetStore({});
-    const card = S.linkSheet(st, { kind: 'character', avatar: 'a.png', name: 'Drell', letter: 'A' });
+    const personaSheet = S.linkSheet(st, { kind: 'persona', avatar: 'heather.png', name: 'Persona A', letter: 'C' });
+    const persona = { name: 'Persona A', avatar: 'heather.png' };
+    assert.equal(S.isPersonaSheet(S.resolve(personaSheet), { persona, personaSheet }), true, 'her own sheet');
+    const side = S.resolve(S.newSheet({ kind: 'side', name: 'Mira', story: 'hale.png', letter: 'C' }));
+    assert.equal(S.isPersonaSheet(side, { persona, personaSheet }), true, 'a side sheet drawing C is her');
+    const other = S.resolve(S.newSheet({ kind: 'side', name: 'Orla', story: 'hale.png', letter: 'B' }));
+    assert.equal(S.isPersonaSheet(other, { persona, personaSheet }), false, 'a side sheet drawing B is not');
+    const plain = S.resolve(S.newSheet({ kind: 'side', name: 'Mira', story: 'hale.png' }));
+    assert.equal(S.isPersonaSheet(plain, { persona, personaSheet: null }), false, 'no link, no letter to match');
+    assert.equal(S.isPersonaSheet(null, { persona }), false);
+});
+
+test('A, B and C link to their LoRA ids and album photos; Persona A is drawn as Character C; a photo with no LoRA is "before LoRA"', () => {
+    const st = S.sheetStore({});
+    const card = S.linkSheet(st, { kind: 'character', avatar: 'a.png', name: 'Bram', letter: 'A' });
     const r = S.resolve(card);
-    assert.deepEqual([r.lora, r.photos.face.file, r.photos.body.file, r.sex], ['character-a', FIXTURE_CAST.A.photos.face, FIXTURE_CAST.A.photos.body, 'male']);
+    assert.deepEqual([r.lora, r.photos.face.file, r.photos.body.file, r.sex], ['character-a', 'Character A face.png', 'Character A full body.png', 'male']);
     assert.equal(r.beforeLora, false);
-    const persona = S.linkSheet(st, { kind: 'persona', avatar: 'selka.png', name: 'Persona A', letter: 'C' });
+    const persona = S.linkSheet(st, { kind: 'persona', avatar: 'heather.png', name: 'Persona A', letter: 'C' });
     const pr = S.resolve(persona);
-    assert.equal(pr.lora, 'character-c', 'the persona uses its linked profile slot');
-    assert.equal(pr.photos.face.file, FIXTURE_CAST.C.photos.face);
+    assert.equal(pr.lora, 'character-c', 'her answer: treat character C as Persona A');
+    assert.equal(pr.photos.face.file, 'Character C face.png');
     assert.equal(st.links[persona.id], 'C');
-    // The linked profile can keep only hair and eye details.
-    assert.equal(pr.look, FIXTURE_CAST.C.look, 'take the configured look from the local profile');
+    // C's look keeps her hair and eyes only, dark burgundy and no freckles; B's eyes are hazel.
+    assert.equal(pr.look, 'warm brown eyes and long thick wavy hair', 'no hair colour where her LoRA or photos draw her (1 December)');
     assert.ok(!/freckle|build|tall|slim/i.test(pr.look));
-    assert.match(FIXTURE_CAST.B.look, /dark eyes/);
-    assert.equal(S.hairAndEyes('a woman in her early twenties, slim build, with grey eyes and short curly black hair, tall'), 'grey eyes and short curly black hair');
+    assert.match(S.HELD.B.look, /hazel-green eyes/);
+    assert.equal(S.hairAndEyes('a woman in her early twenties, slim build, with brown eyes and long thick wavy dark burgundy hair, tall'), 'brown eyes and long thick wavy dark burgundy hair');
     // A side character from photos with no LoRA shows the mark, and it goes once a LoRA id is set.
-    const side = S.newSheet({ kind: 'side', name: 'Orla', story: 'vesk.png' });
+    const side = S.newSheet({ kind: 'side', name: 'Orla', story: 'hale.png' });
     side.facePick = { job: 'j', index: 0, photo: 'desk/sheets/j_0.png' };
     assert.equal(S.resolve(side).beforeLora, true);
     S.editSheet(side, { lora: 'orla-test' });
     assert.equal(S.resolve(side).beforeLora, false);
     // Unlinking leaves its own sheet; a later link is a letter again.
-    S.linkSheet(st, { kind: 'character', avatar: 'a.png', name: 'Drell', letter: '' });
+    S.linkSheet(st, { kind: 'character', avatar: 'a.png', name: 'Bram', letter: '' });
     assert.equal(S.resolve(st.sheets[card.id]).lora, null);
 });
 
-// A sheet that overrides a linked description offers Use the trained look, which clears the override so the
+// B81: a sheet linked to A, B or C with a look line of her own offers Use the trained look, which clears her edit so the
 // letter's held look applies again.
 test('Use the trained look clears her look line on a sheet linked to A, B or C, and the held look applies again', () => {
     const st = S.sheetStore({});
-    const persona = S.linkSheet(st, { kind: 'persona', avatar: 'me.png', name: 'Selka', letter: 'C' });
+    const persona = S.linkSheet(st, { kind: 'persona', avatar: 'me.png', name: 'Heather', letter: 'C' });
     assert.equal(S.ownLookOverHeld(persona), false, 'no look of her own: nothing to offer');
     S.editSheet(persona, { look: 'a woman in her twenties with short black hair and green eyes', lookShort: 'short black hair' });
     assert.equal(S.ownLookOverHeld(persona), true);
@@ -103,7 +118,7 @@ test('Use the trained look clears her look line on a sheet linked to A, B or C, 
     S.useTrainedLook(persona, { now: 5 });
     assert.deepEqual([persona.look, persona.lookShort, persona.edited.look, persona.edited.lookShort, persona.changed], ['', '', undefined, undefined, 5]);
     const r = S.resolve(persona);
-    assert.equal(r.look, FIXTURE_CAST.C.look, 'restore the configured look');
+    assert.equal(r.look, S.HELD.C.look, 'Character C\'s held look again');
     assert.ok(!/black/.test(r.lookShort), 'the short look follows the held look too');
     assert.equal(S.ownLookOverHeld(persona), false);
     assert.throws(() => S.useTrainedLook(persona), /already uses the look held for its letter/);
@@ -111,7 +126,7 @@ test('Use the trained look clears her look line on a sheet linked to A, B or C, 
     S.editSheet(persona, { look: 'brown eyes' }, { by: 'capture' });
     assert.equal(persona.look, 'brown eyes');
     // A side character with no letter, or a card with its own sheet, has no trained look to go back to.
-    const side = S.newSheet({ kind: 'side', name: 'Tavin', story: 's' });
+    const side = S.newSheet({ kind: 'side', name: 'Jory', story: 's' });
     S.editSheet(side, { look: 'a wiry young man' });
     assert.equal(S.ownLookOverHeld(side), false);
 });
@@ -126,7 +141,7 @@ test('the sheet lists eye-level, high-angle and low-angle views, looking up, dow
 });
 
 test('one copy per album photo: Google Photos copies named ~2 to ~4 join a training pool once', () => {
-    const s = S.newSheet({ kind: 'character', name: 'Drell', avatar: 'a.png', letter: 'A' });
+    const s = S.newSheet({ kind: 'character', name: 'Bram', avatar: 'a.png', letter: 'A' });
     assert.ok(S.addTrainingPhoto(s, { photo: 'desk/p1.png', original: 'PXL_0042.jpg', use: 'as is' }));
     assert.equal(S.addTrainingPhoto(s, { photo: 'desk/p2.png', original: 'PXL_0042~2.jpg', use: 'as is' }), null);
     assert.equal(S.isCopy(s, 'PXL_0042~4.JPG'), true);
@@ -158,8 +173,8 @@ test('upload sizes: 800 px for a side character; 768 as is, 250 to 767 restored,
     assert.equal(S.uploadRule('character', 768, 1024).use, 'as is');
     assert.equal(S.uploadRule('persona', 300, 1024).use, 'restore');
     assert.equal(S.uploadRule('character', 249, 1024).ok, false);
-    assert.doesNotMatch(S.uploadName({ id: 'side:vesk.png:mira vance' }, 'image/jpeg', 5), /mira|vance|vesk/i, 'no story name in a file name on the desk');
-    assert.match(S.uploadName({ id: 'side:vesk.png:mira' }, 'image/jpeg', 5), /^sheet-[0-9a-f]{8}-5\.jpg$/);
+    assert.doesNotMatch(S.uploadName({ id: 'side:hale.png:mira vance' }, 'image/jpeg', 5), /mira|vance|hale/i, 'no story name in a file name on the desk');
+    assert.match(S.uploadName({ id: 'side:hale.png:mira' }, 'image/jpeg', 5), /^sheet-[0-9a-f]{8}-5\.jpg$/);
     assert.deepEqual(S.cropBox([100, 200, 400, 500], 1000, 1000, 0), [200, 100, 300, 300]);
 });
 
@@ -173,7 +188,7 @@ test('the significance test: a second scene, speaking in two replies, defined in
     assert.equal(S.significance(mira, { chat: scenes, key: KEY })?.path, 'scenes');
     const once = [message(0, 'x', true), reply('Mira passed the toll house.', 'the ferry landing'), reply('Mira waved.', 'the ferry landing')];
     assert.equal(S.significance(mira, { chat: once, key: KEY }), null, 'named twice in one scene is not enough');
-    const talk = [message(0, 'x', true), reply('"Pay the toll," Mira said.', 'the ferry landing'), reply('"Fine," Vesk answered. Mira asked, "Where to?"', 'the ferry landing')];
+    const talk = [message(0, 'x', true), reply('"Pay the toll," Mira said.', 'the ferry landing'), reply('"Fine," Hale answered. Mira asked, "Where to?"', 'the ferry landing')];
     assert.equal(S.significance(mira, { chat: talk, key: KEY })?.path, 'speaking');
     assert.equal(S.significance(mira, { chat: talk.slice(0, 2), key: KEY }), null, 'one reply of speech is not enough');
     assert.equal(S.significance({ name: 'Orla' }, { chat: [], definedText: host.characters[0].description })?.path, 'defined');
@@ -184,10 +199,10 @@ test('the significance test: a second scene, speaking in two replies, defined in
 
 test('a look line from capture stays out of a sheet she edited, and a story name in it never reaches the built prompt', () => {
     const st = S.sheetStore({});
-    const s = S.keepPerson(st, { name: 'Mira', story: 'vesk.png' });
-    const asked = S.lookRequests(st, 'vesk.png');
+    const s = S.keepPerson(st, { name: 'Mira', story: 'hale.png' });
+    const asked = S.lookRequests(st, 'hale.png');
     assert.deepEqual(asked.map(a => a.name), ['Mira']);
-    const got = S.applyLooks(st, [{ name: 'Mira', look: 'a woman in her forties, Mira has short grey hair and dark eyes, 5\'4"', sex: 'female', noun: 'woman' }, { name: 'Tam', look: 'a boy', sex: 'male', noun: 'boy' }], asked, { names: ['Vesk'] });
+    const got = S.applyLooks(st, [{ name: 'Mira', look: 'a woman in her forties, Mira has short grey hair and dark eyes, 5\'4"', sex: 'female', noun: 'woman' }, { name: 'Tam', look: 'a boy', sex: 'male', noun: 'boy' }], asked, { names: ['Hale'] });
     assert.deepEqual(got.stored, [s.id]);
     assert.equal(got.dropped[0].name, 'Tam');
     assert.ok(!/Mira/.test(s.look), s.look);
@@ -232,7 +247,7 @@ test('capture asks for a look line only on the reply after someone passes the te
     const r2 = await C.runCapture([i2], { runChainFn: c2.run, store, settingsValue: st });
     assert.equal(c2.sent.length, 1);
     assert.doesNotMatch(c2.sent[0].system, /looks:/, 'the reply on which she passes carries no request yet');
-    assert.deepEqual(r2.sheets.marked, ['side:vesk.png:mira'], 'she passes after the capture: speaking in two replies');
+    assert.deepEqual(r2.sheets.marked, ['side:hale.png:mira'], 'she passes after the capture: speaking in two replies');
 
     const i3 = say('I sit.', 'The ferry drifted toward the far bank.');
     const look = { name: 'Mira', look: 'a woman in her forties with a wiry build, short grey hair, dark brown eyes and a narrow face', sex: 'female', noun: 'woman' };
@@ -244,8 +259,8 @@ test('capture asks for a look line only on the reply after someone passes the te
     assert.equal(sys.slice(0, sys.length - C.LOOK_RULE.length - 1), c2.sent[0].system, 'the stable prefix is unchanged');
     assert.match(c3.sent[0].user, /Write a look line for: Mira\.$/);
     assert.deepEqual(c3.sent[0].schema.value.required.includes('looks'), true);
-    assert.deepEqual(r3.sheets.stored, ['side:vesk.png:mira']);
-    const sheet = st.imageSheets.sheets['side:vesk.png:mira'];
+    assert.deepEqual(r3.sheets.stored, ['side:hale.png:mira']);
+    const sheet = st.imageSheets.sheets['side:hale.png:mira'];
     assert.equal(sheet.look, look.look);
     assert.equal(sheet.loraOffer, true, 'a side character who passes is offered a LoRA (IG5)');
 
@@ -301,16 +316,16 @@ test('Create look sends one portrait job per seed, she picks a face, and the vie
         const D = await import('../src/image/desk-client.js');
         const draw = (a, b, o) => D.drawOnDesk(a, b, { ...o, pollMs: 5 });
         const st = S.sheetStore({});
-        const s = S.linkSheet(st, { kind: 'character', avatar: 'a.png', name: 'Drell', letter: 'B' });
+        const s = S.linkSheet(st, { kind: 'character', avatar: 'a.png', name: 'Bram', letter: 'B' });
         const notes = [];
-        await S.createLook(s, { address: desk.address, count: 4, start: 5000, names: ['Vesk'], draw, onNote: w => notes.push(w), now: t0 });
+        await S.createLook(s, { address: desk.address, count: 4, start: 5000, names: ['Hale'], draw, onNote: w => notes.push(w), now: t0 });
         assert.equal(desk.bodies.length, 4, 'four candidates, Claude\'s default');
         assert.deepEqual(desk.bodies.map(b => b.seed), [5000, 5101, 5202, 5303], 'different seeds');
         for (const b of desk.bodies) {
-            assert.deepEqual([b.source, b.function, b.request.stage, b.request.sex, b.request.person], ['ri', 'new_character_sheet', 'portrait', 'male', 'Drell']);
-            assert.equal(b.request.prompt, `${FIXTURE_CAST.B.look}, ${FIXTURE_CAST.B.toneTag} ethnicity`, 'the look line and the skin tone tag are the description');
-            assert.ok(b.request.names.includes('Drell') && b.request.names.includes('Vesk'));
-            assert.equal(b.request.batch, desk.bodies[0].request.batch, 'one batch per tap');
+            assert.deepEqual([b.source, b.function, b.request.stage, b.request.sex, b.request.person], ['ri', 'new_character_sheet', 'portrait', 'male', 'Bram']);
+            assert.equal(b.request.prompt, `${S.HELD.B.look}, ${S.HELD.B.toneTag} ethnicity`, 'the look line and the skin tone tag are the description');
+            assert.ok(b.request.names.includes('Bram') && b.request.names.includes('Hale'));
+            assert.equal(b.request.batch, desk.bodies[0].request.batch, 'one batch per tap, for her rating page');
         }
         assert.ok(notes.some(w => /Waiting for the graphics card/.test(w)), 'the waiting note reaches the page');
         assert.ok(s.candidates.every(c => c.state === 'done' && /\/api\/desk\/picture\/job\d$/.test(c.url)));
@@ -319,7 +334,7 @@ test('Create look sends one portrait job per seed, she picks a face, and the vie
         assert.equal(s.facePick.photo, 'desk/sheets/job3_0.png');
         await S.makeViews(s, s.facePick.photo, { address: desk.address, draw });
         const v = desk.bodies.at(-1);
-        assert.deepEqual([v.request.stage, v.request.photo, v.request.prompt], ['views', 'desk/sheets/job3_0.png', `${FIXTURE_CAST.B.look}, ${FIXTURE_CAST.B.toneTag} ethnicity`]);
+        assert.deepEqual([v.request.stage, v.request.photo, v.request.prompt], ['views', 'desk/sheets/job3_0.png', `${S.HELD.B.look}, ${S.HELD.B.toneTag} ethnicity`]);
         assert.deepEqual(Object.keys(s.views), ['facefront', 'facethreequarter', 'faceprofile', 'fullfront']);
         assert.equal(s.views.fullfront.index, 0, 'the receipt lists the last step first');
         assert.match(s.views.facefront.url, /\/api\/desk\/picture\/job5\/3$/);
@@ -334,18 +349,18 @@ test('Create look sends one portrait job per seed, she picks a face, and the vie
         // Use a picture: the upload's name carries no story name, and the heads come back for the face crop.
         const up = await D.uploadDeskPhoto(desk.address, S.uploadName(s, 'image/png', 9), new Blob([new Uint8Array(64)], { type: 'image/png' }));
         assert.match(up.photo, /^desk\/sheet-.+-9\.png$/);
-        assert.doesNotMatch(desk.uploads[0].name, /Drell/);
+        assert.doesNotMatch(desk.uploads[0].name, /Bram/);
         assert.equal(desk.uploads[0].size, 64);
         assert.equal((await D.deskHeads(desk.address, up.photo)).boxes.length, 1);
         // Keep face: a scene picture starts a side character's sheet.
-        const kept = await S.keepFace(st, { name: 'Orla', story: 'vesk.png', job: 'job9', index: 0, fromJob });
+        const kept = await S.keepFace(st, { name: 'Orla', story: 'hale.png', job: 'job9', index: 0, fromJob });
         assert.deepEqual([kept.kind, kept.kept, kept.facePick.photo, kept.significance.path], ['side', true, 'desk/sheets/job9_0.png', 'kept']);
     } finally { desk.server.close(); }
 });
 
-test('each enabled angle comparison lands in the cell named by its receipt', async () => {
+test('with her testing setting on, a views job asks for the angle arms, and each arm lands in the high or low cell its receipt names', async () => {
     const st = S.sheetStore({});
-    const s = S.linkSheet(st, { kind: 'character', avatar: 'a.png', name: 'Drell', letter: 'B' });
+    const s = S.linkSheet(st, { kind: 'character', avatar: 'a.png', name: 'Bram', letter: 'B' });
     assert.equal(S.viewsJob(s, 'desk/p.png', {}).variations, undefined, 'off: no arms asked for');
     assert.equal(S.viewsJob(s, 'desk/p.png', { everyVariation: true }).variations, 'all');
     const base = 'http://desk/api/desk/picture';
@@ -382,7 +397,7 @@ test('each enabled angle comparison lands in the cell named by its receipt', asy
 test('an unreachable desk leaves each candidate waiting with a plain message, and the resume sends it once the desk answers', async () => {
     const port = await freePort();
     const st = S.sheetStore({});
-    const s = S.keepPerson(st, { name: 'Orla', story: 'vesk.png' });
+    const s = S.keepPerson(st, { name: 'Orla', story: 'hale.png' });
     S.editSheet(s, { look: 'a woman in her thirties with red hair', sex: 'female' });
     await S.createLook(s, { address: `127.0.0.1:${port}`, count: 2, start: 10 });
     assert.ok(s.candidates.every(c => c.state === 'waiting' && /did not answer/.test(c.error)), s.candidates[0].error);
@@ -394,21 +409,19 @@ test('an unreachable desk leaves each candidate waiting with a plain message, an
         assert.deepEqual(desk.bodies.map(b => b.seed), [10, 111]);
         assert.ok(s.candidates.every(c => c.state === 'done'));
     } finally { desk.server.close(); }
-    const none = S.keepPerson(st, { name: 'Tam', story: 'vesk.png' });
+    const none = S.keepPerson(st, { name: 'Tam', story: 'hale.png' });
     assert.throws(() => S.portraitJob(none, { seed: 1, batch: 'b' }), /no look line yet/);
 });
 
+// Fix 13 of the 1 December audit: the look line is the new character workflow's description, and that workflow's note asks
+// for age, hair, eyes and anything always worn, leaving out clothes, build and skin; her ruling of 29 November dropped build
+// words where photos or a LoRA carry the body, and C and Persona A get her own body words in code (1 December).
 test('capture asks for a look line the new character workflow can take: age, hair, eyes, height and face, with no build', () => {
     const traits = C.LOOK_RULE.match(/each trait stated once: (.*?), and nothing more\./)?.[1];
     assert.ok(traits, 'the rule lists the traits it asks for');
     assert.doesNotMatch(traits, /\bbuild\b|\bskin\b|\bclothes\b|\bbody\b/);
     for (const t of ['apparent age', 'hair', 'eye colour', 'a height word', 'face shape', 'anything they always wear']) assert.ok(traits.includes(t), t);
     assert.match(C.LOOK_RULE, /A height the story states in numbers goes in the line as written\./, 'heightFromText still has a height to read');
-});
-
-const workflowNotes = 'docs/ux-overhaul/image-workflow-notes.json';
-test('the desk workflow note lists the same appearance limits as capture', needsDocs.options([workflowNotes]), () => {
-    const notes = JSON.parse(readFileSync(new URL(`../${workflowNotes}`, import.meta.url), 'utf8'));
-    const note = notes['New character from a description (Z-Image Base portrait, then Krea 2 sheet views)'];
+    const note = JSON.parse(readFileSync('C:/image-bench/tools/workflows/notes.json', 'utf8'))['New character from a description (Z-Image Base portrait, then Krea 2 sheet views)'];
     if (note) assert.match(note, /Leave out clothes, build and skin/, 'the workflow note the rule follows');
 });

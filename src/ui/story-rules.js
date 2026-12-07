@@ -61,7 +61,7 @@ async function setItems(id) {
 
 // ---------------------------------------------------------------- one rule's pickers
 
-/** The value list: the eight meters as "Happy (0 to 10)", grouped under Feelings and Body. */
+/** The value list: the eight meters as "Happy (0 to 10)", grouped under Feelings and Body (B76). */
 function meterSelect(value, onChange) {
     const el = h('select', { class: 'ri-input', 'aria-label': 'Card value', onchange: () => onChange(el.value) },
         METER_GROUPS.map(group => h('optgroup', { label: group }, NUMBERS.filter(n => n.group === group)

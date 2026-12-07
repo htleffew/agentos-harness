@@ -1,4 +1,5 @@
-// Record frames of 100 ms or more, including the scripts
+// Freeze recorder (her report of 1 December: "massive performance problems" on the phone, "including freezing and
+// locking", unchanged after 10.0.75). It keeps each slow frame the browser reports (100 ms or more), with the scripts
 // that ran in it, and each extension event handler that took 50 ms or more, and sends them to her image desk once a
 // minute when the desk's address is set, so the causes on her own phone can be read. Nothing is shown to her.
 import { ctx } from './st.js';

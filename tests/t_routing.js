@@ -389,7 +389,7 @@ test('routes are detected with no user action, and her Gemma-over-Tailscale prof
     reset();
     const extra = [
         { id: 'p-lan', name: 'Home LAN', api: 'custom', model: 'qwen3.5:9b', 'api-url': 'http://10.0.0.100:11434/v1', preset: '' },
-        { id: 'p-gemma-ts', name: 'Gemma over Tailscale', api: 'custom', model: 'gemma4:12b', 'api-url': 'http://100.64.0.1:11434/v1', preset: '' },
+        { id: 'p-gemma-ts', name: 'Gemma over Tailscale', api: 'custom', model: 'gemma4:12b', 'api-url': 'http://100.97.15.107:11434/v1', preset: '' },
         { id: 'p-cloud', name: 'Cloud custom', api: 'custom', model: 'x', 'api-url': 'https://api.example.com/v1', preset: '' },
     ];
     profiles.unshift(...extra);
@@ -526,7 +526,7 @@ test('a desktop host with no saved desktop connection finds Ollama on this compu
         assert.equal(routing.desktopHost({ navigator: { userAgent: 'Mozilla/5.0 (Windows NT 10.0)' } }), false, 'not stock SillyTavern in a browser');
         assert.equal(routing.resolveRoute({ route: 'desktop' }), null, 'off a desktop host nothing is looked for');
         assert.equal(statusBodies.length, 0, 'and nothing was asked');
-        assert.throws(() => routing.useLocalOllama({ url: 'http://100.64.0.1:11434/v1', host: true }), /this computer only/);
+        assert.throws(() => routing.useLocalOllama({ url: 'http://100.97.15.107:11434/v1', host: true }), /this computer only/);
         assert.throws(() => routing.useLocalOllama({ url: 'http://192.168.1.5:11434/v1', host: true }), /this computer only/);
         // The test's own server stands in for Ollama at a loopback address.
         routing.useLocalOllama({ url: base, host: true, trusted: true });
@@ -587,7 +587,7 @@ test('B71: the desktop app is read from its own platform word, and each look for
 });
 
 // B72: on her desktop TauriTavern 2.4.0 the look at 127.0.0.1:11434 stayed open 10 minutes and never reached Ollama: the
-// host's command waits, with no time limit, for a response in its "Allow custom endpoint?" window. The stand-in below
+// host's command waits, with no time limit, for her answer in its "Allow custom endpoint?" window. The stand-in below
 // is a status call that never ends and ignores the abort.
 test('B72: a look at this computer\'s Ollama has a hard limit, waits for her trust before it runs on its own, and never holds a job', async () => {
     reset();

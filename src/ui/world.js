@@ -414,7 +414,7 @@ function renderEdit(body, app) {
         ? textArea(draft.fields[f.key], (v) => { draft.fields[f.key] = v; dirty(); }, { rows: 2 })
         : textInput(draft.fields[f.key], (v) => { draft.fields[f.key] = v; dirty(); })));
     body.appendChild(section(draft.kind === 'character' ? 'About this person' : 'Details',
-        h('div', { class: 'ri-help' }, 'Plain statements of fact work best, such as "Tom has a secret" or "Vesk feels responsible for his crew". Leave a line empty when there is nothing to say.'),
+        h('div', { class: 'ri-help' }, 'Plain statements of fact work best, such as "Tom has a secret" or "Hale feels responsible for his crew". Leave a line empty when there is nothing to say.'),
         lines));
 
     if (def.steps || draft.kind === 'secret') {
@@ -523,7 +523,7 @@ function behaviorTools(app, books) {
         if (ui.busy) return;
         ui.busy = true; ui.error = ''; app.render();
         try {
-            // The bar shows the drafts while they are written and says when they are ready to review.
+            // B66: the bar shows the drafts while they are written and says when they are ready to review.
             const res = await trackJob('behaviorDrafts', async () => {
                 const out = await draftEntries(ui.description, { kind: ui.kind });
                 if (!out.ok) throw new Error(out.reason || 'No draft came back.');

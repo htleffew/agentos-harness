@@ -1,4 +1,4 @@
-// Preset cleanup can retire the 14 exact copies and collapse each group of Evening Truth
+// Preset cleanup (DESIGN.md 7, ticket B18): retire the 14 exact copies and collapse each group of Evening Truth
 // presets that differ only in context size into one preset, after a backup of every Chat Completion preset.
 // The plan, the backup and the restore are plain functions over a preset manager, so a fixture library tests them
 // without a host. Nothing here runs by itself: the page calls applyCleanup only after her confirmation.

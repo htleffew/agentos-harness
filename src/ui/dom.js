@@ -60,6 +60,20 @@ export function scrollParent(node) {
     return null;
 }
 
+/**
+ * Keep SillyTavern's Extensions drawer open while a popup the extension draws on the body is used.
+ * SillyTavern and TauriTavern close every open drawer on a `touchstart` or `mousedown` whose target has no
+ * `.openDrawer` ancestor (`script.js`, `$('html').on('touchstart mousedown')`). A bottom sheet appended to the
+ * body sits outside the drawer, so a tap on its own Generate button reads as an outside tap and closes the
+ * drawer under the sheet. Holding those events at the popup stops them reaching the host; the popup's own
+ * document listeners run in the capture phase, before this, so they still see every tap.
+ */
+export function holdOpenDrawer(element, types = ['pointerdown', 'touchstart', 'mousedown']) {
+    const hold = event => event.stopPropagation();
+    for (const type of types) element.addEventListener(type, hold);
+    return element;
+}
+
 /** Remember where the outer scroller is. The returned function puts it back; with onlyFromTop it acts only on a jump to the top. */
 export function keepOuterScroll(node) {
     const scroller = scrollParent(node), top = scroller?.scrollTop || 0;

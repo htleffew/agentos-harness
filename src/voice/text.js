@@ -1,19 +1,21 @@
 // V1: which words of a reply are spoken, by whom, in what pieces and with what pauses. All of it runs in code.
 //
 // Spoken dialogue is the text in double quotes. Each quote goes to the nearest named character (Le Paire's split,
-// Section 2.3): a name the attribution in dialogue.js reads from a speech verb, else the cast name closest to the
+// A19 section 2.3): a name the attribution in dialogue.js reads from a speech verb, else the cast name closest to the
 // quote in its paragraph (a line of the reply), else the main character. Narration and thoughts are not
 // read in V1. A quote is cut into lines of one sentence, or one clause of a long sentence, under about 230
 // characters, with numbers and abbreviations spelled out, and each line gets a fixed seed so a replay or a redo of one
-// line repeats it.
+// line repeats it (the default settings, references/voice-chatterbox.md).
 import { dialogueAttributions } from '../dialogue.js';
 import { stripThinking } from '../st.js';
 
 export const MAX_LINE = 230;
-// Use shorter passages when playback has to wait for the complete audio.
+// VoxCPM2 reads 1,546 characters cleanly in one pass (3 December 2026: 98% of the words, 97.6 s of audio), so length is not
+// the limit; the wait is. It makes audio at about 0.8 of real time and nothing plays until a passage is whole, so a
+// 1,500-character passage is 79 s of silence first. 600 characters keeps a paragraph or two together and starts in about 30 s.
 export const WHOLE_MAX_CHARS = 1500;
 const wholeMaxChars = streaming => streaming ? WHOLE_MAX_CHARS : 600;
-/** Pauses after a line in seconds. */
+/** Pauses after a line, in seconds: the default values. */
 export const PAUSE = Object.freeze({ clause: 0.2, sentence: 0.38, paragraph: 0.7 });
 
 const ONES = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve',

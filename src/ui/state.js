@@ -138,7 +138,7 @@ export function renderCurrentState(body, refresh) {
     const content = h('div', { class: 'ri-state-body' });
     for (const [key, label] of SCENE_FIELDS) if (scene[key]) content.append(h('div', { class: 'ri-state-field' }, h('span', { class: 'ri-state-label' }, label, sceneProtected(key) ? ' · protected' : ''), h('div', {}, scene[key])));
     content.append(button('Edit scene', () => content.replaceChildren(sceneEditor(scene, refresh)), { kind: 'ghost' }));
-    // One tap draws this place with nobody in it on the image desk and sets it behind the chat for this scene.
+    // IG9: one tap draws this place with nobody in it on the image desk and sets it behind the chat for this scene.
     content.append(button('Draw backdrop', async () => { const { tapBackdrop } = await import('../image/backdrop-page.js'); await tapBackdrop(); },
         { kind: 'ghost', title: 'Draw this place, with nobody in it, on the image desk and show it behind the chat' }));
     sceneCard.append(content); body.append(sceneCard);

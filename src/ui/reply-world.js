@@ -81,7 +81,7 @@ function personBlock(title, body, chips) {
 
 function emotionBlock(record, { index, updated, on }) {
     const before = previousAxes(record, index);
-    // The eight meters by plain name; an old fury or dread reads as Angry or Scared
+    // B76: the eight meters by plain name; an old fury or dread reads as Angry or Scared
     const live = liveAxes(record.axes) || {};
     const axes = on('axes') ? AXES.filter(key => Number.isInteger(live[key]) && live[key] >= 0 && live[key] <= 10) : [];
     const meters = axes.length ? h('div', { class: 'ri-c-axes' }, axes.map(key => h('div', { class: 'ri-c-axis', 'data-axis': key },
@@ -94,7 +94,7 @@ function emotionBlock(record, { index, updated, on }) {
     ], [{ text: updated ? 'Recorded this reply' : 'Earlier record', tone: updated ? 'mint' : undefined }, ...recordChips(record)]);
 }
 
-/** The one-line meaning of each meter, folded under the Emotions card. */
+/** The one-line meaning of each meter, folded under the Emotions card (B76). */
 export function meterGuide() {
     return h('details', { class: 'ri-c-fold', 'data-meter-guide': '' }, h('summary', {}, 'What the meters mean'),
         h('ul', { class: 'ri-changes' }, METERS.map(m => h('li', { 'data-meter-meaning': m.id }, `${m.label}: ${m.meaning}.`))));

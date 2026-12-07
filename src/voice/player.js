@@ -191,7 +191,8 @@ function playStream(reading, pause, startSound) {
             joined.set(tail);
             joined.set(samples, tail.length);
             // Keep five milliseconds on hand so the end can fade when the stream closes.
-            // Buffer two seconds before playback to cover pauses in audio delivery.
+            // Nothing plays until two seconds are on hand. VoxCPM2 makes audio at about real time on the desktop (measured
+            // 3 December 2026: 0.99 to 1.04 of real time, running up to 1.9 s behind), so without this head start the sound stutters.
             if (!length && joined.length < START_BUFFER_S * RATE) { tail = joined; return; }
             const cut = Math.max(0, joined.length - fade);
             tail = joined.slice(cut);
@@ -384,7 +385,7 @@ function waitForEnd(reading) {
 
 /**
  * Render a test line in a voice and play it at once: the card's Play test line, each slider's Hear it, and the A/B.
- * A null delivery uses the defaults. Text with several sentences is read one
+ * delivery is the character's settings (null plays the default ones); a text of several sentences is read one
  * sentence per call with the paced pause between, as a reply would be.
  */
 export async function playSample({ text, voice, delivery = null, eq = true, fetcher } = {}) {

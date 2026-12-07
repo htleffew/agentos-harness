@@ -1,6 +1,7 @@
-// Spend and Background jobs use the monthly ceiling. By default paid calls pause at a monthly ceiling of US$5 with a warning at US$4 (every paid call counts), free and local routes
+// Setup, Connections: the Spend and Background jobs sections (DESIGN.md 9, B19), carrying out the 23 November rulings
+// (DECISIONS.md): paid calls pause at a monthly ceiling of US$5 with a warning at US$4 (every paid call counts, B59), free and local routes
 // come first, a route that stops answering shows one dismissible note per outage and a "back" note when it returns, and
-// routes are checked only when a job needs them. The meter is src/spend.js and the route chains are src/routing.js;
+// routes are checked only when a job needs them. The meter is src/spend.js (MB1) and the route chains are src/routing.js;
 // this file reads both, keeps a small ledger of calls per route, and draws the sections and the notes.
 import { h, button, howItWorks } from './dom.js';
 import { registerPage } from './page-registry.js';
@@ -25,7 +26,7 @@ export const PAUSED_TEXT = 'Paused, monthly ceiling reached';
 const usd = (value, digits = 2) => `US$${Number(value || 0).toFixed(digits)}`;
 const count = value => Number(value || 0).toLocaleString('en-US');
 
-// How each route is named in rows and notes. kind groups the rows of the Spend section; chip is the bar chip's word (
+// How each route is named in rows and notes. kind groups the rows of the Spend section; chip is the bar chip's word (B66:
 // "Local" for the desktop and the on-phone model, whose colour carries the state).
 const NAMES = {
     desktop: { name: 'Desktop', phrase: 'the desktop', word: 'desktop', kind: 'Local', chip: 'Local' },
@@ -36,8 +37,8 @@ const NAMES = {
     openrouter: { name: 'OpenRouter', phrase: 'OpenRouter', word: 'OpenRouter', kind: 'Paid', chip: 'OpenRouter' },
     main: { name: 'Main API', phrase: 'the Main API', word: 'Main API', kind: 'Main connection', chip: 'Main API' },
 };
-// A step on a saved profile (a Fixed model function, or a profile added to a chain) is kept under "profile:<id>",
-// so two profiles in one chain are two routes, each named and billed by the profile itself (the notes used to call
+// B66: a step on a saved profile (a Fixed model function, or a profile added to a chain) is kept under "profile:<id>",
+// so two profiles in one chain are two routes, each named and billed by the profile itself (B64 found the notes called
 // every profile "Connection Profile" and paid).
 const PROFILE = 'profile:';
 /** The key a chain step is kept under in the ledger and the notes. */
@@ -122,7 +123,7 @@ const outage = (v, route) => v.outages[route] ||= { down: false, since: 0, shown
 const healthOf = (v, route) => v.health[route] ||= { ok: 0, fail: 0, reason: '' };
 
 // An attempt that never reached an answer: the route is down. Attempts skipped for a reason that says nothing about the
-// route leave its state alone. a route that answered badly (an error, a refusal, an answer that could not be used)
+// route leave its state alone. B66: a route that answered badly (an error, a refusal, an answer that could not be used)
 // and was passed over is in an outage too, so a cloud route's failure also reaches the bar once. The tests live in
 // route-log.js, which the reply marker reads too.
 
@@ -153,13 +154,13 @@ export function onNoticeLevel(fn) {
 const FAILURE_WORDS = { down: 'did not answer', skipped: 'did not answer', late: 'did not answer in time', timeout: 'did not answer in time', 'rate-limit': 'was busy',
     refusal: 'refused the request', invalid: 'sent an answer that could not be used', error: 'returned an error', failed: 'returned an error' };
 /**
- * what happened to a route, by failure kind: "hit its usage limit" for a 429 whose text names a quota, "was busy" for
+ * B71: what happened to a route, by failure kind: "hit its usage limit" for a 429 whose text names a quota, "was busy" for
  * any other rate limit, "did not answer" only for a timeout or a network failure. A route skipped while it rests after a
  * failure reads by the failure that set it aside (cause: { outcome, reason } from routing.js).
  */
 export function failureWords(outcome, reason = '', cause = null) {
     if (outcome === 'skipped' && cause?.outcome) return failureWords(cause.outcome, cause.reason);
-    // The chain's own test (routing.js isUsageLimit), so the note and the chain read a 429 the same way.
+    // B72: the chain's own test (routing.js isUsageLimit), so the note and the chain read a 429 the same way.
     if (outcome === 'rate-limit') return isUsageLimit(reason) ? 'hit its usage limit' : 'was busy';
     return FAILURE_WORDS[outcome] || 'did not answer';
 }
@@ -208,7 +209,7 @@ export function recordChainResult(result, now = Date.now()) {
     const reasons = new Map();
     const causes = new Map();
     const toasts = [];
-    // Why a local route failed, as far as RI can tell (Tailscale off on the phone, the desktop asleep, its server down).
+    // B64: why a local route failed, as far as RI can tell (Tailscale off on the phone, the desktop asleep, its server down).
     const diagnosis = {};
     for (const attempt of attempts) {
         if (!attempt.route) continue;
@@ -318,7 +319,7 @@ export function spendRows(now = Date.now()) {
     const v = view(now);
     const state = spendState(now);
     const probes = routeHealth(now);
-    // Each saved profile a job used is its own row, named and billed by the profile.
+    // B66: each saved profile a job used is its own row, named and billed by the profile.
     const profiles = [...new Set([...Object.keys(v.calls), ...Object.keys(v.health)].filter(id => id.startsWith(PROFILE)))];
     const ids = [...Object.keys(NAMES), ...Object.keys(state.routes).filter(id => !NAMES[id]), ...profiles];
     return ids.map(id => {
@@ -336,7 +337,7 @@ export function spendRows(now = Date.now()) {
             id, name: saved.length === 1 && saved[0].name ? `Saved profile: ${saved[0].name}` : nameOf(id), kind,
             calls: meter ? meter.calls : (v.calls[id] || 0), usd: meter ? meter.usd : 0,
             lastAnswered: lastOk, lastFailure: health.fail, failureReason: health.reason,
-            // The same time the Background jobs badge shows, read from one place.
+            // B70: the same time the Background jobs badge shows, read from one place.
             downUntil: routeDownUntil(probeKey, now), inUse: v.lastRoute === id,
         };
     });
@@ -366,7 +367,8 @@ const ago = (time, now = Date.now()) => {
 
 // ---- The notes in the bar's status slot ----
 
-// Route chips show a short label. The desktop and phone models use Local.
+// B66, her ruling of 28 November: a route chip carries one short word ("Local" for the desktop and the on-phone model) and
+// its colour and icon carry the state. Down is greyed out (muted, no alarm colour), up is green, and a fallback onto a
 // paid route or the spend ceiling keeps the warning tone. The words "down" and "up" stay in the accessible name and the
 // popover, so the state never rests on colour alone.
 export const LABELS = { fallback: note => chipOf(note.route), back: note => chipOf(note.route), warning: () => 'Spend note', ceiling: () => 'Spend paused' };
@@ -455,7 +457,7 @@ function noticeRow(note) {
         h('button', { type: 'button', class: 'ri-btn ri-btn-ghost ri-spend-dismiss', 'aria-label': `Dismiss ${label}${STATE_WORDS[note.kind] || ''}`, onclick: () => dismissNote(note.id) }, 'Dismiss'));
 }
 
-// ---- part 2: the visibility control and the route log ----
+// ---- B66 part 2: the visibility control and the route log ----
 
 /** Fallback notices: Invisible, Small marker, Fully visible, as a group of three radio rows. */
 function noticeControl(status) {
@@ -516,7 +518,7 @@ function routeLogSection(open, redraw) {
     ];
 }
 
-// ---- Request stats ----
+// ---- Request stats (B62) ----
 
 const STAT_NAMES = { help: 'Help question', styleSuggest: 'Reply panel theme from a model', warmUp: 'Desktop warm-up', schemaRetry: 'Schema refused, sent again', routeTest: 'Route test', other: 'Other' };
 /** The name a job or function shows in the request stats. */
@@ -718,7 +720,7 @@ export function mountConnectionsSpend() {
     onSpend(event => spendEvent(event));
     onSpendView(() => { syncBar(); });
     syncBar();
-    // The longer background jobs in the bar (src/job-activity.js keeps its own timers).
+    // B66: the longer background jobs in the bar (src/job-activity.js keeps its own timers).
     startJobActivity();
     // B66 part 2: the route log, the reply marker, and the bar at her visibility setting.
     startRouteLog();

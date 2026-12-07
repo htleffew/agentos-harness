@@ -78,11 +78,11 @@ export function groundSeed(seed, known) {
     const vocabulary = new Set(known.flatMap(k => bare(k.name).split(' ')).filter(Boolean));
     const unknown = properWords(text, vocabulary).filter(w => !vocabulary.has(bare(w)));
     const mentioned = known.filter(k => lowerText.includes(` ${bare(k.name)} `));
-    // a longer name wins over a word of it ("Ser Corven Fenwick" over "Corven")
+    // a longer name wins over a word of it ("Ser Marten Drey" over "Marten")
     // in the order the seed names them
     const names = mentioned.filter(k => !mentioned.some(o => o !== k && o.name.length > k.name.length && ` ${bare(o.name)} `.includes(` ${bare(k.name)} `)))
         .sort((a, b) => lowerText.indexOf(` ${bare(a.name)} `) - lowerText.indexOf(` ${bare(b.name)} `));
-    // the cast by full name or first name ("Vesk" for "Vesk of Belmere"), wherever the records list them
+    // the cast by full name or first name ("Hale" for "Hale of Verath"), wherever the records list them
     const cast = new Set(known.filter(k => k.cast).flatMap(k => [bare(k.name), bare(k.name).split(' ')[0]]));
     const keys = [...new Map(names.filter(k => !cast.has(bare(k.name)) && ['person', 'place'].includes(k.kind)).map(k => [bare(k.name), k.name])).values()].slice(0, MAX_KEYS);
     return { ok: !!text && !unknown.length, unknown: [...new Set(unknown)], names: [...new Set(names.map(k => k.name))], keys };

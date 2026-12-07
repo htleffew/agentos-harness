@@ -1,8 +1,8 @@
 // Story, Story World as the record browser (memory DESIGN 12.2): the records of this chat from chat data, filtered by
 // People, Facts, Plot, Secrets, Chapters, Retired and Needs you, with search; each record with its history, sources,
-// Undo, Lock, Pin and Restore; the story so far; Open as World Info book and Export as World Info book (2.2).
+// Undo, Lock, Pin and Restore; the story so far; Open as World Info book and Export as World Info book (2.2, MB13).
 // Story, Facts and Story, Plot are two of its filters (UI design 3.5). Every write goes through the memory store, the
-// upkeep functions or the Story World book writer. Nothing here calls a model, apart from the chapter buttons,
+// upkeep functions of MB7 or the Story World book of MB13; nothing here calls a model, apart from the chapter buttons,
 // which carry the Cost chip.
 import { h, button, chip, field, section, select, textInput, toggle, download } from './dom.js';
 import { executionAction } from './execution.js';
@@ -85,7 +85,7 @@ export function metersOf(tracker, name) {
     const find = card => (Array.isArray(tracker?.[card]) ? tracker[card].find(x => fold_(x?.name) === fold_(name)) : null);
     const out = [];
     const emotion = find('emotions');
-    // The eight meters by plain name; an old fury or dread reads as Angry or Scared, tenderness and yearning not at all
+    // B76: the eight meters by plain name; an old fury or dread reads as Angry or Scared, tenderness and yearning not at all
     for (const axis of AXES) { const cell = axisCell(emotion?.axes, axis); if (cell !== undefined && cell !== null && Number.isFinite(Number(cell))) out.push({ card: 'emotions', field: 'axes', axis, label: meterLabel(axis), value: Number(cell) }); }
     const rel = find('relationships');
     if (Number.isFinite(Number(rel?.level))) out.push({ card: 'relationships', field: 'level', axis: '', label: 'Relationship level', value: Number(rel.level) });
@@ -177,7 +177,7 @@ function temperamentControl(app, r) {
                 { 'aria-label': `${r.subject} ${SPEED_LABELS[key]} speed` }))));
 }
 
-/** A thread's "ends when" line and its Paused switch. */
+/** A thread's "ends when" line and its Paused switch (B49). */
 function threadControls(app, r) {
     if (r.kind !== 'thread') return null;
     let line = endsWhenOf(r);
@@ -198,7 +198,7 @@ function recordCard(app, r, ctxt) {
     const restore = out ? button('Restore', () => act(app, () => restoreRecord(r.id), 'Restored.'), { kind: 'ghost', title: 'Bring the record back into force.' }) : null;
     const form = out ? null : editableRecord(r);
     const edit = form ? button('Edit', () => openEditor(form), { kind: 'ghost', title: 'Change this record. Your edit is kept as you wrote it.' }) : null;
-    // A person's character sheet (look line, height, photos, LoRA).
+    // IG4: a person's character sheet (look line, height, photos, LoRA).
     const sheet = r.kind === 'person' && !out ? button('Character sheet', () => import('../image/sheets-page.js').then(m => m.openPersonPage(r.subject)), { kind: 'ghost', title: 'Look line, height, photos and LoRA for the pictures.' }) : null;
     return h('li', { class: `ri-card ri-inscard ${out ? 'ri-off' : ''}`, 'data-ri-record': r.id },
         h('div', { class: 'ri-card-top' }, h('strong', { class: 'ri-card-name' }, r.subject || r.id), chip(kindWord(r.kind)), r.threadType ? chip(r.threadType) : null),
@@ -216,7 +216,7 @@ function recordCard(app, r, ctxt) {
         historyFold(app, r, chat, meta, result));
 }
 
-/** The last successful run of each job whose result this page holds, for example "Last chapter filed yesterday 22:10". */
+/** B66: the last successful run of each job whose result this page holds, for example "Last chapter filed yesterday 22:10". */
 const lastRunLines = jobs => jobs.map(job => [job, lastRunLine(job)]).filter(([, text]) => text)
     .map(([job, text]) => h('p', { class: 'ri-help', 'data-ri-last-run': job }, text));
 
@@ -332,11 +332,6 @@ export function renderStoryWorld(body, app, { chapterControl = null, reviewView 
     body.append(h('p', { class: 'ri-help' }, 'The records of this story, kept in the chat. A swipe or a deleted reply takes back what it filed.'),
         catchUpStatusLine(), ...lastRunLines(['rebuild', 'catchUp']), chips, h('div', { class: 'ri-field' }, search), records, changeLog(app, chat, meta, result),
         storySoFar(app, result, chapterControl), bookActions(app));
-}
-
-/** The reply a message menu entry names, as a filter: Memory from this reply. */
-export function openFromReply(app, index) {
-    app.worldFilter = { filter: 'all', query: '', reply: Number(index) };
 }
 
 // Story, Facts and Story, Plot are filters of Story World (UI design 3.5): their page ids land on the browser with the
