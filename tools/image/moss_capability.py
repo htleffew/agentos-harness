@@ -142,6 +142,8 @@ def main():
     arms = [a for a in ARMS if not wanted or a["id"] in wanted]
     OUT.mkdir(parents=True, exist_ok=True)
     ROUNDS.mkdir(parents=True, exist_ok=True)
+    # The round goes in before the first draw, so the portal opens it and fills each pair as its pictures land.
+    (ROUNDS / "mossCapability.json").write_text(json.dumps(ROUND, indent=1), encoding="utf-8")
     for arm in arms:
         g = build(arm)
         assert "save" in g, f"{arm['id']} builds no SaveImage"
