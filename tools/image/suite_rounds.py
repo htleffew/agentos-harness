@@ -33,11 +33,12 @@ def pair(pid, question, ask, left, right, ref=None):
     p = {"id": pid, "question": question, "ask": ask,
          "left": {"img": img(*left), "model": MODEL[left[0]]},
          "right": {"img": img(*right), "model": MODEL[right[0]]}}
-    if ref:
-        f = face(ref)
-        if f:
-            p["refs"] = [f]
-            p["refLabels"] = [f"{ref}, your photo"]
+    refs = [ref] if isinstance(ref, str) else list(ref or [])
+    shown = [(r, face(r)) for r in refs]
+    shown = [(r, f) for r, f in shown if f]
+    if shown:
+        p["refs"] = [f for _, f in shown]
+        p["refLabels"] = [f"{r}, your photo" for r, _ in shown]
     return p
 
 
@@ -84,6 +85,19 @@ FINISH = [
          "The same words, seed and size on two bases.", ("krea", KREA_NAME.get(arm, arm)), ("moss", arm), ch)
     for arm, ch in CROSS
 ]
+BODY = [
+    pair(f"body-{arm}", "Whose body is closer to the reference?" if ch else "Which pair of bodies is closer to the references?",
+         "Judge the build, the proportions and the hips; leave the face out of it.",
+         ("krea", KREA_NAME.get(arm, arm)), ("moss", arm), ch or ["B", "C"])
+    for arm, ch in CROSS
+]
+# Anatomy is judged only where the view shows it (D66), so the pair act and the two bare anchors.
+ANATOMY = [
+    pair(f"anatomy-{arm}", "Which anatomy is drawn correctly?",
+         "Judge the genitals and the attachment; leave the face and the skin out of it.",
+         ("krea", KREA_NAME.get(arm, arm)), ("moss", arm), ch)
+    for arm, ch in [("anchor-B", "B"), ("anchor-C", "C"), ("pair-act-base", None)]
+]
 
 ROUNDS = [
     {"id": "loraSuiteMoss", "title": "MOSS LoRA suite: each change beside its control",
@@ -98,6 +112,12 @@ ROUNDS = [
     {"id": "baseFinish", "title": "Krea against MOSS: the photograph",
      "blurb": "The same eight pairs, asked a different way: which one looks more like a real photograph.",
      "pairs": FINISH},
+    {"id": "baseBody", "title": "Krea against MOSS: the body",
+     "blurb": "The same eight pairs again, judged on the body alone: build, proportions and hips, with the face and the skin left out.",
+     "pairs": BODY},
+    {"id": "baseAnatomy", "title": "Krea against MOSS: anatomy",
+     "blurb": "Three pairs where the view shows the genitals, judged on the anatomy alone.",
+     "pairs": ANATOMY},
 ]
 
 
