@@ -30,3 +30,7 @@ The Krea check uses `suite_rows/krea.json` and `krea_train_20261203/A/config-v5.
 ## Before changing a script here
 
 The copy in `C:\image-bench\bench` is what runs. Change this copy, copy it over, and say so in the commit, so the two never drift.
+
+## The comparison rounds
+
+`suite_rounds.py` writes four rounds into `C:\image-bench\results\desk\pair-rounds`: the MOSS suite against its controls, the Krea suite against its controls, and Krea against MOSS twice, once for likeness and once for the photograph. The portal opens one job per round and shows a pair once both pictures exist.
