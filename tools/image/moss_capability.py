@@ -154,7 +154,7 @@ def main():
                              + ("adapter " + arm["adapter"] + "; " if arm.get("adapter") else "")
                              + ("edit route with two references; " if arm["kind"] == "edit" else "")
                              + "character LoRAs at 1.0"),
-                "question": arm["question"], "plan": arm["plan"],
+                "question": arm["question"], "plan": arm.get("plan", "A lever named in the record, one change against an existing picture."),
                 "prior": "Unused lever named in the record, one change against an existing picture.",
                 "read_for": arm["question"]}
         r = run_graph(g, OUT / f"{arm['id']}.png", meta)

@@ -12,7 +12,7 @@ The ids are stable. Add new ones at the end and never renumber. A mode that caus
 | --- | --- |
 | The base draw | FM-1, FM-2, FM-9, FM-15, FM-16 |
 | The skin | FM-19 |
-| The words | FM-20 |
+| The words | FM-20, FM-26 |
 | The reference draw | FM-17, FM-18 |
 | The head finder | FM-3 |
 | The face repair | FM-4, FM-5, FM-6, FM-10, FM-14 |
@@ -344,6 +344,18 @@ The three files are one draw. The arm `20261206-a12284` is the same request on t
 
 **What would prevent it.** The manager now unloads ComfyUI 45 seconds into a recovery hold, once a minute, so the card returns and the queued job starts on its own (`gpu_manager_server.py`, `_clear_recovery_hold`). The bench names the arm in its ticket, `Bench <job> (<arm>)`, so the status tab says which draw is stuck. Until the manager restarts with that change, free ComfyUI and cancel only the dead ticket.
 
+## FM-26 MOSS's enhancer writes banned body words into the prompt
+
+**What she sees.** A picture whose prompt she never wrote, carrying wording her notes rule out.
+
+**Cause.** The enhancer expands a short caption into a full description on the model's own encoder. On 8 December it turned her caption into 193 words and wrote "thick thighs" and "curvy silhouette", and `thick` leaves every prompt when it describes the body (D59).
+
+**How to spot it.** Read the `upsampled` field on the run row, then run the same word gates over it as over a hand-written prompt.
+
+**Evidence.** `moss_capability_20261208/enhancer-c`, 193 words, recorded with its text in `runs.jsonl`.
+
+**What would prevent it.** Run the word and visual gates on the upsampled text before it is sent, and either rewrite the banned words or drop the arm. The enhancer stays a tested lever, not a default.
+
 # The axes
 
 Every row is judged on the same list, so a trade is visible:
@@ -356,6 +368,7 @@ Every row is judged on the same list, so a trade is visible:
 6. Prompt adherence and scene.
 
 Write the trade as `gained` and `lost` in those words.
+
 
 
 
