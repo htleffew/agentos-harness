@@ -144,6 +144,21 @@ function pickCue(state, rng) {
 
 const estimateTokens = text => Math.ceil(String(text).length / 4);
 
+// A few upstream lines use the controller's own vocabulary. The bank keeps them; the spark wording reads as story.
+const SPARK_WORDS = [
+    [/\bAn NPC's\b/gi, "A person's"], [/\bthe NPC's\b/gi, "the person's"], [/\bNPC's\b/gi, "person's"],
+    [/\bNPCs\b/gi, 'people'], [/\bNPC\b/gi, 'person'],
+    [/\bprotagonists\b/gi, "the player's character"], [/\bprotagonist\b/gi, "the player's character"],
+    [/\bnoncanonical\b/gi, 'unexpected'], [/\bcandidates\b/gi, 'possibilities'], [/\bcandidate\b/gi, 'possibility'],
+    [/\bdiagnostics\b/gi, 'reads'], [/\bdiagnostic\b/gi, 'read'],
+    [/\bStage 1\b/g, 'the first pass'], [/\bStage 2\b/g, 'the second pass'],
+];
+export function cleanSpark(text) {
+    let out = String(text ?? '');
+    for (const [pattern, word] of SPARK_WORDS) out = out.replace(pattern, word);
+    return out;
+}
+
 /**
  * Light Mode roll: a biased 1-to-2 spark draw across the living-world pools plus one universal behaviour cue.
  * state: { temperament (0.5 guarded to 1.5 volatile), volatility (0 to 10), tension (0 to 10), holdingBack
@@ -172,7 +187,7 @@ export function rollLightSparks({ temperament = 1, volatility = 0, tension = 0, 
     if (wildList.length) picked.push(draw(wildList, it => weightOf(it, state) * (it.tags.includes('off-agenda') || it.tags.includes('silent') ? 2 : 1), rng));
     // The token cap comes first: a pair that would not fit drops back to one spark.
     const cue = pickCue(state, rng);
-    const textOf = list => [...list.map(it => it.text), cue].join('\n');
+    const textOf = list => [...list.map(it => cleanSpark(it.text)), cue].join('\n');
     let chosen = picked;
     if (estimateTokens(textOf(chosen)) > 120) chosen = [first];
     const text = textOf(chosen);

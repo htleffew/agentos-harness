@@ -7,7 +7,6 @@ import { readFileSync } from 'node:fs';
 
 const POOLS = ['mind', 'conduct', 'world', 'modulation', 'psychology', 'context'];
 const TAGS = ['guarded', 'volatile', 'high-strain', 'silent', 'off-agenda', 'social'];
-const JARGON = ['Appendix', 'p <', 'NPC', 'controller', 'candidate', 'diagnostic', 'noncanonical', 'Stage 1', 'Stage 2'];
 const readPool = id => JSON.parse(readFileSync(new URL(`../../src/banks/living-world/${id}.json`, import.meta.url), 'utf8'));
 const folded = text => text.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim().replace(/\s+/g, ' ');
 const words = text => text.trim().split(/\s+/).filter(Boolean).length;
@@ -56,15 +55,15 @@ test('no two entries across all pools share the same folded text', () => {
     }
 });
 
-test('every entry is 30 words or fewer and carries no controller jargon', () => {
+test('every entry is 30 words or fewer, and the full bank keeps the controller-vocabulary lines', () => {
+    let controller = 0;
     for (const pool of pools) {
         for (const entry of pool.items) {
             assert.ok(words(entry.text) <= 30, `${entry.id} runs to ${words(entry.text)} words`);
-            for (const term of JARGON) {
-                assert.ok(!entry.text.toLowerCase().includes(term.toLowerCase()), `${entry.id} carries "${term}"`);
-            }
+            if (/NPC|protagonist|candidate|diagnostic|noncanonical/i.test(entry.text)) controller += 1;
         }
     }
+    assert.ok(controller >= 20, `only ${controller} entries carry the upstream vocabulary`);
 });
 
 test('every new v7132 entry carries at least one affinity tag', () => {

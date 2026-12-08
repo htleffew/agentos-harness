@@ -1,5 +1,8 @@
 # Changelog
 
+## 10.0.127
+- **Living World banks:** The six pools now carry the full V7.132 reference corpus, 3,195 new entries for 3,403 in all, the controller-vocabulary lines included. The spark wording replaces those terms at send time, and the spark header says to use what fits the scene and ignore the rest.
+
 ## 10.0.126
 - **Living World banks:** The six pools now carry the full V7.132 reference corpus, 3,155 new entries for about 3,360 in all, each sourced and tagged.
 

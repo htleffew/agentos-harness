@@ -12,7 +12,7 @@ import { ctx, on, isChatOpen, LOG, KEY, names, readComposer } from './st.js';
 import { chatState } from './store.js';
 import { judge, DICE, STEPS, STANCES, screenTurn, actorFromText, CONTINGENCY, candidateSchema, readCandidates } from './memory/decide.js';
 import { currentVars } from './story-rules.js';
-import { livingWorldMode, rollLightSparks, dialogueStateCue, ensureLivingWorld, livingWorldPools } from './living-world.js';
+import { livingWorldMode, rollLightSparks, dialogueStateCue, ensureLivingWorld, livingWorldPools, cleanSpark } from './living-world.js';
 import { autoEventsOn, publishAutoEvent, rollAutoEvent } from './auto-events.js';
 import { fold } from './memory/fold.js';
 import { speedFor } from './memory/temperament.js';
@@ -177,7 +177,7 @@ export function publishSparks(text) {
     try { ctx().setExtensionPrompt?.(LIVING_WORLD_PROMPT_KEY, text || '', 1, 1, false, 0); } catch { /* the host has no extension prompts */ }
 }
 
-const SPARK_RULE = 'Living world inspiration for the non-player characters this reply (non-binding; never write for the player):';
+const SPARK_RULE = 'Living world inspiration for the non-player characters this reply (non-binding; use only what fits this scene and ignore the rest; never write for the player):';
 
 const cell10 = raw => {
     if (raw === undefined || raw === null) return null;
@@ -268,7 +268,7 @@ let recentSparkIds = [];
 const rememberSparks = ids => { recentSparkIds = [...recentSparkIds, ...(ids || [])].slice(-24); };
 
 const sparkText = id => {
-    for (const pool of livingWorldPools()?.values() || []) { const hit = pool.items.find(it => it.id === id); if (hit) return hit.text; }
+    for (const pool of livingWorldPools()?.values() || []) { const hit = pool.items.find(it => it.id === id); if (hit) return cleanSpark(hit.text); }
     return '';
 };
 

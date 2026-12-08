@@ -54,7 +54,7 @@ test('the six living-world pools parse, hold at least 100 entries, and deduplica
         }
         total += pool.items.length;
     }
-    assert.ok(total >= 600, `the pools total ${total} entries, the floor is 600`);
+    assert.ok(total >= 3000, `the pools total ${total} entries, the floor is 3000`);
     assert.equal(pools.length, 6);
 });
 
@@ -62,6 +62,14 @@ test('every affinity tag and pool sees use, so the state weighting has something
     const used = new Set();
     for (const id of POOLS) for (const it of readPool(`${id}.json`).items) for (const tag of it.tags || []) used.add(tag);
     for (const tag of TAGS) assert.ok(used.has(tag), `tag "${tag}" is never used`);
+});
+
+test('controller vocabulary stays in the bank and reads as story in a spark', async () => {
+    const lw = await import('../../src/living-world.js');
+    assert.equal(lw.cleanSpark('Two NPCs quietly disagree.'), 'Two people quietly disagree.');
+    assert.equal(lw.cleanSpark("An NPC's reply is not evidence."), "A person's reply is not evidence.");
+    assert.equal(lw.cleanSpark('Continues an exchange with a different NPC.'), 'Continues an exchange with a different person.');
+    assert.equal(lw.cleanSpark('An internal thought in the diagnostic is not proof.'), 'An internal thought in the read is not proof.');
 });
 
 const lw = await import('../../src/living-world.js');
