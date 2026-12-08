@@ -6,7 +6,7 @@
 
 **The runs are done.** All six LoRAs exist: the three Krea round-5 files and the three MOSS files. Both suites drew: 22 of 22 MOSS arms and 14 of 14 Krea arms, every one `ok` in its log.
 
-**Answered, 8 December:** the portal has six comparison rounds and 48 pairs, and she labeled all of them. The read is the "8 December, 48 pairs" section of `LORA-SUITE.md`: finish goes to MOSS, likeness to Krea for A and B with C even, the body to Krea, and the act close on the regional route with the view pointed at the wrong person.
+**Answered, 8 December:** eight comparison jobs and 65 pairs, all labeled. The reads are the "48 pairs" and "the portraits and the capability set" sections of `LORA-SUITE.md`. Finish goes to MOSS, likeness to Krea for A and B with C even, the body to Krea, the first-person wording fixes the POV, the edit route with references beats the LoRAs alone on the pair, and the act's camera clause failed.
 
 **The night's fault:** both suites failed on my bookkeeping before drawing. The MOSS loop read a `kind` key twenty arms do not carry, and the Krea pair graph names its SaveImage `scene_save` while the runner copies `outputs["save"]`. Both are fixed, and each suite now has `--dry`, which builds every arm and asserts a SaveImage before any draw. Recorded as FM-24.
 
@@ -21,9 +21,9 @@
 **Cold resume:** read this block, then `LORA-SUITE.md`, then the gate in `TEST-PLAN.md`. Check `queue.log` for the last start and exit, and `moss_train_20261207/chain.log` and `suite-chain.log` for the chains. Nothing needs a hand-start.
 
 **Next, in order:**
-1. The focused likeness test on MOSS for A and B, since only C had strength and step arms: the anchor at 1.0, 1.2 and 1.4, and at steps 1,500, 1,750 and 2,000, with her pick of the best likeness for each. This is the one open question the 48 pairs left.
-2. The point of view wording fix, then two draws, base and with the POV LoRA, and her read. Both arms drew third person, so the words are the fault.
-3. The act on the regional route with the view from C, one draw and her read. Her note calls the regional act fantastic on everything except the viewing character.
+1. Her call on the act: draw it as a first-person picture, which the wording now handles, or keep the third person and find another camera. The clause tried on 8 December failed.
+2. A and B at strength 1.6 as portraits, to see whether the likeness keeps rising past 1.4, which beat 1.0.
+3. Settle the pair on the edit route with references on top of the LoRAs, since that arm beat the LoRAs alone.
 4. If A's Krea picture shows the "beside her" damage, continue-train his LoRA 250 steps from his last checkpoint.
 5. Extension, the IG12 bundle: A1 the replay, the `eyes` field and POV in the call; then A3, A4's DOM test, A7, the extension half of A10, and the B5 audit.
 6. Desk: E1 the portal groups a set; A8 the MOSS recipe, now that MOSS is the route.
@@ -635,4 +635,5 @@ The label is for reading the portal. It is not the answer to the arm's faults. `
 - Treating the knee-up rule or the landscape size as the cause of a weak act.
 - Chasing the act loss in the face repair.
 - A controlled test for the doing words. `772169` and `df135b` already hold the words still across two seeds and give the same result.
+
 

@@ -144,6 +144,28 @@ Her answers, with the notes she wrote on the pairs that needed them.
 
 **What is still open, and it is not more labels on these pictures.** Whether MOSS can raise A's and B's likeness at a different strength or step, since only C had those arms, and whether the point of view draws first person once the words change.
 
+## The second read, 8 December, the portraits and the capability set
+
+**A's and B's facial likeness, portrait against portrait.**
+- A at 1.2 tied 1.0; A at 1.4 beat 1.0; the final step beat 1,500 and 1,750.
+- B at 1.2 and at 1.4 both beat 1.0; the final step beat 1,500.
+- So the likeness rises with strength for both men, and the final checkpoint is the one to keep.
+
+**The capability levers.**
+- CFG 4 and CFG 5 tied 3. The enhancer tied her caption, and its 193 words carried a banned body word (FM-26).
+- Better Nudes v3 and Mystic XXX both lost to the base.
+- A's anatomy with Diverse Penis tied the base, so either is acceptable.
+- **The first-person wording fixed the POV.** `pov-fix` beat the old passage, and the POV adapter added nothing on top of the new words.
+- **The edit route with her references beat the LoRAs alone** on the pair scene, so references have a place again beside the LoRAs.
+- The camera clause on the act failed: both sides were bad.
+
+**What this decides.**
+- Keep the final step and CFG 3. Drop the enhancer as a default, Better Nudes, Mystic, and the POV adapter.
+- Raise the character strength: A at 1.4, B at 1.4, and the next question is whether 1.6 keeps helping.
+- The POV route is the first-person wording, not the adapter.
+- The pair can use the edit route with references on top of the LoRAs.
+- The act needs a decision: draw it as a first-person picture, which the POV wording now handles, or keep the third person and find another way to set the camera.
+
 ## The comparison, in one place
 
 `pair-scene`, `control-pair` and the act prompts are identical words on the same seed and size in both suites, and the solo anchors share their words. Her read of the two suites on the same arm is the B4 comparison, with the base as the only variable.
@@ -158,4 +180,5 @@ Her rule of 7 December: a test carries the conditioning its question needs, and 
 - **A's no-reference test named B's trigger.** A's run would have loaded A's LoRA and asked for B's name. It follows the letter now (FM-21).
 - **The LoRA path was outside ComfyUI's folder.** The suite named the checkpoint by its path under `results`, which ComfyUI cannot load. It now copies each file into `models/loras/krea_char` once (FM-22).
 - **The suite had no control and no plan item per arm.** Both are in this file and in each row of `runs.jsonl`.
+
 
