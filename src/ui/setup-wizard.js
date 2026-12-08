@@ -248,7 +248,7 @@ function renderLivingWorldPage(body, app) {
     const custom = h('details', { class: 'ri-card ri-fold' }, h('summary', { class: 'ri-fold-head' },
         h('span', { class: 'ri-chevron', 'aria-hidden': 'true' }, '›'), h('span', { class: 'ri-fold-title' }, 'Customize the banks')),
         h('div', { class: 'ri-fold-body' },
-            h('p', { class: 'ri-help' }, `Creates the disabled "${LIVING_WORLD_BOOK}" World Info book, so you can read every entry and add your own. The shipped banks stay the default until then.`),
+            h('p', { class: 'ri-help' }, `Creates the disabled "${LIVING_WORLD_BOOK}" World Info book, so you can read every entry. The shipped banks stay the default.`),
             h('div', { class: 'ri-row' }, button('Create the Living World book', async () => {
                 try {
                     const name = await materializeLivingWorldBook();
@@ -310,7 +310,7 @@ export function installSetupWizardUi() {
             steps: [
                 { icon: 'fa-globe', label: 'Set liveliness', description: 'World liveliness scales the surprising moments together with how much of what is ready walks into the scene.' },
                 { icon: 'fa-comment', label: 'Meet the people', description: 'Open Story, Characters to tune how each person feels, how volatile they are and what they hold back.' },
-                { icon: 'fa-book-open', label: 'Read the banks', description: 'Customize creates the disabled RI Living World book, so you can read and edit every entry yourself.' },
+                { icon: 'fa-book-open', label: 'Read the banks', description: 'Customize creates the disabled RI Living World book, so you can read every entry yourself.' },
             ],
         },
     });

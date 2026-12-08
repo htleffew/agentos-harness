@@ -645,7 +645,7 @@ export function renderWorldInfoMemory(body, app) {
                             if (local) removeBaseBook(row.name);
                         }), { kind: 'ghost' }))))) : null),
             section('Books the extension made',
-                h('p', { class: 'ri-help' }, 'The extension ships its option banks inside itself and copies each one into this book the first time you use it.'),
+                h('p', { class: 'ri-help' }, 'The extension ships its option banks inside itself and copies each one into this book the first time you use it. Edit the lists on the Random story events page, because typing in the book itself does not reach a roll.'),
                 h('ul', { class: 'ri-chat-books' }, owned.map(row => {
                     const label = row.identity.purpose === 'bank' ? 'Option banks' : row.identity.purpose === 'instruction' ? 'Instruction book' : 'Memory book';
                     return bookPermissionsRow(row, [

@@ -1,8 +1,13 @@
 # Changelog
 
+## 10.0.122
+- **Banks:** The World Info books page now says to edit the option lists on Random story events, and the Living World book now says it is there for reading. The rolls read the banks from inside the extension.
+
 ## 10.0.121
 - **Reply suggestions:** Every option is written as your own words or actions in the first person, whatever the action's prompt asks for. An option that gives the action to someone else is dropped before it reaches the sheet.
 - **World Info books:** The page now says where each book comes from and what Remove does. A book you remove leaves the main list and waits under Books the extension ignores, with a line saying SillyTavern still sends it. The option bank book is labelled Option banks.
+
+## 10.0.120
 - **Memory records:** The page now says what Lock and Pin do. Lock keeps a record as you wrote it and stops the background jobs from changing it. Pin keeps a record near the front of what recall considers for each reply.
 - **Names and merging:** A person or place can carry other names, so a first name and a full name reach the one record. Open Other names on its card to add them. Merge into another record combines two records by hand, keeps both names, and lets you edit the merged text first. Capture now reads a short name as the same person and files the other form as an alias.
 
