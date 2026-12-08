@@ -100,6 +100,12 @@
     /* Text on a solid ink fill (primary buttons) */
     --ri-on-ink: #000000;
 
+    /* The family a surface mounted outside .ri-root inherits, such as a sheet appended to <body>.
+       The menu groups and the family scopes in components.css override it. */
+    --ri-fam: var(--ri-setup);
+    --ri-fam-line: var(--ri-setup-line);
+    --ri-fam-tint: var(--ri-setup-tint);
+
     /* Type (1.5). The face ships in assets/fonts/plex-mono. */
     --ri-font: 'RI Plex Mono', ui-monospace, monospace;
     /* Sans-serif for readable prose and headings; monospace kept in --ri-font for code and raw telemetry. */

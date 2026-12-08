@@ -57,6 +57,15 @@ test('the menu group drives shared sections, actions, tabs and dock icons', () =
     assert.match(shell, /\.ri-shell-section\[aria-current="page"\]\s*\{[^}]*var\(--ri-fam-tint\)[^}]*var\(--ri-select-line\)/);
 });
 
+test('a surface mounted outside the menu root still resolves the family, so a sheet on the body keeps its button ink and fill', () => {
+    const tokens = readFileSync(join(root, 'src/ui/theme/tokens.css'), 'utf8');
+    const base = tokens.match(/:root\s*\{([^}]*)\}/)[1];
+    for (const [name, ink] of [['--ri-fam', '--ri-setup'], ['--ri-fam-line', '--ri-setup-line'], ['--ri-fam-tint', '--ri-setup-tint']]) {
+        assert.ok(base.includes(`${name}: var(${ink});`), `${name} falls back to ${ink}`);
+    }
+    assert.match(css['src/ui/components.css'], /\.ri-btn-primary\s*\{[^}]*color:\s*var\(--ri-on-ink\)/);
+});
+
 test('copy roles keep bright labels, blue notices and neutral dashed prompt folds', () => {
     const components = css['src/ui/components.css'];
     assert.match(components, /\.ri-root :is\(\.ri-intro, \.ri-help, \.ri-hint\)\s*\{[^}]*color:\s*var\(--ri-text-help\)/);

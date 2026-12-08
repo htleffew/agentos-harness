@@ -1,5 +1,8 @@
 # Changelog
 
+## 10.0.119
+- **Setup wizard:** The Yes button on the catch-up step now shows its label.
+
 ## 10.0.118
 - **Setup and the writing voice:** The Playstyle presets, Living World and Dice & Stats pages show in the menu as soon as the extension loads. The setup wizard opens above the menu, holds the Extensions drawer open, keeps the goal you type, and applies the style bundle you pick. Your chosen bundle reaches the reply, and a playstyle preset applies its bundle settings.
 - **Story controls:** The page draws its tracker form, keeps what you type while it redraws, and shows each tracker's live value from the newest swipe. The effect picker lists every effect, including the story tracker and surprise ones. A loaded goal library starts with its first subgoal active, and an active subgoal fires through the pressure roll.
