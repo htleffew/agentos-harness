@@ -4,7 +4,7 @@
 import { ctx } from '../st.js';
 import { settings } from '../store.js';
 import { filingStatus } from '../records.js';
-import { chapterState } from '../chapters.js';
+import { chapterState, pauseUpdates } from '../chapters.js';
 import { historyPreview, lastLayout, memorySize } from '../context-budget.js';
 import { SIZE_CAPS } from '../memory/inject.js';
 import { MEMORY } from '../memory/fold.js';
@@ -75,7 +75,7 @@ export function memoryStatusData() {
         covered,
         hidden: Number(preview.hidden) || 0,
         verbatim: Math.max(0, (Number(preview.total) || 0) - covered),
-        paused: summary.pauseUpdates === true,
+        paused: pauseUpdates(),
         mode: hidingMode(),
         cache: layout?.cache || null,
     };

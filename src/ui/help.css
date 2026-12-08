@@ -45,6 +45,7 @@ h6.ri-help-h { text-transform: none; letter-spacing: 0; color: var(--ri-text); }
     background: var(--ri-raised); border: 1px solid var(--ri-line); border-bottom: 0; color: var(--ri-text);
     padding-bottom: env(safe-area-inset-bottom, 0px); box-sizing: border-box;
 }
+.ri-gsheet.ri-setup-sheet { z-index: 30010; font-family: var(--ri-font-read); color: var(--ri-text); }
 .ri-help-sheet * { box-sizing: border-box; }
 .ri-help-sheet .ri-gsheet-body { overflow-y: auto; display: flex; flex-direction: column; gap: 8px; padding: 6px var(--ri-pad) var(--ri-pad); }
 .ri-help-sheet .ri-gsheet-cost .ri-bar-dot, .ri-help-sheet .ri-bar-btn .ri-bar-dot { position: static; display: inline-block; flex: none; }

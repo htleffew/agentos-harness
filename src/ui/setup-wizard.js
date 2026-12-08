@@ -3,7 +3,7 @@
 // help sheet's pattern and makes 0 model calls to run: it reads chat state in code (detectWizardState), applies a
 // preset, and offers catch-up through the runner's own start and decline routes. It sets chatState().setupDone so a
 // chat is only set up once, and stays re-openable from Playstyle presets.
-import { h, button, toggle, select, textInput, field, section, chip, howItWorks } from './dom.js';
+import { h, button, toggle, select, textInput, field, section, chip, howItWorks, holdOpenDrawer } from './dom.js';
 import { registerPage } from './page-registry.js';
 import { settings, chatState, saveSettings, saveChatState } from '../store.js';
 import { ctx, toast, names } from '../st.js';
@@ -15,6 +15,7 @@ import { livingWorldMode, ensureLivingWorld, materializeLivingWorldBook, LIVING_
 import { goals, saveGoals } from '../goals.js';
 import { customVars, normalVar, STARTER_TRACKERS } from '../story-rules.js';
 import { diceDisplayRow } from './stat-sheet.js';
+import { effectiveModules } from '../v10.js';
 
 const redraw = app => () => app.render();
 
@@ -127,27 +128,28 @@ export function openSetupWizard(app) {
     });
 
     // Step 4: writing vibe.
-    let vibe = '';
+    let pickingVibe = false;
+    let selectedBundle = String(settings().writingVibe?.styleBundle || '');
     steps.push(() => h('div', { class: 'ri-setup-step', 'data-setup-step': 'Writing vibe' },
         h('h3', { class: 'ri-h2' }, 'Keep the current writing voice?'),
         h('p', { class: 'ri-help' }, 'Yes keeps the voice your SillyTavern preset already has. No applies one of the curated style bundles instead.'),
         h('div', { class: 'ri-row' },
             button('Yes, keep it', () => { settings().writingVibe = { ...(settings().writingVibe || {}), styleBundle: '' }; saveSettings(); next(); }, { kind: 'primary' }),
-            button('No, pick one', () => { index--; vibe = 'pick'; draw(); }, { kind: 'ghost' })),
-        vibe === 'pick' ? h('div', { class: 'ri-row' },
+            button('No, pick one', () => { pickingVibe = true; draw(); }, { kind: 'ghost' })),
+        pickingVibe ? h('div', { class: 'ri-row' },
             field('Pick a style bundle', 'One bundle switches on a whole writing voice at once.', select(
                 [{ value: '', label: 'Choose a bundle' }, ...STYLE_BUNDLES.map(bundle => ({ value: bundle.id, label: bundle.name }))],
-                '', value => { vibe = value; })),
+                selectedBundle, value => { selectedBundle = value; })),
             button('Apply this voice', () => {
-                if (!vibe || vibe === 'pick') return;
-                settings().writingVibe = applyStyleBundle(vibe, settings().writingVibe || {});
+                if (!selectedBundle) return;
+                settings().writingVibe = applyStyleBundle(selectedBundle, settings().writingVibe || {});
                 saveSettings();
                 next();
             }, { kind: 'primary' })) : null));
 
     // Step 5: goal or starter tracker.
+    let goalText = '';
     steps.push(() => {
-        let goalBox = null;
         return h('div', { class: 'ri-setup-step', 'data-setup-step': 'Goal or tracker' },
             h('h3', { class: 'ri-h2' }, 'Add a goal or a tracker?'),
             h('p', { class: 'ri-help' }, 'Optional: a goal gives someone something to work toward, a starter tracker follows a number like Suspicion through the story, and both stay editable later.'),
@@ -160,9 +162,9 @@ export function openSetupWizard(app) {
                 }, { kind: 'ghost' });
             })),
             field('A character goal', `One plain sentence, for example: ${names().char} wants to earn back ${names().user}'s trust.`,
-                goalBox = textInput('', () => { }, { placeholder: 'Leave empty to skip', 'aria-label': 'A character goal' })),
+                textInput(goalText, v => { goalText = v; }, { placeholder: 'Leave empty to skip', 'aria-label': 'A character goal' })),
             h('div', { class: 'ri-row' }, button('Finish setup', () => {
-                const text = String(goalBox?.value || '').trim();
+                const text = String(goalText || '').trim();
                 if (text) {
                     const g = goals();
                     g.on = true; g.goal = text;
@@ -171,6 +173,7 @@ export function openSetupWizard(app) {
                 chat.setupDone = true;
                 saveChatState();
                 close();
+                app?.render?.();
                 toast('success', 'Setup saved. Everything stays editable in Story controls.');
             }, { kind: 'primary' })));
     });
@@ -191,6 +194,7 @@ export function openSetupWizard(app) {
                 h('p', { class: 'ri-gsheet-cost', 'data-setup-cost': '' }, 'Runs in code. No model calls until you choose catch-up.')),
             h('button', { type: 'button', class: 'ri-bar-btn ri-bar-btn-text', 'data-ri-close': '', onclick: close }, 'Close')),
         body);
+    holdOpenDrawer(element);
     doc.body.append(element);
     doc.addEventListener('keydown', keys, true);
     draw();
@@ -224,7 +228,7 @@ function renderLivingWorldPage(body, app) {
     if (!chat) { body.append(section('Living World', h('p', { class: 'ri-help' }, 'Open a chat to set how lively its world is.'))); return; }
     ensureLivingWorld().catch(() => { });
     const refresh = redraw(app);
-    const diceOn = chat.v10?.modules?.dice === true;
+    const diceOn = effectiveModules().dice !== false;
     const mode = livingWorldMode(chat, { diceOn });
     body.append(section('Living World',
         h('p', { class: 'ri-help' }, 'The people and places around you move on their own: small surprising moments rolled in code, with no model call in Light mode.'),
@@ -242,7 +246,7 @@ function renderLivingWorldPage(body, app) {
         h('div', { class: 'ri-row' }, button('Open Story, Characters', () => app.openPage('emotion', { focusPage: true }), { kind: 'ghost' })),
         howItWorks('The moments are drawn from shipped banks in memory. Nothing reaches the chat until a roll fires, and nothing writes for your persona.')));
     const custom = h('details', { class: 'ri-card ri-fold' }, h('summary', { class: 'ri-fold-head' },
-        h('span', { class: 'ri-chevron', 'aria-hidden': 'true' }, 'â€º'), h('span', { class: 'ri-fold-title' }, 'Customize the banks')),
+        h('span', { class: 'ri-chevron', 'aria-hidden': 'true' }, '›'), h('span', { class: 'ri-fold-title' }, 'Customize the banks')),
         h('div', { class: 'ri-fold-body' },
             h('p', { class: 'ri-help' }, `Creates the disabled "${LIVING_WORLD_BOOK}" World Info book, so you can read every entry and add your own. The shipped banks stay the default until then.`),
             h('div', { class: 'ri-row' }, button('Create the Living World book', async () => {
@@ -265,11 +269,11 @@ function renderDiceStatsPage(body, app) {
     body.append(section('Dice & Stats',
         h('p', { class: 'ri-help' }, 'When dice are on, the extension spots uncertain attempts before each reply, rolls a d20 plus the actor\'s stat, and settles the outcome. Your persona\'s words and choices stay yours.'),
         field('Roll dice for risky actions', 'Off keeps this chat free of numbers. Turning it on also lets the living world ride the same pre-reply check at no extra call.',
-            toggle(v10.modules?.dice === true, value => { (v10.modules ||= {}).dice = value; saveChatState(); refresh(); }, 'Roll dice for risky actions')),
+            toggle(effectiveModules().dice !== false, value => { (v10.modules ||= {}).dice = value; saveChatState(); refresh(); }, 'Roll dice for risky actions')),
         h('div', { class: 'ri-row' }, button('Open Stats', () => app.openPage('stat-sheets', { focusPage: true }), { kind: 'ghost' })),
         howItWorks('Each roll is stored with its reply, so a swipe takes the verdict back with the reply.')));
     const advanced = h('details', { class: 'ri-card ri-fold' }, h('summary', { class: 'ri-fold-head' },
-        h('span', { class: 'ri-chevron', 'aria-hidden': 'true' }, 'â€º'), h('span', { class: 'ri-fold-title' }, 'Advanced judge settings')),
+        h('span', { class: 'ri-chevron', 'aria-hidden': 'true' }, '›'), h('span', { class: 'ri-fold-title' }, 'Advanced judge settings')),
         h('div', { class: 'ri-fold-body' },
             h('p', { class: 'ri-help' }, 'How rolls show under replies, from hidden to the full Roll card. Difficulty and stance are judged per attempt from the story.'),
             diceDisplayRow(refresh)));

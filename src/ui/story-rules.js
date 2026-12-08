@@ -1,7 +1,7 @@
 // Story rules, the parts she sees (B41): one home on Direction, Random sets, beside the sets, with a link row from Story,
 // Characters. A rule is built only from pickers, plus one text box for a direction's wording. The Sent card's lines come
 // from firedRuleLines below.
-import { h, button, field, section, select, textArea, numberInput, toggle, howItWorks, chip } from './dom.js';
+import { h, button, field, section, select, textInput, textArea, numberInput, toggle, howItWorks, chip } from './dom.js';
 import { registerPage } from './page-registry.js';
 import { ctx, isChatOpen, toast } from '../st.js';
 import { chatState, saveChatState } from '../store.js';
@@ -10,7 +10,7 @@ import { isEvent, readEvent } from '../events.js';
 import {
     CONDITIONS, EFFECTS, REPEATS, NUMBERS, STEP_MIN, STEP_MAX, STALE_NOTE, numberById, normalRule, blankRule, ruleSentence,
     chatRules, setRules, saveRules, subjectsSeen, upcoming, firedLines, rulesOf, onRulesChange,
-    customVars, normalVar, STARTER_TRACKERS, VAR_MODES,
+    customVars, currentVars, normalVar, STARTER_TRACKERS, VAR_MODES,
 } from '../story-rules.js';
 import { METER_GROUPS } from '../memory/meters.js';
 
@@ -118,7 +118,8 @@ function conditionFields(rule, change) {
 
 function effectFields(rule, change) {
     const t = rule.then;
-    const out = [field('Then', 'No rule switches a preset block or a World Info entry.', select(opts(EFFECTS), t.kind, v => change(r => { r.then = { kind: v }; }), { 'aria-label': 'Effect' }))];
+    const effectOpts = Object.getOwnPropertyNames(EFFECTS).map(value => ({ value, label: EFFECTS[value] }));
+    const out = [field('Then', 'No rule switches a preset block or a World Info entry.', select(effectOpts, t.kind, v => change(r => { r.then = { kind: v }; }), { 'aria-label': 'Effect' }))];
     if (t.kind === 'direction') {
         out.push(field('Next-reply guidance', 'Sent privately with the reply the rule fires on.',
             textArea(t.text, v => change(r => { r.then.text = v; }, false), { 'aria-label': 'Next-reply guidance wording', maxLength: 600, rows: 2 })));
@@ -164,12 +165,12 @@ function repeatFields(rule, change) {
 
 // ---------------------------------------------------------------- the page
 
-const view = { scope: '' };
+const view = { scope: '', newTracker: null };
 
 function listFor(scope) { return (scope ? setRules()[scope] || [] : chatRules()).map(normalRule); }
 
 /** One tracker's card: its value now, and its update mode tucked away (W3-2B progressive disclosure). */
-function trackerCard(v, redraw) {
+function trackerCard(v, liveValue, redraw) {
     const remove = () => {
         const cs = chatState();
         cs.customVars = cs.customVars.filter(x => x !== v);
@@ -177,7 +178,7 @@ function trackerCard(v, redraw) {
         redraw();
     };
     return h('div', { class: 'ri-card ri-tight', 'data-story-tracker': v.id },
-        h('div', { class: 'ri-row' }, h('strong', {}, v.label || v.id), chip(`${v.value}, from ${v.min} to ${v.max}`),
+        h('div', { class: 'ri-row' }, h('strong', {}, v.label || v.id), chip(`${liveValue}, from ${v.min} to ${v.max}`),
             h('div', { class: 'ri-row ri-row-tight' }, button('Remove', remove, { kind: 'danger' }))),
         h('details', { class: 'ri-fold' }, h('summary', { class: 'ri-fold-head' },
             h('span', { class: 'ri-chevron', 'aria-hidden': 'true' }, '›'), h('span', { class: 'ri-fold-title' }, 'How it updates')),
@@ -192,6 +193,7 @@ function trackerCard(v, redraw) {
 /** The Story trackers section at the top of the page: three one-click starters, and each tracker's mode folded away. */
 function trackerSection(redraw) {
     const vars = customVars();
+    const liveValues = new Map(currentVars().map(v => [v.id, v.value]));
     const add = tracker => {
         const list = customVars();
         if (!list.some(v => v.id === tracker.id)) { list.push(normalVar({ ...tracker })); saveChatState(); }
@@ -200,31 +202,32 @@ function trackerSection(redraw) {
     return section('Story trackers',
         h('p', { class: 'ri-help' }, 'A tracker follows a number through the story, like Suspicion rising while someone hides something. Rules and the reply check read it; nothing here calls a model.'),
         h('div', { class: 'ri-row' }, STARTER_TRACKERS.map(t => button(`Add ${t.label}`, () => add(t), { kind: 'ghost' }))),
-        vars.length ? vars.map(v => trackerCard(v, redraw)) : h('p', { class: 'ri-help' }, 'No trackers yet. Start with one of the three above.'),
-        h('details', { class: 'ri-fold' }, h('summary', { class: 'ri-fold-head' },
+        vars.length ? vars.map(v => trackerCard(v, liveValues.get(v.id) ?? v.value, redraw)) : h('p', { class: 'ri-help' }, 'No trackers yet. Start with one of the three above.'),
+        h('details', { class: 'ri-fold', open: !!view.newTracker?.open, ontoggle: e => { (view.newTracker ||= { label: '', min: 0, max: 10, mode: 'capture', step: 1, open: false }).open = !!e.currentTarget.open; } }, h('summary', { class: 'ri-fold-head' },
             h('span', { class: 'ri-chevron', 'aria-hidden': 'true' }, '›'), h('span', { class: 'ri-fold-title' }, 'Add your own tracker')),
             h('div', { class: 'ri-fold-body' }, customTrackerForm(redraw))));
 }
 
 /** A small form for a tracker of her own: label, range and update mode. */
 function customTrackerForm(redraw) {
-    let label = '', min = 0, max = 10, mode = 'capture', step = 1;
+    const draft = view.newTracker ||= { label: '', min: 0, max: 10, mode: 'capture', step: 1, open: false };
     const save = () => {
-        const id = label.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || `tracker-${Date.now().toString(36)}`;
+        const id = draft.label.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || `tracker-${Date.now().toString(36)}`;
         const list = customVars();
         if (list.some(v => v.id === id)) { toast('info', 'A tracker with that name is already on this chat.'); return; }
-        list.push(normalVar({ id, label: label.trim(), value: min, min, max, updateMode: mode, driftStep: step }));
+        list.push(normalVar({ id, label: draft.label.trim(), value: draft.min, min: draft.min, max: draft.max, updateMode: draft.mode, driftStep: draft.step }));
         saveChatState();
+        view.newTracker = null;
         redraw();
     };
     return h('div', {},
-        field('Name', 'One or two words, for example Nausea or Heat.', textInput('', v => { label = v; }, { placeholder: 'Example: Nausea', 'aria-label': 'Tracker name' })),
+        field('Name', 'One or two words, for example Nausea or Heat.', textInput(draft.label, v => { draft.label = v; }, { placeholder: 'Example: Nausea', 'aria-label': 'Tracker name' })),
         h('div', { class: 'ri-grid2' },
-            field('From', '', numberInput(min, { min: -99, max: 99, label: 'Lowest value' }, n => { min = n; })),
-            field('To', '', numberInput(max, { min: -99, max: 99, label: 'Highest value' }, n => { max = Math.max(min, n); }))),
+            field('From', '', numberInput(draft.min, { min: -99, max: 99, label: 'Lowest value' }, n => { draft.min = n; })),
+            field('To', '', numberInput(draft.max, { min: -99, max: 99, label: 'Highest value' }, n => { draft.max = Math.max(draft.min, n); }))),
         field('How it updates', 'Capture reads each reply and moves it, JS drift moves it a fixed step each reply, and Rules or manual leaves it to rules or you.',
-            select(Object.entries(VAR_MODES).map(([value, label]) => ({ value, label })), mode, value => { mode = value; redraw(); }, { 'aria-label': 'How your tracker updates' })),
-        mode === 'drift' ? field('Step per reply', 'Added each reply between the low and high values.', numberInput(step, { min: -20, max: 20, label: 'Drift step' }, n => { step = n; })) : null,
+            select(Object.entries(VAR_MODES).map(([value, label]) => ({ value, label })), draft.mode, value => { draft.mode = value; draft.open = true; redraw(); }, { 'aria-label': 'How your tracker updates' })),
+        draft.mode === 'drift' ? field('Step per reply', 'Added each reply between the low and high values.', numberInput(draft.step, { min: -20, max: 20, label: 'Drift step' }, n => { draft.step = n; })) : null,
         h('div', { class: 'ri-row' }, button('Add this tracker', save, { kind: 'primary' })));
 }
 

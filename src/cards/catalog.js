@@ -237,7 +237,7 @@ export function allFields() {
 }
 
 /** Whether a card, section or field is built: its owner is B11 or B20, whose renderers ship. B22 flips its own on adding a renderer. */
-const built = new Set(['B11', 'B20']);
+const built = new Set(['B11', 'B20', 'W4']);
 export function markBuilt(owner) { built.add(owner); }
 export const isBuilt = item => built.has(item.owner);
 
@@ -344,6 +344,8 @@ export const HINTS = Object.freeze({
     'scene.detail': 'one concrete detail of the world this reply shows, in one sentence',
     'map.grid': 'the current room as a text grid of at most 12 lines and 32 columns, one letter per person or object, then one legend line per letter, "H: Hale"',
     'characters.conditions': 'each condition with its severity, mild, moderate or severe, separated by semicolons: "sprained ankle (moderate); fever (mild)"',
+    'characters.recovery': 'time left until current injuries or ailments heal, omitted once resolved',
+    'characters.needs': 'hunger, thirst or physical fatigue when they matter in this scene',
     'emotions.side': 'the side of the character this moment brings out',
     'emotions.read': 'how the character reads the moment',
     'emotions.feeling': 'the feeling the moment stirred',
@@ -361,6 +363,7 @@ export const HINTS = Object.freeze({
     'knowledge.beliefs': 'one item per false belief: "Name believes: the belief | truth: what is true"',
     'knowledge.remembers': 'one item per character: "Name: what they remember from this scene"',
     'inventory.items': 'one line per item that matters: "Holder: item (gained, lost, used, broken or given) | where it came from or why it counts"',
+    'inventory.currency': 'current currency or wealth held by characters when relevant to the scene',
     'new_faces.sheet': 'one line per named character who first appears in this reply: "Name (major) | role | look | manner | want | what they know" for a major character, "Name (minor) | who they are" for a minor one; empty when nobody new appears',
     'reputation.standing': 'one line per group or source: "Group | how they see the player character | rising, falling or steady | why"',
     'achievements.earned': 'at most one per scene, only when the reply earns it: "Title | rarity 1 to 5 | what earned it"',

@@ -463,6 +463,15 @@
 .ri-toast-error { border-left-color: var(--ri-problem); }
 @keyframes ri-rise { from { transform: translateY(12px); opacity: 0; } to { transform: none; opacity: 1; } }
 .ri-quick-sheet, .ri-sheet { animation: ri-rise var(--ri-rise) linear both; }
+.ri-prompt-edit {
+    position: fixed; inset: 0; z-index: 30020; display: flex; align-items: flex-end; justify-content: center;
+    background: color-mix(in srgb, var(--ri-void) 60%, transparent); padding: var(--ri-pad);
+}
+.ri-prompt-edit .ri-sheet-box {
+    width: min(760px, 100%); max-height: calc(100dvh - 24px); overflow-y: auto;
+    background: var(--ri-raised); border: 1px solid var(--ri-line); border-radius: var(--ri-radius-lg);
+    padding: var(--ri-pad); color: var(--ri-text); display: flex; flex-direction: column; gap: var(--ri-gap);
+}
 
 /* ---------------------------------------------------------------- Focus */
 .ri-root :is(button, a, input, select, textarea, summary, [tabindex]):focus-visible,

@@ -975,6 +975,7 @@ export function applyPiggyback({ chat, index, deltas = {}, completed = [], varDe
     const existing = rulesOf(message);
     const resolved = resolveTurnVars({ chat, vars: varDefs, rules: [], captureDeltas: deltas, isNewTurn: false, end: index + 1, meta });
     storeRules(message, { fired: existing?.fired || [], states: existing?.states || {}, vars: resolved.vars });
+    try { H.st.ctx().saveChatDebounced?.(); } catch { /* saved on next turn */ }
     if (completed.length) {
         advanceGoalFromCapture(goalState, completed.map(x => x.id));
         saveGoals();

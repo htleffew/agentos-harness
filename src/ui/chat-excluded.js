@@ -85,7 +85,12 @@ function pillFor(state, index) {
     }
     return h('button', { type: 'button', class: 'ri-excluded-pill', 'data-ri-reason': 'manual', 'data-ri-for': String(index),
         'aria-label': `${state.label}. Show this message to the AI`,
-        onclick: event => { event.preventDefault(); event.stopPropagation(); showMessage(index); } },
+        onclick: event => {
+            event.preventDefault();
+            event.stopPropagation();
+            const currentIndex = Number(event.currentTarget?.getAttribute?.('data-ri-for') ?? index);
+            showMessage(Number.isInteger(currentIndex) ? currentIndex : index);
+        } },
     word, h('span', { class: 'ri-excluded-show', 'aria-hidden': 'true' }, 'Show'));
 }
 

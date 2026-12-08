@@ -6,7 +6,9 @@ import { takeSceneMarkers } from './scene-markers.js';
 import { activeQuickPlan, applyQuickPrompt, applyQuickText, bindQuickReply, failQuickReply, finishQuickReply, hasQuickEvidence, observeQuickTextAnchor, reconcileQuickDelivery, splitQuickEvidence, startQuickReply, stripStoredQuickDirections, stripStoredQuickText } from './quick-action-chat.js';
 import { automaticAllowed, executionPreview, executionScope, runAdditional } from './execution.js';
 import { flaggedNpcNames } from './npc-names.js';
-import { acceptProseDiagnostics, confirmProseDiagnostics, extractProseNotes, prepareProseDiagnostics, proseDisciplinePrompt } from './prose-diagnostics.js';
+import { acceptProseDiagnostics, confirmProseDiagnostics, DEFAULT_PROSE_DISCIPLINE, extractProseNotes, prepareProseDiagnostics, proseDisciplinePrompt } from './prose-diagnostics.js';
+import { writingVibePrompt } from './style-bundles.js';
+import { bankItems } from './banks.js';
 import { correctedLoreEntry, characterCorrectionFields, replaceUnique, storyCorrectionPrompt } from './correction-rules.js';
 import { rememberStoryTimeline, refreshAfterReplyEdit, refreshAfterDeletion, flushStoryDeletion, refreshAfterChatOpen } from './story-refresh.js';
 import { beginBookTriggers, bookTriggerSource, scopedBookEntry, scopedTriggerTexts } from './book-triggers.js';
@@ -350,14 +352,15 @@ async function onEntriesLoaded(lore) {
         if (gen && cs && !quiet && !isOocTurn() && Array.isArray(lore.chatLore)) {
             gen.prosePlan ??= prepareProseDiagnostics(ctx().chat || [], {
                 mode:kind, audit:prefs()?.proseAudit === true, state:cs, avoid:effectiveAvoid(), craft:prefs()?.vexaVocab === true,
-                discipline:prefs()?.proseDiscipline,
+                discipline:prefs()?.proseDiscipline || DEFAULT_PROSE_DISCIPLINE,
                 fresh:!!(gen.quickPlan?.freshStart || gen.guided?.freshStart),
                 connection:executionPreview('prose-audit',{stage:'reply'}).connection,
             });
-            // The discipline toggles also steer the reply itself, not only the local screen after it.
-            const disciplinePrompt = proseDisciplinePrompt(prefs()?.proseDiscipline);
-            if (gen.prosePlan || disciplinePrompt) {
-                contextAsk = [contextAsk, gen.prosePlan?.prompt, disciplinePrompt].filter(Boolean).join('\n');
+            // The discipline toggles and active writing vibe also steer the reply itself.
+            const disciplinePrompt = proseDisciplinePrompt(prefs()?.proseDiscipline || DEFAULT_PROSE_DISCIPLINE);
+            const vibePrompt = writingVibePrompt(settings()?.writingVibe, bankItems);
+            if (gen.prosePlan || disciplinePrompt || vibePrompt) {
+                contextAsk = [contextAsk, gen.prosePlan?.prompt, disciplinePrompt, vibePrompt].filter(Boolean).join('\n');
                 const ask = lore.chatLore.findLast(isAsk);
                 if (ask) ask.content = contextAsk;
                 else lore.chatLore.push(askEntry(contextAsk));
@@ -989,7 +992,7 @@ function onMessageReceived(id, type) {
             plan:pending.prosePlan, findings:proseOutput?.findings,
             legacyNotes:rec.v10Diagnostics, eligible:!isOocTurn(), state:chatState(),
             avoid:effectiveAvoid(diagnosticPrefs), craft:diagnosticPrefs?.vexaVocab === true, target:turnLengthSettings(diagnosticPrefs), metrics:diagnosticPrefs?.proseMetrics === true || !!turnLengthSettings(diagnosticPrefs),
-            discipline:diagnosticPrefs?.proseDiscipline,
+            discipline:diagnosticPrefs?.proseDiscipline || DEFAULT_PROSE_DISCIPLINE,
         });
         if (rec.proseDiagnostics?.delivery) saveChatState();
         const header = turn?.modules.state ? parsed.headerScene || sceneFromReplyHeader(parsed.clean || m.mes) : {};

@@ -569,6 +569,7 @@ export function condensedChunkInput(condensed, chunkId, chapters, { targets = TA
 export function replaceCondensedPart(condensed, chunk, text) {
     const id = String(chunk?.id ?? '').replace(/^condensed:/, '');
     const next = structuredClone(condensed);
+    for (const field of ['versions', 'entries', 'locked', 'sum']) delete next[field];
     next.parts = (next.parts || []).map(part => (part.id === id ? { ...part, text: clean(text) } : part));
     next.text = next.parts.map(part => part.text || '').filter(Boolean).join(' ').slice(0, 3900);
     return next;

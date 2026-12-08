@@ -166,3 +166,89 @@ test('legacy route aliases still land on the right new sub-tabs', () => {
     assert.equal(destinations.destination('goals').subgroup, 'Plot & Goals');
     assert.equal(destinations.destination('instructions').subgroup, 'Style & Rules');
 });
+
+test('setup wizard sheet sits above the full-screen menu, holds the drawer open, and opens the bundle picker in place', () => {
+    const helpCss = source('src/ui/help.css');
+    assert.match(helpCss, /\.ri-setup-sheet\b[^}]*z-index:\s*30010/);
+    const wizardSrc = source('src/ui/setup-wizard.js');
+    assert.match(wizardSrc, /holdOpenDrawer\s*\(/);
+    assert.doesNotMatch(wizardSrc, /index--;\s*vibe\s*=\s*'pick'/);
+});
+
+test('Story rules page imports textInput and renders with an open chat without throwing', async () => {
+    const storyRulesUi = await load('src/ui/story-rules.js');
+    const mk = tag => {
+        const el = {
+            tagName: String(tag || 'div').toUpperCase(),
+            children: [],
+            style: {},
+            dataset: {},
+            attributes: {},
+            className: '',
+            textContent: '',
+            value: '',
+            append(...kids) { this.children.push(...kids); },
+            appendChild(k) { this.children.push(k); return k; },
+            replaceChildren(...kids) { this.children = [...kids]; },
+            setAttribute(k, v) { this.attributes[k] = String(v); },
+            getAttribute(k) { return this.attributes[k] ?? null; },
+            addEventListener() {},
+            querySelector() { return null; },
+            querySelectorAll() { return []; },
+            getContext() { return {}; },
+        };
+        return el;
+    };
+    const prevDoc = globalThis.document;
+    const prevNode = globalThis.Node;
+    globalThis.Node = Object;
+    globalThis.document = {
+        createElement: mk,
+        createTextNode: text => ({ textContent: String(text) }),
+        documentElement: mk('html'),
+        body: mk('body'),
+    };
+    host.chat = [{ is_user: false, mes: 'Hello.' }];
+    try {
+        const body = mk('div');
+        assert.doesNotThrow(() => storyRulesUi.renderStoryRulesPage(body, { render() {} }));
+        assert.ok(body.children.length >= 2);
+    } finally {
+        globalThis.document = prevDoc;
+        globalThis.Node = prevNode;
+    }
+});
+
+test('code review regressions: startup import, writingVibePrompt, return intercept, strict schema, W4 cards', async () => {
+    assert.match(source('index.js'), /import '\.\/src\/ui\/setup-wizard\.js';/);
+    assert.match(source('src/ui/what-was-sent.js'), /return interceptEditNextSend\(data\)/);
+    assert.match(source('src/ui/help.js'), /holdOpenDrawer\s*\(/);
+    assert.match(source('src/ui/prompt-edit-modal.js'), /holdOpenDrawer\s*\(/);
+
+    const vibeText = bundles.writingVibePrompt(
+        bundles.applyStyleBundle('slow-burn-noir', {}),
+        axis => [{ id: bundles.STYLE_BUNDLES.find(b => b.id === 'slow-burn-noir').settings[axis], text: `Cue for ${axis}` }]
+    );
+    assert.ok(vibeText.includes(bundles.PRECEDENCE_RULE));
+    assert.ok(vibeText.includes('Cue for tone'));
+
+    const catalog = await load('src/cards/catalog.js');
+    for (const key of ['characters.recovery', 'characters.needs', 'inventory.currency']) {
+        assert.ok(catalog.HINTS[key], `missing hint for ${key}`);
+    }
+    const w4Fields = catalog.allFields().filter(x => x.field.owner === 'W4');
+    assert.equal(w4Fields.length, 3);
+    for (const x of w4Fields) assert.equal(catalog.isBuilt(x.field), true, x.key);
+
+    const ssf = await load('src/memory/story-so-far.js');
+    const replaced = ssf.replaceCondensedPart(
+        { id: 'c1', parts: [{ id: 'p1', text: 'old' }], versions: [{ text: 'v0' }], entries: [1], locked: true, sum: 'x' },
+        { id: 'condensed:p1' },
+        'new text'
+    );
+    assert.equal(replaced.parts[0].text, 'new text');
+    assert.equal(replaced.versions, undefined);
+    assert.equal(replaced.entries, undefined);
+    assert.equal(replaced.locked, undefined);
+    assert.equal(replaced.sum, undefined);
+});

@@ -27,6 +27,7 @@ import { startDice } from './src/dice-judge.js';
 import { startMusic } from './src/music.js';
 import './src/ui/music.js';
 import './src/ui/stat-sheet.js';
+import './src/ui/setup-wizard.js';
 import './src/voice/ui.js';
 import { startLegacyRetirement } from './src/legacy-retire.js';
 import './src/image/desk-client.js';

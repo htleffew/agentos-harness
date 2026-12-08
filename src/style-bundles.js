@@ -110,3 +110,23 @@ export function applyStyleBundle(bundleId, currentSettings = {}) {
     if (!bundle) throw new Error(`Unknown style bundle: ${bundleId}`);
     return { ...currentSettings, ...bundle.settings, styleBundle: bundleId };
 }
+
+const VIBE_AXES = ['tone', 'tonal_volatility', 'distance', 'dialogue_dynamics', 'environment_stance', 'persistence'];
+
+/**
+ * Resolve active style-bundle selections on settings().writingVibe into concise prose guidance for the reply request,
+ * prefixed with PRECEDENCE_RULE when multiple axes are active. Returns '' when no bundle/axes are active.
+ */
+export function writingVibePrompt(vibe, getItems) {
+    if (!vibe || typeof vibe !== 'object' || typeof getItems !== 'function') return '';
+    const lines = [];
+    for (const axis of VIBE_AXES) {
+        const itemId = String(vibe[axis] || '').trim();
+        if (!itemId) continue;
+        const found = (getItems(axis) || []).find(it => it.id === itemId);
+        if (found?.text) lines.push(found.text.trim());
+    }
+    if (!lines.length) return '';
+    const head = lines.length > 1 ? `Writing style priority: ${PRECEDENCE_RULE}.` : '';
+    return [head, ...lines].filter(Boolean).join('\n');
+}

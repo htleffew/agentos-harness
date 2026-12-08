@@ -254,7 +254,18 @@ export function renderMemory(body, app) {
             howItWorks('Assembly leaves a covered message out while the request is built, so nothing on the message changes. Stored marks it hidden in the chat.')],
             select([{value:'assembly',label:'Assembly (leave it out of the request)'},{value:'stored',label:'Stored (mark it hidden in the chat)'},{value:'mark',label:'Mark only (don’t hide)'}],
                 o.hiding === 'stored' || o.hiding === 'mark' ? o.hiding : 'assembly',
-                value => { o.hiding = value; save(); },
+                value => {
+                    o.hiding = value;
+                    save();
+                    if (value !== 'stored') {
+                        import('../hide.js').then(hide => {
+                            hide.restoreChapterHistory?.({ persist: false });
+                            hide.clearStoredHiding?.();
+                            return ctx().saveChat?.();
+                        }).catch(() => {});
+                    }
+                    import('./chat-excluded.js').then(m => m.refreshExcludedBadges?.()).catch(() => {});
+                },
                 {'aria-label':'How covered messages leave the prompt',disabled:!isChatOpen() || !components.chapters})),
         field('Repair orphan hides', 'Puts back in prompts the messages a removed or changed chapter still marks hidden, and leaves alone the ones a saved chapter covers.',
             h('div',{class:'ri-row'}, button('Repair orphan hides', async () => {

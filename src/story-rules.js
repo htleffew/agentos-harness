@@ -423,9 +423,12 @@ export function grantsFrom(chat, end, pending = []) {
     return out;
 }
 
-/** The private direction text for a list of firings, or '' when none sends one. */
-export function directionText(fired) {
-    const lines = (fired || []).filter(f => f?.then?.kind === 'direction' && clean(f.then.text)).map(f => `- ${clean(f.then.text)}`);
+/** The private direction text for a list of firings and any armed next-reply triggers, or '' when none sends one. */
+export function directionText(fired, triggers = []) {
+    const lines = [
+        ...(fired || []).filter(f => f?.then?.kind === 'direction' && clean(f.then.text)).map(f => `- ${clean(f.then.text)}`),
+        ...(triggers || []).map(t => clean(t?.text)).filter(Boolean).map(text => `- ${text}`),
+    ];
     return lines.length ? ['Story rule directions for this reply. Work them into the story through what the characters say and do:', ...lines].join('\n') : '';
 }
 
@@ -492,6 +495,15 @@ export function dueTriggers(chat, end) {
  * isNewTurn: false on a swipe or regenerate, where the stored values of the reply being replaced stand and drift does
  * not run. triggers lists the surprise beats a triggerNext rule armed on the newest reply, for the events side.
  */
+/** Live tracker values: the newest per-swipe ri_rules.vars snapshot overlaid onto this chat's customVars(). */
+export function currentVars(chat = ctx().chat || [], end = chat.length) {
+    const defs = customVars().filter(v => isObject(v) && clean(v.id)).map(normalVar);
+    const list = chat || [];
+    const stop = Number.isSafeInteger(end) ? Math.max(0, Math.min(end, list.length)) : list.length;
+    const prior = storedBefore(list, stop).find(s => Array.isArray(s.vars))?.vars || [];
+    return defs.map(d => ({ ...d, value: clampVar(d, prior.find(p => p?.id === d.id)?.value ?? d.value) }));
+}
+
 export function resolveTurnVars({ chat, vars, rules, captureDeltas = {}, isNewTurn = false, end, meta = {} } = {}) {
     const list = chat || [];
     const stop = Number.isSafeInteger(end) ? Math.max(0, Math.min(end, list.length)) : list.length;
@@ -572,7 +584,8 @@ export function refresh() {
         live.held = heldIds(rules);
         // during a reply, the reply being written keeps the firings decided for it
         const end = turn.active && turn.type !== 'continue' ? endFor(chat, turn.type) : chat.length;
-        live.upcoming = turn.active ? null : decide(rules, ruleView(chat, c.chatMetadata, end), chat, end);
+        const varMap = Object.fromEntries(currentVars(chat, end).map(v => [v.id, v.value]));
+        live.upcoming = turn.active ? null : decide(rules, { ...ruleView(chat, c.chatMetadata, end), vars: varMap }, chat, end);
         live.granted = grantsFrom(chat, end, turn.active ? turn.fired : []);
         live.chat = String(c.getCurrentChatId?.() || '');
     } catch (error) { console.warn(LOG, 'story rules', error); }
@@ -602,10 +615,11 @@ export function beforeReply(type) {
             : decide(rules, ruleView(chat, c.chatMetadata, end), chat, end);
         Object.assign(turn, { active: true, type, fired: result.fired, states: result.states });
         turn.vars = vars.length ? result.vars : [];
+        turn.triggers = vars.length ? (result.triggers || []) : dueTriggers(chat, end);
         live.held = heldIds(rules);
         live.granted = grantsFrom(chat, end, turn.fired);
     }
-    publish(directionText(turn.fired));
+    publish(directionText(turn.fired, turn.triggers));
 }
 
 /** After the reply arrives: store the firing on its showing swipe. */

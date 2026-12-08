@@ -169,5 +169,5 @@ test('the engine sends the discipline cue with the reply instructions', async ()
     const fs = await import('node:fs');
     const source = fs.readFileSync(new URL('../../src/engine.js', import.meta.url), 'utf8');
     assert.match(source, /import \{[^}]*proseDisciplinePrompt[^}]*\} from '\.\/prose-diagnostics\.js'/);
-    assert.match(source, /proseDisciplinePrompt\(prefs\(\)\?\.proseDiscipline\)/);
+    assert.match(source, /proseDisciplinePrompt\(prefs\(\)\?\.proseDiscipline(?:\s*\|\|\s*DEFAULT_PROSE_DISCIPLINE)?\)/);
 });

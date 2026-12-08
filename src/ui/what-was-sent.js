@@ -285,7 +285,7 @@ export async function startWhatWasSent() {
     });
     on('CHAT_COMPLETION_PROMPT_READY', data => {
         // The optional single-shot editor runs first, so the saved record reflects the list that goes out after an edit.
-        interceptEditNextSend(data)
+        return interceptEditNextSend(data)
             .catch(error => console.warn(Hx.st.LOG, 'edit next send', error))
             .then(() => onSendReady(data))
             .catch(error => console.warn(Hx.st.LOG, 'what was sent', error));

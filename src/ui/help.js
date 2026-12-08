@@ -1,7 +1,7 @@
 // B58: Setup, Help. The reference guide with its word search, a Help link in every page header that opens that page's
 // entry, the help route chain she orders, and the help assistant's chat sheet. Answers are read only: each lists the
 // guide pages it was given and offers a link that opens the right page with the control in view; she makes every change.
-import { h, button, toggle, field, select, howItWorks } from './dom.js';
+import { h, button, toggle, field, select, howItWorks, holdOpenDrawer } from './dom.js';
 import { registerPage } from './page-registry.js';
 import { settings, saveSettings, chatState, saveChatState } from '../store.js';
 import { ctx, isChatOpen, profileDetails, toast } from '../st.js';
@@ -289,7 +289,7 @@ async function chatSnapshotState(modules = null) {
     const state = { preset: String(cs.playstylePreset || ''), dice };
     try {
         const LW = await import('../living-world.js');
-        state.livingWorld = LW.livingWorldMode(ctx()?.chatMetadata || null, { diceOn: dice });
+        state.livingWorld = LW.livingWorldMode(cs.livingWorld !== undefined ? cs : (ctx()?.chatMetadata || null), { diceOn: dice });
     } catch { state.livingWorld = 'off'; }
     try {
         const CU = await import('../memory/catchup.js');
@@ -470,6 +470,7 @@ export function openHelpSheet(returnFocus) {
         },
     };
     box.addEventListener('keydown', event => { if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); sheet.ask(); } });
+    holdOpenDrawer(element);
     doc.body.append(element);
     doc.addEventListener('keydown', keys, true);
     viewport?.addEventListener('resize', place);

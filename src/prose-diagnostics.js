@@ -24,6 +24,7 @@ const SLOP_ASSERT = /\b(?:no doubt|without a doubt|undoubtedly|everyone knew|the
 const SLOP_INTERIOR = /\bthought to (?:himself|herself|itself)\b/iu;
 const SLOP_PHYSICAL = /\b(?:shook|trembled|hammered|raced|twisted|knotted|clenched|turned) with (?:fear|dread|rage|anger|grief|joy|excitement|anticipation|panic)\b/iu;
 const SLOP_PROGRESS = /\b(?:the (?:silence|moment|pause) (?:stretched|lingered|deepened)|time (?:seemed to slow|stood still|slowed to a crawl)|for (?:a long|an endless) (?:moment|while|stretch))\b/iu;
+export const DEFAULT_PROSE_DISCIPLINE = Object.freeze({ resolution: false, omniscience: false, slop: true });
 const disciplineOn = (discipline, key) => !!(discipline && discipline[key]);
 
 /**

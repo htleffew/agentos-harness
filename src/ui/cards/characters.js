@@ -21,17 +21,41 @@ export function readCondition(item) {
 }
 
 export function extend(env) {
-    if (!env.on('conditions')) return null;
+    const showConditions = env.on('conditions');
+    const showRecovery = env.on('recovery');
+    const showNeeds = env.on('needs');
+    if (!showConditions && !showRecovery && !showNeeds) return null;
     const current = replyNumberAt(env.id);
-    const people = (Array.isArray(trackerOf(env.view.rec, 'characters')) ? trackerOf(env.view.rec, 'characters') : [])
-        .filter(item => item && typeof item === 'object' && String(item.name ?? '').trim() && present(unwrap(item.conditions).value))
+    const raw = Array.isArray(trackerOf(env.view.rec, 'characters')) ? trackerOf(env.view.rec, 'characters') : [];
+    const people = raw
+        .filter(item => item && typeof item === 'object' && String(item.name ?? '').trim())
         .map(item => {
-            const { value, from } = unwrap(item.conditions);
-            return { name: String(item.name).trim(), from, list: itemsOf(value, { semi: true }).map(readCondition).filter(entry => entry.text) };
-        }).filter(person => person.list.length);
+            const cond = showConditions ? unwrap(item.conditions) : { value: '', from: null };
+            const rec = showRecovery ? unwrap(item.recovery) : { value: '', from: null };
+            const needs = showNeeds ? unwrap(item.needs) : { value: '', from: null };
+            const list = present(cond.value) ? itemsOf(cond.value, { semi: true }).map(readCondition).filter(entry => entry.text) : [];
+            return {
+                name: String(item.name).trim(),
+                from: cond.from || rec.from || needs.from,
+                list,
+                recovery: present(rec.value) ? String(rec.value).trim() : '',
+                needs: present(needs.value) ? String(needs.value).trim() : '',
+            };
+        }).filter(person => person.list.length || person.recovery || person.needs);
     if (!people.length) return null;
-    const worst = people.flatMap(person => person.list.map(entry => ({ ...entry, name: person.name }))).sort((a, b) => ['severe', 'moderate', 'mild', ''].indexOf(a.level) - ['severe', 'moderate', 'mild', ''].indexOf(b.level))[0];
-    return { first: `${worst.name}: ${worst.text}${worst.level ? ` (${worst.level})` : ''}`, nodes: () => [
-        section('Conditions', rows(people.map(person => row(person.name, h('span', { class: 'ri-c-conditions' }, person.list.map(entry => severityMark(entry.level, entry.text))), { from: person.from, current }))),
-            { iconName: 'fa-kit-medical', count: people.reduce((sum, person) => sum + person.list.length, 0), id: 'conditions' })] };
+    const allConditions = people.flatMap(person => person.list.map(entry => ({ ...entry, name: person.name })));
+    const worst = allConditions.sort((a, b) => ['severe', 'moderate', 'mild', ''].indexOf(a.level) - ['severe', 'moderate', 'mild', ''].indexOf(b.level))[0];
+    const first = worst
+        ? `${worst.name}: ${worst.text}${worst.level ? ` (${worst.level})` : ''}`
+        : `${people[0].name}: ${people[0].recovery || people[0].needs}`;
+    const lineFor = person => {
+        const parts = [...person.list.map(entry => severityMark(entry.level, entry.text))];
+        if (person.recovery) parts.push(h('span', { class: 'ri-c-note' }, `Recovery: ${person.recovery}`));
+        if (person.needs) parts.push(h('span', { class: 'ri-c-note' }, `Needs: ${person.needs}`));
+        return h('span', { class: 'ri-c-conditions' }, parts);
+    };
+    const count = people.reduce((sum, p) => sum + p.list.length + (p.recovery ? 1 : 0) + (p.needs ? 1 : 0), 0);
+    return { first, nodes: () => [
+        section('Conditions', rows(people.map(person => row(person.name, lineFor(person), { from: person.from, current }))),
+            { iconName: 'fa-kit-medical', count, id: 'conditions' })] };
 }

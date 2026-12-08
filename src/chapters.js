@@ -1236,14 +1236,14 @@ export function startChapters() {
     const opened = async () => {
         if (!memoryActive()) { soon(); return; }
         const meta = metaMemory();
-        // The first open with assembly hiding shows again what stored hiding hid before; the generation hook leaves
-        // covered messages out from now on.
-        if (meta && hidingMode() === 'assembly' && meta.hiding !== 'assembly') {
+        // The first open with assembly or mark-only hiding shows again what stored hiding hid before.
+        const mode = hidingMode();
+        if (meta && mode !== 'stored' && meta.hiding !== mode) {
             const shown = restoreChapterHistory({ persist: false }) + clearStoredHiding();
-            meta.hiding = 'assembly';
+            meta.hiding = mode;
             try { await ctx().saveChat?.(); } catch { /* saved with the next change */ }
-            if (shown) console.log(LOG, `chapters: ${shown} messages hidden by stored hiding are shown again; the request leaves covered messages out`);
-        } else if (meta && hidingMode() === 'stored') meta.hiding = 'stored';
+            if (shown) console.log(LOG, `chapters: ${shown} messages hidden by stored hiding are shown again; hiding mode is now ${mode}`);
+        } else if (meta && mode === 'stored') meta.hiding = 'stored';
         afterChapterChange();
         queueChapterWork();
     };

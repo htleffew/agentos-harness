@@ -749,7 +749,12 @@ export function render() {
     if (!isChatOpen() && !page.withoutChat) app.body.appendChild(h('div', { class: 'ri-note' },
         ['v10','display'].includes(app.tab) ? 'Open a chat to change its workflow, feature switches and display settings.' : 'Open a character chat to use the '+page.label+' controls.'));
 
-    renderPage(app.tab, app.body, app);
+    try {
+        renderPage(app.tab, app.body, app);
+    } catch (error) {
+        console.error('[Roleplay Instructions] page render failed:', app.tab, error);
+        app.body.appendChild(h('div', { class: 'ri-note ri-note-warn' }, `Could not draw ${page.label}: ${error?.message || error}`));
+    }
     if (!breadcrumbs(crumbs, nested)) crumbsWhenReady(app.body, crumbs, nested);
     const foot=promptsFoot(app.tab, app.body);
     if (foot) app.body.append(foot);

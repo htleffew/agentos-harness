@@ -5,7 +5,7 @@
 //
 // The editor shows JSON by default. When SillyTavern exposes its YAML library (SillyTavern.libs.yaml) the view can switch
 // to YAML; without it, the JSON view stays and the YAML choice is not offered.
-import { h, button, howItWorks } from './dom.js';
+import { h, button, howItWorks, holdOpenDrawer } from './dom.js';
 
 let armed = false;
 let modal = null;
@@ -102,10 +102,8 @@ export function openPromptEditor(chat, { host = globalThis.SillyTavern } = {}) {
     const error = h('p', { class: 'ri-note ri-note-warn', role: 'alert', 'data-ri-prompt-edit-error': '' });
     const formatPick = h('select', { class: 'ri-input', 'aria-label': 'View format', 'data-ri-prompt-edit-format': '' },
         formats.map(format => h('option', { value: format, selected: format === state.format }, format.toUpperCase())));
-    const redraw = () => {
-        area.value = formatPrompt(chat, state.format, host);
-        error.textContent = state.error;
-    };
+    const syncError = () => { error.textContent = state.error; };
+    area.value = formatPrompt(chat, state.format, host);
     formatPick.addEventListener('change', () => {
         const next = formatPick.value;
         try {
@@ -117,7 +115,7 @@ export function openPromptEditor(chat, { host = globalThis.SillyTavern } = {}) {
             // Keep the typed text; the person can fix it in either view.
             state.format = next;
         }
-        redraw();
+        syncError();
     });
     const save = () => {
         try {
@@ -126,7 +124,7 @@ export function openPromptEditor(chat, { host = globalThis.SillyTavern } = {}) {
             closeModal('save');
         } catch (cause) {
             state.error = cause instanceof Error ? cause.message : String(cause);
-            redraw();
+            syncError();
             area.focus();
         }
     };
@@ -144,7 +142,8 @@ export function openPromptEditor(chat, { host = globalThis.SillyTavern } = {}) {
                 button('Save changes', save, { kind: 'primary' }),
                 button('Discard changes', () => closeModal('discard'), { kind: 'ghost' }),
                 button('Cancel generation', () => closeModal('cancel'), { kind: 'ghost', title: 'Stop this reply before it starts' }))));
-    redraw();
+    syncError();
+    holdOpenDrawer(element);
     return new Promise(resolve => {
         modal = { element, resolve, onKey };
         doc.body.appendChild(element);

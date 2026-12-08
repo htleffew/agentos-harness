@@ -4,7 +4,7 @@
 // state object the caller passes (settings() and chatState()), and returns the one-line summary the card shows.
 // Narrator stance is never set: the items that write for {{user}} carry userAgencyOverride and stay opt-in only.
 
-import { STYLE_BUNDLES } from './style-bundles.js';
+import { STYLE_BUNDLES, applyStyleBundle } from './style-bundles.js';
 
 /**
  * The World liveliness selector (design 14.3): one plain control that scales Living World sparks and how much of
@@ -97,7 +97,14 @@ export function applyPlaystyle(presetId, settingsState = {}, chat = {}) {
     const plot = settingsState.pace ||= {};
     plot.quiet = percent(preset.plot.quiet);
     settingsState.perReply = count(preset.plot.perReply);
-    settingsState.writingVibe = { ...(settingsState.writingVibe || {}), styleBundle: cleanBundle(preset.prose.styleBundle) };
+    const bundleId = cleanBundle(preset.prose.styleBundle);
+    if (bundleId) {
+        settingsState.writingVibe = applyStyleBundle(bundleId, settingsState.writingVibe || {});
+    } else {
+        const nextVibe = { ...(settingsState.writingVibe || {}), styleBundle: '' };
+        for (const key of ['tone', 'tonal_volatility', 'distance', 'dialogue_dynamics', 'environment_stance', 'persistence']) delete nextVibe[key];
+        settingsState.writingVibe = nextVibe;
+    }
     const v10 = chat.v10 ||= {};
     v10.modules = { ...(v10.modules || {}), dice: preset.dice.on === true };
     v10.proseDiscipline = { ...(v10.proseDiscipline || {}), ...preset.prose.discipline };

@@ -119,12 +119,25 @@ export function buildGoalOrder(g, p, opts = {}) {
     if (waiting) {
         task = { type: 'step', id: waiting.id, text: clean(waiting.text) };
         misses = Math.min(2, p.pending.misses + 1);
-    } else if (!opts.noNewTask && rollInt(100) < g.chance) {
-        const steps = g.steps.filter(s => s.on && !stepDone(s, p)).map(s => ({ type: 'step', id: s.id, text: clean(s.text) }));
-        const actions = g.actions.filter(a => a.on).filter(a => { const l = p.lastSent.get(a.id); return !l || p.next - l.reply > l.wait; })
-            .map(a => ({ type: 'action', id: a.id, text: clean(a.text), wait: g.waitMin + rollInt(g.waitMax - g.waitMin + 1) }));
-        const pool = [...steps, ...actions];
-        if (pool.length) task = pool[rollInt(pool.length)];
+    } else if (!opts.noNewTask) {
+        const activeSub = (g.subgoals || []).find(s => s.on && s.status === 'active' && clean(s.text));
+        const roll = activeSub
+            ? pressureRoll({ baseChance: g.chance, turnsWaiting: activeSub.turnsWaiting || 0, maxWait: activeSub.maxWait || g.maxWait || 8 })
+            : { hit: rollInt(100) < g.chance, binding: false };
+        if (roll.hit) {
+            if (activeSub) {
+                task = { type: 'step', id: activeSub.id, text: clean(activeSub.text) };
+                activeSub.turnsWaiting = 0;
+            } else {
+                const steps = g.steps.filter(s => s.on && !stepDone(s, p)).map(s => ({ type: 'step', id: s.id, text: clean(s.text) }));
+                const actions = g.actions.filter(a => a.on).filter(a => { const l = p.lastSent.get(a.id); return !l || p.next - l.reply > l.wait; })
+                    .map(a => ({ type: 'action', id: a.id, text: clean(a.text), wait: g.waitMin + rollInt(g.waitMax - g.waitMin + 1) }));
+                const pool = [...steps, ...actions];
+                if (pool.length) task = pool[rollInt(pool.length)];
+            }
+        } else if (activeSub) {
+            activeSub.turnsWaiting = (activeSub.turnsWaiting || 0) + 1;
+        }
     }
     if (!task && !g.goalLine) return null;
 
@@ -216,7 +229,7 @@ export function loadFromLibrary(name) {
     g.goalDoneManual = false;
     g.actions = (saved.actions || []).map(a => ({ id: newId(), text: a.text, on: true }));
     g.steps = (saved.steps || []).map(s => ({ id: newId(), text: s.text, on: true }));
-    g.subgoals = (saved.subgoals || []).map(s => ({ id: newId(), text: s.text, on: true, status: 'pending', priority: num(s.priority, 0, 99, 0), turnsWaiting: 0, maxWait: 8 }));
+    g.subgoals = (saved.subgoals || []).map((s, i) => ({ id: newId(), text: s.text, on: true, status: i === 0 ? 'active' : 'pending', priority: num(s.priority, 0, 99, 0), turnsWaiting: 0, maxWait: 8 }));
     g.loaded = name;
     saveGoals();
     return true;

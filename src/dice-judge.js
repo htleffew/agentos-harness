@@ -9,11 +9,13 @@
 // pre-turn stays one request, and only the winning Conduct Licence reaches the writer; explicit Full Mode with dice off
 // runs one small standalone contingency call. Every degraded or unusable contingency answer falls back to the light sparks.
 import { ctx, on, isChatOpen, LOG, KEY, names, readComposer } from './st.js';
+import { chatState } from './store.js';
 import { judge, DICE, STEPS, STANCES, screenTurn, actorFromText, CONTINGENCY, candidateSchema, readCandidates } from './memory/decide.js';
-import { customVars } from './story-rules.js';
+import { currentVars } from './story-rules.js';
 import { livingWorldMode, rollLightSparks, dialogueStateCue, ensureLivingWorld, livingWorldPools } from './living-world.js';
+import { pacingGate } from './pacing.js';
 import {
-    diceOn, rollAttempt, verdictText, publishVerdict, storeRolls, forgetRolls, dropSavedRolls, queuedRoll, clearQueuedRoll, actorOf, setDiceFeatureReader, statNames,
+    diceOn, rollAttempt, verdictText, publishVerdict, storeRolls, forgetRolls, dropSavedRolls, queuedRoll, clearQueuedRoll, actorOf, actorName, setDiceFeatureReader, statNames,
 } from './dice.js';
 import { ensurePlainSheet, inferChatSheets, inferNpcSheet } from './stat-sheets.js';
 
@@ -122,9 +124,8 @@ export const DICE_CONTINGENCY = Object.freeze({
         return {
             name: 'dice_contingency', strict: true,
             value: {
-                // Attempts stay the required half (the pre-existing answer shape keeps filing); candidates may be absent
-                // and then the conduct licence falls back to the light sparks.
-                type: 'object', required: ['attempts'], additionalProperties: false,
+                // Both keys are listed in required for strict JSON Schema providers; empty candidates falls back to light sparks.
+                type: 'object', required: ['attempts', 'candidates'], additionalProperties: false,
                 properties: { attempts: judgeSchema().value.properties.attempts, candidates: candidateSchema() },
             },
         };
@@ -154,7 +155,7 @@ export function drawConductLicence(candidates, { rng = Math.random } = {}) {
     let u = (typeof rng === 'function' ? rng : Math.random)() * list.reduce((a, c) => a + weightOf(c), 0);
     let won = list[list.length - 1];
     for (const c of list) { u -= weightOf(c); if (u < 0) { won = c; break; } }
-    const who = actorOf(won.actor);
+    const who = actorName(actorOf(won.actor));
     return `Conduct licence for ${who} this reply (non-binding inspiration; never write for the player):\n`
         + `Notices: ${won.experience}\nDoes: ${won.attempt}\n`
         + (won.speech ? `Speech: ${won.speech}` : 'Speech: none unless the scene gives them a natural opening');
@@ -181,7 +182,7 @@ const cell10 = raw => {
 // shortcut: the spark weighting reads the tension tracker and the newest reply's emotion meters; temperament and
 // volatility keep the neutral defaults until the cards expose them, and lying, seduction and authority have no meter
 function sparkState() {
-    const tension = Math.max(0, Math.min(10, Math.round(Number(customVars().find(v => v.id === 'tension')?.value)) || 0));
+    const tension = Math.max(0, Math.min(10, Math.round(Number(currentVars().find(v => v.id === 'tension')?.value)) || 0));
     const cue = { tension };
     const chat = ctx().chat || [];
     for (let i = chat.length - 1; i > 0; i--) {
@@ -241,9 +242,18 @@ function publishLivingWorld(mode, licence) {
     const state = sparkState();
     const roll = rollLightSparks({ tension: state.tension, recentIds: recentSparkIds });
     if (!roll.text) { publishSparks(''); return; }
-    rememberSparks(roll.ids);
+    const pools = livingWorldPools();
+    const rawItems = (roll.ids || []).map(id => {
+        if (pools) for (const p of pools.values()) { const hit = p.items.find(it => it.id === id); if (hit) return hit; }
+        return { id, tags: [] };
+    });
+    const gated = pacingGate({ n: (ctx().chat || []).length, sparks: rawItems });
+    const allowedIds = new Set(gated.sparks.map(s => s.id));
+    const lines = roll.text.split('\n').filter((_, i) => !roll.ids?.[i] || allowedIds.has(roll.ids[i]));
+    if (!lines.length) { publishSparks(''); return; }
+    rememberSparks(gated.sparks.map(s => s.id));
     const cue = dialogueStateCue(state.cue);
-    publishSparks([SPARK_RULE, ...roll.text.split('\n').map(line => `- ${line}`), cue].filter(Boolean).join('\n'));
+    publishSparks([SPARK_RULE, ...lines.map(line => `- ${line}`), cue].filter(Boolean).join('\n'));
 }
 
 /**
@@ -335,7 +345,8 @@ export async function beforeReply(type, opts, dryRun) {
             // W3-2A: the living world step runs first, in JS; its only model call rides the merged dice call below, or is
             // the one small standalone call of explicit Full Mode. A bank that cannot load, or any other failure here,
             // degrades to no living world block and never touches the dice flow below.
-            const mode = livingWorldMode(ctx().chatMetadata || {}, { diceOn: dice });
+            const lwState = chatState()?.livingWorld !== undefined ? chatState() : (ctx().chatMetadata || {});
+            const mode = livingWorldMode(lwState, { diceOn: dice });
             let licence = '';
             if (mode !== 'off') {
                 try {

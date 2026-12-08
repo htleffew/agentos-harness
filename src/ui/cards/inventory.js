@@ -34,10 +34,15 @@ export function changeMark(change) {
 }
 
 export function render(env, { footer }) {
-    if (!env.on('items')) return null;
-    const { value, mark } = read(trackerOf(env.view.rec, 'inventory')?.items, env);
-    const items = itemsOf(value).map(readItem).filter(item => item.item);
-    if (!items.length) return null;
+    const showItems = env.on('items');
+    const showCurrency = env.on('currency');
+    if (!showItems && !showCurrency) return null;
+    const inv = trackerOf(env.view.rec, 'inventory') || {};
+    const { value, mark } = showItems ? read(inv.items, env) : { value: '', mark: '' };
+    const curr = showCurrency ? read(inv.currency, env) : { value: '', mark: '' };
+    const items = showItems ? itemsOf(value).map(readItem).filter(item => item.item) : [];
+    const currencyText = showCurrency && curr.value ? String(curr.value).trim() : '';
+    if (!items.length && !currencyText) return null;
     const groups = new Map();
     for (const item of items) {
         const key = item.holder || 'Carried';
@@ -45,13 +50,16 @@ export function render(env, { footer }) {
         groups.get(key).push(item);
     }
     const lead = items.find(item => item.change) || items[0];
-    const first = `${lead.holder ? `${lead.holder}: ` : ''}${lead.item}${lead.change ? `, ${CHANGES[lead.change][0].toLowerCase()}` : ''}`;
+    const first = lead
+        ? `${lead.holder ? `${lead.holder}: ` : ''}${lead.item}${lead.change ? `, ${CHANGES[lead.change][0].toLowerCase()}` : ''}`
+        : `Currency: ${currencyText}`;
     const detail = item => {
         const parts = [changeMark(item.change), item.note ? h('span', { class: 'ri-c-note' }, foldedValue(item.note)) : null].filter(Boolean);
         return parts.length ? parts : h('span', { class: 'ri-c-note' }, 'Held');
     };
     return { first, body: () => [
+        currencyText ? subject('Currency', rows([row('Held', h('span', { class: 'ri-c-note' }, currencyText))])) : null,
         [...groups.entries()].map(([holder, list]) => subject(holder, rows(list.map(item => row(item.item, detail(item)))))),
-        mark ? h('p', { class: 'ri-c-unrequested' }, mark) : null,
+        (mark || curr.mark) ? h('p', { class: 'ri-c-unrequested' }, mark || curr.mark) : null,
         footer(env)] };
 }
