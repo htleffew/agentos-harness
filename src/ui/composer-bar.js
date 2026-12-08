@@ -440,6 +440,16 @@ function activityButton(activity) {
     return control;
 }
 
+/** The words of a status button (W3-2B): an options run says what it is doing, and a ready one says what waits. */
+export function statusWords(status) {
+    if (status.state === 'ready' && status.kind === 'options') return `${status.count} ${status.count === 1 ? 'option' : 'options'} ready`;
+    if (status.state === 'running' && status.kind === 'options') {
+        const count = Math.round(Number(status.count));
+        return Number.isFinite(count) && count > 0 ? `Generating ${count} options...` : 'Generating options...';
+    }
+    return 'Stop';
+}
+
 /** The status slot. While it has nothing to say, the wrap buttons (B42) take its reserved width, clear of the middle of the bar. */
 function statusSlot(wraps) {
     const { status } = state;
@@ -455,7 +465,7 @@ function statusSlot(wraps) {
         const elapsed = Math.floor((Date.now() - status.startedAt) / 1000);
         control = h('button', { type: 'button', class: 'ri-bar-status-button', 'data-tone': status.kind === 'options' ? 'call' : 'reply',
             'aria-label': `Stop ${status.title || 'request'}`, onclick: () => runner?.stop?.() },
-        icon('fa-stop'), 'Stop', elapsed >= 10 && h('span', { class: 'ri-bar-elapsed' }, `${elapsed}s`));
+        icon('fa-stop'), statusWords(status), elapsed >= 10 && h('span', { class: 'ri-bar-elapsed' }, `${elapsed}s`));
         // Redraw only when the elapsed counter changes, from 10 s on, so a press on Stop is not
         // interrupted by a redraw that replaces the button under the finger.
         clearTimeout(state.timer);
@@ -471,7 +481,7 @@ function statusSlot(wraps) {
     } else if (status.state === 'ready') {
         control = h('button', { type: 'button', class: 'ri-bar-status-button', 'data-tone': 'ready',
             'aria-label': `View ${status.count} ${status.count === 1 ? 'option' : 'options'}`, onclick: () => runner?.view?.() },
-        icon('fa-circle-check'), `View ${status.count}`);
+        icon('fa-circle-check'), statusWords(status));
     } else if (status.state === 'failed') {
         const said = `${status.title || 'Request'} failed.${status.error ? ` ${status.error}` : ''}`;
         control = h('button', { type: 'button', class: 'ri-bar-status-button ri-bar-alert', 'data-tone': 'problem',

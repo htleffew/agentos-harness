@@ -59,8 +59,10 @@ A fold with the 20 newest automatic changes, each with its reply, **Undo**, and 
 
 ### The story so far
 
-The closed chapters in order, then the **Condensed account**, a shorter account of everything before the newest chapters.
+Every memory chunk in story order: each closed chapter, then the parts of the **Condensed account**, a shorter account of everything before the newest chapters. Each row shows its title, its token count and the replies it covers, such as replies 3 to 8.
 
+- Click a chunk's text to change it. **Save** keeps the new text, **Cancel** leaves it as it was, Enter saves, and Shift and Enter starts a new line.
+- **Regenerate** writes that chunk again from the stored messages. A chapter keeps its record id and the replies it covers.
 - **Close the chapter at reply** picks the reply a chapter ends on.
 - **Close the chapter here** writes that chapter.
 - **Write a chapter now** writes a chapter of the replies no chapter covers yet. It shows while Chapter summaries is on in [Memory](page:memory).
@@ -80,10 +82,10 @@ Links to [Context & memory](page:context) for what the next reply will carry, [M
 
 ## Model calls and cost
 
-- **Close the chapter here** and **Write a chapter now** each start with [1 model call](help:model-calls), marked with the amber dot. A chapter that fails its checks is asked for once more, so a chapter can take 2 calls, and once three or more chapters exist, further calls rewrite the condensed account with it. They use the connection set under Write a chapter summary and Combine older chapters in [Setup, Connections](page:settings), which on Automatic follows the Chapter close and Story so far lists in [Setup, Background jobs](page:background-jobs).
+- **Close the chapter here**, **Write a chapter now** and **Regenerate** each start with [1 model call](help:model-calls), marked with the amber dot. A chapter that fails its checks is asked for once more, so a chapter can take 2 calls, and once three or more chapters exist, further calls rewrite the condensed account with it. They use the connection set under Write a chapter summary and Combine older chapters in [Setup, Connections](page:settings), which on Automatic follows the Chapter close and Story so far lists in [Setup, Background jobs](page:background-jobs).
 - A paid route's cost for these calls counts toward the monthly ceiling in [Connections and models › Spend](page:spend). At the ceiling a free or local route still writes the chapter; with none left the button says the ceiling is reached.
 - **Start a new chapter in a new chat** is 1 model call on the connection set under Draft a new chapter in Setup, Connections, which on Automatic follows the Continue in a new chat list. It is metered: a paid route's cost counts toward the monthly ceiling.
-- Filters, search, edits, locks, pins, undo, meters, temperament and both book buttons run in code.
+- Filters, search, edits, text saved on a chunk, locks, pins, undo, meters, temperament and both book buttons run in code.
 
 ## Why it works this way
 

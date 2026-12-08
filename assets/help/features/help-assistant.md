@@ -27,7 +27,10 @@ The switch **Let the assistant read this chat's settings and stack** sits in the
 - your Roleplay Instructions settings, with API keys, tokens and any saved text from your chats left out and long text cut;
 - which features are on for the chat;
 - the active preset;
-- the stack, which is the list of prompt blocks the preset and the extension send, by name with each one on or off.
+- the stack, which is the list of prompt blocks the preset and the extension send, by name with each one on or off;
+- a short line about the chat itself, with its playstyle preset, the living world mode, the dice switch, the exchanges waiting for catch-up, the goals under way and the story trackers.
+
+A follow-up question brings up to four earlier questions and answers with it, each cut to a short length, so a short question keeps its subject. The question still comes last in the request.
 
 Nothing from your chats or World Info entries goes with it.
 

@@ -11,7 +11,7 @@ import { kindOf, listQuickActions, loadQuickActionSources, optionsRequest, QUICK
     quickActionOwner, readQuickAction, resolveQuickAction, rollQuickAction, rollQuickActionDie, standingPrompt, withStandingPrompt } from '../quick-actions.js';
 import { restoreStandingPrompt, saveStandingPrompt } from './quick-action-fields.js';
 import { mountComposerBar, renderBar, renderLookPage, setBarStatus, setHostGenerating, toggleBarHidden } from './composer-bar.js';
-import { openGenerateSheet } from './generate-sheet.js';
+import { openGenerateSheet, optionsPinMode, routeBadge } from './generate-sheet.js';
 import { cachedOptions, clearOptionsRunning, currentOptionsKey, rememberOptions, showOptions, showOptionsRunning } from './results-sheet.js';
 import { openQueueSheet } from './queue-sheet.js';
 import { queueRoll } from '../dice.js';
@@ -871,12 +871,18 @@ const bar = { drafts:new Map(), promptDrafts:new Map(), job:null };
 
 const barOperation = {options:'playerChoices', impersonate:'playerDraft', swipe:'swipe', continue:'continue'};
 
-function barConnection(action) {
+function routeDetail(action) {
     const kind = kindOf(action);
     const operation = barOperation[kind];
     if (!operation) return '';
     const preview = executionPreview(operation,{stage:kind==='options' ? 'additional' : 'reply'});
     return String(preview.connection || '').replace(/^Connection profile:\s*/,'');
+}
+
+// 14.8 bug 1: the whole fallback chain essay went into the sheet's cost line and the pin popover.
+// The badge keeps one short route; the full chain goes behind the sheet header's route detail toggle.
+function barConnection(action) {
+    return routeBadge(routeDetail(action));
 }
 
 async function barCue(action, family) {
@@ -959,16 +965,16 @@ async function generateFromBar(action, typed, sheet) {
     const kind = kindOf(action);
     const job = {action,kind,sheet,typed,running:true,cancelled:false,plain:false,startedAt:Date.now(),chat:quickChatIdentity()};
     bar.job = job;
-    sheet.consumed = typed;
+    if (sheet) sheet.consumed = typed;
     bar.drafts.delete(action.id);
-    setBarStatus({state:'running',actionId:action.id,kind,title:action.title,startedAt:job.startedAt});
-    const keepOpen = kind === 'options' && action.autoOpen !== false;
+    setBarStatus({state:'running',actionId:action.id,kind,title:action.title,count:kind === 'options' ? Math.round(Number(action.count)) || 4 : undefined,startedAt:job.startedAt});
+    const keepOpen = !!sheet && kind === 'options' && action.autoOpen !== false;
     // The results cache key is taken as the request starts, against the reply it reads.
     const cacheKey = kind === 'options' ? currentOptionsKey(action) : '';
     if (keepOpen) {
-        sheet.setBusy(true,'Generating');
         showOptionsRunning(sheet,{count:optionsRequest(action).count,onCancel:()=>barRunner.stop()});
-    } else sheet.close({reason:'generate'});
+        sheet.setBusy(true,'Generating');
+    } else sheet?.close({ reason: 'generate' });
     try {
         if (kind === 'options') {
             const choices = await runBarOptions(action,typed,job);
@@ -976,7 +982,7 @@ async function generateFromBar(action, typed, sheet) {
             if (job.cancelled) throw new DOMException('Stopped.','AbortError');
             job.choices = choices;
             rememberOptions(action,choices,cacheKey);
-            if (!sheet.closed) {
+            if (sheet && !sheet.closed) {
                 showOptionResults(sheet,action,choices);
                 setBarStatus({state:'done',message:`${choices.length} ${choices.length===1?'option':'options'} ready.`});
             } else setBarStatus({state:'ready',actionId:action.id,kind,title:action.title,count:choices.length});
@@ -991,12 +997,12 @@ async function generateFromBar(action, typed, sheet) {
             job.error = error?.message || String(error);
             job.connection = !!error?.connection;
             setBarStatus({state:'failed',actionId:action.id,kind,title:action.title,error:job.error});
-            if (!sheet.closed) showBarFailure(sheet);
+            if (sheet && !sheet.closed) showBarFailure(sheet);
         }
     } finally {
         job.running = false;
-        if (!sheet.closed) sheet.setBusy(false);
-        if (kind === 'options' && !sheet.closed && sheet.element.dataset.running) clearOptionsRunning(sheet,{onGenerateAgain:()=>sheet.generate()});
+        if (sheet && !sheet.closed) sheet.setBusy(false);
+        if (kind === 'options' && sheet && !sheet.closed && sheet.element.dataset.running) clearOptionsRunning(sheet,{onGenerateAgain:()=>sheet.generate()});
     }
 }
 
@@ -1024,7 +1030,7 @@ function barPrompt(action) {
 function openBarSheet(action, trigger, saved = kindOf(action) === 'options' ? cachedOptions(action) : null) {
     const kind = kindOf(action);
     const input = openComposer();
-    const sheet = openGenerateSheet({kind,action,connection:barConnection(action),draft:bar.drafts.get(action.id) || '',
+    const sheet = openGenerateSheet({kind,action,connection:barConnection(action),routeDetail:routeDetail(action),draft:bar.drafts.get(action.id) || '',
         prompt:barPrompt(action),
         returnFocus:document.activeElement===input ? input : trigger,
         // A run uses the saved action with any edit to its standing prompt in its place; nothing is saved.
@@ -1043,6 +1049,12 @@ function openBarSheet(action, trigger, saved = kindOf(action) === 'options' ? ca
             // An edit for this run only stays as a draft after Close, until a run uses it.
             if (promptEdit!==null && promptEdit!==undefined && promptEdit!==sheet.promptConsumed) bar.promptDrafts.set(action.id,promptEdit);
             else bar.promptDrafts.delete(action.id);
+            // 14.8: Minimize collapses the sheet into the bar's status slot. Mid-run the Stop chip stays;
+            // post-run the cached options come back through View, with no request.
+            if (reason==='minimize' && !(bar.job?.running && bar.job.action.id===action.id)) {
+                const savedNow = kindOf(action)==='options' ? cachedOptions(action) : null;
+                if (savedNow?.length) setBarStatus({state:'ready',actionId:action.id,kind:'options',title:action.title,count:savedNow.length});
+            }
         }});
     // A matching results cache opens on the saved options with no request (4.4).
     if (saved?.length) showOptionResults(sheet,action,saved);
@@ -1055,7 +1067,14 @@ const barRunner = {
     async run(action, trigger) {
         if (!isChatOpen() || !settings().enabled) return;
         const kind = kindOf(action);
-        if (QUICK_ACTION_KINDS[kind]?.sheet) { openBarSheet(action,trigger); return; }
+        if (QUICK_ACTION_KINDS[kind]?.sheet) {
+            // 14.8: a category Reply Suggestions pin generates at once in the background; the bar's
+            // status slot carries Stop while it runs and View N when the options land. Director and
+            // Custom pins open the clean pre-flight sheet first.
+            if (kind === 'options' && optionsPinMode(action) === 'category') { generateFromBar(action, '', null); return; }
+            openBarSheet(action,trigger);
+            return;
+        }
         try {
             if (kind === 'review') {
                 const target = guidedTarget();
@@ -1106,7 +1125,7 @@ const barRunner = {
         if (job.plain) ctx().stopGeneration?.();
         else cancelGuidedTurn();
         // Stop takes effect for the bar at once; a late reply from the request is discarded.
-        if (!job.sheet.closed) {
+        if (job.sheet && !job.sheet.closed) {
             job.sheet.setBusy(false);
             // Options already on the sheet stay; Cancel only ends the new request.
             if (job.kind === 'options') clearOptionsRunning(job.sheet,{onGenerateAgain:()=>job.sheet.generate()});

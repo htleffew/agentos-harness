@@ -6,6 +6,17 @@ Rules that act when the story reaches a point you name. Each rule is one sentenc
 
 ## What it does
 
+### Story trackers
+
+A tracker follows a number through the story, like Suspicion rising while someone hides something. Rules and the reply check read it, and nothing here calls a model.
+
+**Add Suspicion**, **Add Exhaustion** and **Add Tension** start a tracker with a range of 0 to 10 and Capture updates. Each tracker card shows its value and range and has **Remove**. Under the card:
+
+- **How it updates** picks Capture, which reads each reply and moves the number, JS drift, which moves a fixed step each reply, or Rules or manual.
+- **Step per reply** appears under JS drift and gives the size of the step.
+
+**Add your own tracker** opens a fold with **Name**, **From**, **To**, **How it updates** and **Step per reply**, then **Add this tracker**. Two trackers cannot share a name.
+
 ### Story rules
 
 **Kept with** starts on This chat, which keeps the listed rules in the open chat. Picking an event list keeps them with that list, so they work in every chat where the list is on; a list that is off in this chat is marked so. With This chat picked and no chat open, there is nothing to show until you open one.
@@ -16,6 +27,7 @@ When some rule would fire with the next reply, a note headed With the next reply
 
 - A card value vs a number. Pick the **Value**, one of a character's eight meters, each 0 to 10, grouped under Feelings (Happy, Angry, Sad, Scared) and Body (Energy, Pain, Arousal, Intoxication); the help under it gives the meter's meaning. Then pick **Whose** (names from this chat's cards, or Anyone), **Compared** (is at least, is at most) and **Number**.
 - A card value moves. The same meter and whose, and a **Step**, a rise or fall in one reply of a chosen size (1 to 5) or more.
+- A story tracker vs a number. Pick the **Tracker**, then **Compared** (is at least, is at most) and **Number**.
 - A Pending thread falls due. **Due within** an amount of story time in minutes, hours or days, read from the thread's due time against the story clock.
 - The reply count. A **Reply number**; the rule holds from that reply on.
 
@@ -24,6 +36,8 @@ When some rule would fire with the next reply, a note headed With the next reply
 - Private direction, with its wording in **Next-reply guidance**, up to 600 characters.
 - Item in the next event roll, which lets a picked item join that list's next roll once.
 - Event item available, which puts a picked item in the list's pool from then on.
+- Set a story tracker, Add to a story tracker, or Reset a story tracker, each with its **Tracker** and, for set and add, a **Number**.
+- Run the surprise next reply, which rolls the surprise with the reply after the one the rule fired on.
 
 For the two item effects you also pick a **Event list** and an **Event item**; the item stays out of rolls until the rule fires.
 

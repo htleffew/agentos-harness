@@ -85,6 +85,8 @@ export const CARDS = Object.freeze([
         ]),
         s('conditions', 'Conditions', [
             f('conditions', 'Conditions', 'severity', { owner: 'B20', from: [P('Status and Conditions Tracker')] }),
+            f('recovery', 'Recovery time', 'text', { owner: 'W4', today: false }),
+            f('needs', 'Hunger / Thirst / Fatigue', 'text', { owner: 'W4', today: false }),
         ], { owner: 'B20' }),
     ], { today: true, module: 'state' }),
 
@@ -133,7 +135,10 @@ export const CARDS = Object.freeze([
     ], { owner: 'B20', today: true, module: 'knowledge' }),
 
     c('inventory', 'Inventory', 'fa-box-open', 'story', 'Items per character with what changed and why it counts.', [
-        s('items', 'Items', [f('items', 'Items', 'change', { owner: 'B20', from: [V('Inventory'), P('Item Tracker')] })], { owner: 'B20' }),
+        s('items', 'Items', [
+            f('items', 'Items', 'change', { owner: 'B20', from: [V('Inventory'), P('Item Tracker')] }),
+            f('currency', 'Currency / Wealth', 'text', { owner: 'W4', today: false }),
+        ], { owner: 'B20' }),
     ], { owner: 'B20', module: 'state' }),
 
     c('plot', 'Plot', 'fa-scroll', 'story', 'Open threads, story lines, what happens elsewhere and what is waiting to pay off.', [

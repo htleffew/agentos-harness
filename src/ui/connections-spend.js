@@ -6,12 +6,13 @@
 import { h, button, howItWorks } from './dom.js';
 import { registerPage } from './page-registry.js';
 import { settings, saveSettings } from '../store.js';
-import { FORM_TEXT, confirmBox, profileDetails, toast } from '../st.js';
-import { JOBS, ROUTES, isUsageLimit, mainCostClass, onChainResult, profileCostClass, routeDownUntil, routeHealth, untilText } from '../routing.js';
+import { FORM_TEXT, confirmBox, profileDetails, toast, wholeSentences } from '../st.js';
+import { JOBS, ROUTES, chainFor, isUsageLimit, mainCostClass, onChainResult, profileCostClass, resolveRoute, routeDownUntil, routeHealth, untilText } from '../routing.js';
 import { DEFAULT_CEILING, DEFAULT_WARNING, monthOf, onSpend, setSpendLimits, spendState } from '../spend.js';
 import { PHONE_MODEL, deletePhoneModel, onPhoneModel, phoneModelStatus, tapDownloadPhoneModel } from '../memory/phone-model.js';
 import { hasJevKey, setJevKey } from '../memory/decide.js';
-import { jobsSection } from './background-jobs.js';
+import { connectionKey, connectionName } from '../connection-queue.js';
+import { entryLabel, jobsSection, testRoute } from './background-jobs.js';
 import { desktopQueue } from '../memory/queue.js';
 import { clearRequestStats, dailyStats, dayOf, onRequestStats, weeklyJobStats } from '../request-stats.js';
 import { EXECUTION_OPERATIONS } from '../execution.js';
@@ -357,6 +358,61 @@ export function pausedJobs(jobs = desktopQueue().jobs()) {
         .map(job => ({ key: job.key, label: JOBS[job.kind]?.label || job.kind, text: PAUSED_TEXT }));
 }
 
+// ---- Test the connections the Writer and router jobs use ----
+
+const TIER_WORDS = Object.freeze({ writer: 'Writer', quick: 'Quick', cleanup: 'Cleanup' });
+
+/**
+ * The distinct connections the chapter-writing and background-router jobs use on this device, one row each, with the
+ * chain step to test on it. A connection two jobs share appears once.
+ */
+export function connectionRows() {
+    const rows = new Map();
+    for (const jobId of Object.keys(JOBS)) {
+        for (const entry of chainFor(jobId)) {
+            let target = null;
+            try { target = resolveRoute(entry); } catch { /* a route this device does not have */ }
+            const key = connectionKey(entry, target) || `${entry.route}:${entry.model || ''}`;
+            if (rows.has(key)) continue;
+            rows.set(key, { key, entry, name: entryLabel(entry), connection: connectionName(key), tier: TIER_WORDS[JOBS[jobId]?.tier] || '' });
+        }
+    }
+    return [...rows.values()];
+}
+
+/**
+ * One Test connection per written-connection row. The test sends the same one-token request Background jobs sends (a
+ * status look on the desktop), keeps its pass or fail and its latency on the row, and survives the page redrawing.
+ */
+function connectionTests(results, redraw) {
+    const rows = connectionRows();
+    if (!rows.length) return [];
+    const views = rows.map(item => {
+        const result = results.get(item.key);
+        const status = h('p', { class: 'ri-help ri-conn-test-status', role: 'status', 'data-ok': result && !result.busy ? String(!!result.ok) : '' },
+            result?.busy ? 'Sending a one-token request.' : result ? `${result.ok ? 'Passed' : 'Failed'}: ${result.text}` : '');
+        const run = button(result?.busy ? 'Testing' : 'Test connection', async () => {
+            if (results.get(item.key)?.busy) return;
+            results.set(item.key, { busy: true });
+            redraw();
+            let out;
+            try { out = await testRoute(item.entry); }
+            catch (error) { out = { ok: false, text: wholeSentences(String(error?.message || error), 300) }; }
+            results.set(item.key, { ok: !!out.ok, text: String(out.text || '') });
+            redraw();
+        }, { kind: 'ghost', disabled: !!result?.busy });
+        return h('li', { class: 'ri-spend-row ri-conn-test', 'data-connection': item.key },
+            h('div', { class: 'ri-spend-row-head' }, h('span', { class: 'ri-spend-route' }, item.name), h('span', { class: 'ri-spend-kind' }, item.tier)),
+            h('p', { class: 'ri-help' }, item.connection), status, run);
+    });
+    return [
+        h('h4', { class: 'ri-spend-head', id: 'ri-conn-tests-head' }, 'Writer and router connections'),
+        hint(['Each connection your chapter writing and your background router use on this device, once. Test sends one short request the way a job would, and shows its answer and how long it took.',
+            howItWorks('A desktop or local server is checked with a status look that sends no prompt. A plan, free or paid route sends a one-token request to check its quota; a paid test counts toward your monthly ceiling. Background jobs, Test on that page, and this button send the same request.')]),
+        h('ul', { class: 'ri-spend-rows ri-conn-tests', 'aria-labelledby': 'ri-conn-tests-head' }, views),
+    ];
+}
+
 const ago = (time, now = Date.now()) => {
     const seconds = Math.max(0, Math.round((now - time) / 1000));
     if (seconds < 60) return 'just now';
@@ -588,6 +644,7 @@ export function renderSpendPage(body) {
     const status = h('p', { class: 'ri-help', role: 'status', id: 'ri-spend-status' });
     const statsStatus = h('p', { class: 'ri-help', role: 'status', id: 'ri-stats-status' });
     const open = { day: '', failures: false };
+    const testResults = new Map();
     const draw = () => {
         const now = Date.now();
         const state = spendState(now);
@@ -608,6 +665,7 @@ export function renderSpendPage(body) {
             notes.length ? h('div', { class: 'ri-spend-notices', role: 'group', 'aria-label': 'Notices' }, notes.map(noticeRow)) : null,
             noticeControl(status),
             h('h4', { class: 'ri-spend-head' }, 'Limits'), limitsForm(draw, status), status,
+            ...connectionTests(testResults, () => redraw()),
             h('h4', { class: 'ri-spend-head' }, 'This month, by route'),
             h('ul', { class: 'ri-spend-rows', 'aria-label': 'Calls, cost and health per route' }, rows.map(row => rowView(row, now))),
             hint('Each background job tries the desktop first, then the NanoGPT plan, then free tiers, then paid routes within the ceiling, then the Main API. A route that does not answer is skipped for 10 minutes and checked again only when a job needs it; the Main API is tried again by the next job and rests for 60 seconds only after three failures in a row.'),

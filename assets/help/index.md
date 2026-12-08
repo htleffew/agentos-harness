@@ -21,14 +21,17 @@ Choose a feature to find its pages. The Help button on an open page takes you to
 
 - [Story rules](help:story-rules-link), Story controls › Story rules
 - [Stats](help:stat-sheets), Story controls › Stats
-- [Random instructions](help:instructions), Story controls › Random instructions
+- [Playstyle presets](help:plot-goals), Story controls › Playstyle presets
 - [Random story events](help:events), Story controls › Random story events
-- [Random writing style](help:style), Story controls › Random writing style
+- [Character goals](help:goals), Story controls › Character goals
 - [Story rules](help:story-rules), Story controls › Story rules
 - [Story pacing](help:set-rules), Story controls › Story pacing
-- [Character goals](help:goals), Story controls › Character goals
 - [Story outline](help:story-outline), Story controls › Story outline
+- [Living World](help:living-world), Story controls › Living World
+- [Dice & Stats](help:dice-stats), Story controls › Dice & Stats
+- [Random writing style](help:style), Story controls › Random writing style
 - [Writing guidance](help:writing), Story controls › Writing guidance
+- [Random instructions](help:instructions), Story controls › Random instructions
 - [Notes inside your message](help:inline-notes), Story controls › Notes inside your message
 
 ## Voice
@@ -52,10 +55,10 @@ Choose a feature to find its pages. The Help button on an open page takes you to
 
 - [Reply guidance history](help:sent), Review › Reply guidance history
 - [Context & memory](help:context), Review › Context & memory
-- [Request memory](help:what-was-sent), Review › Request memory
-- [Tracker token use](help:tracker-book-size), Review › Tracker token use
 - [Diagnostics log](help:diagnostics-log), Review › Diagnostics log
 - [Request log](help:log), Review › Request log
+- [Request memory](help:what-was-sent), Review › Request memory
+- [Tracker token use](help:tracker-book-size), Review › Tracker token use
 
 ## Settings
 
@@ -81,9 +84,9 @@ Choose a feature to find its pages. The Help button on an open page takes you to
 
 - [Look](help:look), Appearance › Look
 - [Reply display](help:display), Appearance › Reply display
+- [Reply tray](help:reply-tray), Appearance › Reply tray
 - [Theme](help:look-theme), Appearance › Theme
 - [Reply panel theme](help:look-story-style), Appearance › Reply panel theme
-- [Reply tray](help:reply-tray), Appearance › Reply tray
 
 ## Help
 

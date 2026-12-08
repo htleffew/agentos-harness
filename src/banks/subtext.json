@@ -56,7 +56,7 @@
   {
    "id": "subtext.hw.wants-to-leave",
    "label": "Wants to leave",
-   "text": "An NPC (or even the POV character) doesn't want to be here. They're staying out of obligation, politeness, fear, or social pressure. The tells: checking the time without realizing it, shifting weight toward the exit, giving shorter answers, agreeing too quickly to end the conversation, perking up at any interruption that might provide an excuse to go. They won't say \"I want to leave.\" They'll say \"yeah, totally\" while their body angles toward the door.",
+   "text": "An NPC (or even the active character) doesn't want to be here. They're staying out of obligation, politeness, fear, or social pressure. The tells: checking the time without realizing it, shifting weight toward the exit, giving shorter answers, agreeing too quickly to end the conversation, perking up at any interruption that might provide an excuse to go. They won't say \"I want to leave.\" They'll say \"yeah, totally\" while their body angles toward the door.",
    "source": {
     "author": "HawThorne author",
     "work": "HawThorne V3, loadout General",

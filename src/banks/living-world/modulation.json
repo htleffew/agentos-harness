@@ -1,0 +1,43 @@
+{
+ "id": "modulation",
+ "name": "Modulation",
+ "version": 1,
+ "source": {
+  "author": "tryhardapple",
+  "work": "GPT-6 Living World RP Controller (V7.132)",
+  "file": "SYSTEM_PROMPT.txt",
+  "block": "Appendix A: Modulation (curated seed)"
+ },
+ "items": [
+  { "id": "lw.modulation.001", "text": "Reacts before the speaker finishes.", "tags": ["volatile"] },
+  { "id": "lw.modulation.002", "text": "Reacts only after a noticeable delay.", "tags": [] },
+  { "id": "lw.modulation.003", "text": "Waits until an audience leaves.", "tags": ["social"] },
+  { "id": "lw.modulation.004", "text": "Holds an intention back for a better moment.", "tags": ["guarded"] },
+  { "id": "lw.modulation.005", "text": "Acts reflexively.", "tags": ["volatile"] },
+  { "id": "lw.modulation.006", "text": "Responds from long habit.", "tags": [] },
+  { "id": "lw.modulation.007", "text": "Does something purely for its own enjoyment.", "tags": ["off-agenda"] },
+  { "id": "lw.modulation.008", "text": "Fails to act despite an intention.", "tags": [] },
+  { "id": "lw.modulation.009", "text": "Does the right thing for an unflattering reason.", "tags": [] },
+  { "id": "lw.modulation.010", "text": "Directs speech to a third party.", "tags": ["social"] },
+  { "id": "lw.modulation.011", "text": "Says nothing but acts on an object.", "tags": ["silent"] },
+  { "id": "lw.modulation.012", "text": "Responds to someone's condition rather than their words.", "tags": ["social"] },
+  { "id": "lw.modulation.013", "text": "Ignores someone who expects attention.", "tags": ["silent"] },
+  { "id": "lw.modulation.014", "text": "Speaks while attention is elsewhere.", "tags": ["off-agenda"] },
+  { "id": "lw.modulation.015", "text": "Answers without stopping manual work.", "tags": [] },
+  { "id": "lw.modulation.016", "text": "Makes a sound instead of the planned word.", "tags": [] },
+  { "id": "lw.modulation.017", "text": "Conveys refusal by continuing an unrelated activity.", "tags": ["silent"] },
+  { "id": "lw.modulation.018", "text": "Trails off because the point no longer matters.", "tags": [] },
+  { "id": "lw.modulation.019", "text": "Speaks too bluntly for the situation.", "tags": ["volatile"] },
+  { "id": "lw.modulation.020", "text": "Admits not knowing how to phrase a feeling.", "tags": [] },
+  { "id": "lw.modulation.021", "text": "Begins one task and notices a related opportunity.", "tags": ["off-agenda"] },
+  { "id": "lw.modulation.022", "text": "Starts an argument then seeks reconciliation.", "tags": ["volatile"] },
+  { "id": "lw.modulation.023", "text": "Drops an object while making a point.", "tags": [] },
+  { "id": "lw.modulation.024", "text": "Fails to keep an expression hidden.", "tags": [] },
+  { "id": "lw.modulation.025", "text": "Feels strongly yet acts mildly.", "tags": ["guarded"] },
+  { "id": "lw.modulation.026", "text": "Feels angry while speaking softly.", "tags": ["guarded"] },
+  { "id": "lw.modulation.027", "text": "Responds coolly to a person they love.", "tags": ["guarded"] },
+  { "id": "lw.modulation.028", "text": "Acts only on something actually perceived.", "tags": [] },
+  { "id": "lw.modulation.029", "text": "Does not assume someone out of earshot heard anything.", "tags": [] },
+  { "id": "lw.modulation.030", "text": "A quiet corner invites solitude.", "tags": [] }
+ ]
+}

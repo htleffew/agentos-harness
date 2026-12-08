@@ -225,7 +225,7 @@ export const messageLabel = (message, index) => storedMark(message) || `i${index
  * The user prompt of the chapter call: the chapter's messages in full with their labels, the cast and alias table, and
  * the titles of the last three chapters. Every field is in the record's own words, in the report register.
  */
-export function chapterPrompt({ chat, from, to, cast = [], titles = [], textOf = proseOf, isStory = storyMessage, error = '', previous = '' }) {
+export function chapterPrompt({ chat, from, to, cast = [], titles = [], later = [], textOf = proseOf, isStory = storyMessage, error = '', previous = '' }) {
     const lines = [];
     for (let i = from; i <= to; i++) {
         const m = chat[i];
@@ -236,6 +236,7 @@ export function chapterPrompt({ chat, from, to, cast = [], titles = [], textOf =
     const parts = [
         'Write the record of one chapter of the story.',
         titles.length ? `Titles of the chapters before it, oldest first: ${titles.map(t => `"${clean(t)}"`).join(', ')}.` : 'This is the first chapter.',
+        later.length ? `Titles of the chapters after it, for names only: ${later.map(t => `"${clean(t)}"`).join(', ')}.` : '',
         castLines.length ? `The cast and their other names:\n${castLines.join('\n')}` : '',
         `The chapter's messages, oldest first. Each starts with its label in square brackets.\n"""\n${lines.join('\n\n')}\n"""`,
         [
@@ -544,6 +545,33 @@ export function condensedInputs(older, { budgetTokens, inputTokens = 12000, arcs
         else { needArcs.push(input.chapters); input.record = { title: input.record.title, text: shorten(input.record.text, input.target * 3) }; }
     }
     return { inputs: inputs.map(({ chapters, ...x }) => x), needArcs };
+}
+
+// ---------------------------------------------------------------- one condensed entry, written again (W4-1C)
+
+/**
+ * One part of the condensed account as a Writer input, built from its stored chapter records alone. chunkId is the
+ * part's id, or the panel's "condensed:<id>" form. Returns null when the part or the chapters it names are gone.
+ */
+export function condensedChunkInput(condensed, chunkId, chapters, { targets = TARGETS } = {}) {
+    const id = String(chunkId ?? '').replace(/^condensed:/, '');
+    const part = (condensed?.parts || []).find(item => item.id === id);
+    if (!part) return null;
+    const listed = (part.ids || [part.id]).map(chapterId => (chapters || []).find(chapter => chapter.id === chapterId)).filter(Boolean);
+    if (!listed.length) return null;
+    const kind = part.kind === 'arc' || listed.length > 1 ? 'arc' : 'chapter';
+    return { id: part.id, kind, ids: listed.map(chapter => chapter.id),
+        record: kind === 'arc' ? joined(listed) : listed[0].record,
+        target: Math.max(8, words(part.text) || targets.near), part };
+}
+
+/** The condensed record with one part's text replaced; every other part, its order and its inputs stay as they were. */
+export function replaceCondensedPart(condensed, chunk, text) {
+    const id = String(chunk?.id ?? '').replace(/^condensed:/, '');
+    const next = structuredClone(condensed);
+    next.parts = (next.parts || []).map(part => (part.id === id ? { ...part, text: clean(text) } : part));
+    next.text = next.parts.map(part => part.text || '').filter(Boolean).join(' ').slice(0, 3900);
+    return next;
 }
 
 // ---------------------------------------------------------------- the chapter view (5.1, 5.3, 6.4)

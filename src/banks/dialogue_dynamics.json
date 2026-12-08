@@ -1,0 +1,53 @@
+{
+ "id": "dialogue_dynamics",
+ "name": "Dialogue dynamics",
+ "kind": "style",
+ "version": 1,
+ "adult": false,
+ "items": [
+  {
+   "id": "dialogue-dynamics.wbu.subtext-war",
+   "label": "Subtext War",
+   "text": "The dialogue runs as a Subtext War: the characters battle over mundane logistics, chores, seating, schedules, small favors, while the real argument runs underneath and is never named directly.",
+   "source": {
+    "author": "UX overhaul design",
+    "work": "Living World & Causal Engine design notes",
+    "file": "docs/ux-overhaul/living-world-and-causal-engine-design.md",
+    "block": "Section 12.1"
+   }
+  },
+  {
+   "id": "dialogue-dynamics.wbu.predatory",
+   "label": "Predatory",
+   "text": "The dialogue turns Predatory: one speaker interrogates and corners the other, asking follow-ups, closing exits, and pressing each answer until the other is caught or breaks off.",
+   "source": {
+    "author": "UX overhaul design",
+    "work": "Living World & Causal Engine design notes",
+    "file": "docs/ux-overhaul/living-world-and-causal-engine-design.md",
+    "block": "Section 12.1"
+   }
+  },
+  {
+   "id": "dialogue-dynamics.wbu.stonewalling",
+   "label": "Stonewalling",
+   "text": "The dialogue runs against Stonewalling: one speaker deflects, changes the subject, gives flat non-answers and short replies, and the other has to work around the wall.",
+   "source": {
+    "author": "UX overhaul design",
+    "work": "Living World & Causal Engine design notes",
+    "file": "docs/ux-overhaul/living-world-and-causal-engine-design.md",
+    "block": "Section 12.1"
+   }
+  },
+  {
+   "id": "dialogue-dynamics.wbu.mismatched",
+   "label": "Mismatched",
+   "text": "The dialogue runs Mismatched: the speakers talk past each other across a social or cultural gap, each answering a different conversation, and neither notices at first.",
+   "source": {
+    "author": "UX overhaul design",
+    "work": "Living World & Causal Engine design notes",
+    "file": "docs/ux-overhaul/living-world-and-causal-engine-design.md",
+    "block": "Section 12.1"
+   }
+  }
+ ]
+}

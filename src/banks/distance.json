@@ -30,7 +30,7 @@
   {
    "id": "distance.wb.standard",
    "label": "Standard",
-   "text": "The narration distance is Standard: The POV character's thoughts and feelings are reported, but the narration keeps its own voice separate from theirs. Use italics to show their thoughts.",
+   "text": "The narration distance is Standard: The active character's ({{char}}) thoughts and feelings are reported, but the narration keeps its own voice separate from theirs. Use italics to show their thoughts.",
    "source": {
     "author": "Writer's Block Unlimited author",
     "work": "Writer's Block Unlimited 2.1",
@@ -41,7 +41,7 @@
   {
    "id": "distance.wb.close",
    "label": "Close",
-   "text": "The narration distance is Close: Narration takes on the POV character's perceptions and biases. What gets noticed, and how it's characterized, reflects their state of mind. Use italics to show their thoughts.",
+   "text": "The narration distance is Close: Narration takes on the active character's ({{char}}) perceptions and biases. What gets noticed, and how it's characterized, reflects their state of mind. Use italics to show their thoughts.",
    "source": {
     "author": "Writer's Block Unlimited author",
     "work": "Writer's Block Unlimited 2.1",
@@ -52,7 +52,7 @@
   {
    "id": "distance.wb.free-indirect-discourse",
    "label": "Free Indirect Discourse",
-   "text": "The narration distance is Free Indirect Discourse: The narrative voice and the POV character's voice merge; their diction, judgments, and distortions appear in the narration itself without attribution, quotation marks or italics.",
+   "text": "The narration distance is Free Indirect Discourse: The narrative voice and the active character's ({{char}}) voice merge; their diction, judgments, and distortions appear in the narration itself without attribution, quotation marks or italics.",
    "source": {
     "author": "Writer's Block Unlimited author",
     "work": "Writer's Block Unlimited 2.1",
@@ -61,9 +61,20 @@
    }
   },
   {
+   "id": "distance.wbu.deep",
+   "label": "Deep",
+   "text": "The narration distance is Deep: filter verbs such as saw, heard, felt, noticed, realized, and watched are banned. The active character's ({{char}}) perceptions and biases are narrated directly as objective fact, with no camera between the reader and the character's mind.",
+   "source": {
+    "author": "UX overhaul design",
+    "work": "Living World & Causal Engine design notes",
+    "file": "docs/ux-overhaul/living-world-and-causal-engine-design.md",
+    "block": "Section 12.1"
+   }
+  },
+  {
    "id": "distance.hw.standard",
    "label": "Standard",
-   "text": "Reliable limited POV. The narrator follows one character's perspective at a time. No access to thoughts of characters outside the current POV. What the POV character doesn't notice, the prose doesn't report. The narrator is trustworthy — what it states is accurate. Unobserved events happen offscreen.",
+   "text": "Reliable limited POV. The narrator follows one character's perspective at a time. No access to thoughts of characters outside the current POV. What the active character doesn't notice, the prose doesn't report. The narrator is trustworthy — what it states is accurate. Unobserved events happen offscreen.",
    "source": {
     "author": "HawThorne author",
     "work": "HawThorne V3, loadout General",
@@ -85,7 +96,7 @@
   {
    "id": "distance.hw.deep-pov",
    "label": "Deep POV",
-   "text": "The narrator dissolves into the POV character's consciousness. No 'he thought' or 'she felt' — the character's perceptions ARE the prose. 'The room was too bright and too loud and why was everyone looking at him' reads as narration but IS internal experience. Maximum intimacy. Locked to one head at a time.",
+   "text": "The narrator dissolves into the active character's consciousness. No 'he thought' or 'she felt' — the character's perceptions ARE the prose. 'The room was too bright and too loud and why was everyone looking at him' reads as narration but IS internal experience. Maximum intimacy. Locked to one head at a time.",
    "source": {
     "author": "HawThorne author",
     "work": "HawThorne V3, loadout General",

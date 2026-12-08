@@ -4,9 +4,9 @@
 import { h, button, toggle, field, select, howItWorks } from './dom.js';
 import { registerPage } from './page-registry.js';
 import { settings, saveSettings, chatState, saveChatState } from '../store.js';
-import { ctx, isChatOpen, profileDetails } from '../st.js';
+import { ctx, isChatOpen, profileDetails, toast } from '../st.js';
 import { RECOMMENDED_CHAINS, ROUTES } from '../routing.js';
-import { addMainToSavedHelpChain, askHelp, defaultHelpChain, entryFor, guideIndex, loadGuide, redactSettings, stackSummary } from '../help.js';
+import { addMainToSavedHelpChain, askHelp, chatSnapshot, contentWords, defaultHelpChain, entryFor, guideIndex, loadGuide, redactSettings, stackSummary } from '../help.js';
 import { fitBottom } from './generate-sheet.js';
 
 export const HELP_PAGE = 'help';
@@ -252,7 +252,10 @@ function renderHelpPage(body, app) {
     host.append(
         h('div', { class: 'ri-row ri-help-ask-row' },
             h('button', { type: 'button', class: 'ri-btn ri-btn-primary', 'data-help-ask-open': '', onclick: event => openHelpSheet(event.currentTarget) },
-                icon('fa-comments'), ' Ask the help assistant')),
+                icon('fa-comments'), ' Ask the help assistant'),
+            isChatOpen() ? button('Set up this chat', () => {
+                import('./setup-wizard.js').then(module => module.openSetupWizard(app)).catch(error => toast('error', error.message));
+            }, { kind: 'ghost' }) : null),
         h('div', { class: 'ri-field ri-help-search-field' }, h('label', { class: 'ri-label', for: 'ri-help-search' }, 'Search the guide'), search),
         content,
         h('details', { class: 'ri-help-settings-fold' }, h('summary', {}, 'Help settings'),
@@ -275,18 +278,47 @@ export function setLiveAllowed(on) {
     return true;
 }
 
+/**
+ * The safe per-chat fields for the snapshot line, read straight from the chat's own state and never written back:
+ * the Help Assistant only reads, and only these fields leave the chat. The Playstyle Preset id is read from
+ * chatState().playstylePreset, which the casual-UX lane (W3-2B) sets when she picks a preset.
+ */
+async function chatSnapshotState(modules = null) {
+    const cs = chatState() || {};
+    const dice = (modules || cs.v10?.modules || {}).dice !== false;
+    const state = { preset: String(cs.playstylePreset || ''), dice };
+    try {
+        const LW = await import('../living-world.js');
+        state.livingWorld = LW.livingWorldMode(ctx()?.chatMetadata || null, { diceOn: dice });
+    } catch { state.livingWorld = 'off'; }
+    try {
+        const CU = await import('../memory/catchup.js');
+        state.pendingCatchUp = CU.pending(ctx()?.chat || []).count;
+    } catch { state.pendingCatchUp = 0; }
+    const goal = cs.goals;
+    state.goals = (goal?.on ? 1 : 0) + (Array.isArray(goal?.subgoals)
+        ? goal.subgoals.filter(item => item && item.status !== 'done' && String(item.text || '').trim()).length : 0);
+    state.trackers = Array.isArray(cs.customVars) ? cs.customVars.filter(item => item && String(item.id || '').trim()).length : 0;
+    return state;
+}
+
 /** Her settings and the active stack, read now, for a question she allowed it on. Nothing from a chat or a World Info entry. */
 export async function liveState() {
     const parts = [];
+    let modules = null;
     try {
         const V = await import('../v10.js');
-        parts.push(`Active preset: ${V.activePreset() || 'none'}`, `Features on for this chat: ${JSON.stringify(V.effectiveModules())}`);
+        modules = V.effectiveModules();
+        parts.push(`Active preset: ${V.activePreset() || 'none'}`, `Features on for this chat: ${JSON.stringify(modules)}`);
     } catch { /* the feature list is optional */ }
     parts.push(`Settings: ${redactSettings(settings())}`);
     try {
         const P = await import('../preset-bank-ri.js');
         parts.push(`Stack:\n${stackSummary(P.riStack())}`);
     } catch { parts.push('Stack: could not be read.'); }
+    try {
+        parts.push(chatSnapshot(await chatSnapshotState(modules)));
+    } catch { /* the per-chat line is optional */ }
     return parts.join('\n');
 }
 
@@ -316,9 +348,9 @@ const answeredBy = (result, chain) => {
     return answered ? (chain[answered.n - 1] ? stepName(chain[answered.n - 1]) : answered.label) : '';
 };
 
-// Content words of four letters or more, cut to their first five letters, so "ceiling" meets "ceilings".
-const SMALL = new Set('what where which when does have this that with from your into about there they them then than want need make'.split(' '));
-const wordsOf = text => new Set((String(text).toLowerCase().match(/[a-z]{4,}/g) || []).filter(word => !SMALL.has(word)).map(word => word.slice(0, 5)));
+// Content words of a question or answer (shared with src/help.js), for the Show link: the control whose label shares
+// the most words with the question.
+const wordsOf = contentWords;
 
 function answerView(turn) {
     const result = turn.result;
@@ -411,7 +443,10 @@ export function openHelpSheet(returnFocus) {
                 const g = await guide();
                 const steps = helpChain();
                 turn.chain = steps;
-                turn.result = await askHelp({ question, guide: g, index: g.index, chain: steps, signal: controller.signal,
+                // The turns before this one ride along, so a short follow-up ("how do I start that?") keeps its subject.
+                const history = turns.slice(0, -1).filter(prior => prior.result?.text).slice(-4)
+                    .map(prior => ({ question: String(prior.question || ''), answer: String(prior.result.text || '') }));
+                turn.result = await askHelp({ question, guide: g, index: g.index, chain: steps, history, signal: controller.signal,
                     live: liveAllowed() ? await liveState() : '', reply: withReply ? latestReply() : '' });
                 status.textContent = turn.result.ok ? (turn.result.covered ? 'Answered.' : 'Answered: the guide does not cover this.') : (turn.result.reason || 'No answer.');
             } catch (error) {

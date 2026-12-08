@@ -26,6 +26,26 @@ const read = id => { try { return promptText(id); } catch { return ''; } };
 
 /** The id of her saved wording for a feature in settings().bankVersions. */
 export const riVersionId = feature => `ri-${feature}`;
+
+/**
+ * Tier 3 of the Living World integration (W3-1C): the core controller principles of the upstream GPT-6 Living World
+ * RP Controller (V7.132), distilled to an opt-in card. It ships off, costs nothing until she turns it on, and is the
+ * opposite of loading the raw controller: a few hundred tokens of boundaries instead of a 55k-token dump.
+ */
+export const CORE_CONTROLLER_CARD = {
+    id: 'livingWorldCore',
+    name: 'Living World principles',
+    text: `Living World principles. Optional guidance; off by default.
+
+- Only the user authors their own character: their words, choices, feelings, thoughts and consent. Their message is an event in the world, never a request the cast exists to answer, approve, centre or entertain.
+- The world moves on its own. Characters and off-scene work continue whether or not anyone watches. A role, a plan or the end of a reply does not make the next action due.
+- Hearing is not understanding: can hear is not heard, heard is not understood, understood is not chosen to respond. Distance, doors, noise and attention decide what actually lands.
+- Speech is optional. A character may stay silent, answer with a gesture, or speak later. When speech happens, it sounds like this person in this mood, not a tidy speech for the reader.
+- Feelings stay private until shown. What someone feels comes through observable signals, or stays hidden. The narration never certifies a hidden motive, and a guess about the user's intent stays a guess.
+- No gravity toward the user. Characters do not rotate toward the user on schedule; ordinary attention happens only when the user genuinely matters to that character right now.
+- Continuity holds. Injuries, positions, unfinished arguments, commitments and moods persist; a reply boundary pauses nothing in the world.
+- Attempts are not effects. An action is a commitment; its result belongs to the world, and failure, interruption and cost stay possible.`,
+};
 /** The feature a version id stands for, or '' when the id is not one of the saved-wording versions. */
 export const riFeatureOfVersion = id => {
     const feature = String(id ?? '').startsWith('ri-') ? String(id).slice(3) : '';
@@ -48,7 +68,11 @@ export function riCardList(preset = activePreset()) {
     const enabled = featureOn(preset);
     const order = moduleOrder(chatState()?.v10?.moduleOrder);
     const keys = [...order.filter(key => Object.hasOwn(FEATURES, key)), ...FEATURE_KEYS.filter(key => !order.includes(key))];
-    return keys.map(key => ({ id: key, name: FEATURES[key].label, on: enabled[key], text: cleanText(key), live: FEATURES[key].ours, tags: [key] }));
+    // shortcut: FEATURES (src/preset-library.js) has no livingWorld key yet, so the bank's riSource drops unknown ids;
+    // the card reaches the Prompts page the moment the merge adds that one key, and until then the same text ships as
+    // the disabled "Core Controller Principles" entry of the "RI Living World" book (src/living-world.js).
+    return [...keys.map(key => ({ id: key, name: FEATURES[key].label, on: enabled[key], text: cleanText(key), live: FEATURES[key].ours, tags: [key] })),
+        { id: CORE_CONTROLLER_CARD.id, name: CORE_CONTROLLER_CARD.name, on: false, text: CORE_CONTROLLER_CARD.text, live: '', tags: [CORE_CONTROLLER_CARD.id] }];
 }
 
 const bankVersions = () => {

@@ -129,7 +129,7 @@
   {
    "id": "complication.wb.exposure",
    "label": "Exposure",
-   "text": "Exposure: protagonist put on the spot. Hidden emotion/injury noticed, lie called out, uncomfortable answer demanded.",
+   "text": "Exposure: the active character put on the spot. Hidden emotion/injury noticed, lie called out, uncomfortable answer demanded.",
    "source": {
     "author": "Writer's Block Unlimited author",
     "work": "Writer's Block Unlimited 2.1",
@@ -206,7 +206,7 @@
   {
    "id": "complication.wb.recontextualization",
    "label": "Recontextualization",
-   "text": "Recontextualization: a detail unintentionally mirrors {{user}}'s hidden flaw or past mistake. Heavy unspoken tension.",
+   "text": "Recontextualization: a detail unintentionally mirrors a character's hidden flaw or past mistake. Heavy unspoken tension.",
    "source": {
     "author": "Writer's Block Unlimited author",
     "work": "Writer's Block Unlimited 2.1",

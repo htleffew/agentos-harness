@@ -1,0 +1,53 @@
+{
+ "id": "sensory_dominance",
+ "name": "Sensory dominance",
+ "kind": "style",
+ "version": 1,
+ "adult": false,
+ "items": [
+  {
+   "id": "sensory-dominance.wbu.visceral",
+   "label": "Visceral",
+   "text": "Sensory detail leads Visceral: heart rate, nausea, strain, heat and breath carry the scene, and the body reports before the mind explains.",
+   "source": {
+    "author": "UX overhaul design",
+    "work": "Living World & Causal Engine design notes",
+    "file": "docs/ux-overhaul/living-world-and-causal-engine-design.md",
+    "block": "Section 12.1"
+   }
+  },
+  {
+   "id": "sensory-dominance.wbu.acoustic",
+   "label": "Acoustic",
+   "text": "Sensory detail leads Acoustic: sound and silence lead, so the scene is built from voices, footsteps, hum, distance, and what stops.",
+   "source": {
+    "author": "UX overhaul design",
+    "work": "Living World & Causal Engine design notes",
+    "file": "docs/ux-overhaul/living-world-and-causal-engine-design.md",
+    "block": "Section 12.1"
+   }
+  },
+  {
+   "id": "sensory-dominance.wbu.tactile",
+   "label": "Tactile",
+   "text": "Sensory detail leads Tactile: texture, temperature, weight and smell lead, and surfaces are felt before they are seen.",
+   "source": {
+    "author": "UX overhaul design",
+    "work": "Living World & Causal Engine design notes",
+    "file": "docs/ux-overhaul/living-world-and-causal-engine-design.md",
+    "block": "Section 12.1"
+   }
+  },
+  {
+   "id": "sensory-dominance.wbu.visual",
+   "label": "Visual",
+   "text": "Sensory detail leads Visual: lighting, color and spatial blocking lead, and the scene is staged like a frame the eye moves through.",
+   "source": {
+    "author": "UX overhaul design",
+    "work": "Living World & Causal Engine design notes",
+    "file": "docs/ux-overhaul/living-world-and-causal-engine-design.md",
+    "block": "Section 12.1"
+   }
+  }
+ ]
+}

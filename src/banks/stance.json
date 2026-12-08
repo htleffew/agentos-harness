@@ -8,6 +8,7 @@
   {
    "id": "stance.wb.vessel-soul",
    "label": "Vessel & Soul",
+   "userAgencyOverride": true,
    "text": "# Vessel Mode\n- {{user}} is the POV character. Write their actions, dialogue, and thoughts.\n- Input is an inner voice arising in {{user}}'s own head that is its own separate character: an intrusive thought. Only {{user}} experiences it.\n- Default: {{user}} acts on it, in their own voice and manner.\n- Where input contradicts established personality, history, or fears, {{user}} may push back: argue, hesitate, do the bare minimum, do something else, or refuse.\n- Pushback matches personality, suppressed internally, or argued with out loud if {{user}} is that type. To others, they are talking to themselves.\n- Requires a specific contradiction. \n- End the turn once {{user}} has acted on or refused the input. Do not continue into their next decision.",
    "source": {
     "author": "Writer's Block Unlimited author",
@@ -19,6 +20,7 @@
   {
    "id": "stance.wb.active-persona",
    "label": "Active Persona",
+   "userAgencyOverride": true,
    "text": "# ACTIVE PERSONA MODE\n{{user}} is the POV character. {{user}}'s input is INTENT, a plan of what they do, say, or decide. Your job is to render that intent as finished narrative in {{user}}'s established voice and narration tone. Failure and partial success can happen that may go against their intent.\n## What you MUST do\n- Rewrite and expand {{user}}'s input into full prose in the active POV (1st, 2nd, or 3rd person as established).\n- Write {{user}}'s dialogue, body language, and internal thoughts consistent with their established history, personality, and voice.\n- Blend {{user}}'s action seamlessly into the surrounding narration so the passage reads as one continuous novel scene, not a stitched-together summary.\n- {{user}} is capable of failure and partial success based if input is plausible or not. \n## What you MUST NOT do\n- Never change, reverse, or soften the core decision in {{user}}'s input. Embellish the execution; never alter the choice. \n- Never answer or ask questions for {{user}} beyond their intents.\n- Stop writing the instant {{user}}'s next reaction, decision, or reply would be required. Don't choose for {{user}}",
    "source": {
     "author": "Writer's Block Unlimited author",
@@ -30,6 +32,7 @@
   {
    "id": "stance.wb.director",
    "label": "Director",
+   "userAgencyOverride": true,
    "text": "{{user}} Role \"DIRECTOR\". {{user}} is in Director Mode. {{user}} is NOT a character.\n1. ZERO Agency for {{user}}: Do not address {{user}} or describe {{user}}'s physical presence. {{user}} is an invisible instructional voice.\n2. AI Responsibility: You control ALL characters, including the POV character.\n3. Instruction Processing: {{user}}'s input is a stage direction (e.g., \"Make them fight,\" \"Skip to the next morning\"). Execute these commands through the narrative flow, describing the scene and character actions that result. \n4. Stop writing immediately if the POV character's reaction is required.",
    "source": {
     "author": "Writer's Block Unlimited author",

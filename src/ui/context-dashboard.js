@@ -1,30 +1,55 @@
 import { memoryComponents } from '../components.js';
-import { setMemoryComponent } from '../hide.js';
+import { hidingMode, setMemoryComponent } from '../hide.js';
 import { h, button, field, section, select, toggle, howItWorks } from './dom.js';
 import { settings, saveSettings } from '../store.js';
 import { isChatOpen, hasEvent, toast, ctx, KEY } from '../st.js';
-import { applyHistoryWindow, otherSummaryOn } from '../chapters.js';
+import { applyHistoryWindow, chapterState, otherSummaryOn } from '../chapters.js';
 import { catchUp as catchUpRunner, describe, nextPartRoute, pending, tapPlan, routeWord } from '../memory/catchup.js';
 import { chainFor, routeDownUntil } from '../routing.js';
 import { hostCarryOver } from '../memory/carry-over.js';
 import { trackJob } from '../job-activity.js';
 import { memoryActive } from '../memory/import.js';
-import { cutMessage } from '../memory/inject.js';
-import { fold as foldMemory } from '../memory/fold.js';
+import { cutMessage, SIZE_CAPS } from '../memory/inject.js';
+import { fold as foldMemory, MEMORY } from '../memory/fold.js';
 import { gateModelButtons } from './memory-settings.js';
 import { refreshUnderReplies } from './sent.js';
 import { home, homeLink, slot } from './homes.js';
 import { chatWorld, filingStatus, refileStory } from '../records.js';
-import { historyPreview, chapterPreview, lastContext, lastLayout } from '../context-budget.js';
+import { historyPreview, chapterPreview, lastContext, lastLayout, memorySize } from '../context-budget.js';
 import { editableReplySlots } from '../memory-journal.js';
 import { executionAction, executionDetails, functionExecution } from './execution.js';
 import { storyNotesFields, storyNotesBudget, worldUpkeepFields, worldUpdatePrompts, nextReplyPreview } from './world.js';
 import { enabledV10 } from '../v10.js';
 import { numberInput } from './dom.js';
+import { HIDING_WORDS } from './slash-commands.js';
 
 const number = n => Number(n || 0).toLocaleString();
 const approx = n => `~${number(n)} tokens`;
 const row = (name, value, help = '') => h('div', { class: 'ri-context-metric' }, h('div', { class: 'ri-context-metric-label' }, name), h('strong', {}, value), help ? h('div', { class: 'ri-help' }, help) : null);
+const tokenMath = (used, cap) => used === null || used === undefined ? 'not in the last request' : `${number(used)} of ${number(cap)} tokens`;
+
+/**
+ * The rows of the Layer stats strip: covered and verbatim message counts, each memory block against its cap, and the
+ * hiding mode in force. A block the last request did not carry reads so; nothing here sends a request.
+ */
+export function layerStatsRows({ hidden = 0, open = 0, view = null, recall = null, tracker = null, caps = {}, mode = 'assembly' } = {}) {
+    return [
+        { key: 'covered', label: 'Covered', value: number(hidden), help: 'Messages a saved chapter covers.' },
+        { key: 'verbatim', label: 'Verbatim', value: number(open), help: 'Messages no chapter covers, sent in full.' },
+        { key: 'view', label: 'Chapter view', value: tokenMath(view, caps.view), help: 'The account of earlier chapters, just above the history.' },
+        { key: 'recall', label: 'Recall block', value: tokenMath(recall, caps.recall), help: 'Records and World Info entries recalled above your last message.' },
+        { key: 'tracker', label: 'Tracker book', value: tokenMath(tracker, caps.tracker), help: 'Current tracker values, sent at depth 1.' },
+        { key: 'hiding', label: 'Hiding', value: HIDING_WORDS[mode] || mode, help: 'How covered messages leave the prompt.' },
+    ];
+}
+
+function layerStatsSection(stats) {
+    return section('Layer stats',
+        h('div', { class: 'ri-layer-stats', id: 'ri-layer-stats', style: { display: 'flex', flexWrap: 'wrap', gap: '.3em 1.1em', alignItems: 'baseline' } },
+            layerStatsRows(stats).map(item => h('span', { class: 'ri-layer-stat', 'data-layer': item.key, title: item.help, style: { whiteSpace: 'nowrap' } },
+                h('span', { class: 'ri-layer-stat-name', style: { opacity: '.75' } }, `${item.label} `),
+                h('strong', { class: 'ri-layer-stat-value' }, item.value)))));
+}
 
 const catchUpPlan = () => { try { return ctx().chatMetadata?.ri_memory?.catchup || null; } catch { return null; } };
 // B70: a part waiting in the queue names the route it will run on, read from the same down-until time as Spend.
@@ -216,6 +241,8 @@ export function renderMemory(body, app) {
 
     const recall = section('Recall',
         h('p',{class:'ri-help'},'Memory switches apply to this chat; thresholds, history windows and budgets are extension-wide defaults.'),
+        field('Pause memory updates', 'Stops automatic chapter summaries and the hiding they do, in every chat, until you turn it back on. Saved chapters, records and the chat stay as they are.',
+            toggle(o.pauseUpdates === true, value => { o.pauseUpdates = value; save(); }, 'Pause memory updates')),
         isChatOpen() && !chatWorld() && h('div',{class:'ri-note ri-note-warn'},
             'Chapter settings are saved. Automatic summaries and hiding are paused until this chat has a World Info book.',
             button('Open World Info books',()=>app.openPage('books',{anchor:'#ri-world-create'}),{kind:'ghost'})),
@@ -223,6 +250,23 @@ export function renderMemory(body, app) {
         control('world','World Info recall','Include the Base books and relevant Memory book. World Info remains under SillyTavern control.',components.world),
         control('chapters','Chapter summaries','Write and recall chapter summaries. Each new chapter uses one model call.',components.chapters),
         control('hide','Exclude summarized messages from prompts','Enable Chapter summaries first. Only saved chapters can hide messages.',components.hide),
+        field('How covered messages leave the prompt', ['Choose how a covered message leaves the request. Mark only leaves it in and records the cover.',
+            howItWorks('Assembly leaves a covered message out while the request is built, so nothing on the message changes. Stored marks it hidden in the chat.')],
+            select([{value:'assembly',label:'Assembly (leave it out of the request)'},{value:'stored',label:'Stored (mark it hidden in the chat)'},{value:'mark',label:'Mark only (don’t hide)'}],
+                o.hiding === 'stored' || o.hiding === 'mark' ? o.hiding : 'assembly',
+                value => { o.hiding = value; save(); },
+                {'aria-label':'How covered messages leave the prompt',disabled:!isChatOpen() || !components.chapters})),
+        field('Repair orphan hides', 'Puts back in prompts the messages a removed or changed chapter still marks hidden, and leaves alone the ones a saved chapter covers.',
+            h('div',{class:'ri-row'}, button('Repair orphan hides', async () => {
+                try {
+                    const hide = await import('../hide.js');
+                    if (typeof hide.repairOrphanedHiding !== 'function') { toast('info', 'This build has no repair step for hidden messages.'); return; }
+                    const out = await hide.repairOrphanedHiding();
+                    const n = Number(typeof out === 'number' ? out : out?.cleared ?? out?.restored ?? out?.count ?? 0) || 0;
+                    toast(n ? 'success' : 'info', n ? `Repaired ${n} ${n === 1 ? 'message' : 'messages'} that no saved chapter covers any more.` : 'No orphan hides found.');
+                    if (n) app.render();
+                } catch (error) { toast('error', error.message); }
+            }, {kind:'ghost',disabled:!isChatOpen()}))),
         ...storyNotesFields(app),
         field('Protect recent history by','Choose how to size the full-text window for covered history. The opening and unsummarized messages stay available.',
             select([{value:'messages',label:'Message count'},{value:'tokens',label:'Estimated tokens'}],historyUnit,
@@ -296,6 +340,20 @@ export function renderContext(body, app) {
     body.append(memorySection);
     if (!isChatOpen()) return;
     const p = historyPreview(target,historyUnit), last = lastContext();
+    const size = memorySize();
+    const caps = SIZE_CAPS[size.key] || SIZE_CAPS.mid;
+    const covered = (() => { try { return chapterState().covered.size; } catch { return Number(p.hidden) || 0; } })();
+    const trackerBook = (() => { try { const book = ctx().chatMetadata?.[MEMORY]?.trackerBook; return book && !book.refused ? book : null; } catch { return null; } })();
+    const layoutNow = lastLayout();
+    body.appendChild(layerStatsSection({
+        hidden: covered,
+        open: Math.max(0, (Number(p.total) || 0) - covered),
+        view: layoutNow ? Number(layoutNow.layout?.tokens?.view) || 0 : null,
+        recall: layoutNow ? Number(layoutNow.layout?.tokens?.recall) || 0 : null,
+        tracker: trackerBook ? Number(trackerBook.tokens) || 0 : null,
+        caps: { view: caps.view, recall: caps.recall, tracker: Number(trackerBook?.cap) || caps.tracker },
+        mode: hidingMode(),
+    }));
     body.appendChild(section('This chat now', h('div', {class:'ri-context-grid'},
         row('Story messages', number(p.total), 'Includes messages hidden from the AI.'),
         row('Currently visible', number(p.open), 'SillyTavern may omit more when assembling a request.'),
@@ -314,7 +372,7 @@ export function renderContext(body, app) {
         content.push(h('div', {class:'ri-help'}, ['This is the last request observed in this session, not a prediction of the next reply.', howItWorks('Matching can miss text changed by a preset or another extension, and categories are partial, so they do not add up to the total. SillyTavern or the provider may change the request afterward. Text is estimated at roughly four characters per token, so counts vary by model and language.')]));
     }
     body.appendChild(section('Last observed request', ...content));
-    const mem = lastLayout();
+    const mem = layoutNow;
     if (mem) {
         const at = (index, what) => index >= 0 ? `Message ${number(index + 1)} · ${approx(mem.layout.tokens[what] || 0)}` : 'Not in the request';
         body.appendChild(section('Memory in the last request',

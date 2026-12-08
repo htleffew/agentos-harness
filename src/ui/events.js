@@ -439,39 +439,39 @@ function renderEdit(body, app) {
         button('Import options from a preset or plugin file', () => { r.importing = { open: true, found: null, error: '', done: '' }; redraw(); }, { title: 'Read value lists from a file on this device into the shared lists. Nothing in the file is run or sent.' })),
         r.importing?.open ? importBox(r.importing, cfg.type, redraw) : null));
 
-    // How a roll is built
-    body.appendChild(section('How a roll is built',
-        h('div', { class: 'ri-help' }, 'Each roll draws from the pools in code, with no model call, and saves a roll record with the reply.'),
-        h('div', { class: 'ri-grid2' },
-            field('Most categories in one roll', 'Categories over this number wait for the next roll, in turn, so the order stays short.', numberInput(draft.cap || 6, { min: 1, max: 30, unit: 'categories', label: 'Most categories in one roll' }, (n) => { draft.cap = n; dirty(); })),
-            field('Smooth the rolled parts into prose', ['On: after a roll that fires, a background model blends the rolled parts into one or two sentences. That is one extra model call per fired roll.', howItWorks('The rolled parts and the last reply go to the background model, which keeps every part. After 8 seconds or a failure the parts are sent as rolled.')],
-                select([{ value: 'off', label: 'Off' }, { value: 'on', label: 'On (one model call per fired roll)' }], draft.polish ? 'on' : 'off', (v) => { draft.polish = v === 'on'; dirty(); redraw(); })),
-            field('Show adult lists', 'When on, adult lists appear in each category\'s Shared list choice.',
-                select([{ value: 'off', label: 'Off' }, { value: 'on', label: 'On' }], settings().banksAdult ? 'on' : 'off', (v) => { settings().banksAdult = v === 'on'; saveSettings(); redraw(); })))));
-
-    // Never together
+    // Advanced roll settings (W3-2B): how a roll is built, tag exclusions and saved settings sit folded away,
+    // so the plain-English controls above carry the page.
     const pairs = pairList(draft.neverTogether);
-    body.appendChild(section('Never together',
-        field('Pairs of tags that are never picked together', pairs.length ? `In use: ${pairs.map(p => `"${p[0]}" with "${p[1]}"`).join(', ')}.` : 'Write each pair as tag+tag and separate pairs with commas, for example: past+future, calm+frantic. When one item is picked, items with the other tag are left out of that roll.',
-            textInput(draft.neverTogether || '', (v) => { draft.neverTogether = v; dirty(); }, { placeholder: 'No pairs' }))));
-
-    // Saved category settings
     const names = Object.keys(draft.presets || {}).sort((a, b) => a.localeCompare(b));
     const csNow = chatState();
     const inUse = csNow?.presets?.[name] && names.includes(csNow.presets[name]) ? csNow.presets[name] : '';
-    body.appendChild(section('Saved category settings',
-        h('div', { class: 'ri-help' }, 'Save how the categories are set up right now under a name, for example "Slow burn". Items are not part of it, and a chat can use a saved setup while other chats keep their own settings.'),
-        h('div', { class: 'ri-row' }, button('Save the current settings under a name', async () => {
-            const n = await inputBox('Name for these settings (for example: Slow burn):');
-            if (!n) return;
-            draft.presets = { ...(draft.presets || {}), [n]: snapshotSettings(draft.categories) };
-            dirty(); redraw();
-        })),
-        names.map(n => h('div', { class: 'ri-version' }, h('div', { class: 'ri-vbody' }, n), h('div', { class: 'ri-row ri-row-tight' },
-            button('Load into the editor', () => { loadSettings(draft.categories, draft.presets[n]); dirty(); redraw(); toast('info', `The categories now use "${n}". Press Save to keep it that way for every chat.`); }, { kind: 'ghost' }),
-            button('Delete', () => { delete draft.presets[n]; dirty(); redraw(); }, { kind: 'danger' })))),
-        csNow && names.length ? field('Settings used in this chat', 'Applies right away to this chat only. Saved settings you just added can be chosen here after you press Save.',
-            select([{ value: '', label: "Use this list's settings" }, ...names.map(n => ({ value: n, label: n }))], inUse, (v) => { if (v) csNow.presets[name] = v; else delete csNow.presets[name]; saveChatState(); })) : null));
+    body.appendChild(h('details', { class: 'ri-card ri-fold' }, h('summary', { class: 'ri-fold-head' },
+        h('span', { class: 'ri-chevron', 'aria-hidden': 'true' }, '›'), h('span', { class: 'ri-fold-title' }, 'Advanced roll settings')),
+        h('div', { class: 'ri-fold-body' },
+            section('How a roll is built',
+                h('div', { class: 'ri-help' }, 'Each roll draws from the pools in code, with no model call, and saves a roll record with the reply.'),
+                h('div', { class: 'ri-grid2' },
+                    field('Most categories in one roll', 'Categories over this number wait for the next roll, in turn, so the order stays short.', numberInput(draft.cap || 6, { min: 1, max: 30, unit: 'categories', label: 'Most categories in one roll' }, (n) => { draft.cap = n; dirty(); })),
+                    field('Smooth the rolled parts into prose', ['On: after a roll that fires, a background model blends the rolled parts into one or two sentences. That is one extra model call per fired roll.', howItWorks('The rolled parts and the last reply go to the background model, which keeps every part. After 8 seconds or a failure the parts are sent as rolled.')],
+                        select([{ value: 'off', label: 'Off' }, { value: 'on', label: 'On (one model call per fired roll)' }], draft.polish ? 'on' : 'off', (v) => { draft.polish = v === 'on'; dirty(); redraw(); })),
+                    field('Show adult lists', 'When on, adult lists appear in each category\'s Shared list choice.',
+                        select([{ value: 'off', label: 'Off' }, { value: 'on', label: 'On' }], settings().banksAdult ? 'on' : 'off', (v) => { settings().banksAdult = v === 'on'; saveSettings(); redraw(); })))),
+            section('Never together',
+                field('Pairs of tags that are never picked together', pairs.length ? `In use: ${pairs.map(p => `"${p[0]}" with "${p[1]}"`).join(', ')}.` : 'Write each pair as tag+tag and separate pairs with commas, for example: past+future, calm+frantic. When one item is picked, items with the other tag are left out of that roll.',
+                    textInput(draft.neverTogether || '', (v) => { draft.neverTogether = v; dirty(); }, { placeholder: 'No pairs' }))),
+            section('Saved category settings',
+                h('div', { class: 'ri-help' }, 'Save how the categories are set up right now under a name, for example "Slow burn". Items are not part of it, and a chat can use a saved setup while other chats keep their own settings.'),
+                h('div', { class: 'ri-row' }, button('Save the current settings under a name', async () => {
+                    const n = await inputBox('Name for these settings (for example: Slow burn):');
+                    if (!n) return;
+                    draft.presets = { ...(draft.presets || {}), [n]: snapshotSettings(draft.categories) };
+                    dirty(); redraw();
+                })),
+                names.map(n => h('div', { class: 'ri-version' }, h('div', { class: 'ri-vbody' }, n), h('div', { class: 'ri-row ri-row-tight' },
+                    button('Load into the editor', () => { loadSettings(draft.categories, draft.presets[n]); dirty(); redraw(); toast('info', `The categories now use "${n}". Press Save to keep it that way for every chat.`); }, { kind: 'ghost' }),
+                    button('Delete', () => { delete draft.presets[n]; dirty(); redraw(); }, { kind: 'danger' })))),
+                csNow && names.length ? field('Settings used in this chat', 'Applies right away to this chat only. Saved settings you just added can be chosen here after you press Save.',
+                    select([{ value: '', label: "Use this list's settings" }, ...names.map(n => ({ value: n, label: n }))], inUse, (v) => { if (v) csNow.presets[name] = v; else delete csNow.presets[name]; saveChatState(); })) : null))));
 
     // Try it
     const preview = h('div', { class: 'ri-preview' }, r.example || 'Press the button to see one example of what the AI would receive.');

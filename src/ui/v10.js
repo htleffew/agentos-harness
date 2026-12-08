@@ -555,6 +555,17 @@ export function renderV10(body, app, page) {
             executionPreview('prose-screen',{stage:'code',label:'Reply screening',trigger:'When the reply is accepted.'}),
             executionPreview('prose-audit',{stage:'reply',label:'Review and next-turn guidance',trigger:'On an ordinary story reply when enabled or supported guidance is ready.'}),
         ]));
+    const discipline = () => {
+        const saved = local.proseDiscipline ||= { resolution: false, omniscience: false, slop: true };
+        const flag = (key, label, hint) => field(label, hint,
+            select(choices.slice(1), saved[key] ? 'on' : 'off', value => { saved[key] = value === 'on'; saveChatState(); redraw(); },
+                { id: `ri-discipline-${key}`, 'aria-label': label }));
+        return section('Writing discipline',
+            h('p', { class: 'ri-help' }, 'The reply check screens each reply for these writing habits and shows matches in the Notes card. They only point at wording, so the voice stays yours.'),
+            flag('slop', 'Extra stock phrase checks', 'Also screens definitive verdicts, summarized thinking, labeled feelings and frozen moments.'),
+            flag('omniscience', 'Show, don\'t know', 'Screens narration that states what nobody on screen could know yet.'),
+            flag('resolution', 'End on tension', 'Screens replies that close the scene with a neat wrap-up and asks for the moment to stand.'));
+    };
     const turnLength = () => {
         const target = { ...DEFAULT_TURN_LENGTH, ...(local.turnLength || {}) };
         const update = patch => {
@@ -680,7 +691,8 @@ export function renderV10(body, app, page) {
                         }}),label,hostChecks[key] && h('span',{class:'ri-help'},`Theirs · ${hostChecks[key]}`))),
                     slot([...Object.keys(SCENE_CHECKS).map(sceneCheckId),'sceneSolo','sceneEnsemble','sceneUnknown','sceneContinue'],'Customize individual scene checks')),
                 turnLength(),
-                replyScreening());
+                replyScreening(),
+                discipline());
             break;
         }
     }

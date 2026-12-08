@@ -137,9 +137,44 @@ export async function loadGuide(read) {
 // ---------------------------------------------------------------- search
 
 /**
+ * Casual words she might type, and the guide words they mean (design 14.7). The terms join the query, so the guide's
+ * own wording still decides which entry ranks first; the aliases only make sure the right entries take part.
+ */
+export const SEARCH_ALIASES = Object.freeze({
+    'dnd': 'dice stat sheets rolls',
+    'd&d': 'dice stat sheets rolls',
+    'rpg': 'dice stat sheets rolls',
+    'stats': 'dice stat sheets',
+    'robotic': 'writing guidance living world repetitive',
+    'repetitive': 'writing guidance living world robotic',
+    'slop': 'writing guidance living world repetitive',
+    'existing chat': 'memory catch up this chat',
+    'catch up': 'memory catch up',
+    'catchup': 'memory catch up',
+    'wizard': 'memory catch up setup',
+    'preset': 'playstyle preset writing style',
+    'vibe': 'writing style playstyle preset',
+    'simple': 'playstyle preset writing style minimalist',
+});
+
+const escapeAlias = text => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+/** A query with the alias terms joined on, when the query says a casual word or phrase. */
+export function expandQuery(query) {
+    const whole = fold(query);
+    if (!whole) return query;
+    const extra = [];
+    for (const [alias, terms] of Object.entries(SEARCH_ALIASES)) {
+        if (new RegExp(`(^| )${escapeAlias(alias)}( |$)`).test(whole)) extra.push(terms);
+    }
+    return extra.length ? `${query} ${extra.join(' ')}` : query;
+}
+
+/**
  * The word search over the guide: one unit per section of each entry and one per control. Returns a search function
  * whose hits carry the entry, the section or control, and the score. A control whose label starts with the query comes
- * first, so typing a control's label finds that control.
+ * first, so typing a control's label finds that control. Casual words in the query bring their guide words along
+ * (SEARCH_ALIASES), so "D&D" finds stat sheets and "catch up" finds Memory.
  */
 export function guideIndex(guide) {
     const words = createWordIndex();
@@ -157,7 +192,7 @@ export function guideIndex(guide) {
         search(query, limit = 20) {
             const whole = fold(query);
             if (!whole) return [];
-            const ranked = words.search(query, 200).map(hit => ({ ...units.get(hit.id), score: hit.score }));
+            const ranked = words.search(expandQuery(query), 200).map(hit => ({ ...units.get(hit.id), score: hit.score }));
             for (const doc of guide.docs) for (const control of doc.controls) {
                 if (fold(control.label).startsWith(whole) && !ranked.some(hit => hit.control === control)) ranked.push({ doc, control, score: 0 });
             }
@@ -167,10 +202,26 @@ export function guideIndex(guide) {
     };
 }
 
-/** The entries a question ranks highest, each once, best first. */
-export function rankEntries(index, question, count = 3) {
+/** The content words of a question or answer, cut to five letters, so plurals and tense meet ("ceiling" meets "ceilings"). */
+export function contentWords(text) {
+    const SMALL = new Set('what where which when does have this that with from your into about there they them then than want need make'.split(' '));
+    return new Set((String(text).toLowerCase().match(/[a-z]{4,}/g) || []).filter(word => !SMALL.has(word)).map(word => word.slice(0, 5)));
+}
+
+/**
+ * The entries a question ranks highest, each once, best first. history carries the earlier Q&A turns of the sheet
+ * transcript, so a short follow-up ("how do I start that?") ranks with the words of the turns it follows: their
+ * content words join the query, capped so a long conversation cannot drown the question.
+ */
+export function rankEntries(index, question, count = 3, history = []) {
+    const extra = [];
+    for (const turn of (Array.isArray(history) ? history : []).slice(-4)) {
+        if (!turn || !turn.question) continue;
+        for (const word of [...contentWords(turn.question), ...contentWords(turn.answer)]) if (!extra.includes(word)) extra.push(word);
+    }
+    const query = extra.length ? `${question} ${extra.slice(0, 24).join(' ')}` : question;
     const out = [];
-    for (const hit of index.search(question, 60)) {
+    for (const hit of index.search(query, 60)) {
         let entry = out.find(item => item.doc === hit.doc);
         if (!entry) { if (out.length >= count) continue; entry = { doc: hit.doc, score: hit.score, controls: [], sections: [] }; out.push(entry); }
         if (hit.control && entry.controls.length < 3) entry.controls.push(hit.control);
@@ -194,13 +245,16 @@ export function entryText(doc, max = 3600) {
 
 /**
  * The request for one question. The fixed system part comes first and stays the same for every question; the guide
- * entries the search ranked come next, then the live state when she allowed it, then the question last.
+ * entries the search ranked come next, then the live state when she allowed it, then the earlier turns of the sheet
+ * transcript when it has any, then the question last.
  * @returns {{system:string, user:string, sources:string[]}}
  */
-export function helpRequest({ question, entries, live = '', reply = '' }) {
+export function helpRequest({ question, entries, live = '', reply = '', history = [] }) {
     const parts = [`Guide pages:\n\n${entries.map(entry => entryText(entry.doc)).join('\n\n---\n\n')}`];
     if (live) parts.push(`Her live settings and stack, read now:\n${live}`);
     if (reply) parts.push(`The latest reply in her chat, which she chose to include:\n${reply}`);
+    const turns = (Array.isArray(history) ? history : []).filter(turn => turn && turn.question).slice(-4);
+    if (turns.length) parts.push(`Earlier in this conversation:\n${turns.map(turn => `Q: ${String(turn.question).trim()}\nA: ${String(turn.answer || '').slice(0, 300).trim()}`).join('\n')}`);
     parts.push(`Question: ${String(question).trim()}`);
     return { system: HELP_SYSTEM, user: parts.join('\n\n'), sources: entries.map(entry => entry.doc.id) };
 }
@@ -224,6 +278,28 @@ export function redactSettings(value, max = 7000) {
         return item;
     });
     return text && text.length > max ? `${text.slice(0, max)} [cut]` : text || '{}';
+}
+
+const MODES = new Set(['off', 'light', 'full-merged', 'full-manual']);
+// A preset id is a short slug; anything wider than that is junk or prose, and reads as none.
+const SLUG = /^[\w-]{1,40}$/;
+const safeCount = value => {
+    const n = Math.round(Number(value));
+    return Number.isFinite(n) && n > 0 ? n : 0;
+};
+
+/**
+ * The compact per-chat line for live state (design 14.7): the safe fields of this chat only, an id, a mode and
+ * counts. Every other field a caller passes, prose included, never reaches the line, so nothing from her chats rides
+ * out with a help question.
+ */
+export function chatSnapshot(state = {}) {
+    const preset = SLUG.test(String(state.preset || '')) ? String(state.preset) : 'none';
+    const mode = MODES.has(state.livingWorld) ? state.livingWorld : 'off';
+    const dice = state.dice ? 'on' : 'off';
+    return [`playstyle preset ${preset}`, `living world ${mode}`, `dice ${dice}`,
+        `${safeCount(state.pendingCatchUp)} exchanges waiting for catch-up`, `${safeCount(state.goals)} goals under way`,
+        `${safeCount(state.trackers)} story trackers`].join(', ');
 }
 
 /** The active stack as names and switches only: the base preset and each block with its side and on or off. */
@@ -261,10 +337,10 @@ export function addMainToSavedHelpChain(help) {
  * which tries each route in order). A question no entry matches gets the not-covered answer with no request.
  * A paid route, the Main API on a paid provider included, counts toward the monthly ceiling like every paid call.
  */
-export async function askHelp({ question, guide, index, chain, live = '', reply = '', signal, onAttempt, run }) {
-    const entries = rankEntries(index, question);
+export async function askHelp({ question, guide, index, chain, live = '', reply = '', history = [], signal, onAttempt, run }) {
+    const entries = rankEntries(index, question, 3, history);
     if (!entries.length) return { ok: true, called: false, covered: false, text: `${NOT_COVERED} No guide page matches these words.`, sources: [], entries, attempts: [] };
-    const request = helpRequest({ question, entries, live, reply });
+    const request = helpRequest({ question, entries, live, reply, history });
     const runChain = run || (await import('./routing.js')).runChain;
     const result = await runChain(chain, { job: 'help', label: 'Help question', system: request.system, user: request.user, tokens: 700,
         signal, background: false, onAttempt });

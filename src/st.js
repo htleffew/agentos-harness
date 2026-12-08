@@ -457,8 +457,16 @@ export function canUseProfiles() {
 }
 
 export function stripThinking(text) {
-    // Closed thinking blocks, then a thinking block that was cut off before it closed.
-    return String(text ?? '').replace(/<\s*(think|thinking|reasoning)\s*>[\s\S]*?<\s*\/\s*\1\s*>/gi, '').replace(/<\s*(think|thinking|reasoning)\s*>[\s\S]*$/i, '').trim();
+    return String(text ?? '')
+        // Closed thinking blocks, then a thinking block that was cut off before it closed.
+        .replace(/<\s*(think|thinking|reasoning)\s*>[\s\S]*?<\s*\/\s*\1\s*>/gi, '')
+        // Gemini's thought channel: <|channel>thought ... <channel|>, closed or cut off before it closed.
+        .replace(/<\|channel>\s*thought[\s\S]*?<channel\|>/gi, '')
+        .replace(/<\|channel>\s*thought[\s\S]*$/i, '')
+        // A provider that wraps the answer it means to show: the tags go, their text stays.
+        .replace(/<\s*output\s*>([\s\S]*?)<\s*\/\s*output\s*>/gi, '$1')
+        .replace(/<\s*(think|thinking|reasoning)\s*>[\s\S]*$/i, '')
+        .trim();
 }
 
 // The status line SillyTavern passes on for an OpenAI-compatible source, read back to its code.

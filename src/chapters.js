@@ -24,7 +24,7 @@ import { enqueue, worldIdle, loadDurableWorld, loadEffectiveWorld, saveVerifiedW
 import { createSet, entriesOf, freeUid, setName, setInfo, cleanSetName } from './books.js';
 import { goals, goalProgress, stepDone } from './goals.js';
 import { writerRules } from './pacing.js';
-import { hideCovered, restoreChapterHistory, installAssemblyHiding, hidingMode, syncStoredHiding, clearStoredHiding } from './hide.js';
+import { hideCovered, restoreChapterHistory, installAssemblyHiding, hidingMode, syncStoredHiding, clearStoredHiding, repairOrphanedHiding } from './hide.js';
 import { memoryActive, currentWorldData, fileBookEdits } from './memory/import.js';
 import { memoryStore as chatMemoryStore } from './memory/store.js';
 import { MEMORY, fold, forgetFold, revisionOf, storedMark } from './memory/fold.js';
@@ -131,6 +131,19 @@ export function otherSummaryOn() {
 
 let busy = false;
 export const chapterBusy = () => busy;
+
+/**
+ * True when she paused memory updates, for every chat or for this one: automatic chapter closes and condensed rebuilds
+ * wait. The story so far already written still goes into each request, and its coverage still leaves those messages out,
+ * so the prompt prefix stays the same while the pause holds.
+ */
+export const pauseUpdates = () => settings().summary?.pauseUpdates === true || chatState()?.memory?.pauseUpdates === true;
+
+/**
+ * True when automatic chapter work may run: memory and chapters are on for this chat, updates are not paused, and the
+ * chapter job may start by itself.
+ */
+export const automaticChaptersAllowed = () => memoryActive() && memoryComponents().chapters && !pauseUpdates() && autoChapters();
 
 const summaryNotes = (text) => replyDiagnostics(text, {avoid:prefs()?.avoidPhrases});
 
@@ -252,6 +265,7 @@ export async function writeChapter(from, to, why, {automatic=false} = {}) {
 
 /** After a reply: is a chapter due? Runs by itself in the background. replyNo: the number of the reply just written. */
 export function chapterAfterReply(time, replyNo, onDone) {
+    if (pauseUpdates()) return;
     // A chat whose memory lives in chat data closes its chapters there (MB6); the Story World chapter path below is for
     // a chat that has not moved over yet.
     if (memoryActive()) return queueChapterWork({ onDone });
@@ -299,6 +313,7 @@ export async function writeChapterNow() {
 
 /** When a chat has more chapters than the setting allows, the older ones are combined into one. One AI request. */
 async function rollUpIfNeeded() {
+    if (pauseUpdates()) return;
     const o = settings().summary;
     const max = Math.max(2, Math.round(Number(o.roll) || 8));
     const keep = Math.max(1, Math.round(Number(o.keep) || 2));
@@ -765,7 +780,9 @@ export async function queueChapterWork({ onDone } = {}) {
         if (store.marks()) { try { await ctx().saveChat?.(); } catch { /* saved with the next change */ } }
         const state = chapterState();
         const jobs = [];
-        if (autoChapters()) {
+        // Paused updates freeze every automatic chapter write and condensed rebuild; what is already filed keeps going
+        // into requests as it stands, so its place in the prompt does not move.
+        if (automaticChaptersAllowed()) {
             for (const gap of SF.gaps(state.chat, state.chapters)) jobs.push(closeJob(state.chat, gap.from, gap.to, 'a chapter that covered these messages was removed'));
             const d = SF.closeDecision(state.chat, state.chapters, { ceiling: Math.min(state.size.ceiling, state.size.context || Infinity), rules: closeRules(), textOf: chapterText, sceneKey: KEY });
             if (d.close) jobs.push(closeJob(state.chat, d.from, d.to, d.why));
@@ -851,12 +868,12 @@ async function condensedInputsFor(valid, { result, size, signal, background, anc
  * { ok, value: { inputs, sources } } with the entries to file, { ok, value: { failed } } after a second bad answer, or
  * { ok: false } when no route answered (the job then waits and runs again).
  */
-async function writeChapterJob(span, { why = '', manual = false, signal } = {}) {
+async function writeChapterJob(span, { why = '', manual = false, signal, priorTitles = null, laterTitles = null, condensed = true } = {}) {
     const chat = ctx().chat || [];
     const result = fold(chat, ctx().chatMetadata || {});
     const chapters = SF.chaptersOf(chat, result);
     const cast = castOf(result), places = placesOf(result, chat);
-    const titles = chapters.filter(ch => ch.last < span.from).slice(-3).map(ch => ch.record.title || ch.record.subject);
+    const titles = priorTitles || chapters.filter(ch => ch.last < span.from).slice(-3).map(ch => ch.record.title || ch.record.subject);
     const sources = spanSources(chat, span.from, span.to);
     const base = { chat, from: span.from, to: span.to, cast, textOf: chapterText };
     // Replies still uncaptured inside the chapter ride in this call, so they are filed before their messages leave the
@@ -865,7 +882,7 @@ async function writeChapterJob(span, { why = '', manual = false, signal } = {}) 
     const withRemainder = remainder ? chapterWithCapture(remainder) : null;
     const call = await writerCall('chapter', { system: withRemainder ? `${SF.CHAPTER_SYSTEM}\n\n${withRemainder.system}` : SF.CHAPTER_SYSTEM,
         schema: withRemainder ? withRemainder.schema(SF.CHAPTER_SCHEMA) : SF.CHAPTER_SCHEMA,
-        prompt: o => [SF.chapterPrompt({ ...base, titles, ...o }), withRemainder?.user].filter(Boolean).join('\n\n'),
+        prompt: o => [SF.chapterPrompt({ ...base, titles, later: laterTitles || [], ...o }), withRemainder?.user].filter(Boolean).join('\n\n'),
         check: a => SF.checkChapter(a, { ...base, places }), label: `Chapter close, messages ${span.from} to ${span.to}`, signal, background: !manual });
     if (!call.ok) return { ok: false, waiting: call.waiting, reason: call.reason };
     if (call.problems.length) return { ok: true, value: { failed: { problems: call.problems, answer: call.answer, from: storedMark(chat[span.from]), to: storedMark(chat[span.to]), why } } };
@@ -878,7 +895,7 @@ async function writeChapterJob(span, { why = '', manual = false, signal } = {}) 
     const entry = { id: record.id, record, marks: record.covers.map(src => src.mark), first: span.from, last: span.to, valid: true };
     const after = [...chapters.filter(ch => ch.valid && ch.id !== record.id), entry].sort((a, b) => a.last - b.last);
     after.forEach((ch, i) => { ch.n = i + 1; });
-    if (after.length >= 3) inputs.push(...await condensedInputsFor(after, { result, size: chapterSize(), signal, background: !manual, anchor }));
+    if (after.length >= 3 && condensed && !pauseUpdates()) inputs.push(...await condensedInputsFor(after, { result, size: chapterSize(), signal, background: !manual, anchor }));
     return { ok: true, route: call.route, value: { inputs, sources, mood: call.mood || [], dropped: call.dropped || [] } };
 }
 
@@ -980,18 +997,87 @@ export async function closeChapterHere(index = -1) {
     } finally { busy = false; }
 }
 
-/** After chapters change: stored hiding follows the coverage when it is the fallback, and the divider moves. */
+/**
+ * Write one saved chapter again from the messages it covers (W4-1C). The Writer reads its own covered replies, with every
+ * other chapter's title as context: the earlier ones as prior story, the later ones for names only. It quotes its evidence
+ * and passes the same checks as a close. The record keeps its id and its place; nothing else in the story so far is
+ * touched. Throws, and leaves the record as it was, when the answer fails the checks or the messages change under it.
+ */
+export async function regenerateChapter(chapterId) {
+    if (!memoryActive() || !memoryComponents().chapters) throw new Error('Chapter summaries are off for this chat.');
+    if (busy) throw new Error('A chapter is already being written.');
+    const state = chapterState();
+    const chapter = state.chapters.find(item => item.id === chapterId);
+    if (!chapter) throw new Error('That chapter is no longer in this chat.');
+    const present = (chapter.record.covers || []).map(source => state.chat.findIndex(message => storedMark(message) === source.mark)).filter(index => index >= 0);
+    if (!present.length) throw new Error('The messages this chapter covers are no longer in this chat.');
+    const from = Math.min(...present), to = Math.max(...present);
+    const priorTitles = state.chapters.filter(item => item.last < chapter.last).map(item => item.record.title || item.record.subject);
+    const laterTitles = state.chapters.filter(item => item.last > chapter.last).map(item => item.record.title || item.record.subject);
+    busy = true;
+    try {
+        const result = await writeChapterJob({ from, to, rebuild: chapterId }, { why: 'you asked for it', manual: true, priorTitles, laterTitles, condensed: false });
+        if (!result.ok) throw new Error(result.reason || 'No route in the Writer chain answered.');
+        if (result.value?.failed) throw new Error(`The chapter was not changed: ${result.value.failed.problems.join(' ')}`);
+        if (!result.value?.inputs?.length) throw new Error('Nothing was written for that chapter.');
+        if (!sourcesShow(result.value.sources)) throw new Error('The messages changed while the chapter was being written. It was not changed.');
+        await chatMemoryStore().record(result.value.inputs);
+        forgetFold(ctx().chatMetadata);
+        try { storyWorldBook().schedule(); } catch (error) { console.warn(LOG, 'story world book', error); }
+        afterChapterChange();
+        const record = result.value.inputs[0].record;
+        addLog({ what: 'Chapter written again', ok: true, result: `Chapter "${record.title}" was written again from messages ${from} to ${to}. It covers ${record.count} messages.`, details: result.value.inputs.map(input => `${input.op} ${input.record.kind} ${input.record.id}`) });
+        return record.title;
+    } finally { busy = false; }
+}
+
+/**
+ * Write one entry of the condensed account again from the stored chapter records (W4-1C), keeping every other part and
+ * every chapter as it stands. chunkId is the part's id, with or without the panel's "condensed:" prefix. Throws, and
+ * leaves the account as it was, when the answer fails the checks.
+ */
+export async function regenerateCondensedChunk(chunkId) {
+    if (!memoryActive() || !memoryComponents().chapters) throw new Error('Chapter summaries are off for this chat.');
+    if (busy) throw new Error('A chapter is already being written.');
+    const state = chapterState();
+    const condensed = state.condensed;
+    if (!condensed || ['retired', 'replaced', 'merged'].includes(condensed.status)) throw new Error('There is no condensed account to change yet.');
+    const input = SF.condensedChunkInput(condensed, chunkId, state.chapters.filter(chapter => chapter.valid));
+    if (!input) throw new Error('That entry is not in the condensed account.');
+    busy = true;
+    try {
+        const call = await writerCall('storySoFar', { system: SF.CONDENSED_SYSTEM, schema: SF.CONDENSED_SCHEMA,
+            prompt: o => SF.condensedPrompt([input], o), check: answer => SF.checkCondensed(answer, [input]),
+            label: `Story so far, ${input.id}`, background: false });
+        if (!call.ok) throw new Error(call.reason || 'No route in the Writer chain answered.');
+        if (call.problems.length) throw new Error(`The entry was not changed: ${call.problems.join(' ')}`);
+        const text = clean((call.answer?.parts || []).find(part => clean(part?.id).replace(/^\[|\]$/g, '') === input.id)?.text);
+        if (!text) throw new Error('The answer held no text for that entry.');
+        const record = SF.replaceCondensedPart(condensed, input, text);
+        const anchor = state.chapters.filter(chapter => chapter.valid).at(-1)?.record.to;
+        await chatMemoryStore().record([{ op: 'revise', target: ['condensed'], record, origin: { type: 'you' },
+            ...(anchor ? { anchor: { mark: anchor } } : {}), reason: `Wrote the condensed entry ${input.id} again.` }]);
+        forgetFold(ctx().chatMetadata);
+        afterChapterChange();
+        addLog({ what: 'Story so far written again', ok: true, result: `The condensed entry for ${input.ids.length === 1 ? 'one chapter' : `${input.ids.length} chapters`} was written again from the stored chapter records.`, details: [] });
+        return text;
+    } finally { busy = false; }
+}
+
+/** After chapters change: stored hiding follows the coverage when it is the fallback, stale marks clear, and the divider moves. */
 function afterChapterChange() {
     if (hidingMode() === 'stored' && memoryComponents().hide) {
         const state = chapterState();
         if (syncStoredHiding(state.covered, storedMark)) Promise.resolve(ctx().saveChat?.()).catch(() => {});
     }
+    try { repairOrphanedHiding(); } catch (error) { console.warn(LOG, 'orphaned hide repair', error); }
     renderChapterDivider();
 }
 
 const chapterHandler = {
     async run(job, { signal } = {}) {
         if (job.chatId !== chatId()) return { ok: false, waiting: true, reason: 'Its chat is not open.' };
+        if (pauseUpdates()) return { ok: true, value: {} };
         if (!memoryActive() || !memoryComponents().chapters) return { ok: true, value: {} };
         const chat = ctx().chat || [];
         const span = jobSpan(job, chat);
@@ -1011,6 +1097,7 @@ const chapterHandler = {
 const storySoFarHandler = {
     async run(job, { signal } = {}) {
         if (job.chatId !== chatId()) return { ok: false, waiting: true, reason: 'Its chat is not open.' };
+        if (pauseUpdates()) return { ok: true, value: {} };
         if (!memoryActive()) return { ok: true, value: {} };
         const state = chapterState();
         const valid = state.chapters.filter(ch => ch.valid);

@@ -57,6 +57,7 @@ const STAT_WORDS = [
 const ATTEMPT_WORDS = /\b(try|tries|tried|trying|attempt\w*|manage\w* to|struggle\w* to|do my best to|see if I can|risk\w*)\b/i;
 const SAID = /\b(I|we|you|he|she|they|it|[A-Z][a-z]+)\s+(?:quietly\s+|softly\s+|finally\s+)?(say|said|says|ask|asks|asked|reply|replies|replied|whisper\w*|murmur\w*|answer\w*|tell|tells|told|call\w* out|shout\w*|add\w*|continue\w*|mutter\w*|laugh\w*|sigh\w*|nod\w*|smile\w*)\b[^.!?]*[.!?]?/g;
 const OOC = /^\s*(?:\(\(|\[\s*ooc\b|\(\s*ooc\b|ooc\s*:|\/\/)/i;
+const clip = (text, n) => String(text ?? '').replace(/\s+/g, ' ').trim().slice(0, n);
 
 /** The stat code names from the kind of action, or '' when no action word names one. */
 export function statFromText(text) {
@@ -198,6 +199,68 @@ export const ASIDE = Object.freeze({
     },
 });
 
+// ---------------------------------------------------------------- Stage 1: the Contingency Judge (W3-2A, design 3)
+
+/**
+ * One long-tail candidate bundle of the Contingency Judge: who it is about, what they notice or feel, the move they
+ * make, the words they say (empty string when they stay silent), and the weight of how well it fits them right now.
+ */
+export const candidateSchema = () => ({
+    type: 'array', items: {
+        type: 'object', required: ['actor', 'experience', 'attempt', 'speech', 'weight'], additionalProperties: false,
+        properties: {
+            actor: { type: 'string' }, experience: { type: 'string' }, attempt: { type: 'string' }, speech: { type: 'string' },
+            weight: { type: 'integer', minimum: 1, maximum: 10 },
+        },
+    },
+});
+
+/** One candidate as code keeps it, or null when a part is missing. The weight clamps into 1 to 10. */
+export function readCandidate(item) {
+    const actor = clip(item?.actor, 80);
+    const experience = clip(item?.experience, 160);
+    const attempt = clip(item?.attempt, 160);
+    if (!actor || !experience || !attempt) return null;
+    return { actor, experience, attempt, speech: clip(item?.speech, 160), weight: Math.max(1, Math.min(10, Math.round(Number(item?.weight)) || 1)) };
+}
+
+/** The usable candidates of an answer, capped at 5. */
+export function readCandidates(value) {
+    return (Array.isArray(value) ? value : []).map(readCandidate).filter(Boolean).slice(0, 5);
+}
+
+/** The request text of a Contingency answer: the JS-drawn sparks and what the scene holds. */
+export function contingencyUser({ message = '', lastReply = '', scene = '', npcNames = [], lwSparks = '' } = {}) {
+    return [
+        lwSparks ? `Candidate behaviours drawn at random from the living world banks:\n${lwSparks}` : '',
+        scene ? `Scene: ${clip(scene, 300)}` : '',
+        npcNames.length ? `NPCs in the scene: ${npcNames.join(', ')}.` : '',
+        lastReply ? `Last reply: ${clip(lastReply, 1200)}` : '',
+        `Player message: ${clip(message, 1500) || '(none)'}`,
+    ].filter(Boolean).join('\n');
+}
+
+const CONTINGENCY_SYSTEM = 'You are the Stage 1 Contingency Judge for one turn of a roleplay. From the candidate behaviours and the scene, '
+    + 'propose 4 to 5 candidate behaviours for the named non-player characters only, never for the player. Each one stays in character yet sits '
+    + 'in the overlooked long tail of what could happen next (about a 1 in 10 chance or rarer). For each, give the experience the character '
+    + 'notices or feels, the move they make, the words they say (an empty string when they stay silent), and a weight from 1 to 10 for how well '
+    + 'it fits them right now. Code draws one winner at random by weight, so do not hold back a strong candidate. Answer with JSON and nothing else.';
+
+/**
+ * The standalone Contingency call of explicit Full Mode with dice off (W3-2A): one small structured answer that selects
+ * the candidate bundles the conduct licence draws from. A skipped, failed or unusable answer degrades to the Light Mode
+ * sparks in dice-judge.js, so nothing else in the turn waits on it.
+ */
+export const CONTINGENCY = Object.freeze({
+    name: 'contingency',
+    get schema() { return { name: 'contingency_candidates', strict: true, value: { type: 'object', required: ['candidates'], additionalProperties: false, properties: { candidates: candidateSchema() } } }; },
+    system: CONTINGENCY_SYSTEM,
+    user: contingencyUser,
+    tokens: 300,
+    codeDefault: () => ({ candidates: [] }),
+    normalize: value => { const candidates = readCandidates(value?.candidates); return candidates.length ? { candidates } : null; },
+});
+
 
 let desktopMissUntil = 0;
 
@@ -208,7 +271,7 @@ export function resetJudgmentHealth() {
 
 const desktopDown = now => now < desktopMissUntil || Object.entries(routeHealth(now)).some(([key, value]) => key.startsWith('desktop') && value.down);
 
-async function askDesktop({ system, user, schema, signal, onEffortRetry }) {
+async function askDesktop({ system, user, schema, signal, tokens, onEffortRetry }) {
     const entry = chainFor('judgment').find(item => item.route === 'desktop') || { route: 'desktop', model: 'gemma4:12b' };
     const target = resolveRoute(entry);
     if (!target || target.kind !== 'profile' && !target.local) return { skipped: 'no desktop connection on this host' };
@@ -218,7 +281,7 @@ async function askDesktop({ system, user, schema, signal, onEffortRetry }) {
     const stat = answer => recordRequest({ job: 'judgment', route: 'desktop', model: entry.model, usage: answer?.usage || null,
         inChars: String(system).length + String(user).length, outChars: String(answer?.raw ?? '').length, ok: !!answer });
     try {
-        res = await askFull({ system, user, tokens: 120, ...via, model: entry.model, schema, mode: 'schema', effort: 'none', signal,
+        res = await askFull({ system, user, tokens: tokens || 120, ...via, model: entry.model, schema, mode: 'schema', effort: 'none', signal,
             onEffortRetry: retry => { stat(null); onEffortRetry?.(retry); } });
     } finally { stat(res); }
     return { ...res, model: entry.model };
@@ -286,7 +349,7 @@ async function askJev({ system, user, schema, signal, def, input, screen }) {
         } catch (error) { decisionFailed = String(error?.message || error); }
     }
     const entry = { ...JEV_ROUTER, ...(typeof on === 'object' ? on : {}) };
-    const res = await runChain([entry], { job: 'judgment', system, user, schema, tokens: 120, signal, label: 'Judgment call on Jev' });
+    const res = await runChain([entry], { job: 'judgment', system, user, schema, tokens: def?.tokens || 120, signal, label: 'Judgment call on Jev' });
     if (!res.ok) throw Object.assign(new Error(res.reason), { decisionFailed });
     return { text: res.text, value: res.value, model: entry.model, ...(decisionFailed ? { decisionFailed } : {}) };
 }
@@ -340,7 +403,7 @@ async function runJudgment(def, input, deps) {
         const retries = [];
         try {
             const res = await Promise.race([
-                d.lane(async () => d.desktop({ system, user, schema: def.schema, signal: controller.signal, onEffortRetry: retry => retries.push(retry) }), { withinMs: DESKTOP_LIMIT_MS }),
+                d.lane(async () => d.desktop({ system, user, schema: def.schema, tokens: def.tokens, signal: controller.signal, onEffortRetry: retry => retries.push(retry) }), { withinMs: DESKTOP_LIMIT_MS }),
                 new Promise(resolve => { timer = setTimeout(() => resolve({ late: true }), Math.max(0, deadline - d.clock())); }),
             ]);
             if (res?.late) {

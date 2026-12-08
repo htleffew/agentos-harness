@@ -4,6 +4,8 @@ import { historyWindowStart } from './context-budget.js';
 // The messages stay in the chat; SillyTavern leaves hidden messages out of what it sends.
 import { ctx, KEY } from './st.js';
 import { settings, chatState, saveChatState, saveSettings } from './store.js';
+import { chaptersOf, coverage } from './memory/story-so-far.js';
+import { fold, storedMark } from './memory/fold.js';
 
 /** A message's own mark, kept when other messages are deleted: its send date, or failing that its place. */
 export const messageMark = (m, i) => String(m?.send_date || `#${i}`);
@@ -92,10 +94,19 @@ export function restoreChapterHistory({ persist = true } = {}) {
 
 export const INTERCEPTOR = 'roleplayInstructionsInterceptor';
 const HIDDEN = 'ri_memory_hidden';
+const HIDDEN_SYSTEM = 'ri_memory_hidden_system';
 let lastAssembly = null;
 
-/** 'assembly' (the generation hook leaves messages out) or 'stored' (the is_system fallback). */
-export const hidingMode = () => (settings().summary?.hiding === 'stored' ? 'stored' : 'assembly');
+/**
+ * How messages leave the request. 'assembly': the generation hook takes the covered messages out of the assembled
+ * prompt and puts the chapter view in their place. 'stored': is_system is set on the covered messages, the fallback
+ * when the host cannot run the interceptor. 'mark': the covered messages are only tagged, so another memory extension
+ * can set is_system itself without the two fighting over the same flag.
+ */
+export const hidingMode = () => {
+    const mode = settings().summary?.hiding;
+    return mode === 'stored' || mode === 'mark' ? mode : 'assembly';
+};
 
 /** What the last generation left out and put in, for Review and the tests. */
 export const lastChapterAssembly = () => (lastAssembly ? structuredClone(lastAssembly) : null);
@@ -109,14 +120,36 @@ export function installAssemblyHiding(provider) {
         try {
             const state = provider({ type, prompt });
             if (!state) return;
-            const covered = state.hide && hidingMode() === 'assembly' ? state.covered : new Set();
-            const result = state.apply(prompt, covered, state.view);
-            lastAssembly = { chatId: String(ctx().getCurrentChatId?.() || ''), type: String(type || 'normal'), at: Date.now(), mode: hidingMode(),
-                removed: result.removed, inserted: result.inserted, position: result.at, chapters: state.chapters, viewTokens: Math.ceil(String(state.view || '').length / 4),
-                messages: prompt.length };
+            const mode = hidingMode();
+            const active = !!state.hide;
+            // Mark mode only tags the messages: it leaves the request and its messages exactly as the host built them,
+            // so the chapter view is not added twice when another memory extension puts its own account in.
+            const covered = active && mode === 'assembly' ? state.covered : new Set();
+            const view = mode === 'mark' ? '' : state.view;
+            const marked = active && mode === 'mark' ? markCovered(state.covered) : 0;
+            const result = state.apply(prompt, covered, view);
+            lastAssembly = { chatId: String(ctx().getCurrentChatId?.() || ''), type: String(type || 'normal'), at: Date.now(), mode,
+                removed: result.removed, inserted: result.inserted, position: result.at, marked, chapters: state.chapters,
+                viewTokens: Math.ceil(String(view || '').length / 4), messages: prompt.length };
         } catch (error) { console.warn('[Roleplay Instructions] chapter assembly', error); }
     };
     return INTERCEPTOR;
+}
+
+/** Tag the covered messages for mark-only hiding, and clear the tag on ones no longer covered. Never sets is_system. */
+export function markCovered(marked, chat = ctx().chat || []) {
+    let changed = 0;
+    chat.forEach((m, i) => {
+        if (!m || i === 0) return;
+        const want = marked.has(storedMark(m));
+        const ours = m.extra?.[HIDDEN] === true;
+        if (want === ours) return;
+        m.extra = m.extra && typeof m.extra === 'object' ? m.extra : {};
+        if (want) { m.extra[HIDDEN] = true; m.extra[HIDDEN_SYSTEM] = false; }
+        else { delete m.extra[HIDDEN]; delete m.extra[HIDDEN_SYSTEM]; }
+        changed++;
+    });
+    return changed;
 }
 
 /**
@@ -134,9 +167,18 @@ export function syncStoredHiding(covered, markOf) {
             m.is_system = true;
             m.extra = m.extra && typeof m.extra === 'object' ? m.extra : {};
             m.extra[HIDDEN] = true;
-        } else if (!want && ours) {
-            m.is_system = false;
+            m.extra[HIDDEN_SYSTEM] = true;
+        } else if (want && !ours) {
+            // Hidden already, by hand or by another extension: tag it, but remember that is_system is not ours to undo.
+            m.extra = m.extra && typeof m.extra === 'object' ? m.extra : {};
+            m.extra[HIDDEN] = true;
+            m.extra[HIDDEN_SYSTEM] = false;
+        } else if (want) {
+            return;
+        } else if (ours) {
+            if (m.extra[HIDDEN_SYSTEM] !== false) m.is_system = false;
             delete m.extra[HIDDEN];
+            delete m.extra[HIDDEN_SYSTEM];
         } else return;
         changed++;
         try { globalThis.$?.(`.mes[mesid="${i}"]`)?.attr('is_system', String(!!m.is_system)); } catch { /* the screen catches up on reload */ }
@@ -147,6 +189,42 @@ export function syncStoredHiding(covered, markOf) {
 /** Show again every message stored hiding hid (when the host runs the interceptor again, or chapters turn off). */
 export function clearStoredHiding() {
     return syncStoredHiding(new Set(), () => '');
+}
+
+/**
+ * The messages whose ri_memory_hidden flag no longer matches a valid chapter, and whether this extension set their
+ * is_system too. Pure: takes the chat and the covered marks. A hand hide (no flag) is never listed.
+ */
+export function planOrphanedHiding(chat, covered) {
+    const plan = [];
+    (chat || []).forEach((m, i) => {
+        if (!m || i === 0 || m.extra?.[HIDDEN] !== true) return;
+        if (covered?.has?.(storedMark(m))) return;
+        const owner = m.extra[HIDDEN_SYSTEM];
+        // Old records carried the flag and the hide together, so an unrecorded owner that is hidden was ours.
+        plan.push({ index: i, restoreSystem: owner === true || (owner === undefined && m.is_system === true) });
+    });
+    return plan;
+}
+
+/**
+ * Clear the flags a chapter no longer covers, restore the is_system this extension set, and leave every other hide as
+ * it is. Returns { cleared }. Recomputes the coverage from the open chat when none is given.
+ */
+export function repairOrphanedHiding({ covered = null, persist = true } = {}) {
+    const c = ctx();
+    const chat = c.chat || [];
+    const marks = covered || coverage(chaptersOf(chat, fold(chat, c.chatMetadata || {})));
+    const plan = planOrphanedHiding(chat, marks);
+    for (const { index, restoreSystem } of plan) {
+        const m = chat[index];
+        delete m.extra[HIDDEN];
+        delete m.extra[HIDDEN_SYSTEM];
+        if (restoreSystem) m.is_system = false;
+        try { globalThis.$?.(`.mes[mesid="${index}"]`)?.attr('is_system', String(!!m.is_system)); } catch { /* the screen catches up on reload */ }
+    }
+    if (plan.length && persist) Promise.resolve(c.saveChat?.()).catch(() => {});
+    return { cleared: plan.length };
 }
 
 export function setMemoryComponent(key, value) {

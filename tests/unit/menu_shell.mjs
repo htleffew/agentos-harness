@@ -84,20 +84,24 @@ test('five top tabs with the nested tabs of DESIGN.md 3.1, in order',()=>{
     assert.deepEqual(tabs.map(top=>top.label),['Story','Story controls','Quick actions','Review','Setup']);
     assert.deepEqual(tabs.map(top=>top.nested.map(item=>item.label)),[
         ['Scene','Characters','Memory book','World Info'],
-        ['Random instructions','Random story events','Random writing style','Goal','Writing'],
+        ['Plot & Goals','Living World','Dice & Stats','Style & Rules'],
         ['Bar','Library'],
         ['Reply guidance history','Context','Request log'],
         ['Advanced','Preset prompts','Memory','Connections','Look','Prompts','Help'],
     ]);
-    assert.equal(tabs.flatMap(top=>top.nested).length,21);
+    assert.equal(tabs.flatMap(top=>top.nested).length,20);
     assert.deepEqual(tabs.map(top=>top.family),['story','direction','reply','review','setup']);
     assert.equal(tabs.find(top=>top.id==='quick').short,'Quick');
     for (const top of tabs) for (const item of top.nested) assert.match(item.icon,/^fa-/);
 });
 
-test('every nested tab has a page, so any page is a top tab and a nested tab away',()=>{
-    // Bar, Library, Preset prompts, Memory and Prompts get their pages from their own modules.
-    const tree=buildTree([
+test('every nested tab has a page, so any page is a top tab and a nested tab away',async()=>{
+    // Bar, Library, Preset prompts, Memory, Prompts and the casual UX pages get their pages from their own modules.
+    globalThis.document ??= { createElement: () => ({ getContext: () => ({}) }), documentElement: {}, body: {} };
+    globalThis.SillyTavern ??= { getContext: () => ({ extensionSettings: {} }) };
+    await import('../../src/ui/setup-wizard.js');
+    const { registeredPages } = await import('../../src/ui/page-registry.js');
+    const tree=buildTree([...registeredPages(),
         {id:'quick-bar',group:'quick',tab:'bar',label:'Bar',render},
         {id:'quick-library',group:'quick',tab:'library',label:'Library',render},
         {id:'presets',group:'setup',tab:'presets',label:'Preset prompts',render},
@@ -106,17 +110,21 @@ test('every nested tab has a page, so any page is a top tab and a nested tab awa
     ]);
     for (const top of tree) for (const item of top.nested) assert(item.pages.length>0,`${top.label}, ${item.label} has no page`);
     for (const page of pages) assert(locate(tree,page.id),`${page.id} is placed`);
-    // Today's pages sit where 3.4 puts them.
+    // Today's pages sit where the four Story controls sub-tabs put them (W3-2B).
     const at=id=>{ const found=locate(tree,id); return `${found.top.label}, ${found.nested.label}`; };
     assert.equal(at('state'),'Story, Scene');
     assert.equal(at('corrections'),'Story, Scene');
-    assert.equal(at('goals'),'Story controls, Goal');
+    assert.equal(at('goals'),'Story controls, Plot & Goals');
     assert.equal(at('speakers'),'Story, Characters');
-    assert.equal(at('events'),'Story controls, Random story events');
+    assert.equal(at('events'),'Story controls, Plot & Goals');
     assert.equal(at('sent'),'Review, Reply guidance history');
     assert.equal(at('settings'),'Setup, Connections');
     assert.equal(at('display'),'Setup, Look');
     assert.equal(at('quick-bar'),'Quick actions, Bar');
+    // The three casual UX pages lead their sub-tabs (W3-2B).
+    assert.equal(at('plot-goals'),'Story controls, Plot & Goals');
+    assert.equal(locate(tree,'living-world').nested.id,'living-world');
+    assert.equal(locate(tree,'dice-stats').nested.id,'dice-stats');
 });
 
 test('registered pages land in the nested tab of the 3.1 tree and lead it',()=>{
@@ -149,9 +157,9 @@ test('registered pages land in the nested tab of the 3.1 tree and lead it',()=>{
 test('pages are named as the navigation shows them',()=>{
     const tree=buildTree([]);
     assert.equal(pathName(tree,'sent'),'Review, Reply guidance history');
-    assert.equal(pathName(tree,'instructions'),'Story controls, Random instructions');
-    assert.equal(pathName(tree,'events'),'Story controls, Random story events');
-    assert.equal(pathName(tree,'sets'),'Story controls, Random instructions');
+    assert.equal(pathName(tree,'instructions'),'Style & Rules, Random instructions');
+    assert.equal(pathName(tree,'events'),'Story controls, Plot & Goals');
+    assert.equal(pathName(tree,'sets'),'Style & Rules, Random instructions');
     for (const id of ['instructions','events','style']) assert.ok(!locate(tree,id).page.sub);
 });
 

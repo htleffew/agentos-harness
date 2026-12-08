@@ -4,5 +4,182 @@
  "kind": "event",
  "version": 1,
  "adult": false,
- "items": []
+ "items": [
+  {
+   "id": "stake.ri.secret-exposed",
+   "label": "A secret comes out",
+   "text": "The secret a character has guarded comes out: someone finds the letter, overhears the call, or the lie stops holding. Relationships, standing and safety change once it is known.",
+   "source": {
+    "author": "UX overhaul design",
+    "work": "Living World & Causal Engine design notes",
+    "file": "docs/ux-overhaul/living-world-and-causal-engine-design.md",
+    "block": "Section 13.5"
+   }
+  },
+  {
+   "id": "stake.ri.alliance-tested",
+   "label": "An alliance is tested",
+   "text": "Two characters who need each other reach the point where their interests pull apart. Each must decide, quickly and out loud, whether the alliance holds.",
+   "source": {
+    "author": "UX overhaul design",
+    "work": "Living World & Causal Engine design notes",
+    "file": "docs/ux-overhaul/living-world-and-causal-engine-design.md",
+    "block": "Section 13.5"
+   }
+  },
+  {
+   "id": "stake.ri.deadline-closes",
+   "label": "A deadline closes",
+   "text": "Something must be done before time runs out: before the ship sails, the auction ends, the guard changes, or the offer expires. Missing it loses something named.",
+   "source": {
+    "author": "UX overhaul design",
+    "work": "Living World & Causal Engine design notes",
+    "file": "docs/ux-overhaul/living-world-and-causal-engine-design.md",
+    "block": "Section 13.5"
+   }
+  },
+  {
+   "id": "stake.ri.scarcity",
+   "label": "What they need runs out",
+   "text": "Something the characters depend on runs low: medicine, food, water, fuel, favors owed. Every use of it now takes it from someone else who also needs it.",
+   "source": {
+    "author": "UX overhaul design",
+    "work": "Living World & Causal Engine design notes",
+    "file": "docs/ux-overhaul/living-world-and-causal-engine-design.md",
+    "block": "Section 13.5"
+   }
+  },
+  {
+   "id": "stake.ri.reputation-cost",
+   "label": "Reputation is on the line",
+   "text": "What others believe about a character is about to change, and the change spreads whether or not it is true. Work, family and safety hang on it.",
+   "source": {
+    "author": "UX overhaul design",
+    "work": "Living World & Causal Engine design notes",
+    "file": "docs/ux-overhaul/living-world-and-causal-engine-design.md",
+    "block": "Section 13.5"
+   }
+  },
+  {
+   "id": "stake.ri.safety-threatened",
+   "label": "Someone is in danger",
+   "text": "A character is in physical danger, and the danger is concrete: a place, a person, a clock. Getting clear takes something or betrays someone.",
+   "source": {
+    "author": "UX overhaul design",
+    "work": "Living World & Causal Engine design notes",
+    "file": "docs/ux-overhaul/living-world-and-causal-engine-design.md",
+    "block": "Section 13.5"
+   }
+  },
+  {
+   "id": "stake.ri.betrayal-looms",
+   "label": "A betrayal is close",
+   "text": "Someone close to the characters is working against them, and the signs are adding up. The relationship cannot survive the truth, and the truth is coming.",
+   "source": {
+    "author": "UX overhaul design",
+    "work": "Living World & Causal Engine design notes",
+    "file": "docs/ux-overhaul/living-world-and-causal-engine-design.md",
+    "block": "Section 13.5"
+   }
+  },
+  {
+   "id": "stake.ri.moral-price",
+   "label": "The right thing has a price",
+   "text": "Doing what a character believes is right will take something specific from them: a person, a home, a chance, an identity. What it takes is named before the choice.",
+   "source": {
+    "author": "UX overhaul design",
+    "work": "Living World & Causal Engine design notes",
+    "file": "docs/ux-overhaul/living-world-and-causal-engine-design.md",
+    "block": "Section 13.5"
+   }
+  },
+  {
+   "id": "stake.ri.lost-someone",
+   "label": "Someone is missing",
+   "text": "A person the characters need is gone: taken, hiding, lost, or not answering. Finding them means going somewhere or asking someone they would rather avoid.",
+   "source": {
+    "author": "UX overhaul design",
+    "work": "Living World & Causal Engine design notes",
+    "file": "docs/ux-overhaul/living-world-and-causal-engine-design.md",
+    "block": "Section 13.5"
+   }
+  },
+  {
+   "id": "stake.ri.favor-called-in",
+   "label": "A favor is called in",
+   "text": "Someone who once did a character a great favor now calls it in, and what they ask for is worse than expected. Refusing has a named consequence.",
+   "source": {
+    "author": "UX overhaul design",
+    "work": "Living World & Causal Engine design notes",
+    "file": "docs/ux-overhaul/living-world-and-causal-engine-design.md",
+    "block": "Section 13.5"
+   }
+  },
+  {
+   "id": "stake.ri.chance-passes",
+   "label": "This is the one chance",
+   "text": "The opening the characters have waited for is here and will not come back: one invitation, one window, one witness. Hesitating hands it to someone else.",
+   "source": {
+    "author": "UX overhaul design",
+    "work": "Living World & Causal Engine design notes",
+    "file": "docs/ux-overhaul/living-world-and-causal-engine-design.md",
+    "block": "Section 13.5"
+   }
+  },
+  {
+   "id": "stake.ri.home-threatened",
+   "label": "A home is threatened",
+   "text": "The place a character lives, works or belongs to is about to be lost: sold, seized, burned, condemned, or taken by someone with a claim.",
+   "source": {
+    "author": "UX overhaul design",
+    "work": "Living World & Causal Engine design notes",
+    "file": "docs/ux-overhaul/living-world-and-causal-engine-design.md",
+    "block": "Section 13.5"
+   }
+  },
+  {
+   "id": "stake.ri.truth-concealed",
+   "label": "The truth stays hidden",
+   "text": "What really happened is about to be found out or buried for good, and someone is working each direction. What the characters can prove decides it.",
+   "source": {
+    "author": "UX overhaul design",
+    "work": "Living World & Causal Engine design notes",
+    "file": "docs/ux-overhaul/living-world-and-causal-engine-design.md",
+    "block": "Section 13.5"
+   }
+  },
+  {
+   "id": "stake.ri.power-shift",
+   "label": "Control changes hands",
+   "text": "Who decides things in this place is about to change: a vote, a succession, a takeover, a fall. The characters are close enough to swing it or be crushed by it.",
+   "source": {
+    "author": "UX overhaul design",
+    "work": "Living World & Causal Engine design notes",
+    "file": "docs/ux-overhaul/living-world-and-causal-engine-design.md",
+    "block": "Section 13.5"
+   }
+  },
+  {
+   "id": "stake.ri.relationship-broken",
+   "label": "A relationship breaks",
+   "text": "A bond that matters, family, partnership, love, or friendship, is one argument or one discovery from ending, and both sides know it.",
+   "source": {
+    "author": "UX overhaul design",
+    "work": "Living World & Causal Engine design notes",
+    "file": "docs/ux-overhaul/living-world-and-causal-engine-design.md",
+    "block": "Section 13.5"
+   }
+  },
+  {
+   "id": "stake.ri.past-returns",
+   "label": "The past catches up",
+   "text": "Something a character did, hid, or ran from finds them: a person, a name, a record, a consequence long unpaid. Facing it now is easier than waiting, and harder to bear.",
+   "source": {
+    "author": "UX overhaul design",
+    "work": "Living World & Causal Engine design notes",
+    "file": "docs/ux-overhaul/living-world-and-causal-engine-design.md",
+    "block": "Section 13.5"
+   }
+  }
+ ]
 }

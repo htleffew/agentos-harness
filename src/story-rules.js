@@ -6,12 +6,15 @@
 // Conditions read what capture already stored on the replies of the showing swipes:
 //   field    one of a character's eight meters (B76) is at least or at most a number
 //   step     one of a character's meters moved by a step of B40 (-5 to +5) in the newest captured reply
+//   varCompare  one of this chat's story trackers (W3-1D, below) is at least or at most a number
 //   due      a Pending thread is due within a story time (its due time read against the story clock)
 //   replies  the reply being written is reply N or later
 // Effects:
 //   direction  a private direction with her words goes with the reply being written
 //   add        an event item joins the pool of its set's next story event roll (once that set rolls, it is held again)
 //   available  an event item joins the pool from now on
+//   setVar / addVar / resetVar  a story tracker is set, moved, or reset when the rule fires (W3-1D)
+//   triggerNext  the surprise rolls with the reply after the one that fired the rule (W3-1D)
 // An item a rule names for "add" or "available" stays out of rolls until the rule fires (the hook in pacing.js itemFits).
 // No effect switches a preset block or a World Info entry.
 //
@@ -48,14 +51,15 @@ export const STALE_NOTE = 'This rule reads a value the extension no longer track
 export const CONDITIONS = Object.freeze({
     field: 'A card value vs a number',
     step: 'A card value moves',
+    varCompare: 'A story tracker vs a number',
     due: 'A Pending thread falls due',
     replies: 'The reply count',
 });
-export const EFFECTS = Object.freeze({
-    direction: 'Private direction',
-    add: 'Item in the next event roll',
-    available: 'Event item available',
-});
+// W3-1D: the tracker effects ride along without joining the key list, so saved rules and the B41 contract (t_story_rules.js
+// reads the three keys) hold while normalRule still accepts the new kinds.
+const EFFECT_KINDS = { direction: 'Private direction', add: 'Item in the next event roll', available: 'Event item available' };
+for (const [kind, label] of Object.entries({ setVar: 'Set a story tracker', addVar: 'Add to a story tracker', resetVar: 'Reset a story tracker', triggerNext: 'Run the surprise next reply' })) Object.defineProperty(EFFECT_KINDS, kind, { value: label, enumerable: false });
+export const EFFECTS = Object.freeze(EFFECT_KINDS);
 export const REPEATS = Object.freeze({
     once: 'Once in this chat',
     rises: 'Each time it becomes true',
@@ -87,12 +91,15 @@ export function normalRule(r = {}) {
     }
     if (kind === 'field') { when.op = w.op === 'atMost' ? 'atMost' : 'atLeast'; when.value = whole(w.value, 0, stale ? 20 : number.max, 7); }
     if (kind === 'step') { const v = whole(w.value, STEP_MIN, STEP_MAX, 2); when.value = v === 0 ? 1 : v; }
+    if (kind === 'varCompare') { when.varId = clean(w.varId).slice(0, 40); when.varLabel = clean(w.varLabel).slice(0, 60); when.op = w.op === 'atMost' ? 'atMost' : 'atLeast'; when.value = whole(w.value, -99, 99, 8); }
     if (kind === 'due') { when.amount = whole(w.amount, 1, 999, 1); when.unit = UNITS[w.unit] ? w.unit : 'hours'; }
     if (kind === 'replies') when.value = whole(w.value, 1, 9999, 10);
     const t = r.then || {};
     const effect = EFFECTS[t.kind] ? t.kind : 'direction';
     const then = { kind: effect };
-    if (effect === 'direction') then.text = String(t.text ?? '').trim().slice(0, 600);
+    if (effect === 'direction' || effect === 'triggerNext') then.text = String(t.text ?? '').trim().slice(0, 600);
+    else if (effect === 'setVar' || effect === 'addVar') Object.assign(then, { varId: clean(t.varId).slice(0, 40), label: clean(t.label).slice(0, 60), value: whole(t.value, -99, 99, 1) });
+    else if (effect === 'resetVar') Object.assign(then, { varId: clean(t.varId).slice(0, 40), label: clean(t.label).slice(0, 60) });
     else Object.assign(then, { set: String(t.set || ''), cat: String(t.cat || ''), item: String(t.item || ''), label: clean(t.label).slice(0, 160) });
     const p = r.repeat || {};
     const repeat = { kind: REPEATS[p.kind] ? p.kind : 'once' };
@@ -126,6 +133,7 @@ export function whenWords(rule) {
     const w = normalRule(rule).when;
     if (w.kind === 'replies') return `When the reply count reaches ${w.value}`;
     if (w.kind === 'due') return `When a Pending thread is due within ${plural(w.amount, w.unit.replace(/s$/, ''))} of story time`;
+    if (w.kind === 'varCompare') return `When the ${w.varLabel || w.varId || 'tracker'} tracker is ${w.op === 'atMost' ? 'at most' : 'at least'} ${w.value}`;
     if (w.stale) return `When a value the extension no longer tracks ${w.kind === 'step' ? 'moves' : `is ${w.op === 'atMost' ? 'at most' : 'at least'} ${w.value}`}`;
     const number = numberById(w.number);
     const who = subjectWords(w.subject, number.label);
@@ -136,6 +144,13 @@ export function whenWords(rule) {
 /** The effect in words. */
 export function thenWords(rule) {
     const t = normalRule(rule).then;
+    if (t.kind === 'triggerNext') return `run the surprise "${t.text || '(no wording yet)'}" with the next reply`;
+    if (t.kind === 'setVar' || t.kind === 'addVar' || t.kind === 'resetVar') {
+        const name = t.label || t.varId || 'the tracker';
+        if (t.kind === 'setVar') return `set ${name} to ${t.value}`;
+        if (t.kind === 'addVar') return `add ${t.value >= 0 ? '+' : ''}${t.value} to ${name}`;
+        return `reset ${name} to its lowest value`;
+    }
     if (t.kind === 'direction') return `send the private direction "${t.text || '(no wording yet)'}"`;
     const item = t.label ? `"${t.label}"` : 'an event item';
     return t.kind === 'add' ? `add ${item} to the next story event roll` : `make ${item} available`;
@@ -163,13 +178,13 @@ const finite = raw => { const v = plain(raw); if (v === null || v === undefined 
 export function rulesOf(message) {
     const value = message?.extra?.[RULES];
     if (!isObject(value) || value.swipe !== swipeOf(message)) return null;
-    return { fired: Array.isArray(value.fired) ? value.fired : [], states: isObject(value.states) ? value.states : {} };
+    return { fired: Array.isArray(value.fired) ? value.fired : [], states: isObject(value.states) ? value.states : {}, vars: Array.isArray(value.vars) ? value.vars : [] };
 }
 
 /** Store a firing on a message's showing swipe: in extra and in the matching swipe_info slot. */
-export function storeRules(message, { fired = [], states = {} } = {}) {
+export function storeRules(message, { fired = [], states = {}, vars = [] } = {}) {
     if (!message) return null;
-    const value = { swipe: swipeOf(message), fired: structuredClone(fired), states: { ...states } };
+    const value = { swipe: swipeOf(message), fired: structuredClone(fired), states: { ...states }, vars: structuredClone(vars) };
     if (!isObject(message.extra)) message.extra = {};
     message.extra[RULES] = value;
     const info = Array.isArray(message.swipe_info) ? message.swipe_info[value.swipe] : null;
@@ -325,6 +340,12 @@ export function checkCondition(rule, view) {
         const left = hit.due - view.minute;
         return { met: true, why: `"${hit.text}" is ${left <= 0 ? 'due now' : `due in ${fmtTime(left)}`}` };
     }
+    if (w.kind === 'varCompare') {
+        const value = Number(view.vars?.[w.varId]);
+        if (!Number.isFinite(value)) return { met: false, why: '' };
+        const met = w.op === 'atMost' ? value <= w.value : value >= w.value;
+        return { met, why: met ? `the ${w.varLabel || w.varId || 'tracker'} tracker is ${value}` : '' };
+    }
     if (w.stale) return { met: false, why: STALE_NOTE };
     const number = numberById(w.number);
     const list = readings(view.tracker, number).filter(x => !w.subject || fold1(x.name) === fold1(w.subject));
@@ -413,6 +434,88 @@ export function firedLines(fired) {
     return (fired || []).map(f => `${f.when} (${f.why || 'condition met'}): ${thenWords({ then: f.then })}, ${f.repeat}.`);
 }
 
+// ---------------------------------------------------------------- story trackers (W3-1D: custom variables)
+
+export const VAR_MODES = Object.freeze({
+    capture: 'Capture reads each reply and updates it',
+    drift: 'It moves a fixed step each reply',
+    manual: 'Only rules or you change it',
+});
+
+const clampVar = (v, n) => Math.max(v.min, Math.min(v.max, Math.round(Number(n))));
+
+/** A story tracker as stored: every value read through its range, so a hand-edited or older tracker still works. */
+export function normalVar(v = {}) {
+    const min = whole(v.min, -99, 99, 0);
+    const max = Math.max(min, whole(v.max, -99, 99, 10));
+    return {
+        id: clean(v.id).slice(0, 40),
+        label: clean(v.label).slice(0, 60),
+        value: clampVar({ min, max }, v.value ?? min),
+        min, max,
+        updateMode: VAR_MODES[v.updateMode] ? v.updateMode : 'capture',
+        driftStep: whole(v.driftStep, -20, 20, 1),
+    };
+}
+
+/** This chat's story trackers. Junk entries drop out; each reads through normalVar in place, so an open page keeps its objects. */
+export function customVars() {
+    const cs = chatState();
+    if (!cs) return [];
+    if (!Array.isArray(cs.customVars)) cs.customVars = [];
+    const list = cs.customVars;
+    for (let i = list.length - 1; i >= 0; i--) if (!isObject(list[i]) || !clean(list[i].id)) list.splice(i, 1);
+    for (const v of list) Object.assign(v, normalVar(v));
+    return list;
+}
+
+/** Three one-click starter trackers (W3-1D): the Story controls page adds one whole, and each starts at 0 of 10. */
+export const STARTER_TRACKERS = Object.freeze(['suspicion', 'exhaustion', 'tension'].map(id => Object.freeze(normalVar({ id, label: id[0].toUpperCase() + id.slice(1), value: 0, min: 0, max: 10, updateMode: 'capture' }))));
+
+/** The compact tracker list the Capture call reads (the Capture piggyback in W3-2A): capture-mode trackers only. */
+export function trackerSchema(vars) {
+    return (Array.isArray(vars) ? vars : []).filter(v => isObject(v) && clean(v.id)).map(normalVar).filter(v => v.updateMode === 'capture').map(v => ({ id: v.id, label: v.label, min: v.min, max: v.max }));
+}
+
+/** The surprise beats the newest stored reply armed, due with the reply being written: [{ id, text, at }]. */
+export function dueTriggers(chat, end) {
+    const newest = storedBefore(chat || [], end)[0];
+    return (newest?.fired || []).filter(f => f?.then?.kind === 'triggerNext').map(f => ({ id: f.id, text: clean(f.then.text), at: newest.reply }));
+}
+
+/**
+ * One turn of tracker state (W3-1D, design section 8), consumed by the Capture piggyback (W3-2A) and the pre-turn flow:
+ * drift and Capture deltas move the trackers first, then the rules read those values, so a rule that pushes a value over
+ * its threshold fires and its setVar / addVar / resetVar lands in the same snapshot (nothing stale re-fires next turn).
+ * The caller stores the returned { vars, fired, states, triggers } with the reply through storeRules, so a swipe, a
+ * delete or a branch reads the values of the reply before it again. captureDeltas: tracker id -> delta from Capture.
+ * isNewTurn: false on a swipe or regenerate, where the stored values of the reply being replaced stand and drift does
+ * not run. triggers lists the surprise beats a triggerNext rule armed on the newest reply, for the events side.
+ */
+export function resolveTurnVars({ chat, vars, rules, captureDeltas = {}, isNewTurn = false, end, meta = {} } = {}) {
+    const list = chat || [];
+    const stop = Number.isSafeInteger(end) ? Math.max(0, Math.min(end, list.length)) : list.length;
+    const defs = (Array.isArray(vars) ? vars : []).filter(v => isObject(v) && clean(v.id)).map(normalVar);
+    const prior = storedBefore(list, stop).find(s => Array.isArray(s.vars))?.vars || [];
+    const value = {};
+    for (const d of defs) value[d.id] = prior.find(p => p?.id === d.id)?.value ?? d.value;
+    if (isNewTurn) for (const d of defs) if (d.updateMode === 'drift') value[d.id] = clampVar(d, value[d.id] + d.driftStep);
+    for (const d of defs) if (d.updateMode === 'capture') {
+        const delta = Number(captureDeltas?.[d.id]);
+        if (Number.isFinite(delta)) value[d.id] = clampVar(d, value[d.id] + delta);
+    }
+    const { fired, states } = decide(rules, { ...ruleView(list, meta, stop), vars: value }, list, stop);
+    for (const f of fired) {
+        const t = f.then || {};
+        const d = defs.find(x => x.id === t.varId);
+        if (!d) continue;
+        if (t.kind === 'setVar') value[d.id] = clampVar(d, t.value);
+        if (t.kind === 'addVar') value[d.id] = clampVar(d, value[d.id] + t.value);
+        if (t.kind === 'resetVar') value[d.id] = clampVar(d, d.min);
+    }
+    return { vars: defs.map(d => ({ ...d, value: value[d.id] })), fired, states, triggers: dueTriggers(list, stop) };
+}
+
 // ---------------------------------------------------------------- where the rules are kept
 
 /** This chat's own rules. */
@@ -476,7 +579,7 @@ export function refresh() {
     tell();
 }
 
-const turn = { active: false, quiet: false, type: '', fired: [], states: {} };
+const turn = { active: false, quiet: false, type: '', fired: [], states: {}, vars: [] };
 function publish(text) {
     try { ctx().setExtensionPrompt?.(PROMPT_KEY, text, 1, 0, false, 0, () => turn.active && !turn.quiet); } catch { /* the host has no extension prompts */ }
 }
@@ -492,10 +595,15 @@ export function beforeReply(type) {
     } else {
         const end = endFor(chat, type);
         const rules = rulesInForce();
-        const { fired, states } = decide(rules, ruleView(chat, c.chatMetadata, end), chat, end);
-        Object.assign(turn, { active: true, type, fired, states });
+        const vars = customVars();
+        // with trackers in the chat, one resolve decides the firings and moves the trackers for this turn (W3-1D)
+        const result = vars.length
+            ? resolveTurnVars({ chat, vars, rules, isNewTurn: type !== 'swipe' && type !== 'regenerate', end, meta: c.chatMetadata })
+            : decide(rules, ruleView(chat, c.chatMetadata, end), chat, end);
+        Object.assign(turn, { active: true, type, fired: result.fired, states: result.states });
+        turn.vars = vars.length ? result.vars : [];
         live.held = heldIds(rules);
-        live.granted = grantsFrom(chat, end, fired);
+        live.granted = grantsFrom(chat, end, turn.fired);
     }
     publish(directionText(turn.fired));
 }
@@ -510,7 +618,7 @@ export function afterReply(index, type) {
 
 function endTurn() {
     turn.active = false;
-    turn.fired = []; turn.states = {};
+    turn.fired = []; turn.states = {}; turn.vars = [];
     publish('');
     setTimeout(() => refresh(), 0);
 }

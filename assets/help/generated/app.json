@@ -8,7 +8,7 @@
    "nested": "Scene",
    "sub": false,
    "lead": true,
-   "help": "Choose a character card greeting or write a first message, then save it with the starting scene details."
+   "help": "Set the greeting you want to start the chat with."
   },
   {
    "id": "state",
@@ -17,7 +17,7 @@
    "nested": "Scene",
    "sub": false,
    "lead": false,
-   "help": "See and edit where the scene happens, when it happens, and who is present."
+   "help": "Edit where the scene is, who’s there or how someone is doing."
   },
   {
    "id": "corrections",
@@ -26,7 +26,7 @@
    "nested": "Scene",
    "sub": false,
    "lead": false,
-   "help": "Fix a fact, review the sources that may need an edit, and undo a previous repair."
+   "help": "Save a corrected fact and choose whether to change earlier wording or get a new reply."
   },
   {
    "id": "portrayal",
@@ -35,7 +35,7 @@
    "nested": "Characters",
    "sub": false,
    "lead": true,
-   "help": "Edit Character profiles, choose pronouns, and record what each person knows."
+   "help": "Set pronouns and fine-tune how people come across in this chat."
   },
   {
    "id": "emotion",
@@ -44,7 +44,7 @@
    "nested": "Characters",
    "sub": false,
    "lead": false,
-   "help": "Change how feelings are tracked and edit what each character feels or how two characters relate."
+   "help": "Set how feelings ease over time or edit a feeling or relationship yourself."
   },
   {
    "id": "speakers",
@@ -53,7 +53,7 @@
    "nested": "Characters",
    "sub": false,
    "lead": false,
-   "help": "Review or change speaker colors."
+   "help": "Pick a color for each speaker you want to tell apart."
   },
   {
    "id": "person",
@@ -62,7 +62,7 @@
    "nested": "Characters",
    "sub": false,
    "lead": false,
-   "help": "Save appearance details and choose reference images the extension uses when it draws a character."
+   "help": "Describe how someone looks and approve pictures to use in future scenes."
   },
   {
    "id": "story-rules-link",
@@ -71,7 +71,7 @@
    "nested": "Characters",
    "sub": false,
    "lead": false,
-   "help": "Where the story rules on character values are set."
+   "help": "Open the Story rules editor from here."
   },
   {
    "id": "stat-sheets",
@@ -80,7 +80,7 @@
    "nested": "Characters",
    "sub": false,
    "lead": false,
-   "help": "Set the numbers added to dice rolls for your persona and other characters."
+   "help": "Choose stats like Strength and set each character’s numbers."
   },
   {
    "id": "voices",
@@ -89,7 +89,7 @@
    "nested": "Characters",
    "sub": false,
    "lead": false,
-   "help": "Connect a desktop speech service, choose how it reads replies, and record a voice for each character or persona."
+   "help": "Set up voices for the people in your story and listen to a reply."
   },
   {
    "id": "world",
@@ -98,7 +98,7 @@
    "nested": "Memory book",
    "sub": false,
    "lead": true,
-   "help": "Search or edit the facts, people, and plot saved for this chat."
+   "help": "Find a saved detail, keep it in play or write a chapter summary."
   },
   {
    "id": "facts",
@@ -107,7 +107,7 @@
    "nested": "Memory book",
    "sub": true,
    "lead": false,
-   "help": "Find and edit what the chat remembers about facts, places, items, and scenes."
+   "help": "Look up who has the key, where the bridge is or another detail from the story."
   },
   {
    "id": "plots",
@@ -116,7 +116,7 @@
    "nested": "Memory book",
    "sub": true,
    "lead": false,
-   "help": "Find and edit open and completed threads from this chat."
+   "help": "Check where a storyline stands and record how it ends."
   },
   {
    "id": "books",
@@ -125,7 +125,7 @@
    "nested": "World Info",
    "sub": false,
    "lead": true,
-   "help": "Assign Lore books to this chat and review their entries."
+   "help": "Choose books to use for writing instructions or to look up story facts."
   },
   {
    "id": "books-memory",
@@ -134,7 +134,7 @@
    "nested": "World Info",
    "sub": false,
    "lead": false,
-   "help": "Choose Base books for this chat and see the books the extension made."
+   "help": "Attach a book for this chat and check which books the extension can change."
   },
   {
    "id": "tracker-book",
@@ -143,88 +143,115 @@
    "nested": "Tracker World Info book",
    "sub": false,
    "lead": true,
-   "help": "Open the book that gives the model current tracker values, or refresh it from saved replies."
+   "help": "Read the scene entries in World Info or refresh them from saved replies."
   },
   {
-   "id": "instructions",
-   "label": "Random instructions",
+   "id": "plot-goals",
+   "label": "Playstyle presets",
    "top": "Story controls",
-   "nested": "Random instructions",
+   "nested": "Plot & Goals",
    "sub": false,
    "lead": true,
-   "help": "Give the model occasional instructions for its next reply."
+   "help": "One-click recipes that set pace, the living world, dice and the writing voice together."
   },
   {
    "id": "events",
    "label": "Random story events",
    "top": "Story controls",
-   "nested": "Random story events",
-   "sub": false,
-   "lead": true,
-   "help": "Combine options such as a complication and stakes into a possible event for the model to write."
-  },
-  {
-   "id": "style",
-   "label": "Random writing style",
-   "top": "Story controls",
-   "nested": "Random writing style",
-   "sub": false,
-   "lead": true,
-   "help": "List choices for mood, pacing, or prose that the extension can give to the model when it writes replies."
-  },
-  {
-   "id": "story-rules",
-   "label": "Story rules",
-   "top": "Story controls",
-   "nested": "Random instructions",
+   "nested": "Plot & Goals",
    "sub": false,
    "lead": false,
-   "help": "Send Next-reply guidance or make an event eligible when a tracker value, due time, or reply count meets your rule."
-  },
-  {
-   "id": "set-rules",
-   "label": "Story pacing",
-   "top": "Story controls",
-   "nested": "Random instructions",
-   "sub": false,
-   "lead": false,
-   "help": "Set how often new events or instructions can start and how long the story pauses after a major event."
+   "help": "Set up surprises for this chat and choose how often one can come up."
   },
   {
    "id": "goals",
    "label": "Character goals",
    "top": "Story controls",
-   "nested": "Goal",
+   "nested": "Plot & Goals",
    "sub": false,
-   "lead": true,
-   "help": "Give a character an objective, add one-time steps or repeatable actions, and choose how often the model gets one."
+   "lead": false,
+   "help": "Give a character a goal and choose when to suggest a move toward it."
+  },
+  {
+   "id": "story-rules",
+   "label": "Story rules",
+   "top": "Story controls",
+   "nested": "Plot & Goals",
+   "sub": false,
+   "lead": false,
+   "help": "Decide what you want to happen when a character or scene reaches a condition you choose."
+  },
+  {
+   "id": "set-rules",
+   "label": "Story pacing",
+   "top": "Story controls",
+   "nested": "Plot & Goals",
+   "sub": false,
+   "lead": false,
+   "help": "Give a scene time to play out and choose when to change the odds of a surprise."
   },
   {
    "id": "story-outline",
    "label": "Story outline",
    "top": "Story controls",
-   "nested": "Goal",
+   "nested": "Plot & Goals",
    "sub": false,
    "lead": false,
-   "help": "Read or edit possible future chapters that the model can use to plan later replies."
+   "help": "Write chapter ideas yourself or ask a model to draft them."
+  },
+  {
+   "id": "living-world",
+   "label": "Living World",
+   "top": "Story controls",
+   "nested": "Living World",
+   "sub": false,
+   "lead": true,
+   "help": "How much the people and places around you move on their own, with Light mode free and Deep as one extra check."
+  },
+  {
+   "id": "dice-stats",
+   "label": "Dice & Stats",
+   "top": "Story controls",
+   "nested": "Dice & Stats",
+   "sub": false,
+   "lead": true,
+   "help": "Dice rolls for risky actions and the stat sheets behind them, with the judge settings tucked away."
+  },
+  {
+   "id": "style",
+   "label": "Random writing style",
+   "top": "Story controls",
+   "nested": "Style & Rules",
+   "sub": false,
+   "lead": true,
+   "help": "Choose which parts of the writing style can change as you play."
   },
   {
    "id": "writing",
    "label": "Writing guidance",
    "top": "Story controls",
-   "nested": "Writing",
+   "nested": "Style & Rules",
    "sub": false,
-   "lead": true,
-   "help": "Choose a Writing style or edit the prose instructions this chat sends with replies."
+   "lead": false,
+   "help": "Set the prose style, keep story details consistent and see which stock phrases turn up."
+  },
+  {
+   "id": "instructions",
+   "label": "Random instructions",
+   "top": "Story controls",
+   "nested": "Style & Rules",
+   "sub": false,
+   "lead": false,
+   "help": "Make a list of instructions for the model and choose when they can come up."
   },
   {
    "id": "inline-notes",
    "label": "Notes inside your message",
    "top": "Story controls",
-   "nested": "Writing",
+   "nested": "Style & Rules",
    "sub": false,
    "lead": false,
-   "help": "Mark words as Out-of-character notes so the extension sends them as guidance alongside your message."
+   "help": "Add a note for the model while you write your part of the story."
   },
   {
    "id": "quick-bar",
@@ -233,7 +260,7 @@
    "nested": "Bar",
    "sub": false,
    "lead": true,
-   "help": "Choose which quick actions sit above the message box and in what order, globally or for this chat."
+   "help": "Arrange the quick actions above the message box for this chat or for all chats."
   },
   {
    "id": "quick-library",
@@ -242,7 +269,7 @@
    "nested": "Library",
    "sub": false,
    "lead": true,
-   "help": "Every quick action by kind: pin, edit, duplicate, delete, import and export."
+   "help": "Browse quick actions, edit their settings or pin them above the message box."
   },
   {
    "id": "sent",
@@ -251,7 +278,7 @@
    "nested": "Reply guidance history",
    "sub": false,
    "lead": true,
-   "help": "See what guided earlier replies, what the follow-through check found, and which instructions you can send again."
+   "help": "Look up what you asked the model to do and queue an instruction to send again."
   },
   {
    "id": "context",
@@ -260,25 +287,7 @@
    "nested": "Context",
    "sub": false,
    "lead": true,
-   "help": "See which messages are available to the model, what memory has saved, and how much context the last request used."
-  },
-  {
-   "id": "what-was-sent",
-   "label": "Request memory",
-   "top": "Review",
-   "nested": "Request memory",
-   "sub": false,
-   "lead": true,
-   "help": "Preview the memory for the next request or inspect the memory recorded for an earlier reply."
-  },
-  {
-   "id": "tracker-book-size",
-   "label": "Tracker token use",
-   "top": "Review",
-   "nested": "Tracker token use",
-   "sub": false,
-   "lead": true,
-   "help": "See how much room the current tracker values take in each request and which entries use it."
+   "help": "See how far story saving got and how much text SillyTavern prepared for the last reply."
   },
   {
    "id": "diagnostics-log",
@@ -287,7 +296,7 @@
    "nested": "Context",
    "sub": false,
    "lead": false,
-   "help": "Save a list of skipped prompts and World Info entries with each new reply, with reasons."
+   "help": "Find out why a prompt or a World Info entry was left out of a reply request."
   },
   {
    "id": "log",
@@ -296,7 +305,25 @@
    "nested": "Request log",
    "sub": false,
    "lead": true,
-   "help": "Search recent extension activity, including saved prompts, responses, story updates, and failures."
+   "help": "Look up a model call or check what happened when you corrected a story fact."
+  },
+  {
+   "id": "what-was-sent",
+   "label": "Request memory",
+   "top": "Review",
+   "nested": "Request memory",
+   "sub": false,
+   "lead": true,
+   "help": "Preview what might be sent with the next reply or inspect what was sent with an earlier one."
+  },
+  {
+   "id": "tracker-book-size",
+   "label": "Tracker token use",
+   "top": "Review",
+   "nested": "Tracker token use",
+   "sub": false,
+   "lead": true,
+   "help": "Find the biggest entries and see which details were left out of the Tracker World Info book."
   },
   {
    "id": "v10",
@@ -305,7 +332,7 @@
    "nested": "Advanced",
    "sub": false,
    "lead": true,
-   "help": "Turn extension features on or off for this chat, or set their defaults for chats using the same preset."
+   "help": "Advanced prompts, the Roast commentator voice and the extension version."
   },
   {
    "id": "presets",
@@ -314,7 +341,7 @@
    "nested": "Preset prompts",
    "sub": false,
    "lead": true,
-   "help": "Choose and reorder prompts for a Chat Completion preset, then save a copy as a new preset."
+   "help": "Put together the prompts you want to send and save them in a new preset."
   },
   {
    "id": "preset-cleanup",
@@ -323,7 +350,7 @@
    "nested": "Preset prompts",
    "sub": false,
    "lead": false,
-   "help": "Back up every preset, then retire exact copies and merge Evening Truth presets that differ only in context size."
+   "help": "Back up your Chat Completion presets and choose whether to delete the copies marked in Review."
   },
   {
    "id": "memory",
@@ -332,7 +359,7 @@
    "nested": "Memory",
    "sub": false,
    "lead": true,
-   "help": "Choose what this chat saves, what it sends to the model, and how much space it uses."
+   "help": "Choose what to save as you play, set how much text to send and catch up on earlier replies."
   },
   {
    "id": "settings",
@@ -341,7 +368,7 @@
    "nested": "Connections",
    "sub": false,
    "lead": true,
-   "help": "Choose a Connection Profile for each request and decide what happens when the connection fails or is busy."
+   "help": "Choose a model connection for each job and decide which jobs can run on their own."
   },
   {
    "id": "spend",
@@ -350,7 +377,7 @@
    "nested": "Connections",
    "sub": false,
    "lead": false,
-   "help": "Set a monthly limit for paid model requests and see what they cost."
+   "help": "Set a monthly warning and limit for the extension’s paid model calls."
   },
   {
    "id": "background-jobs",
@@ -359,7 +386,7 @@
    "nested": "Connections",
    "sub": false,
    "lead": false,
-   "help": "Choose which connections background requests try first, test them, and set up the models they use."
+   "help": "Set the route order for each job or test a connection before using it."
   },
   {
    "id": "image-desk",
@@ -368,16 +395,7 @@
    "nested": "Connections",
    "sub": false,
    "lead": false,
-   "help": "The address of the image desk on the PC, with Test, and the one-time copy of this phone's saved variations to the desk."
-  },
-  {
-   "id": "scene-pictures",
-   "label": "Scene pictures",
-   "top": "Setup",
-   "nested": "Connections",
-   "sub": false,
-   "lead": false,
-   "help": "Choose whether to review the image prompt first, and set how this chat frames its images."
+   "help": "Connect this device to your computer and copy any drawing variations you saved on your phone."
   },
   {
    "id": "music",
@@ -389,13 +407,22 @@
    "help": "Send the song you're playing on Spotify, with its lyrics, so the model can remark on it."
   },
   {
+   "id": "scene-pictures",
+   "label": "Scene pictures",
+   "top": "Setup",
+   "nested": "Connections",
+   "sub": false,
+   "lead": false,
+   "help": "Choose a point of view and decide whether to see the drawing instructions first."
+  },
+  {
    "id": "look",
    "label": "Look",
    "top": "Setup",
    "nested": "Look",
    "sub": false,
    "lead": true,
-   "help": "Adjust menu text, icons, buttons, and results panel height, or use Phone layout on wide touchscreens."
+   "help": "Resize text, controls and results sheets or keep the phone layout on a wide touchscreen."
   },
   {
    "id": "display",
@@ -404,25 +431,7 @@
    "nested": "Look",
    "sub": false,
    "lead": false,
-   "help": "Choose which reply details appear and whether the original guidance is saved for review."
-  },
-  {
-   "id": "look-theme",
-   "label": "Theme",
-   "top": "Setup",
-   "nested": "Look",
-   "sub": false,
-   "lead": false,
-   "help": "Pick a theme for the menus and controls, save variations, share them, or save a matching SillyTavern theme."
-  },
-  {
-   "id": "look-story-style",
-   "label": "Reply panel theme",
-   "top": "Setup",
-   "nested": "Look",
-   "sub": false,
-   "lead": false,
-   "help": "Choose how story cards look in the reply tray: Parchment, Noir, Sci-fi readout or Modern minimal."
+   "help": "Choose what to show under replies and whether to save instructions in the chat text."
   },
   {
    "id": "reply-tray",
@@ -431,7 +440,25 @@
    "nested": "Look",
    "sub": false,
    "lead": false,
-   "help": "Choose where the Reply panel appears, how it opens, and which reply details it shows."
+   "help": "Choose when you see the reply tray, how much it shows and which cards appear."
+  },
+  {
+   "id": "look-theme",
+   "label": "Theme",
+   "top": "Setup",
+   "nested": "Look",
+   "sub": false,
+   "lead": false,
+   "help": "Pick a menu theme or save your own colors and spacing."
+  },
+  {
+   "id": "look-story-style",
+   "label": "Reply panel theme",
+   "top": "Setup",
+   "nested": "Look",
+   "sub": false,
+   "lead": false,
+   "help": "Pick a default look for your chats and give this chat its own look if you like."
   },
   {
    "id": "prompts",
@@ -440,7 +467,7 @@
    "nested": "Prompts",
    "sub": false,
    "lead": true,
-   "help": "Every prompt the extension sends, in one list. Each is stored once and also editable beside its feature."
+   "help": "Find the wording the extension sends to the model so you can change it or restore the default."
   },
   {
    "id": "help",
@@ -449,7 +476,7 @@
    "nested": "Help",
    "sub": false,
    "lead": true,
-   "help": "The reference guide with search, and a help assistant that answers from it."
+   "help": "Look up a feature or ask a question about using the extension."
   }
  ],
  "controls": {

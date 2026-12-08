@@ -123,15 +123,48 @@ export function renderGoals(body, app) {
             return { chip: !l ? chip('Not sent yet') : ready ? chip('Ready to be sent again') : chip(`Waiting ${l.wait - (p.next - l.reply) + 1} more ${l.wait - (p.next - l.reply) + 1 === 1 ? 'reply' : 'replies'}`, 'ri-chip-wait'), note: null, buttons: null };
         })));
 
-    // ----- How often -----
-    body.appendChild(section('How often',
-        h('div', { class: 'ri-grid2' },
-            field('Send the goal with every reply', 'On: the goal line goes with every reply, so the character keeps it in view. Off: the goal is only sent together with a task.', onOff(g.goalLine, v => { g.goalLine = v; saveGoals(); })),
-            field('Chance to add a task each reply (%)', 'At most one task is sent at a time. 35 adds a task to about 1 reply in 3.', numberInput(g.chance, { min: 0, max: 100, unit: '%' }, v => { g.chance = v; saveGoals(); })),
-            field('A repeatable action waits at least (replies)', 'After it is sent, it is left alone for a number of replies between these two.', numberInput(g.waitMin, { min: 0, max: 200, unit: 'replies' }, v => { g.waitMin = v; if (g.waitMax < v) g.waitMax = v; saveGoals(); })),
-            field('A repeatable action waits at most (replies)', '', numberInput(g.waitMax, { min: 0, max: 200, unit: 'replies' }, v => { g.waitMax = Math.max(v, g.waitMin); saveGoals(); })),
-            field('The goal is done when every one-time step is done', 'Off: the goal stays in progress until you press "Mark the goal done".', onOff(g.autoDone, v => { g.autoDone = v; saveGoals(); redraw(); })),
-            field('When the goal is done', 'The next goal is the one after this one in your list.', select([{ value: 'stop', label: 'Stop sending' }, { value: 'next', label: 'Start the next goal from my list' }], g.whenDone, v => { g.whenDone = v; saveGoals(); })))));
+    // ----- Advanced: subgoals, the pressure ceiling and the send rules -----
+    const BEATS = [{ value: 12, label: 'Patient' }, { value: 8, label: 'Steady' }, { value: 5, label: 'Soon' }, { value: 3, label: 'Right away' }];
+    const subgoalStatus = { pending: 'Waiting', active: 'In play', done: 'Done' };
+    const subgoalList = h('div', { class: 'ri-versions' });
+    g.subgoals.forEach((s, index) => {
+        subgoalList.appendChild(h('div', { class: 'ri-version', id: `ri-subgoal-${s.id}` },
+            h('div', { class: 'ri-row ri-row-tight' },
+                h('span', { class: 'ri-vbody' }, `${index + 1}. `, versionText(s.text)),
+                chip(`${subgoalStatus[s.status] || s.status}`, s.status === 'done' ? 'ri-chip-done' : s.status === 'active' ? 'ri-chip-group' : '')),
+            h('div', { class: 'ri-row ri-row-tight' },
+                button(s.status === 'done' ? 'Reopen' : 'Mark done', () => { s.status = s.status === 'done' ? 'pending' : 'done'; s.turnsWaiting = 0; saveGoals(); redraw(); }, { kind: 'ghost' }),
+                button('Remove', () => { const at = g.subgoals.indexOf(s); if (at >= 0) g.subgoals.splice(at, 1); saveGoals(); redraw(); }, { kind: 'danger' }))));
+    });
+    if (!g.subgoals.length) subgoalList.appendChild(h('div', { class: 'ri-empty' }, 'No subgoals yet. Type one below, for example: win the key from the Ferryman'));
+    const subgoalBox = textInput(ui.add_subgoal || '', v => { ui.add_subgoal = v; }, { placeholder: 'Type a subgoal, for example: win the key from the Ferryman', 'aria-label': 'New subgoal' });
+    const addSubgoal = () => {
+        const text = swapNames(String(ui.add_subgoal || '').trim()).text;
+        if (!text) { toast('info', 'Type it first.'); return; }
+        const waiting = g.subgoals.some(s => s.status !== 'done');
+        g.subgoals.push({ id: newId(), text, on: true, status: waiting ? 'pending' : 'active', priority: g.subgoals.length, turnsWaiting: 0, maxWait: 8 });
+        ui.add_subgoal = ''; saveGoals(); redraw();
+    };
+    subgoalBox.addEventListener('keydown', ev => { if (ev.key === 'Enter') { ev.preventDefault(); addSubgoal(); } });
+
+    body.appendChild(h('details', { class: 'ri-card ri-fold' }, h('summary', { class: 'ri-fold-head' },
+        h('span', { class: 'ri-chevron', 'aria-hidden': 'true' }, '›'), h('span', { class: 'ri-fold-title' }, 'Advanced goal settings')),
+        h('div', { class: 'ri-fold-body' },
+            h('div', { class: 'ri-h2' }, 'Subgoals (each happens once, in order)'),
+            h('div', { class: 'ri-help' }, 'The first one is in play; when a reply shows it finished, the next unlocks. The reply check marks it done with the words that show it, and a swipe takes that back.'),
+            subgoalList,
+            h('div', { class: 'ri-control' }, subgoalBox),
+            h('div', { class: 'ri-row' }, button('Add this subgoal', addSubgoal)),
+            field('Keep beats moving', 'When a subgoal in play has waited this many replies, it is sent as an order that must happen now.',
+                select(BEATS.map(b => ({ value: String(b.value), label: `${b.label} (${b.value} replies)` })), String(g.maxWait),
+                    v => { g.maxWait = Math.max(1, Number(v)); saveGoals(); redraw(); }, { 'aria-label': 'Keep beats moving' })),
+            h('div', { class: 'ri-grid2' },
+                field('Send the goal with every reply', 'On: the goal line goes with every reply, so the character keeps it in view. Off: the goal is only sent together with a task.', onOff(g.goalLine, v => { g.goalLine = v; saveGoals(); })),
+                field('Chance to add a task each reply (%)', 'At most one task is sent at a time. 35 adds a task to about 1 reply in 3.', numberInput(g.chance, { min: 0, max: 100, unit: '%' }, v => { g.chance = v; saveGoals(); })),
+                field('A repeatable action waits at least (replies)', 'After it is sent, it is left alone for a number of replies between these two.', numberInput(g.waitMin, { min: 0, max: 200, unit: 'replies' }, v => { g.waitMin = v; if (g.waitMax < v) g.waitMax = v; saveGoals(); })),
+                field('A repeatable action waits at most (replies)', '', numberInput(g.waitMax, { min: 0, max: 200, unit: 'replies' }, v => { g.waitMax = Math.max(v, g.waitMin); saveGoals(); })),
+                field('The goal is done when every one-time step is done', 'Off: the goal stays in progress until you press "Mark the goal done".', onOff(g.autoDone, v => { g.autoDone = v; saveGoals(); redraw(); })),
+                field('When the goal is done', 'The next goal is the one after this one in your list.', select([{ value: 'stop', label: 'Stop sending' }, { value: 'next', label: 'Start the next goal from my list' }], g.whenDone, v => { g.whenDone = v; saveGoals(); }))))));
 
     body.appendChild(h('div', { class: 'ri-row' }, button('Clear this chat\'s goal', async () => {
         if (!await confirmBox('Remove the goal, actions and steps from this chat? Goals saved to your list are kept.')) return;

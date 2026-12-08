@@ -19,6 +19,12 @@ A task is a repeatable action or a one-time step. One-time steps can happen in a
 - **Save this goal to my list** keeps the goal, its actions and its steps under a name for other chats.
 - **Start a goal from my list** appears once your list has a goal. It replaces this chat's goal, and its steps start as not done.
 
+### Subgoals
+
+A subgoal is one step of the goal that happens once, in order. The first is in play, and when a reply shows it finished, the next unlocks. The reply check marks it done with the words that show it, and a swipe takes that back. Each subgoal card shows Waiting, In play or Done, with **Mark done** or **Reopen** and **Remove**. Type one and press **Add this subgoal**.
+
+**Keep beats moving** sets how many replies a subgoal may wait in play before it is sent as an order that must happen now. Patient is 12 replies, Steady is 8, Soon is 5 and Right away is 3.
+
 ### One-time steps (each happens once, in any order)
 
 Type a step and press **Add this step**. Each step has:
@@ -35,7 +41,9 @@ Each step and action is checked as you type. A line longer than 8 words, or one 
 
 Type an action and press **Add this action**. An action is sent for one reply and then rests for a while; actions are not checked. Each one shows Not sent yet, Ready to be sent again, or how many replies it still waits.
 
-### How often
+### Advanced goal settings
+
+The fold holds the send rules. Subgoals and **Keep beats moving** sit at its top.
 
 - **Send the goal with every reply** starts On. Off sends the goal only together with a task.
 - **Chance to add a task each reply (%)** starts at 35, about 1 reply in 3. At most one task goes out at a time.

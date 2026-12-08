@@ -1,0 +1,42 @@
+{
+ "id": "temporal_perception",
+ "name": "Temporal perception",
+ "kind": "style",
+ "version": 1,
+ "adult": false,
+ "items": [
+  {
+   "id": "temporal-perception.wbu.dilated",
+   "label": "Dilated",
+   "text": "Time runs Dilated: a split-second beat stretches across paragraphs, and single moments of perception, decision or impact get their full length on the page.",
+   "source": {
+    "author": "UX overhaul design",
+    "work": "Living World & Causal Engine design notes",
+    "file": "docs/ux-overhaul/living-world-and-causal-engine-design.md",
+    "block": "Section 12.1"
+   }
+  },
+  {
+   "id": "temporal-perception.wbu.real-time",
+   "label": "Real-Time",
+   "text": "Time runs in Real-Time: the reply covers its scene at a 1:1 pace, and nothing skips ahead within a beat.",
+   "source": {
+    "author": "UX overhaul design",
+    "work": "Living World & Causal Engine design notes",
+    "file": "docs/ux-overhaul/living-world-and-causal-engine-design.md",
+    "block": "Section 12.1"
+   }
+  },
+  {
+   "id": "temporal-perception.wbu.elliptical",
+   "label": "Elliptical",
+   "text": "Time runs Elliptical: routine travel and empty hours bridge cleanly between decisive beats in a clause, and the story resumes where it matters.",
+   "source": {
+    "author": "UX overhaul design",
+    "work": "Living World & Causal Engine design notes",
+    "file": "docs/ux-overhaul/living-world-and-causal-engine-design.md",
+    "block": "Section 12.1"
+   }
+  }
+ ]
+}

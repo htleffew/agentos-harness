@@ -16,8 +16,8 @@ let B; let E;
 const ready = (async () => { B = await load('src/banks.js'); E = await load('src/events.js'); await B.loadShipped(async f => read(f)); })();
 
 // B74: every shipped item is an author's own text; no shipped item may be marked ours. What it puts at stake ships
-// empty because no author wrote a stakes list (her answer of 30 November); every other bank holds authors' items.
-const EMPTY_BANKS = ['stake'];
+// its curated sixteen from the UX overhaul design notes, Section 13.5 (ratified 7 December 2026), which supersedes
+// the 30 November answer that left the bank empty; every bank holds authors' items.
 const isOurs = it => !!(it.source?.ours || it.source?.file === 'ours');
 
 const category = (name, items, extra = {}) => E.newCategory(name, items, extra);
@@ -28,8 +28,7 @@ test('every shipped item names its author, work, file and block', async () => {
     const index = read('index.json');
     for (const entry of index.banks) {
         const bank = read(`${entry.id}.json`);
-        if (EMPTY_BANKS.includes(entry.id)) assert.equal(bank.items.length, 0, `${entry.id} ships empty`);
-        else assert.ok(bank.items.length > 0, `${entry.id} is empty`);
+        assert.ok(bank.items.length > 0, `${entry.id} is empty`);
         assert.equal(entry.count, bank.items.length, `index.json counts ${entry.count} items for ${entry.id}, the bank holds ${bank.items.length}`);
         for (const it of bank.items) {
             assert.ok(it.source && typeof it.source === 'object', `${it.id} has no source field`);
@@ -53,7 +52,7 @@ test('no shipped item is marked ours', async () => {
     assert.deepEqual(holding, [], `these banks hold lines marked ours: ${holding.map(([id, n]) => `${id} (${n})`).join(', ')}`);
 });
 
-test('the five banks no author wrote are seeded with copies of the nearest authors\' items, and stakes ship empty', async () => {
+test('the five banks no author wrote are seeded with copies of the nearest authors\' items, and stakes ship the curated sixteen', async () => {
     await ready;
     const ids = id => read(`${id}.json`).items.map(it => it.id);
     const tail = id => id.split('.').slice(1).join('.');
@@ -76,12 +75,23 @@ test('the five banks no author wrote are seeded with copies of the nearest autho
     assert.equal(copied('pacing', 'engine'), 3);
     assert.equal(copied('mood', 'lens'), read('lens.json').items.length);
     assert.equal(read('mood.json').items.length, read('lens.json').items.length);
-    assert.equal(read('stake.json').items.length, 0);
-    // An empty bank sends nothing and a roll leaves the category out.
+    assert.equal(read('stake.json').items.length, 16);
+    // The stakes bank carries the curated Section 13.5 items, so the entry ships text and a roll can put a stake in the event.
     const book = B.bookFromShipped();
-    assert.equal(Object.values(book.entries).find(e => e.extensions.ri.dim === 'stake').content, '');
+    assert.ok(Object.values(book.entries).find(e => e.extensions.ri.dim === 'stake').content.length > 0);
     const ev = E.newEvent('Stakes');
-    for (let s = 0; s < 50; s++) { const r = E.rollEvent(ev, null, { seed: s, reply: 20 }); if (r) assert.ok(!r.parts.some(p => p.name === E.STAKES_NAME)); }
+    const stakeTexts = new Set(read('stake.json').items.map(it => it.text));
+    let fired = 0; let stakesSeen = 0;
+    for (let s = 0; s < 50; s++) {
+        const r = E.rollEvent(ev, null, { seed: s, reply: 20 });
+        if (!r) continue;
+        fired++;
+        for (const p of r.parts) if (p.name === E.STAKES_NAME) {
+            stakesSeen++;
+            for (const t of p.items) assert.ok(stakeTexts.has(t), `a stakes part text is not a shipped stake: ${t}`);
+        }
+    }
+    assert.ok(fired > 0 && stakesSeen > 0, 'a Stakes event roll puts a shipped stake in the event');
 });
 
 test('a shipped update removes ours lines she left alone, keeps one she edited, and adds the authors\' lines as new', async () => {

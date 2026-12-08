@@ -5,7 +5,7 @@ globalThis.SillyTavern = { getContext: () => ({ extensionSettings:{}, chatMetada
 const { KEY } = await import('../../src/st.js');
 const { flaggedNpcNames } = await import('../../src/npc-names.js');
 const {
-    acceptProseDiagnostics, confirmProseDiagnostics, extractProseNotes, playerEcho, prepareProseDiagnostics, proseDiagnosticsNotes,
+    acceptProseDiagnostics, confirmProseDiagnostics, extractProseNotes, playerEcho, prepareProseDiagnostics, proseDiagnosticsNotes, proseDisciplinePrompt,
 } = await import('../../src/prose-diagnostics.js');
 
 let messageId = 0;
@@ -145,4 +145,29 @@ test('a scene header line repeated at the top of every reply is not a repeated o
     const same = [];
     for (let i = 0; i < 3; i++) { same.push(story('I wait.', true)); same.push(story(`${header}\n\nHale pulled the gate bar down and swore at it, ${i}.`)); }
     assert.ok(kinds(same).includes('opening'), JSON.stringify(kinds(same)));
+});
+
+test('proseDisciplinePrompt carries only the enabled disciplines and stays empty when off', () => {
+    assert.equal(proseDisciplinePrompt(), '');
+    assert.equal(proseDisciplinePrompt({}), '');
+    assert.equal(proseDisciplinePrompt({ resolution: false, omniscience: false, slop: false }), '');
+    const slop = proseDisciplinePrompt({ slop: true });
+    assert.match(slop, /negative parallelism|litotes/i);
+    assert.match(slop, /filter verbs/i);
+    assert.doesNotMatch(slop, /tidy wrap-up/i);
+    const omniscience = proseDisciplinePrompt({ omniscience: true });
+    assert.match(omniscience, /shared convenience/i);
+    assert.match(omniscience, /thoughts/i);
+    const resolution = proseDisciplinePrompt({ resolution: true });
+    assert.match(resolution, /End mid-tension/);
+    assert.match(resolution, /tidy wrap-up/i);
+    const all = proseDisciplinePrompt({ resolution: true, omniscience: true, slop: true });
+    for (const part of [slop, omniscience, resolution]) assert.ok(all.includes(part), 'the combined cue drops an enabled discipline');
+});
+
+test('the engine sends the discipline cue with the reply instructions', async () => {
+    const fs = await import('node:fs');
+    const source = fs.readFileSync(new URL('../../src/engine.js', import.meta.url), 'utf8');
+    assert.match(source, /import \{[^}]*proseDisciplinePrompt[^}]*\} from '\.\/prose-diagnostics\.js'/);
+    assert.match(source, /proseDisciplinePrompt\(prefs\(\)\?\.proseDiscipline\)/);
 });

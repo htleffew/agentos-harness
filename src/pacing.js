@@ -202,3 +202,26 @@ export function fillNeed(it, scene, pick) {
     const filled = text.includes(mark) ? text.split(mark).join(got.text) : `${text.replace(/[.]+$/, '')}, about ${got.text}`;
     return { text: filled, used: { kind: need, uid: got.uid, name: got.name } };
 }
+
+// ---------- the pre-turn gate for living world and pressure rolls (W3-1C) ----------
+
+/** Tags of living world sparks held out while a calm window is open; low-key mind and world sparks stay. */
+const CALM_TAGS = ['volatile', 'high-strain'];
+
+const sparkTags = sp => (Array.isArray(sp?.tags) ? sp.tags : String(sp?.tags || '').split(/[,;]/)).map(t => String(t).trim().toLowerCase());
+
+/**
+ * The one pre-turn gate the living world and the Pressure rolls read. state: { n, type, sparks }.
+ * Returns { quiet, phase, scale, sparks }: quiet is the calm-after-a-big-event record exactly as quietNow()
+ * reports it (one cooldown clock, read here, not recomputed), phase is the story phase phaseFor(n) returns,
+ * scale multiplies a Pressure roll or spark roll by the phase chance, and sparks is the rolled list with
+ * high-escalation sparks held out while the scene is quiet.
+ */
+export function pacingGate(state = {}) {
+    const quiet = quietNow(state.type);
+    const phase = phaseFor(Number(state.n) || 0);
+    const scale = phase ? Math.max(0, Math.min(400, phase.chance)) / 100 : 1;
+    const raw = Array.isArray(state.sparks) ? state.sparks : [];
+    const sparks = quiet && quiet.left > 0 ? raw.filter(sp => !sparkTags(sp).some(tag => CALM_TAGS.includes(tag))) : raw;
+    return { quiet, phase, scale, sparks };
+}

@@ -3,8 +3,15 @@
 // the stat, a difficulty step and the stance of whoever resists. Code screens the turn first and skips the call on a turn
 // with no action by anyone. The call runs through MB8's routes (src/memory/decide.js: the desktop, the phone, Jev, code), so
 // it counts toward the background spend ceiling there. Code then rolls (src/dice.js) and sends the verdicts with the reply.
+//
+// The living world pre-turn step (W3-2A, design 3 and 13.1) rides the same wiring. Light Mode rolls its sparks in JS with
+// zero calls; with dice on, the Contingency Judge (Stage 1, long-tail candidate bundles) merges into the dice call so the
+// pre-turn stays one request, and only the winning Conduct Licence reaches the writer; explicit Full Mode with dice off
+// runs one small standalone contingency call. Every degraded or unusable contingency answer falls back to the light sparks.
 import { ctx, on, isChatOpen, LOG, KEY, names, readComposer } from './st.js';
-import { judge, DICE, STEPS, STANCES, screenTurn, actorFromText } from './memory/decide.js';
+import { judge, DICE, STEPS, STANCES, screenTurn, actorFromText, CONTINGENCY, candidateSchema, readCandidates } from './memory/decide.js';
+import { customVars } from './story-rules.js';
+import { livingWorldMode, rollLightSparks, dialogueStateCue, ensureLivingWorld, livingWorldPools } from './living-world.js';
 import {
     diceOn, rollAttempt, verdictText, publishVerdict, storeRolls, forgetRolls, dropSavedRolls, queuedRoll, clearQueuedRoll, actorOf, setDiceFeatureReader, statNames,
 } from './dice.js';
@@ -96,13 +103,158 @@ export const DICE_TURN = Object.freeze({
     },
 });
 
+// ---------------------------------------------------------------- the merged pre-turn call (W3-2A)
+
+const CONTINGENCY_STAGE = 'You are also the Stage 1 Contingency Judge: from the candidate behaviours and the scene, propose 4 to 5 candidate behaviours '
+    + 'for the named non-player characters only, never for the player. Each stays in character yet sits in the overlooked long tail of what could happen '
+    + 'next (about a 1 in 10 chance or rarer). For each, give the experience the character notices or feels, the move they make, the words they say '
+    + '(an empty string when they stay silent), and a weight from 1 to 10 for how well it fits them right now. Code draws one winner at random by weight, '
+    + 'so do not hold back a strong candidate.';
+
+/**
+ * The merged pre-turn definition (W3-2A): the Stage 2 dice attempts and the Stage 1 contingency candidates ride ONE
+ * structured request. A phone or typed-question answer carries attempts only, so its conduct licence falls back to the
+ * light sparks while the attempts keep their roll (the Two-Regime Weighting guardrail, design 3).
+ */
+export const DICE_CONTINGENCY = Object.freeze({
+    name: 'dice-contingency',
+    get schema() {
+        return {
+            name: 'dice_contingency', strict: true,
+            value: {
+                // Attempts stay the required half (the pre-existing answer shape keeps filing); candidates may be absent
+                // and then the conduct licence falls back to the light sparks.
+                type: 'object', required: ['attempts'], additionalProperties: false,
+                properties: { attempts: judgeSchema().value.properties.attempts, candidates: candidateSchema() },
+            },
+        };
+    },
+    system: `${JUDGE_SYSTEM}\n${CONTINGENCY_STAGE}`,
+    user: input => [judgeUser(input), input.lwSparks ? `Candidate behaviours drawn at random from the living world banks:\n${input.lwSparks}` : ''].filter(Boolean).join('\n\n'),
+    screen: screenDiceTurn,
+    phone: DICE_TURN.phone,
+    fromPhone: DICE_TURN.fromPhone,
+    codeDefault: (input, screen) => ({ attempts: single(DICE.codeDefault(input, screen), input), candidates: [] }),
+    decision: DICE_TURN.decision,
+    normalize(value) {
+        if (!Array.isArray(value?.attempts)) return null;
+        return { attempts: value.attempts.map(readAttempt).filter(Boolean).slice(0, 4), candidates: readCandidates(value.candidates) };
+    },
+    tokens: 480,
+});
+
+/**
+ * The Stage 1 weighted draw (W3-2A, design 3): code picks one candidate by its weight, so the writer model can never bias
+ * or reweight the roll, and the player is never a licence's subject. Returns the licence text, or '' when nothing fits.
+ */
+export function drawConductLicence(candidates, { rng = Math.random } = {}) {
+    const weightOf = c => Math.max(1, Math.min(10, Math.round(Number(c?.weight)) || 1));
+    const list = (Array.isArray(candidates) ? candidates : []).filter(c => c?.actor && c?.attempt && actorOf(c.actor) !== 'user');
+    if (!list.length) return '';
+    let u = (typeof rng === 'function' ? rng : Math.random)() * list.reduce((a, c) => a + weightOf(c), 0);
+    let won = list[list.length - 1];
+    for (const c of list) { u -= weightOf(c); if (u < 0) { won = c; break; } }
+    const who = actorOf(won.actor);
+    return `Conduct licence for ${who} this reply (non-binding inspiration; never write for the player):\n`
+        + `Notices: ${won.experience}\nDoes: ${won.attempt}\n`
+        + (won.speech ? `Speech: ${won.speech}` : 'Speech: none unless the scene gives them a natural opening');
+}
+
+// ---------------------------------------------------------------- the living world pre-turn step (W3-2A)
+
+/** The extension prompt key the non-binding living world block goes out under, at depth 1 ahead of the dice verdict. */
+export const LIVING_WORLD_PROMPT_KEY = 'RI_LIVING_WORLD';
+
+/** Put the living world block into the next request, or take it out with an empty text. */
+export function publishSparks(text) {
+    try { ctx().setExtensionPrompt?.(LIVING_WORLD_PROMPT_KEY, text || '', 1, 1, false, 0); } catch { /* the host has no extension prompts */ }
+}
+
+const SPARK_RULE = 'Living world inspiration for the non-player characters this reply (non-binding; never write for the player):';
+
+const cell10 = raw => {
+    if (raw === undefined || raw === null) return null;
+    const n = Number(raw?.v ?? raw);
+    return Number.isFinite(n) ? Math.max(0, Math.min(10, n)) : null;
+};
+
+// shortcut: the spark weighting reads the tension tracker and the newest reply's emotion meters; temperament and
+// volatility keep the neutral defaults until the cards expose them, and lying, seduction and authority have no meter
+function sparkState() {
+    const tension = Math.max(0, Math.min(10, Math.round(Number(customVars().find(v => v.id === 'tension')?.value)) || 0));
+    const cue = { tension };
+    const chat = ctx().chat || [];
+    for (let i = chat.length - 1; i > 0; i--) {
+        const tracker = chat[i]?.extra?.[KEY]?.tracker;
+        if (!tracker?.emotions && !tracker?.characters) continue;
+        const meters = Array.isArray(tracker.emotions) ? tracker.emotions : tracker.emotions ? [tracker.emotions] : [];
+        for (const item of meters) {
+            const axes = item?.axes || {};
+            const set = (key, value) => { if (value !== null) cue[key] = Math.max(cue[key] || 0, value); };
+            set('anger', cell10(axes.angry));
+            set('fear', cell10(axes.scared));
+            set('drunk', cell10(axes.intoxication));
+            const energy = cell10(axes.energy);
+            if (energy !== null) set('exhausted', 10 - energy);
+        }
+        break;   // the newest reply that tracks the emotion meters carries the live state
+    }
+    return { tension, cue };
+}
+
+// The spark ids of recent turns, so the same spark never repeats back to back (living-world.js recentIds).
+let recentSparkIds = [];
+const rememberSparks = ids => { recentSparkIds = [...recentSparkIds, ...(ids || [])].slice(-24); };
+
+const sparkText = id => {
+    for (const pool of livingWorldPools()?.values() || []) { const hit = pool.items.find(it => it.id === id); if (hit) return hit.text; }
+    return '';
+};
+
+/** 6 to 8 sparks drawn across the pools in JS for the Stage 1 candidates (design 3, Tier 2): zero cost before the call. */
+function candidateSparks() {
+    if (!livingWorldPools()) return '';
+    const state = sparkState();
+    const ids = [];
+    const lines = [];
+    // A pool too small to honour the recentIds ban keeps drawing without it, so the candidate list never comes up empty.
+    let misses = 0;
+    for (let i = 0; i < 8 && lines.length < 7; i++) {
+        const roll = rollLightSparks({ tension: state.tension, recentIds: misses >= 2 ? [] : [...recentSparkIds, ...ids] });
+        const fresh = roll.ids.filter(id => !ids.includes(id));
+        if (!fresh.length) { misses++; continue; }
+        misses = 0;
+        ids.push(...fresh);
+        for (const id of fresh) { const text = sparkText(id); if (text) lines.push(text); }
+    }
+    rememberSparks(ids);
+    return lines.join('\n');
+}
+
+/**
+ * Publish the turn's living world block: the conduct licence when the Stage 1 draw picked one, else the Light Mode spark
+ * roll (zero calls), or nothing when the mode is off or the pools are empty.
+ */
+function publishLivingWorld(mode, licence) {
+    if (mode === 'off') { publishSparks(''); return; }
+    if (licence) { publishSparks(licence); return; }
+    const state = sparkState();
+    const roll = rollLightSparks({ tension: state.tension, recentIds: recentSparkIds });
+    if (!roll.text) { publishSparks(''); return; }
+    rememberSparks(roll.ids);
+    const cue = dialogueStateCue(state.cue);
+    publishSparks([SPARK_RULE, ...roll.text.split('\n').map(line => `- ${line}`), cue].filter(Boolean).join('\n'));
+}
+
 /**
  * Judge and roll one turn. input as judgeUser takes; queued is the die button's named roll, which replaces what detection
- * sets for that actor. Returns { rolls, receipt }. deps reach decide.js (tests pass routes of their own).
+ * sets for that actor. judgeDef is the judgment definition: DICE_TURN, or DICE_CONTINGENCY for the merged pre-turn call.
+ * Returns { rolls, receipt }, plus candidates when the definition answered with contingency bundles.
+ * deps reach decide.js (tests pass routes of their own).
  */
-export async function judgeTurn(input, { queued = null, deps, random, judgeFn = judge } = {}) {
+export async function judgeTurn(input, { queued = null, deps, random, judgeFn = judge, judgeDef = DICE_TURN } = {}) {
     const started = Date.now();
-    const result = await judgeFn(DICE_TURN, input, deps);
+    const result = await judgeFn(judgeDef, input, deps);
     let attempts = (result?.value?.attempts || []).map(a => ({ ...a, actor: actorOf(a.actor) }));
     if (queued) {
         const actor = actorOf(queued.actor);
@@ -124,7 +276,7 @@ export async function judgeTurn(input, { queued = null, deps, random, judgeFn = 
         tried: (result?.attempts || []).map(a => ({ route: a.route, outcome: a.outcome, ...(a.ms != null ? { ms: a.ms } : {}), ...(a.reason ? { reason: String(a.reason).slice(0, 120) } : {}) })),
         found: attempts.length, ...(queued ? { queued: true } : {}),
     };
-    return { rolls, receipt };
+    return { rolls, receipt, ...(Array.isArray(result?.value?.candidates) ? { candidates: result.value.candidates } : {}) };
 }
 
 // ---------------------------------------------------------------- wiring to SillyTavern
@@ -165,13 +317,14 @@ function swipeInput(input, chat) {
     return { ...input, message: String(chat[u].mes || ''), lastReply };
 }
 
-/** Before the reply request is built: judge, roll and put the verdict in. Awaited by SillyTavern. */
+/** Before the reply request is built: judge, roll and put the verdict in, and run the living world pre-turn step. Awaited by SillyTavern. */
 export async function beforeReply(type, opts, dryRun) {
     if (dryRun) return;
     const quiet = type === 'quiet' || !!opts?.quiet_prompt || type === 'impersonate';
-    if (quiet || !isChatOpen() || !diceOn()) { turn = null; publishVerdict(''); return; }
+    if (quiet || !isChatOpen()) { turn = null; publishVerdict(''); publishSparks(''); return; }
     const chat = ctx().chat || [];
     const chatId = String(ctx().getCurrentChatId?.() || '');
+    const dice = diceOn();
     try {
         {
             // A new reply, a swipe and a continue all judge and roll afresh (her answers of 30 November, B73: rolls are
@@ -179,9 +332,27 @@ export async function beforeReply(type, opts, dryRun) {
             let input = await sceneInput(type);
             if (type === 'swipe' || type === 'continue') input = swipeInput(input, chat);
             const queued = queuedRoll();
-            const { rolls, receipt } = await judgeTurn(input, { queued, deps: judgeDeps });
+            // W3-2A: the living world step runs first, in JS; its only model call rides the merged dice call below, or is
+            // the one small standalone call of explicit Full Mode. A bank that cannot load, or any other failure here,
+            // degrades to no living world block and never touches the dice flow below.
+            const mode = livingWorldMode(ctx().chatMetadata || {}, { diceOn: dice });
+            let licence = '';
+            if (mode !== 'off') {
+                try {
+                    await ensureLivingWorld();
+                    if (mode === 'full-merged' && dice) input.lwSparks = candidateSparks();
+                    else if (mode === 'full-manual') {
+                        const contingency = await judge(CONTINGENCY, { ...input, lwSparks: candidateSparks() }, judgeDeps);
+                        licence = drawConductLicence(contingency?.value?.candidates);
+                    }
+                } catch (error) { console.warn(LOG, 'living world sparks', error); }
+            }
+            if (!dice) { turn = null; publishVerdict(''); publishLivingWorld(mode, licence); return; }
+            const { rolls, receipt, candidates } = await judgeTurn(input, { queued, deps: judgeDeps, judgeDef: mode === 'full-merged' ? DICE_CONTINGENCY : DICE_TURN });
             if (queued) clearQueuedRoll();
-            turn = { type, chatId, rolls, receipt };
+            if (mode === 'full-merged') licence = drawConductLicence(candidates);
+            turn = { type, chatId, rolls, receipt: mode === 'off' ? receipt : { ...receipt, livingWorld: mode } };
+            publishLivingWorld(mode, licence);
             for (const roll of rolls) if (roll.actor !== 'user' && roll.actor !== 'char') inferNpcSheet(roll.actor, { storyText: [input.lastReply, input.message].join('\n') }).catch(error => console.warn(LOG, 'NPC stat sheet', error));
         }
         publishVerdict(verdictText(turn.rolls));
@@ -189,6 +360,7 @@ export async function beforeReply(type, opts, dryRun) {
         console.warn(LOG, 'dice judgment', error);
         turn = null;
         publishVerdict('');
+        publishSparks('');
     }
 }
 
@@ -215,9 +387,10 @@ export async function startDice() {
     try { await (await import('./memory/stat-sheet-store.js')).installSheetStore(); } catch (error) { console.warn(LOG, 'stat sheet records', error); }
     on('GENERATION_AFTER_COMMANDS', beforeReply);
     on('MESSAGE_RECEIVED', afterReply);
-    for (const name of ['GENERATION_ENDED', 'GENERATION_STOPPED']) on(name, () => { publishVerdict(''); });
+    for (const name of ['GENERATION_ENDED', 'GENERATION_STOPPED']) on(name, () => { publishVerdict(''); publishSparks(''); });
     const sheetsAtStart = () => {
         publishVerdict('');
+        publishSparks('');
         turn = null;
         forgetRolls();
         // B73: rolls are not stored; a chat that still carries rolls from an older version drops them as it loads.

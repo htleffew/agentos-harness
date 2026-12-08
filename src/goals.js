@@ -14,7 +14,18 @@ const clean = t => String(t ?? '').replace(/\s+/g, ' ').trim().replace(/[.]+$/, 
 const num = (v, lo, hi, d) => { const n = Math.round(Number(v)); return Number.isFinite(n) ? Math.max(lo, Math.min(hi, n)) : d; };
 
 export function blankGoal() {
-    return { on: false, goal: '', goalDoneManual: false, actions: [], steps: [], goalLine: true, chance: 35, waitMin: 6, waitMax: 10, autoDone: true, whenDone: 'stop' };
+    return { on: false, goal: '', goalDoneManual: false, actions: [], steps: [], subgoals: [], turnsWaiting: 0, maxWait: 8, goalLine: true, chance: 35, waitMin: 6, waitMax: 10, autoDone: true, whenDone: 'stop' };
+}
+
+/** The tiered subgoal statuses (W3-1D): a subgoal waits pending, works active, or reads done. */
+export const SUBGOAL_STATUSES = Object.freeze(['pending', 'active', 'done']);
+
+/** Read one subgoal through its picker ranges, in place. */
+function tidySubgoal(t) {
+    t.status = SUBGOAL_STATUSES.includes(t.status) ? t.status : 'pending';
+    t.priority = num(t.priority, 0, 99, 0);
+    t.turnsWaiting = num(t.turnsWaiting, 0, 999, 0);
+    t.maxWait = Math.max(1, num(t.maxWait, 1, 200, 8));
 }
 
 /** This chat's goal. Returns null when no chat is open. */
@@ -25,16 +36,18 @@ export function goals() {
     const g = cs.goals;
     const d = blankGoal();
     for (const k of Object.keys(d)) if (g[k] === undefined) g[k] = d[k];
-    for (const list of ['actions', 'steps']) {
+    for (const list of ['actions', 'steps', 'subgoals']) {
         if (!Array.isArray(g[list])) g[list] = [];
         // Tidy each task in place. A copy here left the task objects the open page holds out of the list, so Remove,
         // Edit and the tick changed a stale copy and nothing happened.
         g[list] = g[list].filter(t => t && String(t.text || '').trim());
-        for (const t of g[list]) { t.id = String(t.id || newId()); t.text = String(t.text); t.on = t.on !== false; }
+        for (const t of g[list]) { t.id = String(t.id || newId()); t.text = String(t.text); t.on = t.on !== false; if (list === 'subgoals') tidySubgoal(t); }
     }
     g.chance = num(g.chance, 0, 100, 35);
     g.waitMin = num(g.waitMin, 0, 200, 6);
     g.waitMax = Math.max(g.waitMin, num(g.waitMax, 0, 200, 10));
+    g.turnsWaiting = num(g.turnsWaiting, 0, 999, 0);
+    g.maxWait = Math.max(1, num(g.maxWait, 1, 200, 8));
     return g;
 }
 
@@ -140,6 +153,42 @@ export function setStepDone(stepId, isDone) {
     saveGoals();
 }
 
+// ---------- the pressure curve (W3-1D, design section 9): a waiting goal or subgoal earns its turn ----------
+
+/**
+ * The rising-pressure roll for an unlocked subgoal or a queued beat, in pure JS so 0-call Light Mode and Full Mode read
+ * the same answer: below maxWait the chance scales with turnsWaiting / maxWait, a miss sends nothing, and a hit or the
+ * maxWait deadline binds ("must happen in this reply").
+ */
+export function pressureRoll({ baseChance = 35, turnsWaiting = 0, maxWait = 8, rng = Math.random } = {}) {
+    const wait = num(turnsWaiting, 0, 9999, 0);
+    const limit = Math.max(1, num(maxWait, 1, 9999, 8));
+    const chance = num(baseChance, 0, 100, 35);
+    if (wait >= limit) return { hit: true, binding: true, chance: 100 };
+    const odds = Math.max(0, Math.min(100, chance * (1 + wait / limit)));
+    const roll = (typeof rng === 'function' ? rng : Math.random)() * 100;
+    return { hit: roll < odds, binding: roll < odds, chance: Math.round(odds) };
+}
+
+/**
+ * Capture confirmed subgoals finished (the Capture piggyback in W3-2A): mark each named id done, then unlock the next
+ * sequential subgoal when nothing is active (lower priority number first). Returns the ids it unlocked, so the caller
+ * saves the state with the chat.
+ */
+export function advanceGoalFromCapture(goalsState, completedIds = []) {
+    const subs = Array.isArray(goalsState?.subgoals) ? goalsState.subgoals : [];
+    const unlocked = [];
+    for (const id of Array.isArray(completedIds) ? completedIds : []) {
+        const s = subs.find(x => x?.id === id);
+        if (s && s.status !== 'done') { s.status = 'done'; s.turnsWaiting = 0; }
+    }
+    if (!subs.some(s => s?.status === 'active')) {
+        const next = subs.filter(s => s?.status === 'pending').sort((a, b) => num(a?.priority, 0, 99, 0) - num(b?.priority, 0, 99, 0))[0];
+        if (next) { next.status = 'active'; unlocked.push(next.id); }
+    }
+    return unlocked;
+}
+
 // ---------- the list of saved goals (kept in the extension's settings, shared by all chats) ----------
 
 export function library() {
@@ -152,7 +201,7 @@ export function saveToLibrary(name) {
     const g = goals();
     if (!g) return;
     const lib = library();
-    const copy = { name, goal: g.goal, actions: g.actions.map(a => ({ text: a.text })), steps: g.steps.map(s => ({ text: s.text })) };
+    const copy = { name, goal: g.goal, actions: g.actions.map(a => ({ text: a.text })), steps: g.steps.map(s => ({ text: s.text })), subgoals: g.subgoals.map(s => ({ text: s.text, priority: s.priority })) };
     const i = lib.findIndex(x => x.name === name);
     if (i >= 0) lib[i] = copy; else lib.push(copy);
     saveSettings();
@@ -167,6 +216,7 @@ export function loadFromLibrary(name) {
     g.goalDoneManual = false;
     g.actions = (saved.actions || []).map(a => ({ id: newId(), text: a.text, on: true }));
     g.steps = (saved.steps || []).map(s => ({ id: newId(), text: s.text, on: true }));
+    g.subgoals = (saved.subgoals || []).map(s => ({ id: newId(), text: s.text, on: true, status: 'pending', priority: num(s.priority, 0, 99, 0), turnsWaiting: 0, maxWait: 8 }));
     g.loaded = name;
     saveGoals();
     return true;

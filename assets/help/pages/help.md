@@ -6,11 +6,15 @@ Setup, Help holds this guide and the help assistant. The guide has one entry for
 
 ### Ask the help assistant
 
-**Ask the help assistant** opens a sheet at the bottom of the screen; opening it sends nothing. You type a question in **Your question** and tap **Ask**, and the answer appears in the sheet with the guide entries it came from and a **Show** button that opens the page with the matching control in view. The [help assistant entry](help:help-assistant) explains what each question sends and what it costs.
+**Ask the help assistant** opens a sheet at the bottom of the screen; opening it sends nothing. You type a question in **Your question** and tap **Ask**, and the answer appears in the sheet with the guide entries it came from and a **Show** button that opens the page with the matching control in view. A follow-up keeps up to four earlier questions and answers, so a short one such as "How do I start that?" still finds its page. The [help assistant entry](help:help-assistant) explains what each question sends and what it costs.
+
+While **Let the assistant read this chat's settings and stack** is on, the sheet adds a short line about this chat: its playstyle preset, the living world mode, the dice switch, the exchanges waiting for catch-up, the goals under way and the story trackers.
+
+**Set up this chat** opens the setup wizard beside the assistant. It walks through catch-up, a playstyle preset, dice, the writing voice and an optional goal or tracker, and runs in code.
 
 ### Search the guide
 
-**Search the guide** finds entries, sections and single controls by the words in them.
+**Search the guide** finds entries, sections and single controls by the words in them. Everyday words reach the page they mean, so D&D finds Stats and dice, "catch up" finds Memory, and "wizard" finds the setup sheet.
 
 - A control result has **Show**, which opens its page with the control in view, and **Read the guide**, which opens the entry that describes it.
 - An entry result opens that entry here.

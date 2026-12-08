@@ -1,0 +1,42 @@
+{
+ "id": "tonal_volatility",
+ "name": "Tonal volatility",
+ "kind": "style",
+ "version": 1,
+ "adult": false,
+ "items": [
+  {
+   "id": "tonal-volatility.wbu.stable",
+   "label": "Stable",
+   "text": "Narrator tone runs Stable: every active narrator tone blends on each beat, and the mix holds from paragraph to paragraph.",
+   "source": {
+    "author": "UX overhaul design",
+    "work": "Living World & Causal Engine design notes",
+    "file": "docs/ux-overhaul/living-world-and-causal-engine-design.md",
+    "block": "Section 12.1"
+   }
+  },
+  {
+   "id": "tonal-volatility.wbu.shifting",
+   "label": "Shifting",
+   "text": "Narrator tone runs Shifting: one active narrator tone leads each beat and rotates to the next between beats.",
+   "source": {
+    "author": "UX overhaul design",
+    "work": "Living World & Causal Engine design notes",
+    "file": "docs/ux-overhaul/living-world-and-causal-engine-design.md",
+    "block": "Section 12.1"
+   }
+  },
+  {
+   "id": "tonal-volatility.wbu.whiplash",
+   "label": "Whiplash",
+   "text": "Narrator tone runs Whiplash: the narrator tone switches per paragraph, and adjacent paragraphs can contradict each other in mood.",
+   "source": {
+    "author": "UX overhaul design",
+    "work": "Living World & Causal Engine design notes",
+    "file": "docs/ux-overhaul/living-world-and-causal-engine-design.md",
+    "block": "Section 12.1"
+   }
+  }
+ ]
+}

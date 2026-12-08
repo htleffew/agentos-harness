@@ -20,6 +20,9 @@ import { captureRollLines } from './rolls.js';
 import { temperamentMap, speedOf, scaleStep, SPEED_KEYS } from './temperament.js';
 import { AXES, CARRIED_FROM, axisCell, meterMeanings } from './meters.js';
 import { applyLooks, lookRequests, markSignificant, sheetStore } from '../image/sheets.js';
+// The Capture piggyback (W3-2A): the capture-mode story trackers and the tiered subgoals ride the capture answer.
+import { rulesOf, storeRules, resolveTurnVars, trackerSchema, customVars } from '../story-rules.js';
+import { goals, advanceGoalFromCapture, saveGoals } from '../goals.js';
 
 export const BATCH_EVERY = 5;
 export const RECORDS_BUDGET_CHARS = 4000;     // about 1,000 tokens of current records on a local route (DESIGN 7.2)
@@ -155,14 +158,59 @@ const opSchema = loose => ({
 // providers as a string that takes no null, and the read refused `answer.time[0].cue: null` on Gemini 2.5 Flash Lite.
 const TIME_SCHEMA = { type: 'object', required: ['elapsed'], properties: { elapsed: { type: 'integer' }, cue: { type: 'string' } } };
 
+// ---------------------------------------------------------------- the Capture piggyback (W3-2A, design 8 and 13.1)
+
+/** One capture step for a story tracker: a whole number from -5 to 5, read loosely in the read schema. */
+const captureStepSchema = loose => (loose ? { type: ['integer', 'number', 'null'] } : { type: 'integer', enum: STEP_VALUES });
+
+/** The varDeltas object of the capture-mode trackers the request lists: tracker id -> step. */
+export const varDeltasSchema = (trackers, loose = false) => ({
+    type: 'object',
+    properties: Object.fromEntries((Array.isArray(trackers) ? trackers : []).map(t => [t.id, captureStepSchema(loose)])),
+});
+
+const COMPLETED_ITEM = { type: 'object', required: ['id'], properties: { id: { type: 'string' }, quote: { type: 'string' } } };
+
 /** The schema of one capture answer, in the strict form of strictSchema, which providers receive. */
 export const captureSchema = (fields, options) => strictSchema(plainCapture(fields, options));
 
 /** The schema code reads an answer with: only decisions and ops are required, so an older or terse answer still files. */
 export const captureReadSchema = (fields, options) => ({ ...plainCapture(fields, { ...options, loose: true }), required: ['decisions', 'ops'] });
 
-/** The capture answer's shape. The ops list is capped at 12 by code. */
-function plainCapture(fields, { batch = false, suspects = false, loose = false, looks = false } = {}) {
+/**
+ * The active tiered subgoals the Capture piggyback lists (W3-2A): the steps that can read as finished in the next answer.
+ * The top-level goal completes through its steps and the manual tick, so it lists no entry of its own.
+ */
+export function captureGoalSteps(g) {
+    return (Array.isArray(g?.subgoals) ? g.subgoals : []).filter(s => s && s.id && s.status === 'active').map(s => ({ id: String(s.id), text: String(s.text || '') }));
+}
+
+/** The answer's varDeltas as tracker id -> whole step, clamped to -5..5, for the trackers the request listed. */
+export function readVarDeltas(raw, trackers) {
+    const out = {};
+    const src = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
+    for (const t of Array.isArray(trackers) ? trackers : []) {
+        const n = Math.round(Number(src?.[t.id]));
+        if (Number.isFinite(n)) out[t.id] = Math.max(-5, Math.min(5, n));
+    }
+    return out;
+}
+
+/** The answer's completions that name a listed goal step and quote the exchange that shows it finished. */
+export function readCompletedGoals(raw, goalSteps, prose) {
+    const listed = new Map((Array.isArray(goalSteps) ? goalSteps : []).map(s => [s.id, s]));
+    const out = [];
+    for (const entry of Array.isArray(raw) ? raw : []) {
+        const id = String(entry?.id || '');
+        const quote = String(entry?.quote || '').trim();
+        if (!listed.has(id) || !quote || !quoteIn(quote, prose)) continue;
+        out.push({ id, quote: quote.slice(0, 200) });
+    }
+    return out;
+}
+
+/** The capture answer's shape. The ops list is capped at 12 by code. trackers and goals are the Capture piggyback lists (W3-2A). */
+function plainCapture(fields, { batch = false, suspects = false, loose = false, looks = false, trackers = [], goals: goalSteps = [] } = {}) {
     const OP_SCHEMA = opSchema(loose);
     const props = {
         decisions: { type: 'object', required: ['durable_change', 'scene_ended', 'out_of_character'], properties: { durable_change: { type: 'boolean' }, scene_ended: { type: 'boolean' }, out_of_character: { type: 'boolean' } } },
@@ -173,7 +221,16 @@ function plainCapture(fields, { batch = false, suspects = false, loose = false, 
     if (suspects) props.rulings = { type: 'array', items: { type: 'object', required: ['id', 'ruling'], properties: { id: { type: 'string' }, ruling: { type: 'string', enum: ['keep', 'drop', 'replaces'] } } } };
     // IG4: only on a reply where someone has just become significant.
     if (looks) props.looks = { type: 'array', items: { type: 'object', required: ['name', 'look', 'sex', 'noun', 'toneTag'], properties: { name: { type: 'string' }, look: { type: 'string' }, sex: { type: 'string', enum: ['female', 'male', 'unknown'] }, noun: { type: 'string' }, toneTag: { type: 'string' } } } };
-    return { type: 'object', required: ['decisions', 'time', 'ops', ...(fields.length ? ['state'] : []), ...(looks && !loose ? ['looks'] : [])], properties: props };
+    // The piggyback fields (W3-2A) ride along only when the chat lists capture-mode trackers or active tiered subgoals,
+    // so a chat without them keeps the exact schema it has always sent.
+    if (trackers.length) props.varDeltas = batch
+        ? { type: 'array', items: { type: 'object', required: ['exchange', 'deltas'], properties: { exchange: { type: 'integer' }, deltas: varDeltasSchema(trackers, loose) } } }
+        : varDeltasSchema(trackers, loose);
+    if (goalSteps.length) props.completedGoals = batch
+        ? { type: 'array', items: { type: 'object', required: ['exchange', 'completed'], properties: { exchange: { type: 'integer' }, completed: { type: 'array', items: COMPLETED_ITEM } } } }
+        : { type: 'array', items: COMPLETED_ITEM };
+    return { type: 'object', required: ['decisions', 'time', 'ops', ...(fields.length ? ['state'] : []), ...(looks && !loose ? ['looks'] : []),
+        ...(trackers.length && !loose ? ['varDeltas'] : []), ...(goalSteps.length && !loose ? ['completedGoals'] : [])], properties: props };
 }
 
 /**
@@ -264,6 +321,11 @@ const SUSPECT_RULE = 'rulings: for each suspect listed, "keep" when it is a sepa
 // from the scene. The height word stays, since heightFromText() reads it.
 export const LOOK_RULE = 'looks: for each person listed under "Write a look line for", one entry with their name, sex (female, male or unknown), noun (the plain word for them, such as woman, man or girl) and look: one plain line about the person, each trait stated once: apparent age, hair (its colour, length and style), eye colour, a height word, face shape, and anything they always wear, such as glasses or earrings, and nothing more. Take each trait from the story where it gives one, and choose a plain, fitting one where it gives none. A height the story states in numbers goes in the line as written. toneTag: one to three words for the image model alone that set skin tone, an ethnicity or region such as Nordic, Mediterranean, British Isles, West African or East Asian, chosen from how the person looks.';
 
+// The Capture piggyback rules (W3-2A). They sit with the conditional rules after the stable prefix, so a chat without
+// story trackers or tiered subgoals sends the same request text it always did.
+export const VAR_DELTA_RULE = 'varDeltas: for each story tracker listed under "Story trackers", a whole number from -5 to 5 for how far the newest reply moved it, 0 when it moved nothing and null when the reply leaves it alone. Code keeps the running value.';
+export const GOAL_RULE = 'completedGoals: one entry per open goal step listed under "Open goal steps" that the newest reply finished: its id, and a quote copied from the exchange that shows it finished. Leave out every step the reply did not finish.';
+
 const fieldLine = f => `${f.card}.${f.field} (${f.label}, ${f.type})${f.hint ? `: ${f.hint}` : ''}`;
 const recordLine = r => `${r.id} | ${r.kind}${r.threadType ? `/${r.threadType}` : ''} | ${r.subject || '-'} | ${r.status === 'done' ? '(closed) ' : ''}${String(r.text || '').replace(/\s+/g, ' ')}${r.holders?.length ? ` | known by ${r.holders.join(', ')}` : ''}${r.kind === 'thread' && r.endsWhen ? ` | ends when ${r.endsWhen}` : ''}${r.kind === 'thread' && r.paused ? ' | paused' : ''}`;
 const normName = s => String(s || '').toLowerCase().replace(/[^\p{L}\p{N} ]+/gu, ' ').replace(/\s+/g, ' ').trim();
@@ -288,7 +350,7 @@ export function recordsFor(text, records, { budget = RECORDS_BUDGET_CHARS, prese
  *   records: the fold's records; suspects: records held as suspects; fields: from captureFields; cast: names
  *   recording: the Recording prompt texts of the modules that are on (src/v10.js recordingPrompts, B60)
  */
-export function buildCaptureRequest({ exchanges, records = [], fields = [], suspects = [], cast = [], headerReliable = true, recording = [], looks = [], previous = null }) {
+export function buildCaptureRequest({ exchanges, records = [], fields = [], suspects = [], cast = [], headerReliable = true, recording = [], looks = [], previous = null, trackers = [], goals: goalSteps = [] }) {
     const batch = exchanges.length > 1;
     const askFields = askedFields(fields);
     const system = [
@@ -296,6 +358,8 @@ export function buildCaptureRequest({ exchanges, records = [], fields = [], susp
         askFields.length && STATE_RULE,
         askFields.some(f => f.card === 'characters' && f.field === 'location') && SCENE_STATE_RULE,
         askFields.some(f => MOVES.has(f.type)) && STEP_RULE,
+        trackers.length && VAR_DELTA_RULE,
+        goalSteps.length && GOAL_RULE,
         askFields.length && headerReliable && askFields.some(f => f.card === 'scene' && SCENE_FROM_HEADER.includes(f.field)) && HEADER_RULE,
         suspects.length && SUSPECT_RULE,
         exchanges.some(x => x.dueSkip?.length) && DUE_RULE,
@@ -313,6 +377,8 @@ export function buildCaptureRequest({ exchanges, records = [], fields = [], susp
         `Stored records (id | kind | subject | text):\n${known.map(recordLine).join('\n') || '(none yet)'}`,
         sceneContext(previous),
         suspects.length ? `Suspects to rule (each resembles a stored record):\n${suspects.map(s => `${s.id} resembles ${s.suspectOf} (raised at reply ${s.raisedAt ?? '?'}): ${s.text}`).join('\n')}` : '',
+        trackers.length ? `Story trackers (id | label | range):\n${trackers.map(t => `${t.id} | ${t.label} | ${t.min} to ${t.max}`).join('\n')}` : '',
+        goalSteps.length ? `Open goal steps (id | what finished looks like):\n${goalSteps.map(s => `${s.id} | ${s.text}`).join('\n')}` : '',
         ...exchanges.map((x, i) => [
             batch ? `Exchange ${i + 1} (reply ${x.reply}):` : 'Newest exchange:',
             `The player wrote:\n${x.player || '(nothing)'}`,
@@ -323,7 +389,7 @@ export function buildCaptureRequest({ exchanges, records = [], fields = [], susp
         ].filter(Boolean).join('\n')),
         looks.length ? `Write a look line for: ${looks.map(p => p.name).join(', ')}.` : '',
     ];
-    const opts = { batch, suspects: suspects.length > 0, looks: looks.length > 0 };
+    const opts = { batch, suspects: suspects.length > 0, looks: looks.length > 0, trackers, goals: goalSteps };
     return { system, user: parts.filter(Boolean).join('\n\n'), schema: captureSchema(askFields, opts), read: captureReadSchema(askFields, opts) };
 }
 
@@ -707,10 +773,13 @@ export function replySceneTracked(message, key, hash) {
 export function splitAnswer(value, exchanges) {
     if (exchanges.length === 1) return [{ index: exchanges[0].index, exchange: exchanges[0], answer: value || {} }];
     const state = Array.isArray(value?.state) ? value.state : [];
+    const deltas = Array.isArray(value?.varDeltas) ? value.varDeltas : [];
+    const completed = Array.isArray(value?.completedGoals) ? value.completedGoals : [];
     return exchanges.map((x, i) => ({
         index: x.index, exchange: x,
         answer: { decisions: value?.decisions || {}, ops: (value?.ops || []).filter(op => Number(op.exchange) === i + 1), state: state.find(s => Number(s.exchange) === i + 1) || {},
-            time: (Array.isArray(value?.time) ? value.time : []).find(t => Number(t.exchange) === i + 1) || null, rulings: i === exchanges.length - 1 ? value?.rulings : [] },
+            time: (Array.isArray(value?.time) ? value.time : []).find(t => Number(t.exchange) === i + 1) || null, rulings: i === exchanges.length - 1 ? value?.rulings : [],
+            varDeltas: deltas.find(d => Number(d?.exchange) === i + 1)?.deltas, completedGoals: completed.find(d => Number(d?.exchange) === i + 1)?.completed },
     }));
 }
 
@@ -763,15 +832,15 @@ export function captureEvery(settingsValue, fields) {
     return settingsValue?.memory?.capture === 'five' && stateCardsOff(fields) && !settingsValue?.imageDesk?.address ? 'five' : 'reply';
 }
 
-/** The pieces a capture call reads for some replies, with the request built. */
-export function captureCall(chat, indices, { records, suspects = [], fields = [], cast = [], headerReliable = true, recording = [], looks = [], rollOf = () => '', firedOf = () => [], key = '' } = {}) {
+/** The pieces a capture call reads for some replies, with the request built. trackers and goals are the Capture piggyback lists (W3-2A). */
+export function captureCall(chat, indices, { records, suspects = [], fields = [], cast = [], headerReliable = true, recording = [], looks = [], rollOf = () => '', firedOf = () => [], key = '', trackers = [], goals: goalSteps = [] } = {}) {
     const exchanges = indices.map(index => {
         const ex = exchangeOf(chat, index);
         const header = headerReliable ? parseSceneHeader(chat[index]?.mes) : null;
         const rec = key ? chat[index]?.extra?.[key] : null;
         return { ...ex, reply: replyNumber(chat, index), headerFields: header, header: header ? [header.place, header.time, header.weather, header.present?.join(', ')].filter(Boolean).join(' · ') : '', roll: rollOf(rec, chat[index]), fired: firedOf(rec, chat[index]), dueSkip: dueOf(rec), cast };
     });
-    return { exchanges, ...buildCaptureRequest({ exchanges, records, fields: withSceneFields(fields), suspects, cast, headerReliable, recording, looks,
+    return { exchanges, ...buildCaptureRequest({ exchanges, records, fields: withSceneFields(fields), suspects, cast, headerReliable, recording, looks, trackers, goals: goalSteps,
         previous: previousSceneOf(chat, indices[0], key).tracker }) };
 }
 
@@ -830,7 +899,9 @@ const suspectsIn = (result, chat) => (result?.records || []).filter(r => r.statu
 
 /**
  * Run capture for some replies now (the queue's handler calls this). Builds the request from the chat as it stands, runs the
- * capture chain and commits each exchange to the revision it read. Returns { ok, route, model, waiting, commits }.
+ * capture chain and commits each exchange to the revision it read. The Capture piggyback (W3-2A) rides along: the answer's
+ * varDeltas move the capture-mode story trackers through resolveTurnVars and its completed goal steps advance the tiers.
+ * Returns { ok, route, model, waiting, commits }.
  */
 export async function runCapture(indices, { signal, chain, runChainFn, context, store, settingsValue, modules = {}, now = Date.now } = {}) {
     const H = await hostParts();
@@ -851,8 +922,15 @@ export async function runCapture(indices, { signal, chain, runChainFn, context, 
     const sheets = sheetStore(st);
     const story = storyKey(c);
     const looks = lookRequests(sheets, story);
+    // W3-2A: the piggyback lists this chat's capture-mode trackers and active tiered subgoals; a chat with none of them
+    // sends the exact request it always did.
+    const varDefs = customVars();
+    const trackers = trackerSchema(varDefs);
+    const goalState = goals();
+    const goalSteps = captureGoalSteps(goalState);
     const call = captureCall(chat, live, {
         records: foldResult.records, suspects: suspectsIn(foldResult, chat), fields, cast, headerReliable: reliable, key, recording: await recordingFor(modules), looks,
+        trackers, goals: goalSteps,
         // The turn's dice rolls (MB14, src/memory/rolls.js), else a roll saved before degrees.
         rollOf: (rec, message) => captureRollLines(message) || rollLine(rec?.v10Check || rec?.roll), firedOf: firedForCapture,
     });
@@ -868,6 +946,12 @@ export async function runCapture(indices, { signal, chain, runChainFn, context, 
         const out = await commitExchange({ store: memoryStore, chat, exchange: part.exchange, answer: part.answer, foldResult, fields, key, route: res.route, model: res.model, callId: `${res.route}:${now()}`, headerReliable: reliable, baseMinutes, chatMeta: c.chatMetadata, now: now() });
         commits.push({ index: part.index, ...out });
         tell({ index: part.index, phase: out.committed ? 'done' : 'failed', result: out });
+        // W3-2A: only a committed answer moves the trackers or the goal tiers, and only by what the exchange shows.
+        if (out.committed) {
+            const deltas = readVarDeltas(part.answer?.varDeltas, trackers);
+            const completed = readCompletedGoals(part.answer?.completedGoals, goalSteps, [part.exchange.prose, part.exchange.player].filter(Boolean).join('\n'));
+            applyPiggyback({ chat, index: part.index, deltas, completed, varDefs, goalState, meta: c.chatMetadata });
+        }
     }
     const meta = c.chatMetadata || {};
     const mark = watermarkOf(c.chat || []);
@@ -875,6 +959,27 @@ export async function runCapture(indices, { signal, chain, runChainFn, context, 
     const sheetNotes = await afterCaptureSheets(sheets, { answer: res.value, looks, context: c, story, key, cast });
     if (sheetNotes.changed && !settingsValue) H.store.saveSettings();
     return { ok: true, route: res.route, model: res.model, commits, usage: res.usage, sheets: sheetNotes };
+}
+
+/**
+ * The Capture piggyback commit (W3-2A): fold the answer's varDeltas into the reply's per-swipe tracker snapshot through
+ * resolveTurnVars, then hand the confirmed goal steps to advanceGoalFromCapture. The rules run empty here on purpose: the
+ * pre-turn decision already sent this reply's directions, so its firings stand untouched, and a threshold the deltas cross
+ * fires with the next reply, where its direction can still reach the writer. A swipe, delete or branch reads the snapshot
+ * of the reply before it again, as every per-swipe record does.
+ */
+export function applyPiggyback({ chat, index, deltas = {}, completed = [], varDefs = [], goalState = null, meta = {} } = {}) {
+    if (!Object.keys(deltas).length && !(completed || []).length) return null;
+    const message = chat?.[index];
+    if (!message) return null;
+    const existing = rulesOf(message);
+    const resolved = resolveTurnVars({ chat, vars: varDefs, rules: [], captureDeltas: deltas, isNewTurn: false, end: index + 1, meta });
+    storeRules(message, { fired: existing?.fired || [], states: existing?.states || {}, vars: resolved.vars });
+    if (completed.length) {
+        advanceGoalFromCapture(goalState, completed.map(x => x.id));
+        saveGoals();
+    }
+    return { vars: resolved.vars, completed };
 }
 
 /** The story a side character's sheet belongs to: the chat's character card. */

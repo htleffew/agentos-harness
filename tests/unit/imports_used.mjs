@@ -50,3 +50,20 @@ test('a name taken from a file\'s own host() helper is one the helper returns', 
     }
     assert.deepEqual(missing, []);
 });
+
+// W4-Wrap: the excluded badges and the memory slash commands are started from index.js, so a lane that lands their
+// module without the startup call leaves the feature dark. Each import and its one startup call are read here.
+test('index.js starts the excluded badges and the memory slash commands', () => {
+    const index = fs.readFileSync(path.resolve(SRC, '../index.js'), 'utf8');
+    for (const [name, file, call] of [
+        ['startExcludedBadges', './src/ui/chat-excluded.js', /try \{ startExcludedBadges\(\); \} catch/],
+        ['registerMemorySlashCommands', './src/ui/slash-commands.js', /try \{ registerMemorySlashCommands\(\); \} catch/],
+    ]) {
+        assert.match(index, new RegExp(`import \\{[^}]*\\b${name}\\b[^}]*\\} from '${file.replace('.', '\\.')}'`), `${name} is imported from ${file}`);
+        assert.match(index, call, `${name} is called once at startup inside try/catch`);
+        const module = fs.readFileSync(path.resolve(SRC, file.replace('./src/', '')), 'utf8');
+        assert.match(module, new RegExp(`export\\s+(?:async\\s+)?function\\s+${name}\\b`), `${file} exports ${name}`);
+    }
+    assert.equal([...index.matchAll(/startExcludedBadges\(\)/g)].length, 1, 'the badges start once');
+    assert.equal([...index.matchAll(/registerMemorySlashCommands\(\)/g)].length, 1, 'the commands register once');
+});

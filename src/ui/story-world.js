@@ -4,11 +4,12 @@
 // Story, Facts and Story, Plot are two of its filters (UI design 3.5). Every write goes through the memory store, the
 // upkeep functions of MB7 or the Story World book of MB13; nothing here calls a model, apart from the chapter buttons,
 // which carry the Cost chip.
-import { h, button, chip, field, section, select, textInput, toggle, download } from './dom.js';
+import { h, button, chip, field, section, select, textInput, textArea, toggle, download } from './dom.js';
 import { executionAction } from './execution.js';
 import { registerPage } from './page-registry.js';
 import { destination } from './destinations.js';
 import { MEMORY, OUT_OF_FORCE, fold } from '../memory/fold.js';
+import { chaptersOf, replaceCondensedPart, tokensOf } from '../memory/story-so-far.js';
 import { memoryStore } from '../memory/store.js';
 import { historyRows, undoChange, restoreRecord, JOB_LABELS } from '../memory/upkeep.js';
 import { storyWorld } from '../memory/story-world-book.js';
@@ -220,10 +221,115 @@ function recordCard(app, r, ctxt) {
 const lastRunLines = jobs => jobs.map(job => [job, lastRunLine(job)]).filter(([, text]) => text)
     .map(([job, text]) => h('p', { class: 'ri-help', 'data-ri-last-run': job }, text));
 
-function storySoFar(app, result, chapterControl) {
-    const chapters = result.current.filter(r => r.kind === 'chapter');
+/** The reply number at a chat index (the greeting is not a reply), for "covers #3 to #8". */
+export function replyNumberAt(chat, index) {
+    let n = 0;
+    for (let i = 1; i <= index && i < (chat || []).length; i++) if (!chat[i]?.is_user && !chat[i]?.is_system) n += 1;
+    return n;
+}
+
+/** The title of one condensed part: "Chapter 4", "Chapters 1 to 6", or "Arc: Chapters 1 to 6". */
+function chunkTitle(part, covered) {
+    const numbers = covered.map(row => row.n).filter(Boolean);
+    const label = numbers.length
+        ? (numbers[0] === numbers.at(-1) ? `Chapter ${numbers[0]}` : `Chapters ${numbers[0]} to ${numbers.at(-1)}`)
+        : 'Condensed account';
+    return part.kind === 'arc' || (part.ids || [part.id]).length > 1 ? `Arc: ${label}` : label;
+}
+
+/**
+ * Every memory chunk of this chat as one row: each chapter in story order, then each part of the condensed account of the
+ * older ones. A row carries its id, its token count, the reply span it covers and its text. A condensed row's id carries
+ * the "condensed:" prefix so an edit lands on that part and never on the chapter with the same id.
+ */
+export function memoryChunkRows(chat, result) {
+    const chapters = chaptersOf(chat, result);
+    const rows = chapters.map(chapter => ({
+        id: chapter.id, partId: '', kind: 'chapter', n: chapter.n,
+        title: chapter.record.title || chapter.record.subject || chapter.id,
+        text: chapter.record.text || '', tokens: tokensOf(chapter.record.text),
+        from: replyNumberAt(chat, chapter.first), to: replyNumberAt(chat, chapter.last), valid: chapter.valid,
+    }));
+    const byChapter = new Map(rows.map(row => [row.id, row]));
+    const condensed = result?.byId?.get('condensed');
+    if (condensed && !OUT_OF_FORCE.includes(condensed.status)) {
+        for (const part of condensed.parts || []) {
+            const ids = part.ids || [part.id];
+            const covered = ids.map(id => byChapter.get(id)).filter(Boolean);
+            const from = covered.length ? Math.min(...covered.map(row => row.from)) : 0;
+            const to = covered.length ? Math.max(...covered.map(row => row.to)) : 0;
+            rows.push({
+                id: `condensed:${part.id}`, partId: part.id, kind: part.kind === 'arc' || ids.length > 1 ? 'arc' : 'condensed',
+                title: chunkTitle(part, covered), text: part.text || '', tokens: tokensOf(part.text), from, to, valid: true,
+            });
+        }
+    }
+    return rows;
+}
+
+/**
+ * Save an edit of one chunk's text: a chapter record, or one part of the condensed account (id "condensed:<part>"). The
+ * record's covers, its id and every other chunk stay as they were. No model call.
+ */
+export async function saveChunkText(id, text) {
+    const { chat, meta } = chatNow();
+    const result = fold(chat, meta);
+    const key = String(id || '');
+    const store = memoryStore();
+    const chapter = key.startsWith('condensed:') ? null : result.byId.get(key);
+    if (chapter?.kind === 'chapter') {
+        const record = structuredClone(chapter);
+        record.text = String(text ?? '').trim();
+        for (const field of ['versions', 'entries', 'locked', 'sum']) delete record[field];
+        return store.record([{ op: 'revise', target: [chapter.id], record, origin: { type: 'you' },
+            ...(chapter.to ? { anchor: { mark: chapter.to } } : {}), reason: 'Edited the chapter text.' }]);
+    }
     const condensed = result.byId.get('condensed');
+    const partId = key.replace(/^condensed:/, '');
+    if (!condensed?.parts?.some(part => part.id === partId)) throw new Error('That memory chunk is no longer there.');
+    return store.record([{ op: 'revise', target: ['condensed'], record: replaceCondensedPart(condensed, { id: partId }, text),
+        origin: { type: 'you' }, reason: 'Edited the condensed text.' }]);
+}
+
+/** One chunk row: its title, tokens and covered replies, the text that opens into an editor, and Regenerate. */
+function chunkRow(app, row) {
+    const line = h('div', { class: 'ri-world-line ri-chunk-text', role: 'button', tabIndex: 0,
+        'data-ri-chunk-edit': row.id, title: 'Click to change this text.' }, row.text || '(no text yet)');
+    const box = h('div', { class: 'ri-chunk-editor-slot' });
+    const open = () => {
+        const area = textArea(row.text, () => {}, { rows: 8, 'aria-label': `Text of ${row.title}` });
+        const save = button('Save', () => act(app, async () => { await saveChunkText(row.id, area.value); }, 'Text saved.'), { kind: 'primary' });
+        const cancel = button('Cancel', () => { box.replaceChildren(); line.hidden = false; line.focus(); }, { kind: 'ghost' });
+        area.addEventListener('keydown', event => {
+            if (event.isComposing) return;
+            if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); save.click(); }
+            else if (event.key === 'Escape') { event.preventDefault(); cancel.click(); }
+        });
+        line.hidden = true;
+        box.replaceChildren(area, h('div', { class: 'ri-row' }, save, cancel));
+        area.focus();
+    };
+    line.addEventListener('click', open);
+    line.addEventListener('keydown', event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); open(); } });
+    const regenerate = executionAction(button('Regenerate', () => act(app, async () => {
+        const action = await import('../chapters.js');
+        if (row.kind === 'chapter') await action.regenerateChapter(row.id);
+        else await action.regenerateCondensedChunk(row.partId || row.id);
+    }, 'Written again from the stored messages.'), { kind: 'ghost', title: 'Write this text again from the stored messages. One model call.' }), '1 model call');
+    const node = h('li', { class: 'ri-card ri-tight', 'data-ri-chunk': row.id, 'data-ri-chunk-kind': row.kind, 'data-ri-chunk-regen': row.id },
+        h('div', { class: 'ri-card-top' }, h('strong', { class: 'ri-card-name' }, row.title), chip(kindWord(row.kind)),
+            chip(`${row.tokens} tokens`), row.from ? chip(`#${row.from}–#${row.to}`) : null,
+            row.valid ? null : chip('Waits for a rebuild', 'ri-chip-warn')),
+        line, box,
+        h('div', { class: 'ri-row' }, regenerate));
+    node.dataset.riChunkTokens = String(row.tokens);
+    node.dataset.riChunkSpan = row.from ? `${row.from}-${row.to}` : '';
+    return node;
+}
+
+function storySoFar(app, result, chapterControl) {
     const { chat } = chatNow();
+    const rows = memoryChunkRows(chat, result);
     const replies = chat.map((m, i) => (!m.is_user && !m.is_system && i > 0 ? i : -1)).filter(i => i >= 0);
     const at = h('select', { class: 'ri-input', 'aria-label': 'Close the chapter at reply' }, [...replies].reverse().map(i => h('option', { value: String(i) }, `Reply ${i}`)));
     const close = executionAction(button('Close the chapter here', () => act(app, async () => {
@@ -231,13 +337,14 @@ function storySoFar(app, result, chapterControl) {
         const title = await closeChapterHere(Number(at.value));
         if (title) toast('success', `Saved "${title}".`);
     }), { kind: '', disabled: !replies.length }), '1 model call');
+    // The list is every chunk at full height: no inner scroll box, so the whole story so far reads in one pass.
+    const chunks = h('ol', { class: 'ri-chat-books ri-memory-chunks', 'data-ri-memory-chunks': '',
+        style: { maxHeight: 'none', overflow: 'visible' } }, rows.map(row => chunkRow(app, row)));
+    gateModelButtons(chunks);
     const node = section('The story so far',
-        h('p', { class: 'ri-help' }, 'Chapters in order and the condensed account of everything before the newest ones.'),
+        h('p', { class: 'ri-help' }, 'Every memory chunk in story order: each chapter, then the condensed account of the older parts. Click a text to change it, or write it again from the stored messages.'),
         ...lastRunLines(['chapter', 'storySoFar']),
-        chapters.length ? h('ol', { class: 'ri-chat-books', 'data-ri-chapter-list': '' }, chapters.map(ch => h('li', {}, h('details', { class: 'ri-card ri-tight' }, h('summary', {}, ch.subject || ch.id, ch.stale ? chip('Waits for a rebuild', 'ri-chip-warn') : null), h('div', { class: 'ri-world-line' }, ch.text)))))
-            : h('p', { class: 'ri-muted' }, 'No chapter has closed yet.'),
-        h('div', { class: 'ri-field' }, h('div', { class: 'ri-label' }, 'Condensed account'),
-            condensed && !OUT_OF_FORCE.includes(condensed.status) ? h('div', { class: 'ri-world-line', 'data-ri-condensed': '' }, condensed.text) : h('p', { class: 'ri-muted' }, 'Written once older chapters leave the chapter view.')),
+        rows.length ? chunks : h('p', { class: 'ri-muted' }, 'No chapter has closed yet.'),
         h('div', { class: 'ri-row' }, at, gateModelButtons(close)),
         chapterControl ? gateModelButtons(chapterControl) : null);
     node.id = 'ri-story-so-far';

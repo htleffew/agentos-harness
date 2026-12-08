@@ -77,6 +77,35 @@ export function blockOf(message) {
     return '';
 }
 
+/**
+ * The label a message carries in the prompt waterfall: the memory blocks by name, any other system message as the preset's
+ * own text, and everything else as chat history.
+ */
+export function waterfallLabel(message, kind = blockOf(message)) {
+    if (kind === 'instruction') return 'Memory notes';
+    if (kind === 'view') return 'Chapter view';
+    if (kind === 'recall') return 'Recall block';
+    if (kind === 'reminder') return 'Rule reminder';
+    return message?.role === 'system' ? 'System / Preset' : 'Chat message';
+}
+
+/** A one-line preview of a message for the waterfall, whitespace collapsed and cut at 120 characters. */
+export function previewOf(text, limit = 120) {
+    const line = plain(text).replace(/\s+/g, ' ').trim();
+    return line.length > limit ? `${line.slice(0, limit).trimEnd()}...` : line;
+}
+
+/**
+ * Every message of an assembled request in order, with its role, label and size: [{ index, role, label, tokens, preview }].
+ * The UI draws this as the Prompt waterfall, so a reader can see which part of the request changed.
+ */
+export function waterfall(messages) {
+    return (messages || []).map((m, index) => {
+        const text = plain(m?.content);
+        return { index, role: String(m?.role || ''), label: waterfallLabel(m), tokens: tokensOf(text), preview: previewOf(text) };
+    });
+}
+
 /** The index of each memory block in an assembled request (-1 when absent), and the tokens of each. */
 export function layoutOf(messages) {
     const out = { view: -1, recall: -1, instruction: -1, reminder: -1, tokens: { view: 0, recall: 0, instruction: 0 } };
@@ -133,17 +162,28 @@ export function firstChanged(prev, next) {
     return Math.min(n, next?.length || 0);
 }
 
+/** A message as the diff snippet shows it: its role and up to 400 characters of its text. */
+export function diffSnippet(message) {
+    if (!message) return null;
+    return { role: String(message.role || ''), text: plain(message.content).trim().slice(0, 400) };
+}
+
 /**
  * Two consecutive requests compared: where the first difference falls, the tokens a provider reprocesses (everything of
  * `next` from that message on), and whether the difference follows the history, as it should between chapter closes: the
  * first changed message is the old recall block or a message after it.
+ * `changedPrev` and `changedNext` carry the differing message from each side, so the UI can show them side by side. Both
+ * are null when the new request only appends messages or matches the old one; a removed message leaves only `changedPrev`.
  */
 export function prefixReport(prev, next, { count = tokensOf } = {}) {
     const at = firstChanged(prev, next);
     const lost = (next || []).slice(at).reduce((sum, m) => sum + count(plain(m.content)), 0);
     const before = layoutOf(prev);
     const followsHistory = before.recall < 0 ? at >= (prev?.length || 0) - 3 : at >= before.recall;
-    return { firstChanged: at, messages: next?.length || 0, lostTokens: lost, followsHistory };
+    const appendsOnly = at >= (prev?.length || 0);
+    return { firstChanged: at, messages: next?.length || 0, lostTokens: lost, followsHistory,
+        changedPrev: appendsOnly ? null : diffSnippet(prev?.[at]),
+        changedNext: appendsOnly ? null : diffSnippet(next?.[at]) };
 }
 
 /**

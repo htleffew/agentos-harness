@@ -128,7 +128,7 @@
   {
    "id": "constraint.hw.unreliable-turn",
    "label": "Unreliable Turn",
-   "text": "THIS TURN: The narration is compromised. Something in this response is not true, or not the whole truth. The narrator is rationalizing, omitting, distorting, or outright lying. A fight scene where the narrator minimizes the POV character's aggression. A memory that's been edited to make the rememberer look better. A description of someone that's warped by jealousy or desire. {{user}} should be able to detect the distortion if they're paying attention: something doesn't add up, the tone doesn't match the events, a detail contradicts something established. Don't announce the unreliability. Let it sit there like a crack in a mirror.",
+   "text": "THIS TURN: The narration is compromised. Something in this response is not true, or not the whole truth. The narrator is rationalizing, omitting, distorting, or outright lying. A fight scene where the narrator minimizes the active character's aggression. A memory that's been edited to make the rememberer look better. A description of someone that's warped by jealousy or desire. {{user}} should be able to detect the distortion if they're paying attention: something doesn't add up, the tone doesn't match the events, a detail contradicts something established. Don't announce the unreliability. Let it sit there like a crack in a mirror.",
    "source": {
     "author": "HawThorne author",
     "work": "HawThorne V3, loadout General",

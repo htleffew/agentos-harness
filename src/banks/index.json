@@ -1,5 +1,5 @@
 {
- "version": 2,
+ "version": 3,
  "banks": [
   {
    "id": "genre",
@@ -13,7 +13,7 @@
    "name": "Tone",
    "kind": "both",
    "adult": false,
-   "count": 49
+   "count": 58
   },
   {
    "id": "situation",
@@ -48,7 +48,7 @@
    "name": "What it puts at stake",
    "kind": "event",
    "adult": false,
-   "count": 0
+   "count": 16
   },
   {
    "id": "consequence",
@@ -167,14 +167,49 @@
    "name": "Narrative distance",
    "kind": "style",
    "adult": false,
-   "count": 11
+   "count": 12
+  },
+  {
+   "id": "dialogue_dynamics",
+   "name": "Dialogue dynamics",
+   "kind": "style",
+   "adult": false,
+   "count": 4
+  },
+  {
+   "id": "environment_stance",
+   "name": "Environment stance",
+   "kind": "style",
+   "adult": false,
+   "count": 3
+  },
+  {
+   "id": "temporal_perception",
+   "name": "Temporal perception",
+   "kind": "style",
+   "adult": false,
+   "count": 3
+  },
+  {
+   "id": "sensory_dominance",
+   "name": "Sensory dominance",
+   "kind": "style",
+   "adult": false,
+   "count": 4
+  },
+  {
+   "id": "tonal_volatility",
+   "name": "Tonal volatility",
+   "kind": "style",
+   "adult": false,
+   "count": 3
   },
   {
    "id": "thoughts",
    "name": "Internal thoughts",
    "kind": "style",
    "adult": false,
-   "count": 3
+   "count": 4
   },
   {
    "id": "showtell",
@@ -237,7 +272,7 @@
    "name": "Writing habits",
    "kind": "style",
    "adult": false,
-   "count": 25
+   "count": 27
   },
   {
    "id": "pov",

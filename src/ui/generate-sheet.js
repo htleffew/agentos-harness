@@ -1,7 +1,7 @@
 // The Generate sheet (DESIGN.md 4.4): one small bottom sheet with an optional text box and one
 // Generate button, for Options, Swipe, Continue and Impersonate. Opening it makes no request.
 import { h, holdOpenDrawer } from './dom.js';
-import { costWords, QUICK_ACTION_KINDS } from '../quick-actions.js';
+import { costWords, kindOf, QUICK_ACTION_KINDS } from '../quick-actions.js';
 
 const truncate = (text, length = 70) => {
     const plain = String(text || '').replace(/\s+/g, ' ').trim();
@@ -9,6 +9,32 @@ const truncate = (text, length = 70) => {
 };
 const icon = name => h('i', { class: `fa-solid ${name}`, 'aria-hidden': 'true' });
 const dot = () => h('span', { class: 'ri-bar-dot', 'aria-hidden': 'true' });
+
+// 14.8: the canned Reply Suggestions categories generate at once in the background. Director and
+// Custom pins open the clean pre-flight sheet first, with the "Where should the scene go?" box.
+export const OPTION_CATEGORIES = Object.freeze(['Context-Aware', 'Plot Twist', 'New Character', 'Spicy', 'Genre']);
+
+/** How a Reply Suggestions pin opens: 'category' (background at once), 'director', 'custom', or '' when it is not an Options pin. */
+export function optionsPinMode(action) {
+    if (kindOf(action) !== 'options') return '';
+    if (action.requiresDirection || /director/i.test(`${action.id || ''} ${action.title || ''}`)) return 'director';
+    if (action.origin === 'built-in'
+        || OPTION_CATEGORIES.some(name => name.toLowerCase() === String(action.title || '').trim().toLowerCase())) return 'category';
+    return 'custom';
+}
+
+/** 14.8 bug 1: one short route badge for the sheet header; the full fallback chain moves behind the header's tap-to-toggle detail. */
+export function routeBadge(detail) {
+    const text = String(detail || '').trim();
+    if (!text) return '';
+    const first = text.split('. ')[0].trim();
+    if (/^Automatic: /.test(first)) {
+        const today = text.match(/Runs first today: (.+)$/);
+        if (!today) return 'Automatic';
+        return today[1].replace(/\s*\([^)]*\)/g, '').replace(/^[A-Za-z ]+: /, '').trim();
+    }
+    return first.replace(/^Fixed: /, '').replace(/\s*\([^)]*\)/g, '').trim() || text;
+}
 
 /** Everything the sheet says for an action of a kind, kept pure so it can be tested without a page. */
 export function sheetText(kind, action, connection = '') {
@@ -26,7 +52,9 @@ export function sheetText(kind, action, connection = '') {
         cost: costWords(kind, connection),
         call: def.call,
         dot: def.call === 'extra',
-        boxLabel: def.boxLabel,
+        // 14.8 bug 3: the Options pre-flight asks where the scene goes on a Director pin; the standing
+        // prompt tucks behind the fold for every Options sheet, so category pins keep the plain labels.
+        boxLabel: kind === 'options' && optionsPinMode(action) === 'director' ? 'Where should the scene go?' : def.boxLabel,
         generate,
         saved,
     };
@@ -153,7 +181,7 @@ export const generateSheetOpen = () => current;
  * @param {HTMLElement} [options.returnFocus]
  * @param {object} [options.prompt] B79: the action's standing prompt (see promptBlock); the sheet shows it above the box
  */
-export function openGenerateSheet({ kind, action, connection = '', draft = '', onGenerate, onClose, onEdit, returnFocus, prompt }) {
+export function openGenerateSheet({ kind, action, connection = '', routeDetail = '', draft = '', onGenerate, onClose, onEdit, returnFocus, prompt }) {
     current?.close({ reason: 'replaced' });
     const text = sheetText(kind, action, connection);
     const doc = globalThis.document;
@@ -170,24 +198,61 @@ export function openGenerateSheet({ kind, action, connection = '', draft = '', o
     const error = h('p', { class: 'ri-gsheet-error', role: 'alert', hidden: true });
     const results = h('div', { class: 'ri-gsheet-results', 'data-ri-results-mount': '', hidden: true, 'aria-live': 'polite' });
     const title = h('h2', { class: 'ri-gsheet-title', id: titleId, tabIndex: -1 }, text.title);
+    // 14.8 bug 1: the header shows the short route badge; the full fallback chain sits behind a tap-to-toggle detail.
+    const detail = routeDetail && routeDetail !== text.cost
+        ? h('p', { class: 'ri-gsheet-route-detail', hidden: true }, routeDetail) : null;
+    const costNodes = [text.dot && dot(), icon(text.call === 'extra' ? 'fa-microchip' : 'fa-comment'), text.cost];
+    const cost = detail
+        ? h('button', { type: 'button', class: 'ri-gsheet-cost ri-gsheet-cost-toggle', 'data-call': text.call, 'aria-expanded': 'false',
+            onclick: () => { const open = detail.hidden; detail.hidden = !open; cost.setAttribute('aria-expanded', String(open)); } },
+            ...costNodes)
+        : h('p', { class: 'ri-gsheet-cost', 'data-call': text.call }, ...costNodes);
     const standing = prompt ? promptBlock(prompt, titleId) : null;
+    // 14.8 bug 3: the Options pre-flight tucks the standing prompt behind a fold; a kept edit opens it.
+    const standingWrap = standing && kind === 'options'
+        ? h('details', { class: 'ri-gsheet-prompt-fold', open: !!prompt.draft }, h('summary', {}, 'Standing prompt'), standing.element)
+        : null;
     const close = h('button', { type: 'button', class: 'ri-bar-btn ri-bar-btn-text', 'data-ri-close': '', onclick: () => sheet.close({ reason: 'close' }) }, 'Close');
+    // 14.8: the results sheet expands to 85% of the screen; Minimize collapses it into the composer bar's
+    // status slot without cancelling a run or discarding results.
+    const expand = h('button', { type: 'button', class: 'ri-bar-btn ri-bar-btn-text', 'data-ri-expand': '', hidden: true, 'aria-pressed': 'false',
+        onclick: () => {
+            const open = element.dataset.expanded !== 'true';
+            if (open) element.dataset.expanded = 'true'; else delete element.dataset.expanded;
+            expand.setAttribute('aria-pressed', String(open));
+            expand.textContent = open ? 'Fold' : 'Expand';
+        } }, 'Expand');
+    const minimize = h('button', { type: 'button', class: 'ri-bar-btn ri-bar-btn-text', 'data-ri-minimize': '', onclick: () => sheet.minimize() }, 'Minimize');
     const element = h('section', { class: 'ri-gsheet', role: 'dialog', 'aria-modal': 'false', 'aria-labelledby': titleId, 'data-kind': kind },
         h('div', { class: 'ri-gsheet-grab', 'aria-hidden': 'true' }),
         h('header', { class: 'ri-gsheet-head' },
             h('div', { class: 'ri-gsheet-titles' }, title,
-                h('p', { class: 'ri-gsheet-cost', 'data-call': text.call }, text.dot && dot(), icon(text.call === 'extra' ? 'fa-microchip' : 'fa-comment'), text.cost)),
+                cost, detail),
+            kind === 'options' && h('div', { class: 'ri-gsheet-tools' }, expand, minimize),
             close),
         h('div', { class: 'ri-gsheet-body' },
             h('p', { class: 'ri-gsheet-saved' }, h('span', {}, text.saved),
                 onEdit && h('button', { type: 'button', class: 'ri-bar-icon', 'aria-label': `Edit ${text.title}`, onclick: () => { sheet.close({ reason: 'edit' }); onEdit(); } }, icon('fa-pencil'))),
-            standing?.element,
+            standingWrap || standing?.element,
             h('label', { class: 'ri-gsheet-label', for: `${titleId}-box` }, text.boxLabel),
             box,
             error,
             h('div', { class: 'ri-gsheet-actions' }, generate),
             results));
     box.id = `${titleId}-box`;
+
+    // Expand means something while the sheet carries results or a running request; otherwise the height
+    // follows the content, so the toggle hides and a stale expanded state clears.
+    const updateTools = () => {
+        if (kind !== 'options') return;
+        const active = element.dataset.results === 'true' || element.dataset.running === 'true';
+        expand.hidden = !active;
+        if (!active && element.dataset.expanded) {
+            delete element.dataset.expanded;
+            expand.setAttribute('aria-pressed', 'false');
+            expand.textContent = 'Expand';
+        }
+    };
 
     const viewport = globalThis.visualViewport;
     // Safety net for a keyboard that overlays the page: keep the sheet's bottom on the visible viewport.
@@ -236,7 +301,10 @@ export function openGenerateSheet({ kind, action, connection = '', draft = '', o
             standing?.setDisabled(busy);
             if (label) generate.firstChild.textContent = label;
             else generate.firstChild.textContent = text.generate;
+            updateTools();
         },
+        /** 14.8: collapse into the composer bar's status slot; a running request keeps going and results stay cached. */
+        minimize() { sheet.close({ reason: 'minimize' }); },
         /** An inline error with its recovery controls (Retry, Connection settings). */
         showError(message, ...controls) {
             error.replaceChildren(icon('fa-triangle-exclamation'), h('span', {}, h('strong', {}, 'Failed. '), message),
@@ -248,6 +316,7 @@ export function openGenerateSheet({ kind, action, connection = '', draft = '', o
             results.replaceChildren(...nodes);
             results.hidden = !nodes.length;
             element.dataset.results = String(!!nodes.length);
+            updateTools();
         },
         clearBox() { box.value = ''; grow(); },
         close({ reason = 'close', fromHistory = false } = {}) {

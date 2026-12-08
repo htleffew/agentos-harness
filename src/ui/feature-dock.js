@@ -4,7 +4,7 @@ import { destinationId } from './destinations.js';
 const groups = [
     ['story','Story now','fa-book-open','story',['state','opening','corrections','portrayal','emotion','speakers']],
     ['pictures','Pictures','fa-image','story',['scene-pictures','person','image-desk']],
-    ['direction','Story controls','fa-compass','direction',['instructions','events','style','set-rules','story-rules','stat-sheets','goals','story-outline','writing','inline-notes','story-rules-link']],
+    ['direction','Story controls','fa-compass','direction',['plot-goals','events','goals','story-rules','set-rules','story-outline','living-world','dice-stats','stat-sheets','style','writing','instructions','inline-notes','story-rules-link']],
     ['quick','Quick actions','fa-bolt','reply',['quick-bar','quick-library']],
     ['memory','Memory and World Info','fa-book-atlas','story',['world','memory','books','tracker-book','books-memory','facts','plots']],
     ['voice','Voice','fa-volume-high','story',['voices']],

@@ -11,8 +11,9 @@
 // The first half is pure (the record from an assembled request, the reasons, the rows); the second half wires the host
 // and draws the page. Nothing here calls a model.
 import { h, button, section, chip } from './dom.js';
-import { layoutOf, tokensOf, prefixReport, SIZE_CAPS } from '../memory/inject.js';
+import { layoutOf, tokensOf, prefixReport, waterfall as waterfallOf, SIZE_CAPS } from '../memory/inject.js';
 import { registerPage } from './page-registry.js';
+import { editNextSendArmed, toggleEditNextSend, interceptEditNextSend } from './prompt-edit-modal.js';
 
 export const WHAT_WAS_SENT_PAGE = 'what-was-sent';
 
@@ -107,6 +108,7 @@ export function buildSentRecord({ messages = [], recall = null, held = null, res
         v: SENT_VERSION, at, type, chatId,
         chapter: chapter ? { ids: [...(chapter.ids || [])], full: [...(chapter.full || [])], condensedFrom: chapter.condensedFrom || '', condensedAt: chapter.condensedAt || null, tokens: layout.tokens.view || chapter.tokens || 0 } : null,
         recall: recalled, held: heldOut,
+        waterfall: waterfallOf(messages),
         sizes: { view: layout.tokens.view, recall: layout.tokens.recall, instruction: layout.tokens.instruction, tracker: trackerTokens, depth0: tokensOf(blocks.depth0), total, ceiling: caps.ceiling, caps: { view: caps.view, recall: caps.recall, tracker: caps.tracker } },
         cache: previous ? prefixReport(previous, messages.map(m => ({ role: m.role, content: plain(m.content) }))) : null,
         tracker: { entries: trackerRows, tokens: trackerTokens, cap: caps.tracker, reply: trackerReply },
@@ -281,7 +283,13 @@ export async function startWhatWasSent() {
         const values = list instanceof Map ? [...list.values()] : Array.isArray(list) ? list : [];
         for (const e of values) if (String(e?.world || '').startsWith(Hx.storyWorldBook.TRACKER_PREFIX) && !turn.tracker.some(t => t.world === e.world && t.uid === e.uid)) turn.tracker.push({ world: e.world, uid: e.uid, comment: e.comment, content: e.content });
     });
-    on('CHAT_COMPLETION_PROMPT_READY', data => { onSendReady(data).catch(error => console.warn(Hx.st.LOG, 'what was sent', error)); });
+    on('CHAT_COMPLETION_PROMPT_READY', data => {
+        // The optional single-shot editor runs first, so the saved record reflects the list that goes out after an edit.
+        interceptEditNextSend(data)
+            .catch(error => console.warn(Hx.st.LOG, 'edit next send', error))
+            .then(() => onSendReady(data))
+            .catch(error => console.warn(Hx.st.LOG, 'what was sent', error));
+    });
     on('MESSAGE_RECEIVED', index => { onReplyLanded(index).catch(error => console.warn(Hx.st.LOG, 'what was sent', error)); });
     for (const name of ['GENERATION_ENDED', 'GENERATION_STOPPED']) on(name, () => { turn.active = false; });
     on('CHAT_CHANGED', () => { turn.active = false; turn.pending = null; previous = null; kept.clear(); });
@@ -292,6 +300,73 @@ export async function startWhatWasSent() {
 const n = v => Number(v || 0).toLocaleString();
 const kv = (k, v) => h('div', { class: 'ri-kv' }, h('span', { class: 'ri-k' }, k), h('span', { class: 'ri-v' }, v));
 const when = at => (at ? new Date(at).toLocaleString() : 'not yet');
+
+/** The waterfall rows with a running total, so a reader can see how the request grows message by message. */
+export function waterfallRows(waterfall = []) {
+    let cumulative = 0;
+    return (waterfall || []).map((row, i) => {
+        const tokens = Number(row?.tokens) || 0;
+        cumulative += tokens;
+        return { index: Number.isInteger(row?.index) ? row.index : i, role: row?.role || '', label: row?.label || '',
+            tokens, preview: row?.preview || '', cumulative };
+    });
+}
+
+// Inline styles keep the cache boundary visible even where these classes have no stylesheet rule yet.
+const WF_STYLE = {
+    row: { display: 'flex', flexWrap: 'wrap', gap: '6px', alignItems: 'baseline', padding: '3px 6px', borderLeft: '3px solid transparent' },
+    cached: { borderLeft: '3px solid #2f9e6e', background: 'rgba(47, 158, 110, .08)' },
+    reprocessed: { borderLeft: '3px solid #b26a00', background: 'rgba(178, 106, 0, .08)' },
+    zone: { fontSize: 'var(--ri-type-help, 12px)', fontWeight: 700, letterSpacing: '.06em', color: 'var(--ri-text-muted, #666)', margin: '4px 0 2px' },
+    break: { listStyle: 'none', margin: '6px 0', padding: '4px 6px', fontWeight: 700, letterSpacing: '.04em',
+        borderTop: '1px dashed #b26a00', borderBottom: '1px dashed #b26a00' },
+    preview: { flex: '1 1 100%', color: 'var(--ri-text-muted, #666)', fontSize: 'var(--ri-type-help, 12px)', overflowWrap: 'anywhere' },
+    diff: { display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px', marginTop: '6px' },
+    side: { minWidth: 0 },
+    pre: { whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', margin: 0, padding: '6px', background: 'rgba(0, 0, 0, .06)', borderRadius: '4px', maxHeight: '9em', overflow: 'auto' },
+};
+
+function waterfallRow(row) {
+    const style = { ...WF_STYLE.row, ...(row.cached === true ? WF_STYLE.cached : row.cached === false ? WF_STYLE.reprocessed : {}) };
+    return h('li', { class: 'ri-wf-row', style, 'data-ri-wf-index': String(row.index), 'data-ri-wf-label': row.label,
+        'data-ri-wf-cached': row.cached ? 'true' : 'false' },
+        h('span', { class: 'ri-wf-n' }, `#${row.index + 1}`),
+        h('span', { class: 'ri-wf-role' }, row.role || 'message'),
+        h('span', { class: 'ri-wf-label' }, row.label),
+        h('span', { class: 'ri-wf-tokens' }, `${n(row.tokens)} tokens`),
+        h('span', { class: 'ri-wf-cum' }, `${n(row.cumulative)} in all`),
+        row.preview ? h('span', { class: 'ri-wf-preview', style: WF_STYLE.preview }, row.preview) : null);
+}
+
+function waterfallDiff(cache) {
+    const side = (title, part) => h('div', { class: 'ri-wf-diff-side', style: WF_STYLE.side },
+        h('div', { class: 'ri-label' }, title),
+        part ? h('pre', { class: 'ri-wf-diff-text', style: WF_STYLE.pre }, `${part.role}: ${part.text || '(empty)'}`) : h('p', { class: 'ri-muted' }, 'No message here.'));
+    return h('div', { class: 'ri-wf-diff', style: WF_STYLE.diff, 'data-ri-wf-diff': '' },
+        side('Previous', cache.changedPrev), side('Current', cache.changedNext));
+}
+
+/**
+ * The prompt waterfall: every message in order with its role, label, own tokens and running total. With a cache report it
+ * marks the messages the provider keeps (CACHED PREFIX) and the first message it reprocesses (CACHE BREAK), then shows the
+ * differing message from each request side by side.
+ */
+export function promptWaterfallView(waterfall = [], cache = null) {
+    const rows = waterfallRows(waterfall);
+    const at = cache && Number.isInteger(cache.firstChanged) ? cache.firstChanged : null;
+    if (at !== null) rows.forEach(row => { row.cached = row.index < at; });
+    const kids = [];
+    if (at !== null && at > 0) kids.push(h('div', { class: 'ri-wf-zone', style: WF_STYLE.zone, 'data-ri-wf-zone': 'cached' }, `CACHED PREFIX: messages 1 to ${at}`));
+    const list = h('ol', { class: 'ri-waterfall', 'data-ri-waterfall': '' });
+    for (const row of rows) {
+        if (at !== null && row.index === at) list.append(h('li', { class: 'ri-wf-break', style: WF_STYLE.break, 'data-ri-wf-break': '' }, 'CACHE BREAK · REPROCESSED'));
+        list.append(waterfallRow(row));
+    }
+    kids.push(list);
+    if (at !== null && at >= rows.length && !cache?.changedPrev && !cache?.changedNext) kids.push(h('p', { class: 'ri-help' }, 'The whole request matches the previous one.'));
+    if (cache?.changedPrev || cache?.changedNext) kids.push(waterfallDiff(cache));
+    return h('div', { class: 'ri-waterfall-wrap' }, kids);
+}
 
 /** The parts of section 11 for one record. app opens the source reply's history in Story World. */
 export function sentView(record, { app = null, essentials = null, fired = [], roll = null, receipts = [], note = '' } = {}) {
@@ -327,6 +402,7 @@ export function sentView(record, { app = null, essentials = null, fired = [], ro
         kv('Chapter view', `${n(s.view)} of ${n(s.caps.view)} tokens`), kv('Recall block', `${n(s.recall)} of ${n(s.caps.recall)} tokens`),
         kv('Tracker World Info book', `${n(s.tracker)} of ${n(s.caps.tracker)} tokens`), kv('Memory notes', `${n(s.instruction)} tokens`), kv('Depth 0', `${n(s.depth0)} tokens`),
         kv('Whole request', record.next ? 'Known when it is sent' : `${n(s.total)} of ${n(s.ceiling)} tokens`))));
+    if (record.waterfall?.length) parts.push(section('Prompt waterfall', promptWaterfallView(record.waterfall, record.cache)));
     parts.push(section('Cache', record.cache
         ? h('p', { class: 'ri-help', 'data-ri-cache': '' }, `First changed message: ${n(record.cache.firstChanged + 1)} of ${n(record.cache.messages)}, and about ${n(record.cache.lostTokens)} tokens after it are reprocessed. ${record.cache.followsHistory ? 'The change comes after the chat history.' : 'The change starts before the chat history.'}`)
         : h('p', { class: 'ri-muted' }, record.next ? 'Known when it is sent.' : 'First request of this chat in this session.')));
@@ -346,6 +422,19 @@ export function sentView(record, { app = null, essentials = null, fired = [], ro
     if (blocks.length) parts.push(h('details', { class: 'ri-card ri-tight' }, h('summary', {}, record.next ? 'Previewed memory blocks' : 'The blocks as they went out'),
         blocks.map(([name, text]) => h('div', {}, h('div', { class: 'ri-label' }, name), h('pre', { class: 'ri-sent-block' }, text)))));
     return parts;
+}
+
+/** The "Edit next send (1x)" toggle: the label and pressed state follow the one-shot editor's arm. */
+export function editNextSendControl() {
+    const sync = () => {
+        const on = editNextSendArmed();
+        control.textContent = on ? 'Edit next send armed' : 'Edit next send (1x)';
+        control.setAttribute('aria-pressed', String(on));
+    };
+    const control = button('', () => { toggleEditNextSend(); sync(); },
+        { kind: 'ghost', title: 'Open the next request in an editor before it is sent. It turns off after that one send.' });
+    sync();
+    return control;
 }
 
 /** A roll as one line: route, margin and degree (7.7). */
@@ -376,7 +465,10 @@ async function fillWhatWasSent(body, app) {
         [...replies].reverse().map(i => h('option', { value: String(i), selected: target === i }, `Reply ${i}${i === replies.at(-1) ? ' (latest)' : ''}`)));
     const holder = h('div', { 'data-ri-sent-view': target === null ? 'next' : String(target) }, h('p', { class: 'ri-muted' }, 'Loading...'));
     body.append(h('p', { class: 'ri-help' }, 'For an earlier reply, the view shows the copy saved when the request was sent.'),
-        h('div', { class: 'ri-field' }, h('div', { class: 'ri-label' }, 'Request'), picker), holder);
+        h('div', { class: 'ri-field' }, h('div', { class: 'ri-label' }, 'Request'), picker),
+        h('div', { class: 'ri-field' }, h('div', { class: 'ri-label' }, 'Before the next send'), editNextSendControl(),
+            h('p', { class: 'ri-help' }, 'Armed, the next request opens in an editor before it goes out. It turns off after that one send.')),
+        holder);
     const note = Hx.storyWorldBook.generatedBookNote();
     try {
         if (target === null) {

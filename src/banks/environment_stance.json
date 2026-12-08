@@ -1,0 +1,42 @@
+{
+ "id": "environment_stance",
+ "name": "Environment stance",
+ "kind": "style",
+ "version": 1,
+ "adult": false,
+ "items": [
+  {
+   "id": "environment-stance.wbu.mirroring",
+   "label": "Mirroring",
+   "text": "The surroundings Mirror the conflict: weather, light and sound follow the scene's tension, so rain arrives with the argument and the room warms when it eases.",
+   "source": {
+    "author": "UX overhaul design",
+    "work": "Living World & Causal Engine design notes",
+    "file": "docs/ux-overhaul/living-world-and-causal-engine-design.md",
+    "block": "Section 12.1"
+   }
+  },
+  {
+   "id": "environment-stance.wbu.indifferent",
+   "label": "Indifferent",
+   "text": "The physical world stays Indifferent: weather, light and noise proceed obliviously to what anyone suffers, and no detail of the setting takes a side.",
+   "source": {
+    "author": "UX overhaul design",
+    "work": "Living World & Causal Engine design notes",
+    "file": "docs/ux-overhaul/living-world-and-causal-engine-design.md",
+    "block": "Section 12.1"
+   }
+  },
+  {
+   "id": "environment-stance.wbu.hostile",
+   "label": "Hostile",
+   "text": "The surroundings turn Hostile: latches stick, tools break, ground gives way, and the terrain complicates every plan at the worst time.",
+   "source": {
+    "author": "UX overhaul design",
+    "work": "Living World & Causal Engine design notes",
+    "file": "docs/ux-overhaul/living-world-and-causal-engine-design.md",
+    "block": "Section 12.1"
+   }
+  }
+ ]
+}

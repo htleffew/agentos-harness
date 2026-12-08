@@ -15,6 +15,31 @@ const REACTION = /\b(?:jaw (?:worked|locked|clenched|tightened)|knuckles (?:whit
 const HALF = /\b(?:half|almost|nearly) (?:a )?(?:smile|smiles|smiled|laugh|laughs|laughed)\b/i;
 const FREEZE = /(?:^|[.!?]\s+)(?:he|she|they|[A-Z][\p{L}'-]+) (?:froze|went still|stood still|fell silent|stopped short)\./gu;
 const SOFT = /\b(?:it|that|this) (?:was|is) enough\b|\bfor now,? (?:that|it) was enough\b|\beverything (?:was|would be) (?:all right|okay|fine)\b/iu;
+// Layer 4 prose discipline toggles (design 12.2, 15.1): Anti-Resolution, Anti-Omniscience and Anti-Slop, extending
+// B91 through the same pattern registry. Each family checks only when its caller passes the toggle on.
+const NEAT = /\b(?:in the end|at last|finally)\b[^.!?]*\b(?:peace|calm|whole|settled|well|right)\b/iu;
+const ALLWELL = /\ball was (?:well|right|calm|quiet)(?: again)?\b/iu;
+const OMNI = /\b(?:he|she|they|[A-Z][\p{L}'-]+) (?:knew|decided|planned|intended|could tell)\b/gu;
+const SLOP_ASSERT = /\b(?:no doubt|without a doubt|undoubtedly|everyone knew|there was no (?:question|mistaking))\b/iu;
+const SLOP_INTERIOR = /\bthought to (?:himself|herself|itself)\b/iu;
+const SLOP_PHYSICAL = /\b(?:shook|trembled|hammered|raced|twisted|knotted|clenched|turned) with (?:fear|dread|rage|anger|grief|joy|excitement|anticipation|panic)\b/iu;
+const SLOP_PROGRESS = /\b(?:the (?:silence|moment|pause) (?:stretched|lingered|deepened)|time (?:seemed to slow|stood still|slowed to a crawl)|for (?:a long|an endless) (?:moment|while|stretch))\b/iu;
+const disciplineOn = (discipline, key) => !!(discipline && discipline[key]);
+
+/**
+ * The forward half of the prose discipline toggles: one short cue per enabled check, sent with the reply so the
+ * model writes by the same rules the local checks screen for. Empty when every toggle is off.
+ */
+export function proseDisciplinePrompt(discipline) {
+    const lines = [];
+    if (disciplineOn(discipline, 'slop')) lines.push(
+        'Banned patterns: state facts directly, with no negative parallelism or litotes. Drop filter verbs such as felt, realized, seemed, noticed and watched. Do not label a feeling with a stock body response such as a slack jaw or shaking hands. Advance the physical scene instead of re-describing unchanged clothes, rooms or the same frozen moment.');
+    if (disciplineOn(discipline, 'omniscience')) lines.push(
+        'Keep knowledge local: no shared convenience knowledge, no stranger who already knows a name or fact, and no thoughts or plans of another character until they act or speak.');
+    if (disciplineOn(discipline, 'resolution')) lines.push(
+        'End mid-tension. Let the moment stand without forced comfort, a moral verdict or a tidy wrap-up.');
+    return lines.length ? lines.join('\n') : '';
+}
 
 const patterns = {
     echo: ['echoed a span of player wording', 'Answer the player’s meaning in the speaker’s own words.'],
@@ -32,6 +57,12 @@ const patterns = {
     hedging: ['used a half measure', 'Commit the expression fully or leave it out.'],
     freeze: ['stopped the beat with a freeze', 'Keep the action moving and let the response carry the beat.'],
     softclose: ['stated a reassuring verdict', 'Let the moment stand without a verdict.'],
+    resolution: ['closed a scene with a neat wrap-up', 'End mid-tension. Let the moment stand without comfort, verdicts or a tidy summary.'],
+    omniscience: ['stated unshared knowledge as fact', 'Let the POV character infer from what they see, hear and do. Keep other people\'s thoughts and plans out of the narration until they act or speak.'],
+    'slop-assert': ['asserted a definitive verdict', 'Let the scene show the fact. Drop verdicts about what everyone thinks or what is obvious.'],
+    'slop-interior': ['summarized thinking instead of showing it', 'Give the thought as concrete words or an action. Do not summarize the thinking.'],
+    'slop-physical': ['labeled the feeling a body stands for', 'Let the body act and let the feeling go unnamed.'],
+    'slop-progress': ['stalled the scene with a frozen moment', 'Move the scene forward: land a decision, an arrival or a change.'],
 };
 
 const semanticPatterns = ['reaction-echo', 'recap', 'voice', 'pacing', 'narration'];
@@ -118,7 +149,7 @@ const afterHeader = prose => (parseSceneHeader(prose) ? String(prose).replace(/^
 const firstSeven = prose => words(afterHeader(prose)).slice(0, 7).join(' ');
 const endsWithQuestion = prose => /\?[”"'’*\])]*\s*$/.test(prose);
 
-function localMatches(row, rows, avoid, { craft = false } = {}) {
+function localMatches(row, rows, avoid, { craft = false, discipline = null } = {}) {
     const { prose, player } = row;
     const echo = playerEcho(prose, player);
     const opening = firstSeven(prose);
@@ -163,6 +194,20 @@ function localMatches(row, rows, avoid, { craft = false } = {}) {
         const soft = narration.match(SOFT)?.[0];
         if (soft) mark('softclose', soft);
     }
+    if (disciplineOn(discipline, 'resolution')) {
+        const neat = (narration.match(NEAT) || narration.match(ALLWELL))?.[0];
+        if (neat) mark('resolution', neat.trim());
+    }
+    if (disciplineOn(discipline, 'omniscience')) {
+        const known = [...narration.matchAll(OMNI)].map(match => match[0].trim()).slice(0, 2);
+        if (known.length) mark('omniscience', known.join(', '));
+    }
+    if (disciplineOn(discipline, 'slop')) {
+        for (const [kind, family] of [['slop-assert', SLOP_ASSERT], ['slop-interior', SLOP_INTERIOR], ['slop-physical', SLOP_PHYSICAL], ['slop-progress', SLOP_PROGRESS]]) {
+            const hit = narration.match(family)?.[0];
+            if (hit) mark(kind, hit.trim());
+        }
+    }
     return { matches, recentMatches };
 }
 
@@ -184,8 +229,8 @@ function targetNotes(prose, target) {
     return notes;
 }
 
-function localNotes(row, rows, avoid, { craft = false, target = null } = {}) {
-    const { matches } = localMatches(row, rows, avoid, { craft });
+function localNotes(row, rows, avoid, { craft = false, discipline = null, target = null } = {}) {
+    const { matches } = localMatches(row, rows, avoid, { craft, discipline });
     const malformed = row.prose.split('\n').filter(line=>/^\[[^\]\n]{1,64}\][ \t]*[“"]/.test(line) && !/(?:“[^”]+”|"[^"]+")/.test(line)).length;
     const labels = {
         echo: 'Player wording echoed',
@@ -200,6 +245,12 @@ function localNotes(row, rows, avoid, { craft = false, target = null } = {}) {
         hedging: 'Half smile or almost laugh',
         freeze: 'Freeze used as the whole reaction',
         softclose: 'Reassuring phrase',
+        resolution: 'Neat wrap-up ending',
+        omniscience: 'Unshared knowledge stated as fact',
+        'slop-assert': 'Definitive assertion',
+        'slop-interior': 'Summarized thinking',
+        'slop-physical': 'Labeled physicality',
+        'slop-progress': 'Stalled moment',
     };
     const notes = [...matches].flatMap(([kind,evidence]) => {
         if (kind === 'question' && rows.filter(other=>endsWithQuestion(other.prose)).length < 3) return [];
@@ -251,9 +302,9 @@ function liveAudits(rows, owner) {
     });
 }
 
-function nudgeFor(rows, owner, avoid, { craft = false } = {}) {
+function nudgeFor(rows, owner, avoid, { craft = false, discipline = null } = {}) {
     const byKind = new Map();
-    const results = rows.map(row => localMatches(row, rows, avoid, { craft }));
+    const results = rows.map(row => localMatches(row, rows, avoid, { craft, discipline }));
     const { matches, recentMatches } = results.at(-1);
     for (const kind of matches.keys()) {
         const evidence = recentMatches.get(kind) ?? results.flatMap((result,index) => result.matches.has(kind) ? [rows[index].source] : []);
@@ -290,7 +341,7 @@ function auditPrompt(count) {
 }
 
 /** Run during an ordinary reply only. Source excerpts and configured preference words remain local. */
-export function prepareProseDiagnostics(chat, {mode, audit = false, fresh = false, state, avoid, craft = false, connection} = {}) {
+export function prepareProseDiagnostics(chat, {mode, audit = false, fresh = false, state, avoid, craft = false, discipline = null, connection} = {}) {
     if (mode !== 'normal' || fresh) return null;
     const rows = timeline(chat);
     const owner = rows.at(-1);
@@ -299,7 +350,7 @@ export function prepareProseDiagnostics(chat, {mode, audit = false, fresh = fals
     const key = sourceKey(owner.source);
     const ledger = state?.proseDiagnostics;
     const spent = ledger?.chatId === chatId && (ledger.spent || []).includes(key);
-    const nudge = spent ? [] : nudgeFor(rows, owner, avoid, { craft });
+    const nudge = spent ? [] : nudgeFor(rows, owner, avoid, { craft, discipline });
     const candidates = audit ? rows.filter(row=>!row.hidden).map((row,index)=>({ ...row, saved:undefined, label:`R${index+1}` })) : [];
     const ask = auditPrompt(candidates.length);
     const nudgePrompt = nudge.length ? ['Current writing guidance', ...nudge.map(nudgeText)].join('\n') : '';
@@ -322,7 +373,7 @@ export function confirmProseDiagnostics(plan, messages) {
 }
 
 /** Called after cleaning and accepting prose. Consume one-use guidance only after that acceptance. */
-export function acceptProseDiagnostics(chat, index, {plan, findings = [], avoid, craft = false, target = null, metrics = false, legacyNotes = [], eligible = true, state} = {}) {
+export function acceptProseDiagnostics(chat, index, {plan, findings = [], avoid, craft = false, discipline = null, target = null, metrics = false, legacyNotes = [], eligible = true, state} = {}) {
     if (!eligible) return { story:false };
     const chatId = String(ctx().getCurrentChatId?.() || '');
     if (plan && plan.chatId !== chatId) plan = null;
@@ -330,7 +381,7 @@ export function acceptProseDiagnostics(chat, index, {plan, findings = [], avoid,
     const owner = rows.at(-1);
     if (owner?.index !== index) return null;
     const audits = auditedFindings(findings, plan?.candidates || [], plan?.confirmed);
-    const notes = [...legacyNotes.filter(note=>note.startsWith('New NPC names')), ...localNotes(owner, rows, avoid, { craft, target })];
+    const notes = [...legacyNotes.filter(note=>note.startsWith('New NPC names')), ...localNotes(owner, rows, avoid, { craft, discipline, target })];
     const delivered = plan?.nudge.length > 0 && plan.nudgeConfirmed !== false;
     const delivery = plan?.nudge.length ? {
         owner:plan.owner, outcome:plan.nudgeConfirmed===true ? 'confirmed' : delivered ? 'selected' : 'omitted', findings:plan.nudge,
@@ -350,7 +401,7 @@ export function acceptProseDiagnostics(chat, index, {plan, findings = [], avoid,
 }
 
 /** Revalidate each displayed evidence item against the currently selected revisions. */
-export function proseDiagnosticsNotes(chat, index, {avoid, craft = false, target = null, metrics = false} = {}) {
+export function proseDiagnosticsNotes(chat, index, {avoid, craft = false, discipline = null, target = null, metrics = false} = {}) {
     const saved = chat[index]?.extra?.[KEY]?.proseDiagnostics;
     if (!saved?.story) return null;
     // Later edits and swipes can change the active evidence of an earlier review. Retain its original receipt.
@@ -358,7 +409,7 @@ export function proseDiagnosticsNotes(chat, index, {avoid, craft = false, target
     const owner = atReply.at(-1);
     if (owner?.index !== index) return null;
     const current = sameRevision(owner.source,saved.source);
-    const notes = current ? saved.notes : localNotes(owner,atReply,avoid,{ craft, target });
+    const notes = current ? saved.notes : localNotes(owner,atReply,avoid,{ craft, discipline, target });
     const details = [];
     if (current) for (const audit of saved.audits) {
         const active = liveAudits(atReply,owner).find(finding=>finding.kind===audit.kind)?.evidence || [];

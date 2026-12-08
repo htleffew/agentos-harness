@@ -10,7 +10,16 @@ A section with a switch shows its settings only while the switch is on. Switches
 
 ### Status
 
-One line per route (a route is one place a model call can go, such as your desktop or a paid provider; see [how model calls work](help:model-calls)), each marked ready, down or over the monthly spend ceiling. Under them, how many background jobs wait and this month's paid spend. **Open Review, Context** opens [Review, Context](page:context), which shows what was and will be sent.
+One line per route (a route is one place a model call can go, such as your desktop or a paid provider; see [how model calls work](help:model-calls)), each marked ready, down or over the monthly spend ceiling. Under them, how many background jobs wait and this month's paid spend. **Open Review, Context** opens [Review, Context](page:context), which shows what was and was not sent.
+
+### Layer stats
+
+A strip of numbers for this chat, shown once a chat is open:
+
+- **Covered** counts the messages a saved chapter covers.
+- **Verbatim** counts the messages no chapter covers, which go in full.
+- **Chapter view**, **Recall block** and **Tracker book** show each memory block's size against its cap, or say it was not in the last request.
+- **Hiding** reads Assembly, Stored or Mark only, the choice made under How covered messages leave the prompt.
 
 ### Recall
 
@@ -19,12 +28,15 @@ Recall is the set of records and World Info entries chosen for one reply ([Words
 - **Books Recall manages** lists the World Info books switched to Recall on [Story, World Info](page:books).
 - **Search model** reads Keyword search on device, the instant search that runs inside the extension.
 - **Desktop booster** (Off) adds your desktop's own search when it answers.
+- **Pause memory updates** (Off) stops automatic chapter summaries, and the hiding they do, in every chat until you switch it back on. Saved chapters, records and the chat stay as they are.
 
 **More recall settings** holds:
 
 - **World Info recall**, the same switch as the section switch above, shown again as On or Off.
 - **Chapter summaries** (On), the same switch as the Chapters section switch below.
 - **Exclude summarized messages from prompts** (On) keeps the messages a saved chapter covers in the chat and out of what the model reads. It needs Chapter summaries on.
+- **How covered messages leave the prompt** offers Assembly, Stored and Mark only. Assembly leaves a covered message out while the request is built, Stored marks it hidden in the chat, and Mark only records the cover and leaves the message in.
+- **Repair orphan hides** puts messages back in prompts when a removed or changed chapter still marks them hidden; a message a saved chapter covers stays as it is.
 - **Where the notes are placed** starts at In the chat, above your last message. The other two choices put the notes with the World Info entries before or after the character, which needs that marker in the preset.
 - **How many messages up** (1; 0 is the very end of the chat) shows for the first placement.
 - **Messages read for names** (4) counts people named in that many recent messages as present when the reply has no scene header, the place, time and people line some replies open with.
@@ -75,7 +87,7 @@ The last four apply only to older chats still on the earlier memory, where Setti
 
 - Turning off **Memory on for this chat** stops filing and Recall in this chat; its records stay.
 - **Clear this chat's memory** asks which to clear. Model-made only keeps records you wrote or edited, locked records (records you locked against change) and stat sheets; Everything clears them all. Each has an Undo.
-- **Catch up this chat** files the replies not yet in memory, in order, and resumes if the app closes.
+- **Catch up this chat** files the replies not yet in memory, in order, and resumes if the app closes. The setup wizard offers the same catch-up for a chat whose replies are not saved yet.
 - **Rebuild from all chat history** retires every record a model made and catches up from the first message; **Undo rebuild** brings them back.
 - **Catch up by itself on free routes** (On) starts catch-up alone when 20 or more exchanges wait and a free route can do it well. Turned off, or with no such route, catch-up shows the route, calls, time and cost with Run now, Wait for the desktop and Not now.
 - **Continue in a new chat** starts a fresh chat with the same character and a carry-over World Info book holding the story so far. Type what the new chat should open on, tick **Write an opening message too** or **Leave secrets out of the book**, then tap **Write the synopsis and start**. The old chat stays unchanged.
@@ -85,6 +97,13 @@ The last four apply only to older chats still on the earlier memory, where Setti
 The review list shows each item that waits for you: a clash between the story and your own entry, an edit typed into a Memory book, a story event waiting for a book, or a change near a locked record. Each item has its buttons, such as Keep mine, Edit my entry, The story changed, File as my edit, Add to book and Dismiss.
 
 Only entries you wrote are checked against the story. Entries the extension wrote are left out: entries in the Memory books the extension writes or carries to a new chat, and the Tracker World Info book. Its own entries and lines follow the story in code instead: when the record they copy changes, they take the new text, and when it is retired they come out. An entry of its own that you edited counts as yours. Clashes found on its entries before this change are under **Taken off your list**, each with the reason and **Put it back**; one you put back reads "The extension wrote", with Edit the entry and Keep the entry.
+
+### Commands in the chat box
+
+- **/ri-memory** reports what memory filed for this chat: the replies filed, the messages covered, hidden and verbatim, whether updates are paused, the hiding mode, and, when there is a previous request to compare, the first message the provider sends again.
+- **/ri-prompt** reports the size of each memory block in the last assembled request against its cap. It says so plainly when no request has gone out yet in this chat.
+
+Both read the numbers already on this page and send nothing.
 
 ## Model calls and cost
 

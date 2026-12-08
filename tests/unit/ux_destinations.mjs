@@ -77,6 +77,7 @@ test('every built-in menu route explains itself, including fallback pages and li
     await import('../../src/ui/story-world.js');
     await import('../../src/ui/tracker-book.js');
     await import('../../src/ui/what-was-sent.js');
+    await import('../../src/ui/setup-wizard.js');
     await import('../../src/voice/ui.js');
     const { mountReplyTray } = await import('../../src/ui/reply-tray.js');
     const { mountQuickActions } = await import('../../src/ui/quick-actions.js');
@@ -91,7 +92,7 @@ test('every built-in menu route explains itself, including fallback pages and li
     assert.deepEqual(Object.fromEntries(dock.map(group => [group.id, group.pages.map(page => page.id)])), {
         story: ['state', 'opening', 'corrections', 'portrayal', 'emotion', 'speakers'],
         pictures: ['scene-pictures', 'person', 'image-desk'],
-        direction: ['instructions', 'events', 'style', 'set-rules', 'story-rules', 'stat-sheets', 'goals', 'story-outline', 'writing', 'inline-notes', 'story-rules-link'],
+        direction: ['plot-goals', 'events', 'goals', 'story-rules', 'set-rules', 'story-outline', 'living-world', 'dice-stats', 'stat-sheets', 'style', 'writing', 'instructions', 'inline-notes', 'story-rules-link'],
         quick: ['quick-bar', 'quick-library'],
         memory: ['world', 'memory', 'books', 'tracker-book', 'books-memory', 'facts', 'plots'],
         voice: ['voices'],

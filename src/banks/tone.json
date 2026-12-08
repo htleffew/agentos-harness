@@ -8,7 +8,7 @@
   {
    "id": "tone.wb.absurdist",
    "label": "Absurdist",
-   "text": "Absurdist: Causality and logic do not govern; always inject silly, inappropriate events and reactions that occur randomly in the world and from characters without justification and explanation, even from POV character and named characters.",
+   "text": "Absurdist: Causality and logic do not govern; always inject silly, inappropriate events and reactions that occur randomly in the world and from characters without justification and explanation, even from {{char}} and named NPCs.",
    "source": {
     "author": "Writer's Block Unlimited author",
     "work": "Writer's Block Unlimited 2.1",
@@ -432,6 +432,105 @@
     "work": "Writer's Block Unlimited 2.1",
     "file": "d0e016f1-Writers_Block_Unlimited_Version_2_1.json",
     "block": "Flashy"
+   }
+  },
+  {
+   "id": "tone.wbu.banal",
+   "label": "Banal",
+   "text": "The tone is Banal: the ordinary and the routine get a flat, matter-of-fact voice, and trivial details are treated with complete seriousness.",
+   "source": {
+    "author": "UX overhaul design",
+    "work": "Living World & Causal Engine design notes",
+    "file": "docs/ux-overhaul/living-world-and-causal-engine-design.md",
+    "block": "Section 12.1"
+   }
+  },
+  {
+   "id": "tone.wbu.clinical",
+   "label": "Clinical",
+   "text": "The tone is Clinical: precise, measured, and diagnostic. Emotion appears as observed data, and the prose stays exact even in horror or grief.",
+   "source": {
+    "author": "UX overhaul design",
+    "work": "Living World & Causal Engine design notes",
+    "file": "docs/ux-overhaul/living-world-and-causal-engine-design.md",
+    "block": "Section 12.1"
+   }
+  },
+  {
+   "id": "tone.wbu.eerie",
+   "label": "Eerie",
+   "text": "The tone is Eerie: something is wrong beneath the ordinary. Details do not add up, quiet prevails, and the wrongness stays unexplained.",
+   "source": {
+    "author": "UX overhaul design",
+    "work": "Living World & Causal Engine design notes",
+    "file": "docs/ux-overhaul/living-world-and-causal-engine-design.md",
+    "block": "Section 12.1"
+   }
+  },
+  {
+   "id": "tone.wbu.gothic",
+   "label": "Gothic",
+   "text": "The tone is Gothic: decay, old houses, family secrets, storm and candlelight, and feeling pressed to its limit against duty and ruin.",
+   "source": {
+    "author": "UX overhaul design",
+    "work": "Living World & Causal Engine design notes",
+    "file": "docs/ux-overhaul/living-world-and-causal-engine-design.md",
+    "block": "Section 12.1"
+   }
+  },
+  {
+   "id": "tone.wbu.melodramatic",
+   "label": "Melodramatic",
+   "text": "The tone is Melodramatic: feeling at full volume, coincidences and confrontations piled high, and every beat played to the back row without irony.",
+   "source": {
+    "author": "UX overhaul design",
+    "work": "Living World & Causal Engine design notes",
+    "file": "docs/ux-overhaul/living-world-and-causal-engine-design.md",
+    "block": "Section 12.1"
+   }
+  },
+  {
+   "id": "tone.wbu.mythic",
+   "label": "Mythic",
+   "text": "The tone is Mythic: the story is told as legend, with formal cadence, deeds larger than life, and consequences that outlive the people in them.",
+   "source": {
+    "author": "UX overhaul design",
+    "work": "Living World & Causal Engine design notes",
+    "file": "docs/ux-overhaul/living-world-and-causal-engine-design.md",
+    "block": "Section 12.1"
+   }
+  },
+  {
+   "id": "tone.wbu.noir",
+   "label": "Noir",
+   "text": "The tone is Noir: weary, wry, and morally gray. Everyone has an angle, the night is long, and every answer uncovers a worse question.",
+   "source": {
+    "author": "UX overhaul design",
+    "work": "Living World & Causal Engine design notes",
+    "file": "docs/ux-overhaul/living-world-and-causal-engine-design.md",
+    "block": "Section 12.1"
+   }
+  },
+  {
+   "id": "tone.wbu.nostalgic",
+   "label": "Nostalgic",
+   "text": "The tone is Nostalgic: the present is narrated through the pull of what was, with specific remembered details and the ache of things that do not come back.",
+   "source": {
+    "author": "UX overhaul design",
+    "work": "Living World & Causal Engine design notes",
+    "file": "docs/ux-overhaul/living-world-and-causal-engine-design.md",
+    "block": "Section 12.1"
+   }
+  },
+  {
+   "id": "tone.wbu.adaptive",
+   "label": "Adaptive",
+   "text": "The tone is Adaptive: the narrator tone derives each beat from the active character's ({{char}}) state and history, so the voice changes as they do.",
+   "source": {
+    "author": "UX overhaul design",
+    "work": "Living World & Causal Engine design notes",
+    "file": "docs/ux-overhaul/living-world-and-causal-engine-design.md",
+    "block": "Section 12.1"
    }
   },
   {

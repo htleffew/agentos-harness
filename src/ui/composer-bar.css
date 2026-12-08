@@ -384,6 +384,14 @@
 .ri-gsheet-cost { margin: 2px 0 0; font-size: var(--ri-type-help); color: var(--ri-text-muted); display: flex; align-items: center; gap: 6px; }
 .ri-gsheet-cost[data-call="extra"] { color: var(--ri-call); }
 .ri-gsheet-cost .ri-bar-dot { position: static; flex: 0 0 auto; }
+/* 14.8 bug 1: the short route badge is a button when the full fallback chain sits behind the detail. */
+button.ri-gsheet-cost { border: 0; background: none; padding: 0; cursor: pointer; text-align: left; }
+button.ri-gsheet-cost:focus-visible { outline: 2px solid var(--ri-focus); outline-offset: 2px; }
+.ri-gsheet-route-detail { margin: 2px 0 0; font-size: var(--ri-type-help); color: var(--ri-text-muted); overflow-wrap: anywhere; }
+.ri-gsheet-head .ri-gsheet-tools { display: flex; align-items: center; gap: var(--ri-gap); flex: 0 0 auto; }
+/* 14.8 bug 3: the Options pre-flight folds the standing prompt away; the fold row reads as one help line. */
+.ri-gsheet-prompt-fold > summary { margin: 0 0 2px; font-size: var(--ri-type-help); color: var(--ri-text-muted); cursor: pointer; }
+.ri-gsheet-prompt-fold[open] > summary { margin-bottom: 4px; }
 .ri-gsheet-body { padding: 6px var(--ri-pad) var(--ri-pad); overflow-y: auto; display: flex; flex-direction: column; gap: 8px; }
 .ri-gsheet-saved { margin: 0; display: flex; align-items: center; gap: 6px; font-size: var(--ri-type-help); color: var(--ri-text-muted); }
 .ri-gsheet-saved span { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -434,6 +442,7 @@
 .ri-gsheet-prompt-actions[hidden] { display: none; }
 /* With Options results the sheet shows the option cards; the prompt folds away with her box (results-sheet.css). */
 .ri-gsheet[data-results="true"] .ri-gsheet-prompt { display: none; }
+.ri-gsheet[data-results="true"] .ri-gsheet-prompt-fold { display: none; }
 .ri-gsheet-prompt-actions .ri-bar-btn { flex: 1 1 auto; white-space: normal; text-align: center; }
 .ri-gsheet-prompt-actions .ri-bar-btn[aria-pressed="true"] { border-color: var(--ri-focus); }
 /* B79: on touch every control in the Generate sheet is at least 44 px (the lead's ticket, 1 December). */
@@ -445,9 +454,18 @@
 .ri-gsheet-error { margin: 0; display: flex; gap: 6px; align-items: flex-start; color: var(--ri-problem); font-size: var(--ri-type-help); }
 .ri-gsheet-results { display: flex; flex-direction: column; gap: 8px; overflow-y: auto; }
 .ri-gsheet-results[hidden], .ri-gsheet-error[hidden] { display: none; }
-/* With results the whole sheet takes the Results sheet height setting (40% by default) and scrolls; text keeps its size. */
-.ri-gsheet[data-results="true"] { height: calc(var(--ri-vv-height, 100vh) * var(--ri-sheet-height) / 100); }
-.ri-gsheet[data-results="true"] .ri-gsheet-body { flex: 1 1 auto; min-height: 0; }
+/* With results the whole sheet stands at 60% of the screen by default (the Results sheet height
+   setting in Setup, Look can only raise it) and the header's Expand toggle takes it to 85%; the
+   keyboard's room shrinks both. The tripled class outranks results-sheet.css, which loads after
+   this file and still caps at the raw setting. */
+.ri-gsheet.ri-gsheet.ri-gsheet[data-results="true"] { height: auto; }
+.ri-gsheet.ri-gsheet.ri-gsheet[data-results="true"] .ri-gsheet-body { flex: 1 1 auto; min-height: 0; }
+.ri-gsheet.ri-gsheet.ri-gsheet[data-results="true"]:not([data-expanded="true"]) {
+    max-height: min(calc(var(--ri-vv-height, 100vh) * max(var(--ri-sheet-height, 40), 60) / 100), var(--ri-results-room, 100vh));
+}
+.ri-gsheet.ri-gsheet.ri-gsheet[data-results="true"][data-expanded="true"] {
+    max-height: min(calc(var(--ri-vv-height, 100vh) * 85 / 100), var(--ri-results-room, 100vh));
+}
 .ri-option-card { padding: var(--ri-pad); background: var(--ri-surface); border-left: 2px solid var(--ri-direction-line); }
 .ri-option-card p { margin: 0 0 6px; font-size: var(--ri-type-body); white-space: pre-wrap; }
 

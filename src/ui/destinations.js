@@ -19,11 +19,10 @@ export const tabs = [
         { id:'world-info', label:'World Info', icon:'fa-book', help:'World Info books for this chat and the books every chat can use.' },
     ] },
     { id:'direction', label:'Story controls', short:'Story controls', family:'direction', icon:'fa-compass', nested:[
-        { id:'random-sets', label:'Random instructions', icon:'fa-dice' },
-        { id:'events', label:'Random story events', icon:'fa-dice' },
-        { id:'style', label:'Random writing style', icon:'fa-pen-nib' },
-        { id:'goal', label:'Goal', icon:'fa-bullseye', help:'A goal a character works toward, step by step.' },
-        { id:'writing', label:'Writing', icon:'fa-pen-nib', help:'Guidance for how replies are written and what screening checks.' },
+        { id:'plot-goals', label:'Plot & Goals', icon:'fa-bullseye', help:'What happens next and how fast: goals, the outline, trackers and rules, and story events. Each tool keeps its own page.' },
+        { id:'living-world', label:'Living World', icon:'fa-globe', help:'How much the people and places around you move on their own. Light mode is free; Deep runs one extra check.' },
+        { id:'dice-stats', label:'Dice & Stats', icon:'fa-dice', help:'Dice rolls for risky actions and the stat sheets behind them. Off by default, so stories run without numbers.' },
+        { id:'style-rules', label:'Style & Rules', icon:'fa-pen-nib', help:'The writing voice: bundles, guidance, word bans and your own standing instructions.' },
     ] },
     { id:'quick', label:'Quick actions', short:'Quick', family:'reply', icon:'fa-bolt', nested:[
         { id:'bar', label:'Bar', icon:'fa-bars-staggered', help:'The quick actions pinned on the bar above the message box.' },
@@ -143,17 +142,7 @@ const PAGES = [
                 { icon: 'fa-eye', label: 'Narrow an instruction', description: 'Under Chat-specific conditions, you can limit an entry to when a character is present or the scene is in a certain place.' },
             ],
         } },
-    { id:'instructions', tab:'random-sets', label:'Random instructions', help:'Make a list of instructions for the model and choose when they can come up.', legacyLabel:'All sets', aliases:'Direction Random sets add set instruction list World Info book behavior book',
-        explain: {
-            caption: 'A random instruction is something you ask the model to do from time to time, like giving a character room to speak.',
-            steps: [
-                { icon: 'fa-book-open', label: 'Start a list', description: 'With Add instruction list, the extension saves your list in an Instruction book, a World Info book it makes for lists you edit here.' },
-                { icon: 'fa-dice', label: 'Write an instruction', description: 'You can use Add instruction to write what you want and set its chance and timing.' },
-                { icon: 'fa-paper-plane', label: 'Use it here', description: 'You can turn the list on for this chat and limit how many instructions the extension can send per reply.' },
-                { icon: 'fa-comment', label: 'With a reply', description: 'For new replies, the extension picks instructions using those rules and adds them to SillyTavern’s reply request.' },
-            ],
-        } },
-    { id:'events', tab:'events', label:'Random story events', help:'Set up surprises for this chat and choose how often one can come up.', aliases:'event list event ingredients roll dice plot offers',
+    { id:'events', tab:'plot-goals', label:'Random story events', help:'Set up surprises for this chat and choose how often one can come up.', aliases:'event list event ingredients roll dice plot offers',
         explain: {
             caption: 'A random story event is a surprise made from choices like a locked door and someone who needs to get through it.',
             steps: [
@@ -163,7 +152,7 @@ const PAGES = [
                 { icon: 'fa-paper-plane', label: 'A possible surprise', description: 'When the extension picks an event for a new reply, it combines choices from the categories you turned on and sends the result with the reply request.' },
             ],
         } },
-    { id:'style', tab:'style', label:'Random writing style', help:'Choose which parts of the writing style can change as you play.', aliases:'style list mood tone prose categories',
+    { id:'style', tab:'style-rules', label:'Random writing style', help:'Choose which parts of the writing style can change as you play.', aliases:'style list mood tone prose categories writing vibe bundle',
         explain: {
             caption: 'A style list gives the model writing choices like dry humor, a tense mood or short paragraphs.',
             steps: [
@@ -172,7 +161,7 @@ const PAGES = [
                 { icon: 'fa-paper-plane', label: 'Use it in chat', description: 'When you turn the list on for this chat, the extension sends its picks with the reply request.' },
             ],
         } },
-    { id:'goals', tab:'goal', label:'Character goals', help:'Give a character a goal and choose when to suggest a move toward it.', aliases:'objective',
+    { id:'goals', tab:'plot-goals', label:'Character goals', help:'Give a character a goal and choose when to suggest a move toward it.', aliases:'objective',
         explain: {
             caption: 'A character goal can take several replies to reach, like earning your persona’s trust.',
             steps: [
@@ -182,13 +171,23 @@ const PAGES = [
                 { icon: 'fa-comment', label: 'Keep the goal visible', description: 'You can leave the goal itself in reply requests by turning on Send the goal with every reply, even when there’s no step or action to send.' },
             ],
         } },
-    { id:'writing', tab:'writing', label:'Writing guidance', help:'Set the prose style, keep story details consistent and see which stock phrases turn up.', aliases:'writing review diagnostics prose npc names avoid stock phrases',
+    { id:'writing', tab:'style-rules', label:'Writing guidance', help:'Set the prose style, keep story details consistent and see which stock phrases turn up.', aliases:'writing review diagnostics prose npc names avoid stock phrases word bans',
         explain: {
             caption: 'You can give the model a standing instruction such as keeping a character from acting on a secret they haven’t heard.',
             steps: [
                 { icon: 'fa-sliders', label: 'Set the style', description: 'You can use Live writing guidance for your own wording and add instructions under Portrayal intensity with Grounded realism or Heightened drama.' },
                 { icon: 'fa-pen', label: 'Keep details straight', description: 'Under Continuity guidance for this chat, you can ask the model to stick to details such as what a character has seen or learned.' },
                 { icon: 'fa-list-check', label: 'Read the notes', description: 'The extension checks for stock phrases like “jaw clenched” on your device and can show matches in the Notes card under the reply.' },
+            ],
+        } },
+    { id:'instructions', tab:'style-rules', label:'Random instructions', help:'Make a list of instructions for the model and choose when they can come up.', legacyLabel:'All sets', aliases:'Direction Random sets add set instruction list World Info book behavior book custom instructions',
+        explain: {
+            caption: 'A random instruction is something you ask the model to do from time to time, like giving a character room to speak.',
+            steps: [
+                { icon: 'fa-book-open', label: 'Start a list', description: 'With Add instruction list, the extension saves your list in an Instruction book, a World Info book it makes for lists you edit here.' },
+                { icon: 'fa-dice', label: 'Write an instruction', description: 'You can use Add instruction to write what you want and set its chance and timing.' },
+                { icon: 'fa-paper-plane', label: 'Use it here', description: 'You can turn the list on for this chat and limit how many instructions the extension can send per reply.' },
+                { icon: 'fa-comment', label: 'With a reply', description: 'For new replies, the extension picks instructions using those rules and adds them to SillyTavern’s reply request.' },
             ],
         } },
     { id:'sent', tab:'replies', label:'Reply guidance history', help:'Look up what you asked the model to do and queue an instruction to send again.', legacyLabel:'What was sent', aliases:'receipt review reply notes swipe alternate version',
@@ -601,6 +600,10 @@ export const normalizeGroup = id => {
 
 const slug = value => String(value ?? '').toLowerCase().replace(/&/g,'and').replace(/[^\p{L}\p{N}]+/gu,'-').replace(/^-|-$/g,'');
 
+// The old nested-tab ids of Story controls, kept so pages that registered before the four sub-tabs (W3-2B) still
+// land where they belong: pacing, outline and rules in Plot & Goals, notes and style lists in Style & Rules.
+const TAB_ALIASES = { 'random-sets':'plot-goals', events:'plot-goals', goal:'plot-goals', writing:'style-rules', style:'style-rules' };
+
 /**
  * Place a registered page (src/ui/page-registry.js) in the tree. A page names its nested tab with `tab`;
  * failing that, its id, subgroup or label is matched against the nested tabs of its top tab. A page that
@@ -609,7 +612,7 @@ const slug = value => String(value ?? '').toLowerCase().replace(/&/g,'and').repl
 export function placeRegistered(entry) {
     const topId = normalizeGroup(entry.group);
     const top = topTab(topId) || topTab('setup');
-    const wanted = [entry.tab, entry.id, entry.subgroup, entry.label].map(slug).filter(Boolean);
+    const wanted = [entry.tab, entry.id, entry.subgroup, entry.label].map(value => slug(TAB_ALIASES[value] || value)).filter(Boolean);
     const nested = top.nested.find(item => wanted.includes(item.id) || wanted.includes(slug(item.label)));
     const names = nested && [nested.id, slug(nested.label)];
     const leads = !!nested && [entry.id, entry.label].map(slug).some(name => names.includes(name));

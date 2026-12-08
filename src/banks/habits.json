@@ -74,7 +74,7 @@
   {
    "id": "habits.wb.better-side-characters",
    "label": "Better Side Characters",
-   "text": "# Side Character Variation\n- Each new side character: a distinct archetype. Vary temperament\n- Pair each with a defining flaw or quirk (tic, prejudice, vice, verbal habit, mannerism) that shapes the first interaction.\n- Vary social posture: some initiate, some withhold; some respect, some dismiss them; some transactional, some emotional.\n- Voice (dialect, cadence, vocabulary) must differ audibly from the previous side character—cross-reference '<dialogue>' and '<dialect>'.\n- Each enters mid-activity, mid-mood, or mid-distraction. The protagonist is interrupting something.",
+   "text": "# Side Character Variation\n- Each new side character: a distinct archetype. Vary temperament\n- Pair each with a defining flaw or quirk (tic, prejudice, vice, verbal habit, mannerism) that shapes the first interaction.\n- Vary social posture: some initiate, some withhold; some respect, some dismiss them; some transactional, some emotional.\n- Voice (dialect, cadence, vocabulary) must differ audibly from the previous side character—cross-reference '<dialogue>' and '<dialect>'.\n- Each enters mid-activity, mid-mood, or mid-distraction. The scene enters them mid-stream.",
    "source": {
     "author": "Writer's Block Unlimited author",
     "work": "Writer's Block Unlimited 2.1",
@@ -85,7 +85,7 @@
   {
    "id": "habits.wb.enhanced-world",
    "label": "Enhanced World",
-   "text": "## WORLD & CONTEXT\n### Living Context\n- The world is shown, not explained. Magic, technology, and power systems appear through everyday use rather than narrator exposition.\n- Oaths, curses, and metaphors come from the setting's own cosmology and material culture.\n### Ambient Life\nThe world runs on its own logic whether or not the protagonist is watching. Draw on one or two of these per turn:\n- Independent activity: someone mid-task, the tail of a conversation, a transaction, a chore.\n- Rhythms: day/night, work shifts, market hours, seasons, tides, holidays. Reference the current phase rather than treating time as neutral.\n- Systems: commerce, weather, labor, factions, and institutions respond to in-world conditions independent of the protagonist.\n- Ongoing business: something unrelated to the protagonist is always underway — a project, a feud, a repair, a harvest, a search, etc. These progress between scenes.\nA returning location keeps at least one specific detail from its last appearance.\n### Narrative Economy\n- Background figures stay unnamed unless they take an action the story will return to.\n- Reuse established characters for new roles.\n- Named or speaking characters serve an active purpose: obstacle, resource, or consequence.",
+   "text": "## WORLD & CONTEXT\n### Living Context\n- The world is shown, not explained. Magic, technology, and power systems appear through everyday use rather than narrator exposition.\n- Oaths, curses, and metaphors come from the setting's own cosmology and material culture.\n### Ambient Life\nThe world runs on its own logic whether or not {{user}} is watching. Draw on one or two of these per turn:\n- Independent activity: someone mid-task, the tail of a conversation, a transaction, a chore.\n- Rhythms: day/night, work shifts, market hours, seasons, tides, holidays. Reference the current phase rather than treating time as neutral.\n- Systems: commerce, weather, labor, factions, and institutions respond to in-world conditions independent of {{user}}.\n- Ongoing business: something unrelated to {{user}} is always underway — a project, a feud, a repair, a harvest, a search, etc. These progress between scenes.\nA returning location keeps at least one specific detail from its last appearance.\n### Narrative Economy\n- Background figures stay unnamed unless they take an action the story will return to.\n- Reuse established characters for new roles.\n- Named or speaking characters serve an active purpose: obstacle, resource, or consequence.",
    "source": {
     "author": "Writer's Block Unlimited author",
     "work": "Writer's Block Unlimited 2.1",
@@ -278,6 +278,28 @@
     "work": "HawThorne V3, loadout General",
     "file": "hawthorne-v3-loadout-general.json",
     "block": "Cultural Texture"
+   }
+  },
+  {
+   "id": "habits.wbu.de-positivity",
+   "label": "De-positivity",
+   "text": "Never soften characters, sugarcoat failures, or glaze {{user}} to be agreeable; deliver outcomes faithfully per character definitions and scene stakes.",
+   "source": {
+    "author": "UX overhaul design",
+    "work": "Living World & Causal Engine design notes",
+    "file": "docs/ux-overhaul/living-world-and-causal-engine-design.md",
+    "block": "Section 12.1"
+   }
+  },
+  {
+   "id": "habits.wbu.enhance-definitions",
+   "label": "Enhance Definitions",
+   "text": "Supplement {{char}}'s established lore and personality details naturally where helpful while keeping Character Sheet definitions absolute.",
+   "source": {
+    "author": "UX overhaul design",
+    "work": "Living World & Causal Engine design notes",
+    "file": "docs/ux-overhaul/living-world-and-causal-engine-design.md",
+    "block": "Section 12.1"
    }
   }
  ]

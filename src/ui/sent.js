@@ -393,7 +393,7 @@ function trayPass(chat) {
         if (!rec || !trayShows(latest)) {old?.remove();return;}
         const showHeader = native && isReply(msg);
         const diagnostics = enabled && isReply(msg)
-            ? proseDiagnosticsNotes(chat,id,{avoid:effectiveAvoid(local),craft:local.vexaVocab===true,target:turnLengthSettings(local),metrics:local.proseMetrics===true || !!turnLengthSettings(local)}) : null;
+            ? proseDiagnosticsNotes(chat,id,{avoid:effectiveAvoid(local),craft:local.vexaVocab===true,target:turnLengthSettings(local),metrics:local.proseMetrics===true || !!turnLengthSettings(local),discipline:local.proseDiscipline}) : null;
         const hasDiagnostics = !!(diagnostics?.notes.length || diagnostics?.details.length || diagnostics?.metrics || diagnostics?.auditRequested);
         const show = showHeader || hasDiagnostics;
         if (!show) {old?.remove();return;}

@@ -8,14 +8,13 @@
 // (tests/t_message_select.js); the page part draws the boxes and the bar.
 import { ctx, LOG, on } from '../st.js';
 import { h } from './dom.js';
+import { isNotice, refreshExcludedBadges } from './chat-excluded.js';
 
 // ---------- the pure part ----------
 
-/**
- * A message SillyTavern itself wrote as a notice: an extra.type notice (the narrator, a slash command's output, help)
- * or a tool call. Hide and Show leave these as they are, as src/st.js isHidden tells them apart from hidden messages.
- */
-export const isNotice = m => !!m && (!!m.extra?.type || m.role === 'tool' || !!(m.extra && typeof m.extra === 'object' && 'tool_invocations' in m.extra));
+// A message SillyTavern itself wrote as a notice (an extra.type notice, a tool call) is not hidden or excluded; the
+// test lives with the excluded badges, which draw the reason a message is left out.
+export { isNotice };
 
 /** Every message index in the chat, for All. */
 export const allIds = chat => (Array.isArray(chat) ? chat.map((_, i) => i) : []);
@@ -172,6 +171,7 @@ async function act(action) {
     const hide = plan.action === 'hide';
     for (const id of plan.change) document.querySelector(`#chat .mes[mesid="${id}"]`)?.setAttribute('is_system', String(hide));
     setNote(noteFor(plan));
+    refreshExcludedBadges();
     if (!plan.change.length) return plan;
     // SillyTavern reloads the swipe arrows after a hide, since hiding the newest message moves them.
     try { (await import('/script.js')).refreshSwipeButtons?.(); } catch { /* the arrows catch up on the next render */ }

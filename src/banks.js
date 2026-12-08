@@ -77,6 +77,7 @@ export const shippedBanks = () => shipped;
 function normalBankItem(it) {
     const out = { id: String(it.id), label: String(it.label ?? it.text ?? ''), text: String(it.text ?? it.label ?? ''), on: it.on !== false,
         tags: String(it.tags || '') };
+    if (it.userAgencyOverride) out.userAgencyOverride = true;
     if (itemBias(it)) out.bias = itemBias(it);
     if (it.source) out.source = clone(it.source);
     if (it.gate) out.gate = clone(it.gate);
@@ -254,11 +255,14 @@ export function banksNow() {
     return shipped ? new Map([...shipped.banks].map(([id, b]) => [id, { ...b, rev: 1, items: b.items.map(normalBankItem) }])) : new Map();
 }
 
-/** The items of one bank, or null when the bank is not known. */
-export function bankItems(id) {
+/** The items of one bank, or null when the bank is not known. Items tagged userAgencyOverride (Active Persona,
+ *  Vessel & Soul, Director) write dialogue, thoughts or actions for {{user}}, so they stay out of pools and default
+ *  lists unless includeAgencyOverrides is passed (design 12.4 and 13.5). */
+export function bankItems(id, { includeAgencyOverrides = false } = {}) {
     if (!id) return null;
     const b = (mine || null)?.get(id) || shipped?.banks.get(id);
-    return b ? b.items.map(normalBankItem) : null;
+    const items = b ? b.items.map(normalBankItem) : null;
+    return items ? items.filter(it => includeAgencyOverrides || !it.userAgencyOverride) : null;
 }
 
 export function bankInfo(id) {

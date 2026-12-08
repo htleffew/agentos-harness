@@ -6,6 +6,8 @@ Preview the memory for the next request or inspect the memory recorded for an ea
 
 **Request** starts on The next request; the other choices are the replies of this chat, newest first, the latest marked so. **View request memory** on a reply's receipt in [Review, Reply guidance history](page:sent) opens this page on that reply.
 
+**Before the next send** holds **Edit next send (1x)**. Armed, the next request opens in an editor that shows its messages in JSON, or in YAML where SillyTavern provides it. Save sends your edited list once, Discard keeps the request as it was assembled, and Cancel generation stops the reply. The editor turns off after that one send.
+
 For the next request, the view is built now from the chapter view, a [Recall](help:glossary) search on the text in your message box, and the [Tracker World Info book](help:glossary). For a past reply it shows the copy saved when that request went out, so a later edit, preset change or chapter rebuild leaves it unchanged. When the full record is unavailable on this device, the view can still show how many records it carried and its size.
 
 ### Chapter view
@@ -35,6 +37,10 @@ Tokens for the chapter view, the Recall block and the tracker entries against th
 ### Cache
 
 The first message that changed since the previous request and roughly how many tokens after it were sent again, with whether the change came after the history or above it (a chapter closed, or something above the history changed).
+
+### Prompt waterfall
+
+Every message in the request in order, each with its role, its label, its own tokens and the running total. Where a previous request is known, the messages the provider keeps read **CACHED PREFIX**, a line marks the first message it sends again as **CACHE BREAK**, and the message that changed in each request shows under Previous and Current.
 
 ### Tracker World Info entries
 

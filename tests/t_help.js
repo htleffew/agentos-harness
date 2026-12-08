@@ -247,6 +247,72 @@ test('the default help chain is desktop, NanoGPT plan, free OpenRouter, then the
     assert.ok(chain.slice(0, -1).every(entry => ['local', 'plan', 'free'].includes(ROUTES[entry.route].cost)), 'no paid route before the Main API');
 });
 
+// W3-2C: multi-turn context, casual-intent search aliases and the per-chat snapshot line.
+test('a short follow-up resolves its pages through the earlier turns (W3-2C)', async () => {
+    const { H, guide, index } = await guideWithIndex();
+    const history = [
+        { question: 'How does Memory Catch-Up file older replies?', answer: 'Catch up this chat files the replies not yet in memory, in order, and resumes after the app closes.' },
+    ];
+    const bare = H.rankEntries(index, 'How do I start that?');
+    const follow = H.rankEntries(index, 'How do I start that?', 3, history);
+    assert.ok(!bare.some(entry => entry.doc.id === 'memory'), 'the follow-up alone does not reach Memory');
+    assert.ok(follow.some(entry => entry.doc.id === 'memory'), 'the earlier turn carries the follow-up to Memory');
+    const request = H.helpRequest({ question: 'How do I start that?', entries: follow, history });
+    assert.match(request.user, /\n\nQuestion: How do I start that\?$/, 'the question still comes last');
+    const at = request.user.indexOf('Earlier in this conversation');
+    assert.ok(at > request.user.indexOf('Guide pages:') && at < request.user.indexOf('Question:'), 'the earlier turns sit before the question');
+    assert.match(request.user, /Q: How does Memory Catch-Up file older replies\?/);
+    // The request keeps at most the last 4 turns, and each answer is cut, so a long conversation stays small.
+    const many = Array.from({ length: 6 }, (_, i) => ({ question: `turn ${i} question`, answer: `turn ${i} answer ${'word '.repeat(200)}` }));
+    const big = H.helpRequest({ question: 'And now?', entries: follow, history: many });
+    assert.equal((big.user.match(/^Q: /gm) || []).length, 4, 'only the last four turns ride along');
+    const block = big.user.slice(big.user.indexOf('Earlier in this conversation:'), big.user.indexOf('\n\nQuestion:'));
+    assert.ok(block.length < 2000, `the history block stays small (${block.length} chars)`);
+    assert.ok(block.split('\nA: ').every(answer => answer.length <= 320), 'each answer is cut');
+    // askHelp hands the history to the ranking and to the request.
+    const calls = [];
+    const asked = await H.askHelp({ question: 'How do I start that?', guide, index, chain: [{ route: 'main' }], history,
+        run: async (chain, options) => { calls.push(options); return { ok: true, text: 'Open Story, Memory.', attempts: [{ n: 1, of: 1, outcome: 'completed', label: 'Main API' }] }; } });
+    assert.equal(calls.length, 1, 'one request');
+    assert.match(calls[0].user, /Earlier in this conversation/, 'the request carries the earlier turns');
+    assert.ok(asked.sources.some(id => id === 'memory'), 'the ranking used them');
+});
+
+test('casual words search like the guide words they mean (W3-2C)', async () => {
+    const { H, index } = await guideWithIndex();
+    const hits = query => H.rankEntries(index, query).map(entry => entry.doc.id);
+    assert.ok(hits('D&D').includes('stat-sheets'), '"D&D" reaches Stat sheets');
+    assert.ok(hits('dnd').includes('stat-sheets'), '"dnd" reaches Stat sheets');
+    assert.ok(hits('repetitive').includes('writing'), '"repetitive" reaches Writing');
+    assert.ok(hits('robotic').includes('writing'), '"robotic" reaches Writing');
+    assert.ok(hits('slop').includes('writing'), '"slop" reaches Writing');
+    assert.ok(hits('existing chat').includes('memory'), '"existing chat" reaches Memory');
+    assert.ok(hits('catch up').includes('memory'), '"catch up" reaches Memory');
+    assert.ok(hits('wizard').includes('memory'), '"wizard" reaches the catch-up and setup entry');
+    assert.ok(index.search('D&D', 30).length > 0, 'the guide search box expands the aliases too');
+    assert.ok(Object.keys(H.SEARCH_ALIASES).length >= 12, 'the alias map ships');
+});
+
+test('the per-chat snapshot line holds safe fields only (W3-2C)', async () => {
+    const H = await load('src/help.js');
+    const line = H.chatSnapshot({ preset: 'slow-burn', livingWorld: 'light', dice: true, pendingCatchUp: 7, goals: 2, trackers: 3,
+        messages: ['She smiled at the door.'], drafts: { a: 'what she was typing' }, apiKey: 'sk-secret', token: 'tok-1', prose: 'chat text', lastReply: 'reply text' });
+    assert.match(line, /playstyle preset slow-burn/);
+    assert.match(line, /living world light/);
+    assert.match(line, /dice on/);
+    assert.match(line, /7 exchanges waiting for catch-up/);
+    assert.match(line, /2 goals under way/);
+    assert.match(line, /3 story trackers/);
+    assert.ok(!/She smiled|what she was typing|sk-secret|tok-1|chat text|reply text/.test(line), 'no prose, drafts, keys or tokens');
+    const junk = H.chatSnapshot({ preset: 'not a preset id!', livingWorld: 'bogus', dice: null, pendingCatchUp: -5, goals: 'lots', trackers: NaN });
+    assert.match(junk, /playstyle preset none/);
+    assert.match(junk, /living world off/);
+    assert.match(junk, /dice off/);
+    assert.match(junk, /0 exchanges/);
+    assert.match(junk, /0 goals/);
+    assert.match(junk, /0 story trackers/);
+});
+
 test('a help route list saved in 10.0.51 gains the Main API at its end once (B59)', async () => {
     const H = await load('src/help.js');
     const saved = { chain: [{ route: 'nanogpt' }, { route: 'desktop', timeoutMs: 60000 }] };

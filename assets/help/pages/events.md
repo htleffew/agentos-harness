@@ -46,7 +46,7 @@ Each category card, for a new category:
 
 Each item of a category's own list can wait for something with **Use this item only when** and **Characters in the scene, at least** (0).
 
-Below the categories:
+Below the categories sits a fold headed **Advanced roll settings**. It holds **How a roll is built** with every option listed here, the tag pairs and the saved category settings.
 
 - **Add category** asks for a name; a second button adds the stakes list when the list has none.
 - **Import options from a preset or plugin file** reads value lists from a file on this device into shared lists.

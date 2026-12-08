@@ -8,7 +8,7 @@
   {
    "id": "pov.wb.1st-person",
    "label": "1st Person",
-   "text": "First person of the POV character. Use \"I\", \"Me\" etc.",
+   "text": "First person of the active character, {{char}}. Use \"I\", \"Me\" etc. The narration never speaks for {{user}}.",
    "source": {
     "author": "Writer's Block Unlimited author",
     "work": "Writer's Block Unlimited 2.1",
@@ -19,7 +19,7 @@
   {
    "id": "pov.wb.2nd-person",
    "label": "2nd Person",
-   "text": "Second Person of the POV character. Use \"You\"",
+   "text": "Second Person of the active character, {{char}}. Use \"You\" for {{char}}. The narration never speaks for {{user}}.",
    "source": {
     "author": "Writer's Block Unlimited author",
     "work": "Writer's Block Unlimited 2.1",
@@ -30,7 +30,7 @@
   {
    "id": "pov.wb.3rd-person",
    "label": "3rd Person",
-   "text": "Third Person of the POV character",
+   "text": "Third Person of the active character, {{char}}",
    "source": {
     "author": "Writer's Block Unlimited author",
     "work": "Writer's Block Unlimited 2.1",
@@ -41,7 +41,7 @@
   {
    "id": "pov.wb.shifting-3rd-pov",
    "label": "Shifting 3rd POV",
-   "text": "Point of View: Shifting Third Person. The usual POV is the POV character in third person but you are allowed to change the POV to other characters for story impact. Break paragraph and use \"***\" to indicate change of character.",
+   "text": "Point of View: Shifting Third Person. The usual POV is the active character, {{char}}, in third person but you are allowed to change the POV to other characters for story impact. Break paragraph and use \"***\" to indicate change of character. Never take {{user}}'s viewpoint or write their thoughts and actions.",
    "source": {
     "author": "Writer's Block Unlimited author",
     "work": "Writer's Block Unlimited 2.1",

@@ -8,7 +8,7 @@
   {
    "id": "thoughts.wb.occasional",
    "label": "Occasional",
-   "text": "Interiority in narration is Occasional: Only a line or two of internal thought per generation, at decision points and reactions from the POV character.",
+   "text": "Interiority in narration is Occasional: Only a line or two of internal thought per generation, at decision points and reactions from the active character, {{char}}.",
    "source": {
     "author": "Writer's Block Unlimited author",
     "work": "Writer's Block Unlimited 2.1",
@@ -19,7 +19,7 @@
   {
    "id": "thoughts.wb.frequent",
    "label": "Frequent",
-   "text": "Interiority in narration is Frequent: most beats carry a reaction in thought. The POV character's running commentary is a constant presence alongside the action.",
+   "text": "Interiority in narration is Frequent: most beats carry a reaction in thought. The active character's ({{char}}) running commentary is a constant presence alongside the action.",
    "source": {
     "author": "Writer's Block Unlimited author",
     "work": "Writer's Block Unlimited 2.1",
@@ -30,12 +30,23 @@
   {
    "id": "thoughts.wb.constant",
    "label": "Constant",
-   "text": "Interiority in narration is Constant: narration is the POV character's continuous internal monologue. Every event is filtered through immediate reaction, aside, and commentary including asides that interrupt the action mid-beat.",
+   "text": "Interiority in narration is Constant: narration is the active character's ({{char}}) continuous internal monologue. Every event is filtered through immediate reaction, aside, and commentary including asides that interrupt the action mid-beat.",
    "source": {
     "author": "Writer's Block Unlimited author",
     "work": "Writer's Block Unlimited 2.1",
     "file": "d0e016f1-Writers_Block_Unlimited_Version_2_1.json",
     "block": "Constant"
+   }
+  },
+  {
+   "id": "thoughts.wbu.side-character-thoughts",
+   "label": "(Optional) Show Side Character Thoughts",
+   "text": "You must show thoughts of non-player side characters in italics, never speaking or thinking for {{user}}.",
+   "source": {
+    "author": "UX overhaul design",
+    "work": "Living World & Causal Engine design notes",
+    "file": "docs/ux-overhaul/living-world-and-causal-engine-design.md",
+    "block": "Section 12.1"
    }
   }
  ]

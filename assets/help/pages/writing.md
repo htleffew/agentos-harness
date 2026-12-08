@@ -57,6 +57,16 @@ Notes shows the reply's word count and dialogue share beside the target. When a 
 - **Review recent writing with the reply** starts Off. On adds a short review of recurring writing patterns once at least two earlier story replies exist; the Notes show which revisions support each finding. **Customize the writing review prompt** holds **Same-reply writing review**.
 - **◇ How it ran · multiple stages** shows how the two stages run; screening when the reply is accepted, and the review with the reply request.
 
+### Writing discipline
+
+Three screens add to the stock phrase check. Each one shows its matches in the reply's Notes.
+
+- **Extra stock phrase checks** starts On and also screens definitive verdicts, summarized thinking, labeled feelings and frozen moments.
+- **Show, don't know** starts Off and screens narration that states what nobody on screen could know yet.
+- **End on tension** starts Off and screens replies that close the scene with a neat wrap-up, then asks for the moment to stand.
+
+The screens point at wording only, so the voice stays yours.
+
 ## Model calls and cost
 
 Nothing here adds a model call. The portrayal profile, the live writing guidance, the turn length target, the continuity guidance and the writing review ride SillyTavern's reply request on the Main API. Reply screening and the turn length line [run in code](help:model-calls) after the reply arrives.

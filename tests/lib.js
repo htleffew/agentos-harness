@@ -33,8 +33,6 @@ async function makeSet(page, name, instructions, { limit = 'none', max = 2, acti
     await page.evaluate(async ({ BASE, name, instructions, limit, max, activate }) => {
         const B = await import(`${BASE}/src/books.js`);
         const S = await import(`${BASE}/src/store.js`);
-        const st = S.settings();
-        st.sets[name] = { limit, max };
         const data = { entries: {} };
         instructions.forEach((x, i) => {
             const ins = B.newInstruction(data);
@@ -42,9 +40,11 @@ async function makeSet(page, name, instructions, { limit = 'none', max = 2, acti
                 versions: x.versions.map(v => ({ text: `{{char}} must do thing ${v} to {{user}}.`, keep: false })) });
             B.writeInstruction(data, ins);
         });
-        await B.saveSet(name, data);
-        await globalThis.SillyTavern.getContext().updateWorldInfoList();
-        if (activate) { const cs = S.chatState(); cs.activeSets = [name]; S.saveChatState(); }
+        // Create through the shipped owned-book path: saveBook runs requireOwnedBook, which rejects a book the extension never registered.
+        const made = await B.createSet(name, 'instructions', data, '');
+        const st = S.settings();
+        st.sets[made] = { ...st.sets[made], limit, max };
+        if (activate) { const cs = S.chatState(); cs.activeSets = [made]; S.saveChatState(); }
         S.saveSettings();
     }, { BASE, name, instructions, limit, max, activate });
 }

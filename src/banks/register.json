@@ -52,7 +52,7 @@
   {
    "id": "register.wb.adaptive-based-on-protagonist",
    "label": "Adaptive Based on Protagonist",
-   "text": "Vocabulary level in narration lexicon should be Adaptive: Narration lexicon derives from the POV character's profile: class, education, age, occupation, and era appropriate word choice.",
+   "text": "Vocabulary level in narration lexicon should be Adaptive: Narration lexicon derives from the active character's profile ({{char}}, or the scene's focal NPC): class, education, age, occupation, and era appropriate word choice.",
    "source": {
     "author": "Writer's Block Unlimited author",
     "work": "Writer's Block Unlimited 2.1",
