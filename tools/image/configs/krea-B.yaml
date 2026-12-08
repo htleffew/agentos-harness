@@ -1,0 +1,86 @@
+job: extension
+config:
+  name: krea2raw_B_20261207_v5
+  process:
+  - type: diffusion_trainer
+    training_folder: C:/image-bench/results/bakeoff/krea_train_20261203/checkpoints
+    device: cuda:0
+    trigger_word: zkb7
+    network:
+      type: lora
+      linear: 32
+      linear_alpha: 32
+    save:
+      dtype: float16
+      save_every: 250
+      max_step_saves_to_keep: 8
+      push_to_hub: false
+    datasets:
+    - folder_path: C:/image-bench/results/bakeoff/krea_train_20261203/B/face
+      caption_ext: txt
+      cache_latents_to_disk: true
+      resolution:
+      - 512
+      - 1024
+      flip_x: false
+      flip_y: false
+    - folder_path: C:/image-bench/results/bakeoff/krea_train_20261203/B/body
+      caption_ext: txt
+      cache_latents_to_disk: true
+      resolution:
+      - 512
+      - 1024
+      flip_x: false
+      flip_y: false
+    - folder_path: C:/image-bench/results/bakeoff/krea_train_20261203/B/round2
+      caption_ext: txt
+      cache_latents_to_disk: true
+      resolution:
+      - 512
+      - 1024
+      flip_x: false
+      flip_y: false
+    - folder_path: C:/image-bench/results/bakeoff/krea_train_20261203/B/round4
+      caption_ext: txt
+      cache_latents_to_disk: true
+      resolution:
+      - 512
+      - 1024
+      flip_x: false
+      flip_y: false
+    train:
+      batch_size: 1
+      steps: 2000
+      gradient_accumulation: 1
+      train_unet: true
+      train_text_encoder: false
+      gradient_checkpointing: true
+      noise_scheduler: flowmatch
+      optimizer: adamw8bit
+      lr: 0.0001
+      optimizer_params:
+        weight_decay: 0.0001
+      dtype: bf16
+      timestep_type: linear
+      cache_text_embeddings: true
+      disable_sampling: true
+    model:
+      arch: krea2
+      name_or_path: C:/image-bench/ComfyUI/models/diffusion_models/krea2_raw_int8_convrot.safetensors
+      dtype: bf16
+      te_dtype: bf16
+      vae_dtype: bf16
+      quantize: true
+      qtype: convrot8
+      quantize_te: false
+      low_vram: true
+      layer_offloading: true
+      layer_offloading_transformer_percent: 0.75
+      layer_offloading_text_encoder_percent: 1.0
+      model_kwargs:
+        text_encoder_path: C:/image-bench/hf/Qwen3-VL-4B-Instruct-local
+        vae_path: C:/image-bench/hf/Qwen-Image-Edit-2511
+        edit: false
+meta:
+  name: krea2raw_B_20261207_v5
+  version: '1.0'

@@ -1,0 +1,91 @@
+job: extension
+config:
+  name: moss_snofs_B_20261207
+  process:
+  - type: diffusion_trainer
+    training_folder: C:/image-bench/results/bakeoff/moss_train_20261207/checkpoints
+    device: cuda:0
+    trigger_word: zkb7
+    network:
+      type: lora
+      linear: 32
+      linear_alpha: 32
+      network_kwargs:
+        ignore_if_contains:
+        - layers.22.
+    save:
+      dtype: float16
+      save_every: 250
+      max_step_saves_to_keep: 8
+      push_to_hub: false
+    datasets:
+    - folder_path: C:/image-bench/results/bakeoff/krea_train_20261203/B/face
+      caption_ext: txt
+      cache_latents_to_disk: true
+      resolution:
+      - 512
+      - 1024
+      flip_x: false
+      flip_y: false
+    - folder_path: C:/image-bench/results/bakeoff/krea_train_20261203/B/body
+      caption_ext: txt
+      cache_latents_to_disk: true
+      resolution:
+      - 512
+      - 1024
+      flip_x: false
+      flip_y: false
+    - folder_path: C:/image-bench/results/bakeoff/krea_train_20261203/B/round2
+      caption_ext: txt
+      cache_latents_to_disk: true
+      resolution:
+      - 512
+      - 1024
+      flip_x: false
+      flip_y: false
+    - folder_path: C:/image-bench/results/bakeoff/krea_train_20261203/B/round4
+      caption_ext: txt
+      cache_latents_to_disk: true
+      resolution:
+      - 512
+      - 1024
+      flip_x: false
+      flip_y: false
+    train:
+      batch_size: 1
+      steps: 2000
+      gradient_accumulation: 1
+      train_unet: true
+      train_text_encoder: false
+      gradient_checkpointing: true
+      noise_scheduler: flowmatch
+      optimizer: adamw8bit
+      lr: 0.0001
+      optimizer_params:
+        weight_decay: 0.0001
+      dtype: bf16
+      timestep_type: shift
+      cache_text_embeddings: true
+      disable_sampling: true
+    model:
+      arch: moss_image
+      name_or_path: C:/image-bench/ComfyUI/models/diffusion_models/moss_snofs_v1_sft_bf16.safetensors
+      dtype: bf16
+      te_dtype: bf16
+      vae_dtype: bf16
+      quantize: true
+      qtype: convrot8
+      quantize_te: true
+      qtype_te: convrot8
+      low_vram: true
+      layer_offloading: true
+      layer_offloading_transformer_percent: 0.75
+      layer_offloading_text_encoder_percent: 1.0
+      model_kwargs:
+        vae_path: C:/image-bench/ComfyUI/models/vae/flux2-vae.safetensors
+        uncond_skip_layers:
+        - 22
+        edit: false
+meta:
+  name: moss_snofs_B_20261207
+  version: '1.0'

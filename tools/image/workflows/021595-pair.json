@@ -1,0 +1,694 @@
+{
+ "job": "20261206-021595",
+ "source": "ri",
+ "function": "picture-adult",
+ "extensionFunction": "interaction",
+ "recipe": {
+  "id": "krea-pair-two-people-each-from-their-own-lora-then-each-face-from-their-photo-krea-2-turbo",
+  "name": "Krea pair - two people, each from their own LoRA, then each face from their photo (Krea 2 Turbo)"
+ },
+ "variation": null,
+ "appliedFor": {
+  "function": "picture-adult",
+  "extensionFunction": "interaction",
+  "variation": null,
+  "words": "The extension asked for people interacting, which the desk draws as Picture button, adult scene for two. Picture button, adult scene for two uses the workflow Krea pair - two people, each from their own LoRA, then each face from their photo (Krea 2 Turbo) as it is."
+ },
+ "promptAsSent": "Photograph of two people having sex in the missionary position, from head to knees, Library with fireplace and leather furniture, rug, Spotify playing Radiohead's Street Spirit, rain against windows, 2025, 7:31 PM, shot from above. On the left, zkb7 man, kneeling between the woman's legs, cock notched against her entrance, fully nude, a man with a large, erect, circumcised penis, with no clothing at all, an assertive, emotionally charged expression, jaw set and chest heaving, looking down at the woman. On the right, zkc7 woman, lying on the rug, legs pinned wide, fully nude, with no clothing at all, a vulnerable, highly aroused expression, flushed skin and eyes wide, looking up at the man. She has a soft hourglass figure: large, full natural breasts, a defined waist, wide hips, a full round backside and full thighs. She is curvy, never thin and never fat. The top of the woman's head reaches the man's chin. Both faces are visible.",
+ "wildcards": [],
+ "written": [],
+ "seed": 1645728472,
+ "size": "1344x1024",
+ "photos": [
+  "Character B face.png",
+  "Character C face.png"
+ ],
+ "stack": {
+  "models": [
+   "krea2_turbo_int8_convrot.safetensors"
+  ],
+  "loras": [
+   {
+    "file": "snofs_photoSlider14B.safetensors",
+    "strength": 2
+   },
+   {
+    "file": "krea_char\\krea2raw_B_20261203_v1_1500.safetensors",
+    "strength": 1,
+    "region": "zone a (Krea regional, vertical_auto)"
+   },
+   {
+    "file": "anatomy\\krea2_diverse_penis_6960.safetensors",
+    "strength": 1.1,
+    "region": "zone a (Krea regional, vertical_auto)"
+   },
+   {
+    "file": "krea_char\\krea2raw_C_20261204_v2_000001500.safetensors",
+    "strength": 1,
+    "region": "zone b (Krea regional, vertical_auto)"
+   },
+   {
+    "file": "anatomy\\krea2_nsfw_unlocked_v3.safetensors",
+    "strength": 1,
+    "region": "zone b (Krea regional, vertical_auto)"
+   },
+   {
+    "file": "krea2_identity_edit_v2.safetensors",
+    "strength": 1
+   },
+   {
+    "file": "snofs_krea_v1_6.safetensors",
+    "strength": 1
+   }
+  ],
+  "rewriter": null,
+  "samplers": [
+   {
+    "node": "ks",
+    "steps": 8,
+    "cfg": 1,
+    "sampler": "euler",
+    "scheduler": "simple"
+   },
+   {
+    "node": "face1_ks",
+    "steps": 8,
+    "cfg": 1,
+    "sampler": "euler",
+    "scheduler": "simple"
+   },
+   {
+    "node": "face2_ks",
+    "steps": 8,
+    "cfg": 1,
+    "sampler": "euler",
+    "scheduler": "simple"
+   }
+  ],
+  "encoders": [
+   "qwen3vl_4b_int8_convrot.safetensors"
+  ]
+ },
+ "graphHash": "892d601f56953625",
+ "request": {
+  "model": "juggernaut_z",
+  "job": "interaction",
+  "prompt": "Photograph of exactly two people. On the left, the man: a man in his thirties, tall, with hazel-green eyes, thick medium-length naturally wavy dark brown hair and short dark stubble, Mediterranean ethnicity, an assertive, emotionally charged expression, jaw set and chest heaving. The man is looking down at the woman. The man is nude. On the right, the woman: zkc7 woman, warm brown eyes and long thick wavy hair, British Isles ethnicity, of about average height, a vulnerable, highly aroused expression, flushed skin and eyes wide. The woman is looking up at the man. The woman is nude. Close-up portrait, head and shoulders. The two people are having sex in the missionary position. The man on the left is kneeling between the woman's legs, cock notched against her entrance. The man is Between the thighs on the rug. The woman on the right is lying on the rug, legs pinned wide. The woman is on the rug before the fire. The top of the woman's head reaches the man's chin. Shot from above. The setting is Library with fireplace and leather furniture, rug, Spotify playing Radiohead's Street Spirit, rain against windows, 2025, 7:31 pm.",
+  "negative": "",
+  "settings": {
+   "unet": "Juggernaut_Z_V1_by_RunDiffusion.safetensors",
+   "te": "qwen_3_4b.safetensors",
+   "vae": "ae.safetensors",
+   "steps": 22,
+   "cfg": 5,
+   "sampler": "seeds2",
+   "scheduler": "beta",
+   "shift": null,
+   "seeds2": {
+    "solverType": "phi_2",
+    "eta": 0.5,
+    "sNoise": 1,
+    "r": 0.5
+   },
+   "refine": {
+    "steps": 3,
+    "denoise": 0.15,
+    "scheduler": "normal"
+   }
+  },
+  "width": 768,
+  "height": 1344,
+  "refs": [],
+  "slots": [],
+  "upsample": null,
+  "boxes": null,
+  "layout": null,
+  "loras": [
+   {
+    "person": "the woman",
+    "trigger": "zkc7",
+    "file": "bakeoff_C_zbase_prodigy.safetensors",
+    "strength": 1,
+    "id": "character-c"
+   }
+  ],
+  "summary": "close shot of the man and the woman, having sex in the missionary position, 2025, 7:31 PM",
+  "profileHash": "fe6cf320",
+  "names": [
+   "Julian Alistair Hayes",
+   "Heather",
+   "Coffee to discuss p.214",
+   "Heather's origin",
+   "King's College, University of Aberdeen",
+   "The Globe",
+   "the Globe",
+   "Julian's flat",
+   "Archive stipend eligibility",
+   "Heather's real archaeology story",
+   "Iona",
+   "Heather's claimed allergies",
+   "Julian's dating status",
+   "mystery-man-reputation",
+   "Julian enforcing Heather's meal",
+   "lunch-enforced",
+   "Heather's joke about Julian being a murderer",
+   "humor-theory",
+   "Mrs. Guthrie",
+   "housekeeper-presence",
+   "Heather's flight home",
+   "Julian's figures for paid rooms",
+   "Margaux's assessment of Heather",
+   "Margaux",
+   "Julian's office, King's College, Aberdeen",
+   "Favourite's burger restaurant, Union Street",
+   "Julian's townhouse, Old Aberdeen",
+   "Julian's library",
+   "Julian's elite rooms",
+   "Julian's analysis",
+   "julian",
+   "heather",
+   "Julian's townhouse library",
+   "Old Aberdeen",
+   "julian-elite-rooms-full-confession",
+   "Margaux's contact card",
+   "Heather's real backstory told tonight",
+   "Heather's backstory",
+   "julian-heather-backstory-start",
+   "Heather's parents",
+   "Heather's parentage",
+   "Julian's knowledge",
+   "Julian's reaction to Heather's heritage",
+   "Julian's question",
+   "Heather's family",
+   "heather-clan-history",
+   "heather-backstory-details",
+   "Heather's father",
+   "Julian's question to Heather",
+   "senior officer,",
+   "Gabriel Ashford",
+   "Blake",
+   "Heather's wrists",
+   "heather-backstory-gabriel-details",
+   "julian-heather-trust-shift",
+   "julian-aroused-admission",
+   "julian-personal-desire-offer",
+   "julian-jaw-cup",
+   "Heather's scholarship",
+   "heather-scholarship-manipulation",
+   "Julian and Heather",
+   "julian-kiss-knuckles",
+   "Julian's Question",
+   "julian-heather-safe-hands-agreement",
+   "julian-heather-safe-hands-arrangement",
+   "heather-no-oral-limit",
+   "Safe words established",
+   "Julian's offer to show safe hands",
+   "Julian's townhouse library, Old Aberdeen",
+   "Oklahoma",
+   "University of Oklahoma",
+   "Edmond",
+   "Oak Tree",
+   "Norman",
+   "Oklahoma City",
+   "Chickasha",
+   "Julian Alistair Hayes - Heather relationship",
+   "Heather's breathing regulation",
+   "julian-breast-touch-2025-10-09",
+   "heather-nipple-response-2025-10-09",
+   "Heather's nipple response",
+   "Julian repositioning astride Heather",
+   "heather-green-signal-2025-10-09",
+   "Heather's playlist",
+   "heather-body-playlist",
+   "id",
+   "kind",
+   "none",
+   "Julian's shirt",
+   "Heather's sweatpants"
+  ],
+  "scene": {
+   "people": [
+    {
+     "id": "the man",
+     "character": "character-b",
+     "lora": null,
+     "loraTrigger": null,
+     "sex": "male",
+     "look": "a man in his thirties, tall, with hazel-green eyes, thick medium-length naturally wavy dark brown hair and short dark stubble",
+     "makeup": "",
+     "outfit": "",
+     "nude": true,
+     "doing": "kneeling between the woman's legs, cock notched against her entrance",
+     "expression": "an assertive, emotionally charged expression, jaw set and chest heaving",
+     "gaze": "looking down at the woman",
+     "location": "Between the thighs on the rug",
+     "region": {
+      "where": "on the left",
+      "position": "centre",
+      "box": null
+     }
+    },
+    {
+     "id": "the woman",
+     "character": "character-c",
+     "lora": "bakeoff_C_zbase_prodigy.safetensors",
+     "loraTrigger": "zkc7",
+     "sex": "female",
+     "look": "warm brown eyes and long thick wavy hair",
+     "makeup": "",
+     "outfit": "",
+     "nude": true,
+     "doing": "lying on the rug, legs pinned wide",
+     "expression": "a vulnerable, highly aroused expression, flushed skin and eyes wide",
+     "gaze": "looking up at the man",
+     "location": "on the rug before the fire",
+     "region": {
+      "where": "on the right",
+      "position": "centre",
+      "box": null
+     }
+    }
+   ],
+   "shot": "close",
+   "action": "having sex in the missionary position",
+   "style": null,
+   "camera": "shot from above",
+   "place": "Library with fireplace and leather furniture, rug, Spotify playing Radiohead's Street Spirit, rain against windows",
+   "time": "2025, 7:31 PM"
+  },
+  "pov": "third",
+  "contactAction": "hug"
+ },
+ "timings": {
+  "queued": "2026-12-06T05:38:43.367Z",
+  "waitStart": "2026-12-06T05:38:43.641Z",
+  "claimed": "2026-12-06T05:38:46.060Z",
+  "drawStart": "2026-12-06T05:38:46.085Z",
+  "drawEnd": "2026-12-06T05:40:24.186Z",
+  "released": "2026-12-06T05:40:24.194Z",
+  "waitSeconds": 2,
+  "drawSeconds": 98
+ },
+ "card": {
+  "ticket": "a4dd5e01b9bf",
+  "peakMb": 15260
+ },
+ "check": {
+  "ok": true,
+  "checker": "the extension's prompt checks (prompt-builder.js promptWarnings, with model-profiles.json)",
+  "warnings": [],
+  "checks": [
+   {
+    "id": "story-names",
+    "words": "Story names stay out of image prompts; a name in her own text is a warning.",
+    "source": "Her answer of 28 November, \"Strip names; LoRA trigger in\" (and \"Yes, labelled refs, no names\", 25 November). Refusing her own typed text was an agent's addition, so the desk warns and draws (rule audit, 29 November, K7).",
+    "ran": true
+   },
+   {
+    "id": "exaggeration",
+    "words": "Words her ratings showed Qwen-Image-Edit and HiDream exaggerate; only those two models are checked.",
+    "source": "Her rating notes of 26 November (IG8 item 5, IG2) and her answer 2 in the rule audit of 29 November: \"that is specifically confined to just one particular model... a per-model decision... we should be defaulting to what the creator says we ought to be doing.\"",
+    "ran": false
+   }
+  ]
+ },
+ "people": {
+  "people": [
+   "Character B",
+   "Character C"
+  ],
+  "untested": true,
+  "notes": [
+   "Krea 2 Turbo, 2 people from the left: Character B on the left, LoRA in zone a, nude with krea2_diverse_penis_6960 1.1 in their zone; Character C on the right, LoRA in zone b, nude with krea2_nsfw_unlocked_v3 1 in their zone.",
+   "Each face is redrawn from its face photo after step 1: Character B at pull 3, Character C at pull 1. Your ratings have not covered this workflow yet (her ruling of 5 December (\"You can switch to Krea now. Keep the other thing ... as a fallback\"); design krea-pairs-design-20261205.md).",
+   "snofs_krea_v1_6 on the whole picture, so everyone in it gets it; SNOFS is a LoKr file the regional node cannot carry.",
+   "I drew it at 1344x1024 so each person has their own part of the picture side by side.",
+   "I widened the picture to show everyone from the knees up."
+  ]
+ },
+ "untested": true,
+ "pov": {
+  "pov": "third",
+  "given": true,
+  "persona": null,
+  "leftOut": {
+   "loras": [],
+   "photos": []
+  },
+  "words": "Third person: everyone present is drawn."
+ },
+ "loraCards": [],
+ "routing": {
+  "model": {
+   "file": "krea2_turbo_int8_convrot.safetensors",
+   "name": "Krea 2 Turbo",
+   "family": "Krea 2"
+  },
+  "applied": [],
+  "inWorkflow": [],
+  "notDrawn": [],
+  "fired": [],
+  "reasons": [
+   "Refused Character C's LoRA on the woman: it was trained for zimage_base or zimage, and Krea 2 Turbo is krea2; a LoRA only works on the model family it was trained on."
+  ],
+  "warnings": [],
+  "plan": {
+   "ok": false,
+   "model": {
+    "id": "krea2",
+    "family": "krea2"
+   },
+   "global": [],
+   "people": [
+    {
+     "id": "the man",
+     "loras": [],
+     "triggers": []
+    },
+    {
+     "id": "the woman",
+     "loras": [],
+     "triggers": []
+    }
+   ],
+   "globalTriggers": [],
+   "left": [],
+   "refused": [
+    {
+     "card": "loras/bakeoff_C_zbase_prodigy.safetensors",
+     "person": "the woman",
+     "reason": "it was trained for zimage_base or zimage, and Krea 2 Turbo is krea2; a LoRA only works on the model family it was trained on"
+    }
+   ],
+   "warnings": [],
+   "reasons": [
+    "Refused Character C's LoRA on the woman: it was trained for zimage_base or zimage, and Krea 2 Turbo is krea2; a LoRA only works on the model family it was trained on."
+   ]
+  }
+ },
+ "checks": [
+  {
+   "kind": "note",
+   "text": "No check ran on this picture; the desktop vision checks come with IG7. The picture reaches you either way."
+  }
+ ],
+ "files": [
+  "C:\\image-bench\\results\\desk\\20261206\\20261206-021595_face2.png",
+  "C:\\image-bench\\results\\desk\\20261206\\20261206-021595_face1.png",
+  "C:\\image-bench\\results\\desk\\20261206\\20261206-021595_scene.png"
+ ],
+ "steps": [
+  {
+   "id": "scene",
+   "kind": "draw",
+   "label": "step 1 of 3, both people, each from their own LoRA in their own part of the picture",
+   "started": "2026-12-06T05:38:46.086Z",
+   "promptsAsSent": [
+    "Photograph of two people having sex in the missionary position, from head to knees, Library with fireplace and leather furniture, rug, Spotify playing Radiohead's Street Spirit, rain against windows, 2025, 7:31 PM, shot from above. On the left, zkb7 man, kneeling between the woman's legs, cock notched against her entrance, fully nude, a man with a large, erect, circumcised penis, with no clothing at all, an assertive, emotionally charged expression, jaw set and chest heaving, looking down at the woman. On the right, zkc7 woman, lying on the rug, legs pinned wide, fully nude, with no clothing at all, a vulnerable, highly aroused expression, flushed skin and eyes wide, looking up at the man. She has a soft hourglass figure: large, full natural breasts, a defined waist, wide hips, a full round backside and full thighs. She is curvy, never thin and never fat. The top of the woman's head reaches the man's chin. Both faces are visible."
+   ],
+   "promptId": "ae3975d6-e5cc-4f84-87a2-544331bb3c90",
+   "files": [
+    "C:\\image-bench\\results\\desk\\20261206\\20261206-021595_scene.png"
+   ],
+   "ended": "2026-12-06T05:39:15.413Z"
+  },
+  {
+   "id": "heads",
+   "kind": "find",
+   "label": "find the 2 heads in step 1's picture, left to right",
+   "from": "scene",
+   "detector": "insightface",
+   "found": [
+    [
+     0,
+     362,
+     293,
+     544
+    ],
+    [
+     142,
+     623,
+     461,
+     777
+    ]
+   ],
+   "boxes": [
+    [
+     0,
+     362,
+     293,
+     544
+    ],
+    [
+     142,
+     623,
+     461,
+     777
+    ]
+   ],
+   "note": "head boxes from insightface",
+   "started": "2026-12-06T05:39:15.413Z",
+   "ended": "2026-12-06T05:39:18.601Z"
+  },
+  {
+   "id": "face1",
+   "kind": "draw",
+   "label": "step 2 of 3, the face on the left redrawn from Character B's face photo",
+   "started": "2026-12-06T05:39:18.601Z",
+   "crop": {
+    "face": 0,
+    "box": [
+     45,
+     399,
+     260,
+     507
+    ],
+    "picture": {
+     "width": 1344,
+     "height": 1024
+    },
+    "context": {
+     "x": 414,
+     "y": 0,
+     "width": 389,
+     "height": 399
+    },
+    "drawn": {
+     "width": 992,
+     "height": 1024
+    },
+    "patch": {
+     "x": 514,
+     "y": 0,
+     "width": 189,
+     "height": 299
+    },
+    "feather": 16
+   },
+   "promptsAsSent": [
+    "Replace the face and stubble of the man on the left in the first photograph with the same features from the man in the second photograph. Keep the head angle, gaze, expression and light from the first photograph. Keep his hair and the other person as shown. He is nude, and the clothes from the second photograph are gone."
+   ],
+   "promptId": "7120ec25-975a-4975-b032-954d80f34e37",
+   "files": [
+    "C:\\image-bench\\results\\desk\\20261206\\20261206-021595_face1.png"
+   ],
+   "ended": "2026-12-06T05:40:03.006Z"
+  },
+  {
+   "id": "face2",
+   "kind": "draw",
+   "label": "step 3 of 3, the face on the right redrawn from Character C's face photo",
+   "started": "2026-12-06T05:40:03.006Z",
+   "crop": {
+    "face": 1,
+    "box": [
+     251,
+     655,
+     434,
+     745
+    ],
+    "picture": {
+     "width": 1344,
+     "height": 1024
+    },
+    "context": {
+     "x": 768,
+     "y": 97,
+     "width": 345,
+     "height": 470
+    },
+    "drawn": {
+     "width": 736,
+     "height": 1024
+    },
+    "patch": {
+     "x": 862,
+     "y": 191,
+     "width": 157,
+     "height": 282
+    },
+    "feather": 16
+   },
+   "promptsAsSent": [
+    "Replace the facial features of the woman on the right in the first photograph with the facial features of the woman in the second photograph. Keep the head angle, gaze, expression and light from the first photograph. Keep her hair and the other person as shown. She is nude, and the clothes from the second photograph are gone."
+   ],
+   "promptId": "2816b638-0abc-4b01-bf98-52aa656cac37",
+   "files": [
+    "C:\\image-bench\\results\\desk\\20261206\\20261206-021595_face2.png"
+   ],
+   "ended": "2026-12-06T05:40:24.186Z"
+  }
+ ],
+ "rules": [
+  {
+   "id": "function:picture-adult",
+   "words": "Picture button, adult scene for two draws with Krea pair - two people, each from their own LoRA, then each face from their photo (Krea 2 Turbo).",
+   "source": {
+    "kind": "words",
+    "kindWords": "her words",
+    "text": "\"If these things in the future are going to be used with reference images or character specific LoRAs, then as we're doing these tests, we should be following that process and not doing text-based only for our judgments.\"",
+    "date": "2026-11-29",
+    "where": "docs/ux-overhaul/DECISIONS.md, 29 November, tests follow the real process",
+    "link": null
+   }
+  },
+  {
+   "id": "function-map",
+   "words": "Each extension function draws as one of the desk's functions by the rules on the Functions page (for example, one known person draws Character A, B or C on Krea 2 Turbo from their LoRA and face photo).",
+   "source": {
+    "kind": "claude",
+    "kindWords": "Claude's call",
+    "text": "The lead's mapping of 29 November, when the two variation stores were joined.",
+    "date": "2026-11-29",
+    "where": "IG3 Notes",
+    "link": null
+   }
+  },
+  {
+   "id": "workflow:krea-pair-two-people-each-from-their-own-lora-then-each-face-from-their-photo-krea-2-turbo",
+   "words": "Krea pair - two people, each from their own LoRA, then each face from their photo (Krea 2 Turbo): how it is built.",
+   "source": {
+    "kind": "untraced",
+    "kindWords": "untraced",
+    "text": "Not in model-profiles.json's workflow list.",
+    "date": null,
+    "where": null,
+    "link": null
+   }
+  },
+  {
+   "id": "creator:krea2_turbo:krea-pair-two-people-each-from-their-own-lora-then-each-face-from-their-photo-krea-2-turbo",
+   "words": "Krea 2 Turbo (krea.ai): steps, guidance and sampler follow the creator's guide except where listed below.",
+   "source": {
+    "kind": "creator",
+    "kindWords": "a creator's guide",
+    "text": "settings: Krea's README says \"run with 8 steps and CFG disabled.\" and \"The model can generate images from 1k ~ 2k resolution.\" Its shift option says \"Recommended `1.15` for `oss_turbo`\". settings in ComfyUI: ComfyUI's own docs say \"The template ships Turbo at 8 steps and cfg 1.\" On size they say \"Each model has a pixel range per side: RAW up to 1024 px, Turbo from 1024 px to 2048 px.\" and \"Above the range the output grows without gaining detail; below it the image turns soft.\"",
+    "date": "2026-11-29",
+    "where": "model-profiles.json practice.models.krea2_turbo",
+    "link": "https://raw.githubusercontent.com/krea-ai/krea-2/main/README.md"
+   }
+  },
+  {
+   "id": "differs:krea2_turbo:krea-pair-two-people-each-from-their-own-lora-then-each-face-from-their-photo-krea-2-turbo:2",
+   "words": "Krea 2 Turbo (krea.ai), where the workflows differ from the creator: new_character's sheet views run at CFG 1 in the stock KSampler (the identity card's setting and the one in ComfyUI's own docs), where Krea's own setting is CFG 0 (off).",
+   "source": {
+    "kind": "answer",
+    "kindWords": "her answer",
+    "text": "Kept as you rated it, so a variation that follows the creator can be compared with it (model-profiles.json practice.about).",
+    "date": "2026-11-29",
+    "where": "model-profiles.json practice.models.krea2_turbo, where the workflows differ",
+    "link": null
+   }
+  },
+  {
+   "id": "differs:krea2_turbo:krea-pair-two-people-each-from-their-own-lora-then-each-face-from-their-photo-krea-2-turbo:3",
+   "words": "Krea 2 Turbo (krea.ai), where the workflows differ from the creator: no shift node, as the identity creator's workflow, where Krea fixes shift at 1.15.",
+   "source": {
+    "kind": "answer",
+    "kindWords": "her answer",
+    "text": "Kept as you rated it, so a variation that follows the creator can be compared with it (model-profiles.json practice.about).",
+    "date": "2026-11-29",
+    "where": "model-profiles.json practice.models.krea2_turbo, where the workflows differ",
+    "link": null
+   }
+  },
+  {
+   "id": "differs:krea2_turbo:krea-pair-two-people-each-from-their-own-lora-then-each-face-from-their-photo-krea-2-turbo:4",
+   "words": "Krea 2 Turbo (krea.ai), where the workflows differ from the creator: the sheet views are Turbo pictures, and Krea's user guide for its hosted Turbo lists final photorealistic production work under Avoid When (that page describes Krea's app, where larger models exist); her ruling of 30 November chose it for the sheet.",
+   "source": {
+    "kind": "answer",
+    "kindWords": "her answer",
+    "text": "Kept as you rated it, so a variation that follows the creator can be compared with it (model-profiles.json practice.about).",
+    "date": "2026-11-29",
+    "where": "model-profiles.json practice.models.krea2_turbo, where the workflows differ",
+    "link": null
+   }
+  },
+  {
+   "id": "check:story-names",
+   "words": "Story names stay out of image prompts; a name in her own text is a warning.",
+   "source": {
+    "kind": "answer",
+    "kindWords": "her answer",
+    "text": "Her answer of 28 November, \"Strip names; LoRA trigger in\" (and \"Yes, labelled refs, no names\", 25 November). Refusing her own typed text was an agent's addition, so the desk warns and draws (rule audit, 29 November, K7)."
+   }
+  },
+  {
+   "id": "check:exaggeration",
+   "words": "Words her ratings showed Qwen-Image-Edit and HiDream exaggerate; only those two models are checked. It did not apply to this picture.",
+   "source": {
+    "kind": "answer",
+    "kindWords": "her answer",
+    "text": "Her rating notes of 26 November (IG8 item 5, IG2) and her answer 2 in the rule audit of 29 November: \"that is specifically confined to just one particular model... a per-model decision... we should be defaulting to what the creator says we ought to be doing.\""
+   }
+  },
+  {
+   "id": "phone-set",
+   "words": "Every picture drawn from your phone goes on your rating page, in the set Pictures from your phone.",
+   "source": {
+    "kind": "words",
+    "kindWords": "her words",
+    "text": "\"I want absolutely everything that gets generated to be put up on the labeling portal for me to judge. I don't trust your judgment\"",
+    "date": "2026-11-29",
+    "where": "docs/ux-overhaul/DECISIONS.md, 29 November; tickets/IG6.md",
+    "link": null
+   }
+  },
+  {
+   "id": "card-turn",
+   "words": "Each picture waits for its turn from the graphics card manager. A picture with several steps keeps its turn until the last step finishes.",
+   "source": {
+    "kind": "answer",
+    "kindWords": "her answer",
+    "text": "Heather put the graphics card manager in charge of the card.",
+    "date": "2026-12-03",
+    "where": null,
+    "link": null
+   }
+  },
+  {
+   "id": "every-picture",
+   "words": "Every picture the desk draws is kept and shown, with any notes beside it; nothing is deleted.",
+   "source": {
+    "kind": "words",
+    "kindWords": "her words",
+    "text": "\"I want absolutely everything that gets generated to be put up on the labeling portal for me to judge. I don't trust your judgment\"",
+    "date": "2026-11-29",
+    "where": "docs/ux-overhaul/DECISIONS.md, 29 November; rule audit table 2, row 92",
+    "link": null
+   }
+  },
+  {
+   "id": "draw-timeout",
+   "words": "When a picture takes more than 40 minutes, the desk marks it failed once ComfyUI confirms it has stopped.",
+   "source": {
+    "kind": "engineering",
+    "kindWords": "an engineering need",
+    "text": "The desk keeps the turn until the picture stops so another job does not start while it is still drawing.",
+    "date": null,
+    "where": null,
+    "link": null
+   }
+  }
+ ]
+}
