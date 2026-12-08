@@ -269,7 +269,7 @@ async function run(browser, label, viewport) {
     run.shots.push(await shot(page, `${label}-options-results.png`));
     let sent = requestsSince(start).filter(row => !row.url.includes('models'));
     run.checks.options = { running, requests: sent.length,
-        typedAndPromptInOneRequest: sent.length === 1 && sent[0].body.includes('Make one of them a smuggler') && sent[0].body.includes('Suggest a new NPC'),
+        typedAndPromptInOneRequest: sent.length === 1 && sent[0].body.includes('Make one of them a smuggler') && sent[0].body.includes('Suggest people I can bring into the current scene') && sent[0].body.includes('first person'),
         cards: await page.locator('.ri-gsheet .ri-option-card').count() };
     assert.equal(run.checks.options.typedAndPromptInOneRequest, true);
     assert.equal(running.disabled.filter(row => ['options', 'swipe', 'continue', 'impersonate'].includes(row.kind)).every(row => row.disabled), true);

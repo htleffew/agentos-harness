@@ -244,7 +244,8 @@ export function renderActionEditor(host, { draft, original, pinned, onPinned, op
         field('Length', '', select(Object.entries(OPTION_LENGTHS).map(([value, item]) => ({ value, label: `${item.label}, ${item.instruction.replace('Write each option in ', '').replace(/\.$/, '')}` })),
             draft.length || 'medium', value => { draft.length = value; }, { 'aria-label': 'Length' })),
         field('Random instruction list', 'Choose a list to draw an instruction from for this request.', select([{ value: '', label: 'None' }, ...sets], draft.set || '', value => { draft.set = value; }, { 'aria-label': 'Random instruction list' })),
-        check('Open results automatically', 'Off keeps the sheet closed after Generate and shows the count in the status slot.', draft.autoOpen !== false, on => { draft.autoOpen = on; }));
+        check('Open results automatically', 'Off keeps the sheet closed after Generate and shows the count in the status slot.', draft.autoOpen !== false, on => { draft.autoOpen = on; }),
+        h('p', { class: 'ri-help' }, 'Every option is written as your own words or actions, in the first person.'));
     }
 
     if (has('prompt')) {

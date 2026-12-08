@@ -1,5 +1,5 @@
 import { bookEntryEditor } from './book-entry-editor.js';
-import { h, button, section, download } from './dom.js';
+import { h, button, section, download, howItWorks } from './dom.js';
 import { chatBooks, openHostBook, hideBookCard, removeChatBook, showBookInChat } from '../chat-books.js';
 import { loadBook, toast, confirmBox, inputBox, names, ownedBook } from '../st.js';
 import { memoryComponents } from '../components.js';
@@ -59,6 +59,9 @@ export function renderChatBooks(app, { assignedEditors = false } = {}) {
         return control;
     };
     const books = catalog.filter(book=>app.showHiddenBooks || !book.hidden);
+    // A book she removed stays out of the main list; its own fold says why it is still here.
+    const listed = books.filter(book=>!book.excluded);
+    const ignored = books.filter(book=>book.excluded);
     const reusable = new Set(reusableAssignments().map(book => book.name));
     const world = chatWorld(), info = world ? setInfo(world) : null;
     const storyBook = book => !!info && !info.shared && book.name === info.book;
@@ -69,17 +72,20 @@ export function renderChatBooks(app, { assignedEditors = false } = {}) {
             app.render();
         } catch (error) { toast('error',error.message); }
     };
+    const roleWord = book => book.roles.map(role => role.replace(/^Host /, 'SillyTavern ')
+        .replace(/^Story World(?=$| ·)/, 'Memory book for this chat')
+        .replace(/^Earlier or source Story World$/, 'Earlier or source Memory book')).join(' · ');
     const inventory = section('World Info books for this chat',
-        h('p',{class:'ri-help'},'Use World Info permissions to choose Base books for this chat.'),
+        h('p',{class:'ri-help'},'Every book this chat uses, and where it comes from. Remove from this chat stops the extension using a book and leaves SillyTavern’s own attachment alone.'),
+        howItWorks(h('p',{},'A book appears here when this chat keeps its memory in it, when you add it as a Base book, when you assign it as a reusable book, or when SillyTavern itself has it attached for the chat, the character, your persona or the global selection. Delete book everywhere removes the file, and only books the extension made offer it.')),
         catalog.some(book=>book.hidden) && button(app.showHiddenBooks ? 'Hide books again' : 'Show hidden books',()=>{
             app.showHiddenBooks=!app.showHiddenBooks;app.render();
         },{kind:'ghost'}),
-        books.length ? h('ul',{class:'ri-chat-books ri-book-catalog'},books.map(book=>h('li',{class:'ri-card ri-tight','data-book-name':assignedEditors && reusable.has(book.name) ? null : book.name},
+        listed.length ? h('ul',{class:'ri-chat-books ri-book-catalog'},listed.map(book=>h('li',{class:'ri-card ri-tight','data-book-name':assignedEditors && reusable.has(book.name) ? null : book.name},
             h('strong',{},book.name),
-            h('p',{class:'ri-help'},book.roles.map(role => role.replace(/^Host /, 'SillyTavern ').replace(/^Story World(?=$| ·)/, 'Memory book for this chat').replace(/^Earlier or source Story World$/, 'Earlier or source Memory book')).join(' · ')),
+            h('p',{class:'ri-help'},roleWord(book)),
             h('div',{class:'ri-row'},
                 book.active && book.exists && button('Remove from this chat', () => change(book, false), { kind: 'ghost' }),
-                book.excluded && book.exists && button('Allow World Info recall again',()=>{showBookInChat(book.name);app.render();},{kind:'ghost'}),
                 (!book.active || book.hidden) && button(book.hidden ? 'Show in list' : 'Hide from list',()=>{
                     hideBookCard(book.name,!book.hidden);app.render();
                 },{kind:'ghost'}),
@@ -103,7 +109,19 @@ export function renderChatBooks(app, { assignedEditors = false } = {}) {
                         if (editor) { editor.open = true; editor.scrollIntoView({block:'start'}); editor.querySelector('summary')?.focus({preventScroll:true}); }
                     }, {kind:'ghost'})
                     : bookEntryEditor(book.name,{reusable:reusable.has(book.name)})) : h('p',{class:'ri-note'},'Referenced by this chat. SillyTavern no longer lists this book.'))))
-            : h('p',{class:'ri-help'},'No books are currently associated with this chat. Books selected in SillyTavern are shown when SillyTavern exposes them.'),
+            : h('p',{class:'ri-help'},'The extension uses no books in this chat.'),
+        ignored.length ? h('details',{class:'ri-card ri-tight','data-ri-ignored-books':''},
+            h('summary',{},`Books the extension ignores (${ignored.length})`),
+            h('p',{class:'ri-help'},'SillyTavern still sends these to the model. Turn one off in SillyTavern’s own World Info selector to take it out of the chat.'),
+            h('ul',{class:'ri-chat-books'},ignored.map(book=>h('li',{class:'ri-card ri-tight','data-book-name':book.name},
+                h('strong',{},book.name),
+                h('p',{class:'ri-help'},roleWord(book)),
+                h('div',{class:'ri-row'},
+                    button('Allow World Info recall again',()=>{showBookInChat(book.name);app.render();},{kind:'ghost'}),
+                    book.exists && button('Open in World Info',async()=>{
+                        if (app.root.classList.contains('ri-expanded') && !await app.setExpanded(false)) return;
+                        if (!openHostBook(book.name)) toast('info',`Select “${book.name}” in the World Info editor.`);
+                    },{kind:'ghost'})))))) : null,
         null);
     inventory.id = 'ri-chat-book-inventory';
     inventory.tabIndex = -1;

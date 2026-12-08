@@ -241,6 +241,7 @@ const sentences = text => text.replace(/\u0001/g, 'X').split(/(?<=[.!?])\s+(?=[A
 const NOT_HELP = [
     { file: 'src/ui/cards/choices.js', why: 'model prompt' },
     { file: 'src/guided-turns.js', match: /^Use the active player/, why: 'model prompt for Impersonate' },
+    { file: 'src/guided-turns.js', match: /^Every "text" is the active player/, why: 'model prompt for Reply suggestions' },
     { file: 'src/worldflow.js', match: /^\[The story before this chat/, why: 'model prompt for the carry-over chat' },
     { file: 'src/ui/quick-action-fields.js', match: /^[a-z-]+:[\w ]+,/, why: 'icon search words' },
     { file: 'src/routing.js', match: /^The desktop did not answer\. Tailscale may be off/, why: 'her own words for the Tailscale diagnosis (B64, 28 November)' },

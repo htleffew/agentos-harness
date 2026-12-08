@@ -43,7 +43,7 @@ export const OPTION_LENGTHS = Object.freeze({
     short: { label: 'Short', instruction: 'Write each option in two or three sentences.' },
     medium: { label: 'Medium', instruction: 'Write each option in four to six sentences.' },
 });
-export const NPC_OPTIONS_PROMPT = 'Suggest a new NPC who can enter the current scene. Give each option a name, a concrete reason to arrive, and an opening action.';
+export const NPC_OPTIONS_PROMPT = 'Suggest people I can bring into the current scene. For each option, name the person, give a concrete reason they arrive, and write the action I take to draw them in.';
 export const BAR_DEFAULT_PINS = Object.freeze(['builtin:options:npc', 'builtin:swipe:plain', 'builtin:continue:plain', 'builtin:review:sent', 'builtin:steer:conflict']);
 
 /** The kind of a stored action; older records carry only their family. */

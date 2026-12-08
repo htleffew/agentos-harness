@@ -22,59 +22,71 @@ globalThis.SillyTavern = { getContext: () => host };
 globalThis.document ??= { createElement: () => ({ getContext: () => ({}) }), querySelector: () => null, documentElement: {}, body: { dataset: {} } };
 globalThis.MutationObserver ??= class { observe() {} };
 
-const { optionsFormat, parseOptions, runGuidedTurn, guidedTarget } = await import('../../src/guided-turns.js');
+const { OPTION_VOICE_RULE, optionsFormat, parseOptions, inPlayerVoice, runGuidedTurn, guidedTarget } = await import('../../src/guided-turns.js');
 const { cachedOptions, cardModel, clearOptionsCache, optionsCacheKey, progressText, rememberOptions } = await import('../../src/ui/results-sheet.js');
 const { queueItems, updateQueuedRow } = await import('../../src/ui/queue-sheet.js');
 const { optionsRequest } = await import('../../src/quick-actions.js');
 
 test('reads titled options from a JSON answer', () => {
-    const { options, partial } = parseOptions('[{"title":"The Lantern Keeper","text":"Old Maren arrives with keys."},{"title":"A Courier","text":"A rider reins in hard."}]', 2);
+    const { options, partial } = parseOptions('[{"title":"The Lantern Keeper","text":"I hail the lantern keeper and ask for the gate keys."},{"title":"A Courier","text":"I call the courier over before the gate closes."}]', 2);
     assert.deepEqual(options, [
-        { title: 'The Lantern Keeper', text: 'Old Maren arrives with keys.', incomplete: false },
-        { title: 'A Courier', text: 'A rider reins in hard.', incomplete: false },
+        { title: 'The Lantern Keeper', text: 'I hail the lantern keeper and ask for the gate keys.', incomplete: false },
+        { title: 'A Courier', text: 'I call the courier over before the gate closes.', incomplete: false },
     ]);
     assert.equal(partial, false);
 });
 
+test('keeps only options the player can say or do in the first person', () => {
+    assert.equal(inPlayerVoice('I ask the keeper for the keys.'), true);
+    assert.equal(inPlayerVoice('We wait by the gate.'), true);
+    assert.equal(inPlayerVoice('Old Maren arrives with keys.'), false);
+    assert.equal(inPlayerVoice('She asks for the gate keys.'), false);
+    const { options, partial } = parseOptions('[{"title":"The Keeper","text":"Old Maren arrives with keys."},{"title":"A Courier","text":"A rider reins in hard."},{"title":"The Gate","text":"I step up to the gate."}]', 3);
+    assert.deepEqual(options.map(option => option.title), ['The Gate']);
+    assert.equal(partial, true);
+});
+
 test('drops separator fragments and keeps title-only leftovers as incomplete with no text', () => {
-    const { options } = parseOptions('["The Keeper: Old Maren arrives.", "---", "* * *", {"title":"Orphan","text":"---"}]', 4);
+    const { options } = parseOptions('["The Keeper: I ask the keeper to open up.", "---", "* * *", {"title":"Orphan","text":"---"}]', 4);
     assert.deepEqual(options.map(option => [option.title, option.text, option.incomplete]), [
-        ['The Keeper', 'Old Maren arrives.', false],
+        ['The Keeper', 'I ask the keeper to open up.', false],
         ['Orphan', '', true],
     ]);
     assert.ok(options.every(option => !/^[-*\s]+$/.test(option.text) || !option.text));
 });
 
 test('salvages a cut-off answer: complete options stay, the last one is marked incomplete', () => {
-    const cut = parseOptions('[{"title":"One","text":"Body one."},{"title":"Two","text":"Body two stops mid', 4);
+    const cut = parseOptions('[{"title":"One","text":"I take the first step."},{"title":"Two","text":"I take the second step and stop mid', 4);
     assert.deepEqual(cut.options, [
-        { title: 'One', text: 'Body one.', incomplete: false },
-        { title: 'Two', text: 'Body two stops mid', incomplete: true },
+        { title: 'One', text: 'I take the first step.', incomplete: false },
+        { title: 'Two', text: 'I take the second step and stop mid', incomplete: true },
     ]);
     assert.equal(cut.partial, true);
-    const titleOnly = parseOptions('[{"title":"One","text":"Body one."},{"title":"Orphan"', 4);
+    const titleOnly = parseOptions('[{"title":"One","text":"I take the first step."},{"title":"Orphan"', 4);
     assert.deepEqual(titleOnly.options[1], { title: 'Orphan', text: '', incomplete: true });
 });
 
 test('reads plain-text answers with bold titles, separators, numbered lists and emoji titles', () => {
-    const bold = parseOptions('**The Keeper** — Old Maren arrives.\n\n---\n\n**The Courier**: A rider reins in.\n\n***', 4).options;
-    assert.deepEqual(bold.map(option => [option.title, option.text]), [['The Keeper', 'Old Maren arrives.'], ['The Courier', 'A rider reins in.']]);
-    const numbered = parseOptions('1. The Keeper\nOld Maren arrives at dusk.\n2. The Courier\nA rider reins in.', 4).options;
+    const bold = parseOptions('**The Keeper**: I ask the keeper for the keys.\n\n---\n\n**The Courier**: I call the courier over.\n\n***', 4).options;
+    assert.deepEqual(bold.map(option => [option.title, option.text]), [['The Keeper', 'I ask the keeper for the keys.'], ['The Courier', 'I call the courier over.']]);
+    const numbered = parseOptions('1. The Keeper\nI ask the keeper for the keys.\n2. The Courier\nI call the courier over.', 4).options;
     assert.deepEqual(numbered.map(option => option.title), ['The Keeper', 'The Courier']);
-    const fenced = parseOptions('```json\n[{"name":"\u{1F5DD}️ Keeper","description":"Keeper\\nOld Maren arrives.\\n---"}]\n```', 4).options;
-    assert.deepEqual(fenced, [{ title: 'Keeper', text: 'Old Maren arrives.', incomplete: false }]);
+    const fenced = parseOptions('```json\n[{"name":"\u{1F5DD}️ Keeper","description":"I ask the keeper about the gate."}]\n```', 4).options;
+    assert.deepEqual(fenced, [{ title: 'Keeper', text: 'I ask the keeper about the gate.', incomplete: false }]);
     assert.deepEqual(parseOptions('', 4).options, []);
 });
 
 test('the Options request asks for titled objects of the set length and carries typed text in the same request', async () => {
     out.length = 0;
-    answer = JSON.stringify([{ title: 'The Keeper', text: 'Old Maren arrives. She carries keys.' }, { title: 'The Courier', text: 'A rider arrives.' }]);
+    answer = JSON.stringify([{ title: 'The Keeper', text: 'I ask the keeper for the keys.' }, { title: 'The Courier', text: 'I call the courier over.' }]);
     const config = optionsRequest({ title: 'NPC options', count: 2, length: 'short', prompt: 'Suggest a new NPC.' });
     const result = await runGuidedTurn('draft', { mode: 'choices', suggestions: config, direction: 'Someone from the harbor.', target: guidedTarget() });
     assert.equal(out.length, 1);
     const sent = JSON.stringify(out[0]);
     assert.ok(sent.includes('Write each option in two or three sentences.'));
     assert.ok(sent.includes(JSON.stringify(optionsFormat(2)).slice(1, -1)));
+    assert.ok(sent.includes('Never describe the active player in the third person'), 'the first-person rule rides with every Options request');
+    assert.ok(sent.includes(OPTION_VOICE_RULE.split('. ').at(-1)));
     assert.ok(sent.includes('Someone from the harbor.'));
     assert.equal(result.ok, true);
     assert.deepEqual(result.choices.map(option => option.title), ['The Keeper', 'The Courier']);

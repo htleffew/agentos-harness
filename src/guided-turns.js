@@ -224,6 +224,8 @@ export function parseOptions(raw, count = 4) {
     const seen = new Set();
     const unique = options.filter(option => {
         if (!option) return false;
+        // A body with no first-person word is another character's line or narration, so it never becomes a suggestion.
+        if (option.text && !inPlayerVoice(option.text)) return false;
         const key = (option.text || option.title).toLowerCase();
         if (seen.has(key)) return false;
         seen.add(key);
@@ -234,6 +236,16 @@ export function parseOptions(raw, count = 4) {
 
 /** The format line of an Options request: titled objects, so each option reaches the sheet with a name. */
 export const optionsFormat = count => `Return a JSON array of exactly ${count} distinct objects. Give each object a "title" that names the option in two to six words and a "text" that holds the option itself.`;
+
+/**
+ * The rule every Options request carries last, whatever the action's own prompt asks for. A reply suggestion is the
+ * player's next move in their own voice, so each option starts from what the player says or does.
+ */
+export const OPTION_VOICE_RULE = 'Every "text" is the active player’s own words or actions in the first person. Start from what the active player says or does and use I, me, my, we, our or us. Never describe the active player in the third person, never give another character the action, and never narrate the scene around them.';
+
+// The check the answer passes before an option can reach the message box: a first-person word in the option body.
+const firstPersonVoice = /(?:^|[^\p{L}])(?:i|we|me|my|mine|myself|our|ours|us)(?:[^\p{L}]|$)/iu;
+export const inPlayerVoice = text => firstPersonVoice.test(String(text ?? ''));
 
 function playerRequest(mode, route, context, direction, choice, freshStart) {
     const operation = modelFunctions[mode];
@@ -329,7 +341,7 @@ async function runPlayer(preview, context, options) {
     if (mode === 'expand' && !String(choice ?? '').trim()) throw new Error('Select wording to expand first.');
     const count = suggestions?.count || choiceCount;
     const payload = suggestions ? {
-        instructions:[suggestions.prompt, optionsFormat(count)],
+        instructions:[suggestions.prompt, optionsFormat(count), OPTION_VOICE_RULE],
         user:[context.text,direction].filter(Boolean).join('\n\n'),
     } : playerRequest(mode, preview.nativeDraft ? 'native' : 'helper', context, direction, choice, freshStart);
     const callOptions = { authorization: 'manual', target: preview.target, onReceipt, signal };
