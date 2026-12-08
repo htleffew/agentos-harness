@@ -1,5 +1,8 @@
 # Changelog
 
+## 10.0.126
+- **Living World banks:** The six pools now carry the full V7.132 reference corpus, 3,155 new entries for about 3,360 in all, each sourced and tagged.
+
 ## 10.0.125
 - **Living World banks:** The six pools now carry 720 more moments from the V7.132 controller, at least 100 per pool, each sourced and tagged.
 - **Standard book:** The standard Instruction book shows in World Info permissions, and the page says the books are copies while prompts come from settings.

@@ -76,7 +76,12 @@ test('every new v7132 entry carries at least one affinity tag', () => {
             for (const tag of entry.tags) assert.ok(TAGS.includes(tag), `${entry.id} carries unknown tag "${tag}"`);
         }
     }
-    assert.ok(newEntries >= 600, `only ${newEntries} new entries were imported`);
+    assert.ok(newEntries >= 3000, `only ${newEntries} new entries were imported`);
+});
+
+test('the whole upstream corpus is preserved, about 3,300 entries', () => {
+    const total = pools.reduce((sum, pool) => sum + pool.items.length, 0);
+    assert.ok(total >= 3000, `the six pools hold ${total} entries, the corpus is about 3,300`);
 });
 
 console.log('living_world_banks: pass');

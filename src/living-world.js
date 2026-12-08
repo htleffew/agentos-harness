@@ -12,7 +12,7 @@ export { CORE_CONTROLLER_CARD };
 
 export const LIVING_WORLD_BOOK = 'RI Living World';
 
-// shortcut: the six V7.132 pools, expanded past 100 entries each so long sessions see fewer repeats
+// The six V7.132 pools hold the full reference corpus, about 3,300 entries, so long sessions see few repeats
 const POOLS = ['mind', 'conduct', 'world', 'modulation', 'psychology', 'context'];
 /** The universal WBU behaviour cues appended to every Light Mode roll (design 12.2). */
 export const CUES = {

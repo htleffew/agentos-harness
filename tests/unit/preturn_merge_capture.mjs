@@ -8,6 +8,7 @@ const KEY = 'roleplay_instructions';
 
 const listeners = new Map();
 const prompts = new Map();
+const promptArgs = [];
 const host = {
     extensionSettings: { [KEY]: {} },
     saveSettingsDebounced() {}, saveMetadataDebounced() {}, saveMetadata() {}, saveChat: async () => {},
@@ -19,7 +20,7 @@ const host = {
     getPresetManager: () => ({ getCompletionPresetByName: () => undefined }),
     ConnectionManagerRequestService: { getSupportedProfiles: () => [] },
     substituteParams: text => String(text).replaceAll('{{user}}', host.name1).replaceAll('{{char}}', host.name2),
-    setExtensionPrompt: (key, value) => prompts.set(key, value),
+    setExtensionPrompt: (key, value, ...rest) => { prompts.set(key, value); promptArgs.push([key, value, ...rest]); },
     eventTypes: Object.fromEntries(['GENERATION_AFTER_COMMANDS', 'MESSAGE_RECEIVED', 'GENERATION_ENDED', 'GENERATION_STOPPED', 'CHAT_CHANGED', 'CHAT_CREATED'].map(n => [n, n])),
     eventSource: { on: (type, fn) => { if (!listeners.has(type)) listeners.set(type, []); listeners.get(type).push(fn); } },
     getWorldInfoNames: () => [], loadWorldInfo: async () => null, saveWorldInfo: async () => {},
@@ -72,6 +73,12 @@ const setChat = () => {
         { is_user: true, name: 'Mira', mes: "I climb the rigging to reach the crow's nest." },
     ];
 };
+
+test('the living world block goes out in the volatile section', () => {
+    promptArgs.length = 0;
+    judgeMod.publishSparks('inspiration');
+    assert.deepEqual(promptArgs.at(-1), ['RI_LIVING_WORLD', 'inspiration', 1, 1, false, 0]);
+});
 
 test('Light Mode rolls the sparks and the state cue in JS with zero decide-route calls', async () => {
     const st = store.settings();

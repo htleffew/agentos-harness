@@ -7,7 +7,7 @@ const prompts = [];
 const host = {
     extensionSettings: { roleplay_instructions: {} }, getCurrentChatId: () => 'auto-events-chat',
     chatMetadata: {}, chat: [{ name: 'Mira', is_user: false, mes: 'The gate stands open.', extra: {} }],
-    setExtensionPrompt: (key, text) => prompts.push([key, text]),
+    setExtensionPrompt: (...args) => prompts.push(args),
 };
 globalThis.SillyTavern = { getContext: () => host };
 
@@ -39,9 +39,10 @@ auto.setAutoEvents(true);
 assert.equal(auto.autoEventsOn(), true);
 
 auto.publishAutoEvent(roll.text);
-assert.deepEqual(prompts.at(-1), [auto.AUTO_EVENTS_KEY, roll.text]);
+assert.deepEqual(prompts.at(-1).slice(0, 2), [auto.AUTO_EVENTS_KEY, roll.text]);
+assert.deepEqual(prompts.at(-1), [auto.AUTO_EVENTS_KEY, roll.text, 1, 1, false, 0], 'the event sits in the volatile block');
 auto.publishAutoEvent('');
-assert.deepEqual(prompts.at(-1), [auto.AUTO_EVENTS_KEY, '']);
+assert.deepEqual(prompts.at(-1).slice(0, 2), [auto.AUTO_EVENTS_KEY, '']);
 
 // World liveliness sets the chance, the roll takes the slot, and a missed roll leaves the slot free.
 const store = await import('../../src/store.js');
