@@ -1,4 +1,4 @@
-# Failure modes in the picture pipeline
+﻿# Failure modes in the picture pipeline
 
 <!-- Canonical copy in the extension repo. The live pictures, the rating rows and the run logs stay in C:\image-bench; see docs/image/ASSETS.md. -->
 
@@ -18,7 +18,7 @@ The ids are stable. Add new ones at the end and never renumber. A mode that caus
 | The face repair | FM-4, FM-5, FM-6, FM-10, FM-14 |
 | The frame and the size | FM-11, FM-12 |
 | How the set is read | FM-7, FM-8, FM-13 |
-| The test itself | FM-21, FM-22, FM-23 |
+| The test itself | FM-21, FM-22, FM-23, FM-24 |
 
 ## FM-1 The base draw drops the act
 
@@ -319,6 +319,18 @@ The three files are one draw. The arm `20261206-a12284` is the same request on t
 
 **What would prevent it.** The check reads the arch from the config and refuses an arm whose model differs. `desk/tools/check-suite.mjs` does this now, and the suite's settings line names the base it ran.
 
+## FM-24 A suite fails on its own bookkeeping before it draws
+
+**What she sees.** A suite that exits in under a minute with no pictures.
+
+**Cause.** Two faults of mine in the runner. The MOSS loop read `arm["kind"]` on arms that carry no kind, so it stopped on the first arm. The Krea pair graph kept its SaveImage under the saved graph's node id `scene_save`, while the runner copies `outputs["save"]`, so it stopped on the first pair after eleven good arms.
+
+**How to spot it.** Read the suite log. A traceback on the first arm, or a run that ends in a minute with no PNGs.
+
+**Evidence.** 7 December 23:55, the MOSS suite exited 1 after 27 seconds with `KeyError: 'kind'`; the Krea suite exited 1 after 11 arms with `KeyError: 'save'` on `pair-scene`.
+
+**What would prevent it.** Both suites now take `--dry`, which builds every arm with a placeholder LoRA and asserts a SaveImage before any draw. Run the dry pass after any edit to an arm or a graph, and read it the same way as the gate.
+
 # The axes
 
 Every row is judged on the same list, so a trade is visible:
@@ -331,3 +343,4 @@ Every row is judged on the same list, so a trade is visible:
 6. Prompt adherence and scene.
 
 Write the trade as `gained` and `lost` in those words.
+

@@ -85,7 +85,9 @@ def pair_graph(prompt, seed, w, h, prefix, zones):
         g["neg"]["inputs"]["text"] = ""
     g["ks"]["inputs"].update({"seed": seed})
     g["lat"]["inputs"].update({"width": w, "height": h})
-    g["scene_save"]["inputs"]["filename_prefix"] = prefix
+    save = g.pop("scene_save")
+    save["inputs"]["filename_prefix"] = prefix
+    g["save"] = save
     return g
 
 
@@ -216,7 +218,8 @@ ARMS = [
 
 
 def main():
-    wanted = [a for a in sys.argv[1:] if a]
+    dry = "--dry" in sys.argv
+    wanted = [a for a in sys.argv[1:] if a and not a.startswith("--")]
     arms = [a for a in ARMS if not wanted or a["id"] in wanted]
     OUT.mkdir(parents=True, exist_ok=True)
     for arm in arms:
@@ -242,6 +245,10 @@ def main():
                 "prompt": arm["prompt"], "negative": "", "settings": settings,
                 "size": f"{arm['w']}x{arm['h']}",
                 "question": arm["question"], "plan": arm["plan"], "prior": arm["prior"], "read_for": arm["read"]}
+        if dry:
+            assert "save" in g, f"{arm['id']} builds no SaveImage"
+            print(json.dumps({"arm": arm["id"], "dry": True, "nodes": len(g)}), flush=True)
+            continue
         r = run_graph(g, OUT / f"{arm['id']}.png", meta)
         with (OUT / "runs.jsonl").open("a", encoding="utf-8") as f:
             f.write(json.dumps(r) + "\n")

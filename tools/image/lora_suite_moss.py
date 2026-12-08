@@ -229,11 +229,12 @@ ARMS = [
 
 
 def main():
-    wanted = [a for a in sys.argv[1:] if a]
+    dry = "--dry" in sys.argv
+    wanted = [a for a in sys.argv[1:] if a and not a.startswith("--")]
     arms = [a for a in ARMS if not wanted or a["id"] in wanted]
     OUT.mkdir(parents=True, exist_ok=True)
     for arm in arms:
-        if arm["kind"] == "regional":
+        if arm.get("kind") == "regional":
             g = regional_pair_graph(arm["prompt"], SEED, arm["w"], arm["h"], f"lora_suite_moss_{arm['id']}",
                                     stage("B", "final"), stage("C", "final"))
             meta = {"label": "lora_suite_moss_20261207", "job": arm["id"], "arm": "moss_snofs", "seed": SEED, "refs": [],
@@ -242,6 +243,10 @@ def main():
                                  "B and C at 1.0, seam feather 0.05; no references"),
                     "size": f"{arm['w']}x{arm['h']}",
                     "question": arm["question"], "plan": arm["plan"], "prior": arm["prior"], "read_for": arm["read"]}
+            if dry:
+                assert "save" in g, f"{arm['id']} builds no SaveImage"
+                print(json.dumps({"arm": arm["id"], "dry": True, "nodes": len(g)}), flush=True)
+                continue
             r = run_graph(g, OUT / f"{arm['id']}.png", meta)
             with (OUT / "runs.jsonl").open("a", encoding="utf-8") as f:
                 f.write(json.dumps(r) + "\n")
@@ -273,6 +278,10 @@ def main():
                              + (", ".join(f"{n}@{s}" for n, s in resolved) or "none") + "; no references"),
                 "size": f"{arm['w']}x{arm['h']}",
                 "question": arm["question"], "plan": arm["plan"], "prior": arm["prior"], "read_for": arm["read"]}
+        if dry:
+            assert "save" in g, f"{arm['id']} builds no SaveImage"
+            print(json.dumps({"arm": arm["id"], "dry": True, "nodes": len(g)}), flush=True)
+            continue
         r = run_graph(g, OUT / f"{arm['id']}.png", meta)
         with (OUT / "runs.jsonl").open("a", encoding="utf-8") as f:
             f.write(json.dumps(r) + "\n")
