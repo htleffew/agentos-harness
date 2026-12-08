@@ -1,5 +1,9 @@
 # Changelog
 
+## 10.0.120
+- **Memory records:** The page now says what Lock and Pin do. Lock keeps a record as you wrote it and stops the background jobs from changing it. Pin keeps a record near the front of what recall considers for each reply.
+- **Names and merging:** A person or place can carry other names, so a first name and a full name reach the one record. Open Other names on its card to add them. Merge into another record combines two records by hand, keeps both names, and lets you edit the merged text first. Capture now reads a short name as the same person and files the other form as an alias.
+
 ## 10.0.119
 - **Setup wizard:** The Yes button on the catch-up step now shows its label.
 

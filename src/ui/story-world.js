@@ -4,7 +4,7 @@
 // Story, Facts and Story, Plot are two of its filters (UI design 3.5). Every write goes through the memory store, the
 // upkeep functions of MB7 or the Story World book of MB13; nothing here calls a model, apart from the chapter buttons,
 // which carry the Cost chip.
-import { h, button, chip, field, section, select, textInput, textArea, toggle, download } from './dom.js';
+import { h, button, chip, field, howItWorks, section, select, textInput, textArea, toggle, download } from './dom.js';
 import { executionAction } from './execution.js';
 import { registerPage } from './page-registry.js';
 import { destination } from './destinations.js';
@@ -18,6 +18,7 @@ import { METERS, CARRIED_FROM, axisCell, meterLabel } from '../memory/meters.js'
 import { latestTracker } from '../tracker-book.js';
 import { readTemperament, setTemperament, SPEED_KEYS, SPEED_DEFAULT } from '../memory/temperament.js';
 import { isPaused, endsWhenOf, setThreadEnds, setThreadPaused } from '../memory/thread-state.js';
+import { aliasesInput, mergeCandidates, mergeInput, mergedText } from '../memory/merge.js';
 import { ctx, KEY, isChatOpen, toast } from '../st.js';
 import { memoryActive } from '../memory/import.js';
 import { gateModelButtons } from './memory-settings.js';
@@ -190,8 +191,44 @@ function threadControls(app, r) {
         h('label', { class: 'ri-row ri-row-tight' }, toggle(paused, v => act(app, () => setThreadPaused(r.id, v), v ? 'Paused: it waits until you resume it.' : 'Resumed.'), `${r.subject} paused`), h('span', {}, 'Paused')));
 }
 
+/** The other names a person or place goes by, so a first name and a full name lead to the one record. */
+function aliasesControl(app, r) {
+    if (!['person', 'place'].includes(r.kind)) return null;
+    let value = (r.aliases || []).join(', ');
+    const input = textInput(value, typed => { value = typed; }, { 'aria-label': `${r.subject || r.id} also called` });
+    const save = button('Save names', () => act(app, async () => {
+        await memoryStore().record([aliasesInput(r, value.split(',').map(name => name.trim()).filter(Boolean))]);
+    }, 'Other names saved.'), { kind: 'ghost' });
+    return h('details', { class: 'ri-card ri-tight ri-record-aliases', 'data-ri-aliases': r.id },
+        h('summary', {}, r.aliases?.length ? 'Other names' : 'Add other names'),
+        h('p', { class: 'ri-help' }, 'Names the story uses for this one, separated by commas. A first name and a full name for the same person both go here, so recall reaches the one record.'),
+        h('div', { class: 'ri-row' }, input, save));
+}
+
+/** Merging one record into another by hand: the target keeps the name, both names stay reachable, and the text is hers to cut. */
+function mergeControls(app, r, candidates) {
+    if (!candidates?.length) return null;
+    let target = candidates[0];
+    let text = mergedText(target, r);
+    const note = textArea(text, value => { text = value; }, { rows: 2, 'aria-label': 'Merged record text' });
+    const pick = select(candidates.map(c => ({ value: c.id, label: `${c.subject || c.id} (${kindWord(c.kind)})` })), target.id, value => {
+        target = candidates.find(c => c.id === value) || target;
+        text = mergedText(target, r);
+        note.value = text;
+    }, { 'aria-label': `Merge ${r.subject || r.id} into` });
+    const go = button('Merge', () => act(app, async () => {
+        await memoryStore().record([mergeInput(target, r, { text })]);
+    }, `Merged into ${target.subject || target.id}.`), { kind: 'primary' });
+    return h('details', { class: 'ri-card ri-tight ri-record-merge', 'data-ri-merge': r.id },
+        h('summary', {}, 'Merge into another record'),
+        h('p', { class: 'ri-help' }, 'Pick the record that keeps the name. Both names stay attached to it, and the text below is what the record says afterwards.'),
+        h('div', { class: 'ri-field' }, pick),
+        h('div', { class: 'ri-field' }, note),
+        h('div', { class: 'ri-row' }, go));
+}
+
 function recordCard(app, r, ctxt) {
-    const { chat, meta, result, pins, tracker, openEditor } = ctxt;
+    const { chat, meta, result, pins, tracker, openEditor, mergeable } = ctxt;
     const pinned = pins.includes(r.id);
     const out = OUT_OF_FORCE.includes(r.status);
     const lock = button(r.locked ? 'Unlock' : 'Lock', () => act(app, () => (r.locked ? memoryStore().unlock(r.id) : memoryStore().lock([r.id])), r.locked ? 'Unlocked.' : 'Locked: background jobs will not change it.'), { kind: 'ghost' });
@@ -214,6 +251,8 @@ function recordCard(app, r, ctxt) {
         meterRow(app, r, tracker),
         threadControls(app, r),
         h('div', { class: 'ri-row' }, edit, sheet, lock, pin, restore),
+        out ? null : aliasesControl(app, r),
+        out ? null : mergeControls(app, r, mergeable?.get(r.id)),
         historyFold(app, r, chat, meta, result));
 }
 
@@ -415,6 +454,8 @@ export function renderStoryWorld(body, app, { chapterControl = null, reviewView 
     const replyNote = Number.isInteger(state.reply) ? h('div', { class: 'ri-note', 'data-ri-reply-filter': String(state.reply) }, `Showing what reply ${state.reply} filed.`,
         button('Show every reply', () => { state.reply = null; app.render(); }, { kind: 'ghost' })) : null;
     const list = filterRecords(result, { filter: state.filter, query: state.query, reply: state.reply, pins, flagged });
+    const shown = list.slice(0, app.worldAll ? 1000 : 60);
+    const mergeable = new Map(shown.map(r => [r.id, mergeCandidates(r, result.records)]).filter(([, candidates]) => candidates.length));
     const tracker = latestTracker(chat)?.tracker || {};
     const kinds = FILTER_KINDS[state.filter] || [];
     const editor = h('div', { 'data-ri-record-editor': '' });
@@ -426,17 +467,18 @@ export function renderStoryWorld(body, app, { chapterControl = null, reviewView 
         const { recordEditorOpener } = await import('./v10.js');
         await recordEditorOpener(editor, original ? [original.kind] : kinds, () => app.render())(original);
     };
-    const ctxt = { chat, meta, result, pins, tracker, openEditor };
+    const ctxt = { chat, meta, result, pins, tracker, openEditor, mergeable };
     const add = canAddRecord(kinds) ? button('Add record', () => openEditor(null), { kind: 'primary' }) : null;
     const records = section(`${FILTERS.find(f => f.id === state.filter)?.label || 'Records'} (${list.length})`,
         add ? h('div', { class: 'ri-row' }, add) : null, editor,
         replyNote,
         state.filter === 'needs' && reviewView ? reviewView(app) : null,
-        list.length ? h('ul', { class: 'ri-chat-books', 'data-ri-records': state.filter }, list.slice(0, app.worldAll ? 1000 : 60).map(r => recordCard(app, r, ctxt)))
+        list.length ? h('ul', { class: 'ri-chat-books', 'data-ri-records': state.filter }, shown.map(r => recordCard(app, r, ctxt)))
             : h('p', { class: 'ri-muted' }, state.query ? 'No record matches the search.' : 'No records here yet.'),
         list.length > 60 && !app.worldAll ? button(`Show all ${list.length}`, () => { app.worldAll = true; app.render(); }, { kind: 'ghost' }) : null);
     records.id = 'ri-world-records';
     body.append(h('p', { class: 'ri-help' }, 'The records of this story, kept in the chat. A swipe or a deleted reply takes back what it filed.'),
+        howItWorks(h('p', {}, 'Lock keeps a record exactly as you wrote it, so the background jobs leave it alone. Pin keeps it near the front of what recall considers for each reply.')),
         catchUpStatusLine(), ...lastRunLines(['rebuild', 'catchUp']), chips, h('div', { class: 'ri-field' }, search), records, changeLog(app, chat, meta, result),
         storySoFar(app, result, chapterControl), bookActions(app));
 }
