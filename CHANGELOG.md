@@ -1,5 +1,8 @@
 # Changelog
 
+## 10.0.123
+- **Automatic story events:** Living World has a new switch that turns on a ready-made story events set. Something keeps happening without you building a list, and the set appears in Random story events, where you can change its chance, wait or categories.
+
 ## 10.0.122
 - **Banks:** The World Info books page now says to edit the option lists on Random story events, and the Living World book now says it is there for reading. The rolls read the banks from inside the extension.
 

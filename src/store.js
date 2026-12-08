@@ -16,6 +16,7 @@ const DEFAULTS = {
     perReply: 1,                 // how many new things may start in one reply, across every set and the goal (0 = no cap)
     sets: {},                    // set id -> { limit: 'none' | 'one' | 'together' | 'max', max: 2, kind, book?, group?, was? }
                                  //   a set in a lorebook of its own: id is the lorebook name. Inside a shared lorebook: book and group are set.
+    autoEventSet: '',            // the ready-made story events set behind Living World's automatic switch
     profileId: '',               // AI connection for writing and checking ('' = same as the chat)
     check: { mode: 'full', maxResend: 2, holdNew: true, regenOnMiss: false, agency: 'flag' },
     showUnder: 'off',            // 'off' | 'display' | 'saved'
