@@ -190,6 +190,8 @@ The six prompts passed the desk's visual, pose and limb gates with 0 findings, a
 
 **Version two, after her audit.** The first run carried the 1.4 strength from the portrait read into the acts, loaded the regional LoRAs at 1.4 against the node's 1.0, placed the three-person boxes in cast order while the prompt put C in the centre, put almost nothing in the box captions, and loaded Penetration Control on the bath cell whose act has no penetration. Recorded as FM-27. Version two runs every act at 1.0, matches the box order to the prompt, puts each person's appearance in their box caption, and loads the penetration adapter only on the cells that penetrate. Its rounds are `heavyMethods2` and `heavyContact2`; the first run's answers are retired with its rounds in `pair-rounds/archive`.
 
+Her second catch, on version two: the bath cell said "two men having sex" and then described only a handjob, so the summary and the doing words named different acts, and the adapter list followed the details. Recorded as FM-28. The cell now draws anal sex, both doings name the geometry, and Penetration Control is loaded. The batch was restarted before the bath drew, so no answer was spent on the old version.
+
 ## The comparison, in one place
 
 `pair-scene`, `control-pair` and the act prompts are identical words on the same seed and size in both suites, and the solo anchors share their words. Her read of the two suites on the same arm is the B4 comparison, with the base as the only variable.

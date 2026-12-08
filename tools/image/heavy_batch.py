@@ -81,11 +81,13 @@ CELLS = {
               f"on his shoulders, fully nude, {FEMALE} trimmed pubic hair, her head tipped back and her mouth open. "
               f"zka7 man sits back on the chair with his hands on her waist, fully nude, {MALE}, his face turned up to "
               "hers. Both faces are visible. A 35 mm photograph, natural colour, visible pores."),
-    "bath": ("Photograph of two men having sex kneeling on the tiled floor of a bath house, from head to knees, a tall "
-             "window on the left, soft daylight and steam, shot from the side at eye level. zka7 man kneels facing "
-             f"right, his hand around zkb7 man's erect cock, fully nude, {MALE}, his head lowered. zkb7 man kneels "
-             f"facing him, his hand on zka7 man's shoulder, fully nude, {MALE}, his head tipped back. Both faces are "
-             "visible. A 35 mm photograph, natural colour, wet skin, visible pores."),
+    "bath": ("Photograph of two men having anal sex on the tiled floor of a bath house, from head to knees, a tall "
+             "window on the left, soft daylight and steam, shot from the side at eye level. zka7 man kneels behind "
+             "zkb7 man, his cock at zkb7 man's entrance, his hands on zkb7 man's hips, fully nude, "
+             f"{MALE}, looking down at him. zkb7 man kneels on his hands and knees, his entrance taking zka7 man's "
+             f"cock, his hands flat on the tiles, his head turned back over his shoulder toward zka7 man, fully nude, "
+             f"{MALE}, his mouth open. Both faces are visible. A 35 mm photograph, natural colour, wet skin, visible "
+             "pores."),
     "three": ("Photograph of three people having sex on a wide bed in a stone-walled chamber, from head to knees, a "
               "fire in the hearth behind them, warm firelight, shot from the side at eye level. On the left, zka7 man "
               "kneels at her head with his cock at her mouth, his hand in her hair, looking down at her. In the centre, "
@@ -204,7 +206,7 @@ def build(arm):
         text = prompt.replace("a man with a large", "p3n15, a man with a large")
         adapters = [ANATOMY[c] for c in cast if c in ANATOMY]
         # Penetration Control only on the cells whose act is penetration; the bath handjob has none.
-        if cell in ("chamber", "library", "study", "three"):
+        if cell in ("chamber", "library", "study", "bath", "three"):
             adapters.append((r"moss\moss_penetration_control_v4.safetensors", 1.0))
         if len(cast) > 2:
             return regional3(text, w, h, f"heavy_{arm['id']}", cast, pre_loras=adapters, trigger=True)

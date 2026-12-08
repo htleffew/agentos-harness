@@ -12,7 +12,7 @@ The ids are stable. Add new ones at the end and never renumber. A mode that caus
 | --- | --- |
 | The base draw | FM-1, FM-2, FM-9, FM-15, FM-16 |
 | The skin | FM-19 |
-| The words | FM-20, FM-26 |
+| The words | FM-20, FM-26, FM-28 |
 | The reference draw | FM-17, FM-18 |
 | The head finder | FM-3 |
 | The face repair | FM-4, FM-5, FM-6, FM-10, FM-14 |
@@ -369,6 +369,18 @@ The three files are one draw. The arm `20261206-a12284` is the same request on t
 
 **What would prevent it.** Per-cell settings taken from the record, not carried from another picture's finding. A regional box caption carries the person's appearance and the box order follows the prompt. An adapter goes only on an arm whose act uses it. The batch prints each arm's strength, box order and adapter list before it draws.
 
+## FM-28 A cell's summary names an act its doing words never show
+
+**What she sees.** A cell whose first sentence promises one act and whose body describes another, so the adapter list and the picture disagree.
+
+**Cause.** The bath cell opened "two men having sex" and then described only a hand on a cock. I read the details as a handjob and left Penetration Control off, while the words told the model something else.
+
+**How to spot it.** Read the first sentence against every person's doing clause. If the summary names an act, each doing clause names the geometry that shows it, and the adapters follow the act the words describe.
+
+**Evidence.** The diversity batch of 8 December, bath cell, caught by her before it drew.
+
+**What would prevent it.** Write the summary and the doing clauses together, one act, and choose the adapters from that act. The gate checks the words' imagery, so this one needs a human read of the cell as a whole.
+
 # The axes
 
 Every row is judged on the same list, so a trade is visible:
@@ -381,6 +393,7 @@ Every row is judged on the same list, so a trade is visible:
 6. Prompt adherence and scene.
 
 Write the trade as `gained` and `lost` in those words.
+
 
 
 
