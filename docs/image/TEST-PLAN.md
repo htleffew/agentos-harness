@@ -160,10 +160,12 @@ Her rule of 7 December: every test carries the conditioning its question needs, 
 6. **The model and the creator's settings:** Krea 2 Turbo at 8 steps and CFG 1, MOSS SNOFS at 50 steps and CFG 3, each from its own guidance. A LoRA runs on the base it was trained on.
 7. **The words, built from what we know:** P-1 to P-9, each person's doing names the act and the contact, no clock times or sensations, few colour words, the negative without `nsfw`.
 8. **The check:** the gates run on the exact prompt that draws, and the arm's row states its question, plan, prior and read.
+9. **The registry:** strengths, adapters, sampler settings and the regional practice come from `bench/settings_registry.json`, and `bench/preflight_batch.py` passes every arm before a draw. A batch that hardcodes one of those values fails the preflight.
 
 An arm that fails any of these does not draw.
 
 ## The stopping rule
 
 A stage is kept only if its axis improves and no other axis gets worse. Consistency that costs the expression is a loss, as `021595` showed. The plan ends when a reference set plus the kept parts holds both people, her body, the act and both expressions.
+
 

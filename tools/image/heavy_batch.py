@@ -45,7 +45,8 @@ ROUNDS = RES / "desk" / "pair-rounds"
 COMFY_IN = ROOT / "ComfyUI" / "input"
 SEED = 1645728472
 NEG = moss.NEGATIVE
-STRENGTH = {"A": 1.0, "B": 1.0, "C": 1.0}
+REGISTRY = json.loads((Path(__file__).parent / "settings_registry.json").read_text(encoding="utf-8"))
+STRENGTH = {c: REGISTRY["character_strength"]["pair"] for c in "ABC"}
 WHO = {"A": ("zka7", "man"), "B": ("zkb7", "man"), "C": ("zkc7", "woman")}
 MALE = "a man with a large erect circumcised penis and natural pubic hair"
 FEMALE = ("She has a soft hourglass figure: large, full natural breasts, a defined waist, wide hips, a full round "
@@ -112,8 +113,8 @@ CELL_METHODS = {"chamber": ["lora", "refs", "anatomy", "krea", "krea-0"],
                 "three": ["lora", "refs", "anatomy"],
                 "pov": ["lora", "refs"]}
 SIZE = {"pov": (768, 1344)}
-ANATOMY = {"B": (r"moss\moss_diverse_penis_v1.safetensors", 1.0),
-           "C": (r"moss\moss_better_pussy_v1.safetensors", 1.0)}
+ANATOMY = {"B": (REGISTRY["adapters"]["diverse_penis"]["file"], REGISTRY["adapters"]["diverse_penis"]["strength"]),
+           "C": (REGISTRY["adapters"]["better_pussy"]["file"], REGISTRY["adapters"]["better_pussy"]["strength"])}
 
 
 def arms():
@@ -205,9 +206,9 @@ def build(arm):
     if method == "anatomy":
         text = prompt.replace("a man with a large", "p3n15, a man with a large")
         adapters = [ANATOMY[c] for c in cast if c in ANATOMY]
-        # Penetration Control only on the cells whose act is penetration; the bath handjob has none.
-        if cell in ("chamber", "library", "study", "bath", "three"):
-            adapters.append((r"moss\moss_penetration_control_v4.safetensors", 1.0))
+        pen = REGISTRY["adapters"]["penetration"]
+        if REGISTRY["acts"].get(cell) == "penetration":
+            adapters.append((pen["file"], pen["strength"]))
         if len(cast) > 2:
             return regional3(text, w, h, f"heavy_{arm['id']}", cast, pre_loras=adapters, trigger=True)
         g = graphs.build("moss_snofs", text, NEG, SEED, refs=[], width=w, height=h, prefix=f"heavy_{arm['id']}")

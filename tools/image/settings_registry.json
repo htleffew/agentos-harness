@@ -1,0 +1,47 @@
+{
+  "moss": {
+    "model": "moss_snofs_v1_sft_bf16.safetensors",
+    "steps": 50,
+    "cfg": 3.0,
+    "sampler": "euler",
+    "scheduler": "simple"
+  },
+  "krea_pair": {
+    "model": "krea2_turbo_int8_convrot.safetensors",
+    "steps": 8,
+    "cfg": 1.0,
+    "sampler": "euler",
+    "scheduler": "simple",
+    "snofs": 1.0,
+    "slider": 2.0,
+    "zone_strength": 1.0
+  },
+  "character_strength": {
+    "portrait": 1.0,
+    "solo": 1.0,
+    "pair": 1.0,
+    "three": 1.0,
+    "pov": 1.0
+  },
+  "adapters": {
+    "diverse_penis": {"file": "moss\\moss_diverse_penis_v1.safetensors", "strength": 1.0, "trigger": "p3n15", "sex": "male"},
+    "bwc": {"file": "anatomy\\moss_bwc_v1.safetensors", "strength": 1.0, "trigger": null, "sex": "male"},
+    "better_pussy": {"file": "moss\\moss_better_pussy_v1.safetensors", "strength": 1.0, "trigger": null, "sex": "female"},
+    "penetration": {"file": "moss\\moss_penetration_control_v4.safetensors", "strength": 1.0, "trigger": null, "sex": "any"}
+  },
+  "acts": {
+    "chamber": "penetration",
+    "library": "penetration",
+    "study": "penetration",
+    "bath": "penetration",
+    "three": "penetration",
+    "pov": "penetration"
+  },
+  "regional": {
+    "strength": 1.0,
+    "feather": 0.05,
+    "lora_on_text": false,
+    "caption_carries_appearance": true,
+    "box_order_matches_prompt": true
+  }
+}

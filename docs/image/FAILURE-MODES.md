@@ -367,7 +367,7 @@ The three files are one draw. The arm `20261206-a12284` is the same request on t
 
 **Evidence.** `heavy_20261208` version one, 21 arms, answered by her on 8 December.
 
-**What would prevent it.** Per-cell settings taken from the record, not carried from another picture's finding. A regional box caption carries the person's appearance and the box order follows the prompt. An adapter goes only on an arm whose act uses it. The batch prints each arm's strength, box order and adapter list before it draws.
+**What would prevent it.** Per-cell settings taken from the record, not carried from another picture's finding. A regional box caption carries the person's appearance and the box order follows the prompt. An adapter goes only on an arm whose act uses it. These now live in one file, `bench/settings_registry.json`, and `bench/preflight_batch.py` builds every arm and refuses it when a strength, an adapter, a sampler setting or the regional practice differs. The batch reads its values from the registry; it cannot hardcode one.
 
 ## FM-28 A cell's summary names an act its doing words never show
 
