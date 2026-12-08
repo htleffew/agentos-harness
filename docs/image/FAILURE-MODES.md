@@ -342,7 +342,7 @@ The three files are one draw. The arm `20261206-a12284` is the same request on t
 
 **Evidence.** 8 December, the A/B likeness draw was killed at 09:00. Its ticket sat queued with "Bench picture moss_snofs stopped answering". Cancelling that ticket stopped the live draw that waited behind it. Freeing ComfyUI with `POST /free` cleared `recovering` and the queued capability draw started.
 
-**What would prevent it.** The manager should unload ComfyUI itself after a minute of recovery, and the bench should name the arm in its ticket so the status tab says which draw is stuck. The bench names it now: `Bench <job> (<arm>)`. Until the manager does the unload, free ComfyUI and cancel only the dead ticket.
+**What would prevent it.** The manager now unloads ComfyUI 45 seconds into a recovery hold, once a minute, so the card returns and the queued job starts on its own (`gpu_manager_server.py`, `_clear_recovery_hold`). The bench names the arm in its ticket, `Bench <job> (<arm>)`, so the status tab says which draw is stuck. Until the manager restarts with that change, free ComfyUI and cancel only the dead ticket.
 
 # The axes
 
@@ -356,6 +356,7 @@ Every row is judged on the same list, so a trade is visible:
 6. Prompt adherence and scene.
 
 Write the trade as `gained` and `lost` in those words.
+
 
 
 
