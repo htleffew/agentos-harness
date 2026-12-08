@@ -12,7 +12,7 @@ import { MEMORY } from '../memory/fold.js';
 import { PLAYSTYLE_PRESETS, playstylePreset, applyPlaystyle, applyLiveliness, LIVELINESS_LEVELS } from '../playstyle-presets.js';
 import { STYLE_BUNDLES, applyStyleBundle } from '../style-bundles.js';
 import { livingWorldMode, ensureLivingWorld, materializeLivingWorldBook, LIVING_WORLD_BOOK } from '../living-world.js';
-import { autoEventsOn, setAutoEvents } from '../auto-events.js';
+import { autoEventChance, autoEventsOn, setAutoEvents } from '../auto-events.js';
 import { goals, saveGoals } from '../goals.js';
 import { customVars, normalVar, STARTER_TRACKERS } from '../story-rules.js';
 import { diceDisplayRow } from './stat-sheet.js';
@@ -231,6 +231,7 @@ function renderLivingWorldPage(body, app) {
     const refresh = redraw(app);
     const diceOn = effectiveModules().dice !== false;
     const mode = livingWorldMode(chat, { diceOn });
+    const eventChance = autoEventChance();
     body.append(section('Living World',
         h('p', { class: 'ri-help' }, 'The people and places around you move on their own: small surprising moments rolled in code, with no model call in Light mode.'),
         field('World liveliness', 'Scales the surprising moments together with how much of what is ready walks into the scene.',
@@ -244,12 +245,12 @@ function renderLivingWorldPage(body, app) {
                 value => { chat.livingWorld = value; saveChatState(); refresh(); },
                 { 'aria-label': 'Surprising character moments' })),
         mode === 'full-merged' ? h('p', { class: 'ri-help' }, 'With dice on, the surprising moments ride the same pre-reply check as the dice, at no extra call.') : null,
-        field('Automatic story events', 'Rolls one story event from the built-in banks before every reply, in every chat, and fits it to the people and place in the scene. There is no set to make and no book to keep.',
+        field('Automatic story events', `Rolls a story event from the built-in banks on about ${eventChance} of every 100 replies, in every chat, and fits it to the people and place in the scene. There is no set to make and no book to keep.`,
             toggle(autoEventsOn(), value => { setAutoEvents(value); refresh(); }, 'Automatic story events in every chat')),
         h('div', { class: 'ri-row' }, button('Open Story, Characters', () => app.openPage('emotion', { focusPage: true }), { kind: 'ghost' })),
         howItWorks('The moments are drawn from shipped banks in memory. Nothing reaches the chat until a roll fires, and nothing writes for your persona.')));
     const custom = h('details', { class: 'ri-card ri-fold' }, h('summary', { class: 'ri-fold-head' },
-        h('span', { class: 'ri-chevron', 'aria-hidden': 'true' }, '›'), h('span', { class: 'ri-fold-title' }, 'Customize the banks')),
+        h('span', { class: 'ri-chevron', 'aria-hidden': 'true' }, '›'), h('span', { class: 'ri-fold-title' }, 'Customize the lists')),
         h('div', { class: 'ri-fold-body' },
             h('p', { class: 'ri-help' }, `Creates the disabled "${LIVING_WORLD_BOOK}" World Info book, so you can read every entry. The shipped banks stay the default.`),
             h('div', { class: 'ri-row' }, button('Create the Living World book', async () => {

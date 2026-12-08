@@ -171,7 +171,7 @@ const PAGES = [
                 { icon: 'fa-comment', label: 'Keep the goal visible', description: 'You can leave the goal itself in reply requests by turning on Send the goal with every reply, even when there’s no step or action to send.' },
             ],
         } },
-    { id:'writing', tab:'style-rules', label:'Writing guidance', help:'Set the prose style, keep story details consistent and see which stock phrases turn up.', aliases:'writing review diagnostics prose npc names avoid stock phrases word bans',
+    { id:'writing', tab:'style-rules', label:'Writing guidance', help:'Set the prose style, keep story details consistent and see which stock phrases turn up. Pick a Writing Vibe bundle here, and the random writing style lists stay off until you turn one on.', aliases:'writing review diagnostics prose npc names avoid stock phrases word bans',
         explain: {
             caption: 'You can give the model a standing instruction such as keeping a character from acting on a secret they haven’t heard.',
             steps: [

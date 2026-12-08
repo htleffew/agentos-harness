@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
-// Living World (W3-1C): the curated V7.132 seed pools, the Light Mode roller, the mode picker, the
+// Living World (W3-1C): the V7.132 pools, the Light Mode roller, the mode picker, the
 // dialogue state cue, the lazy World Info book, and the pacing gate. The fake host is installed before
 // any test body runs, so store.js and pacing.js read it instead of a live SillyTavern.
 
@@ -29,7 +29,7 @@ const POOLS = ['mind', 'conduct', 'world', 'modulation', 'psychology', 'context'
 const TAGS = ['guarded', 'volatile', 'high-strain', 'silent', 'off-agenda', 'social'];
 const readPool = file => JSON.parse(readFileSync(new URL(`../../src/banks/living-world/${file}`, import.meta.url), 'utf8'));
 
-test('the six living-world pools parse, stay in the 30 to 45 band, and deduplicate cleanly', () => {
+test('the six living-world pools parse, hold at least 100 entries, and deduplicate cleanly', () => {
     const pools = POOLS.map(id => readPool(`${id}.json`));
     const seen = new Set();
     let total = 0;
@@ -37,7 +37,7 @@ test('the six living-world pools parse, stay in the 30 to 45 band, and deduplica
         assert.equal(typeof pool.id, 'string');
         assert.equal(typeof pool.name, 'string');
         assert.ok(Array.isArray(pool.items), `${pool.id} needs an items array`);
-        assert.ok(pool.items.length >= 30 && pool.items.length <= 45, `${pool.id} has ${pool.items.length} items, band is 30 to 45`);
+        assert.ok(pool.items.length >= 100, `${pool.id} has ${pool.items.length} items, the floor is 100`);
         const ids = new Set();
         for (const it of pool.items) {
             assert.equal(typeof it.id, 'string');
@@ -54,7 +54,7 @@ test('the six living-world pools parse, stay in the 30 to 45 band, and deduplica
         }
         total += pool.items.length;
     }
-    assert.ok(total >= 180 && total <= 250, `seed totals ${total} entries, band is 180 to 250`);
+    assert.ok(total >= 600, `the pools total ${total} entries, the floor is 600`);
     assert.equal(pools.length, 6);
 });
 

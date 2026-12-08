@@ -1,5 +1,13 @@
 # Changelog
 
+## 10.0.125
+- **Living World banks:** The six pools now carry 720 more moments from the V7.132 controller, at least 100 per pool, each sourced and tagged.
+- **Standard book:** The standard Instruction book shows in World Info permissions, and the page says the books are copies while prompts come from settings.
+- **Writing style:** The guide says where the Writing Vibe bundle lives, and the random style lists stay off until you turn one on.
+- **Full Mode choice:** The action chosen by the pre-turn draw now happens in the reply, and the draw sees emotion meters, holding back and active subgoals.
+- **Automatic events:** They follow World liveliness, pause in a calm window, and take one of the reply's new-thing slots. The Minimalist preset turns the switch off.
+- **Goals and rules:** A subgoal carries Now, Pressure or Background and an ends when line. A rule can send a direction and reset a tracker in the same firing, and a goal or rule can start a calm window.
+
 ## 10.0.124
 - **Automatic story events:** The switch applies to every chat. It rolls one story event from the built-in banks before each reply, and the event wording fits the parts to the people and place already in the scene. There is no set to make and no book to keep.
 

@@ -14,15 +14,19 @@ const clean = t => String(t ?? '').replace(/\s+/g, ' ').trim().replace(/[.]+$/, 
 const num = (v, lo, hi, d) => { const n = Math.round(Number(v)); return Number.isFinite(n) ? Math.max(lo, Math.min(hi, n)) : d; };
 
 export function blankGoal() {
-    return { on: false, goal: '', goalDoneManual: false, actions: [], steps: [], subgoals: [], turnsWaiting: 0, maxWait: 8, goalLine: true, chance: 35, waitMin: 6, waitMax: 10, autoDone: true, whenDone: 'stop' };
+    return { on: false, goal: '', goalDoneManual: false, actions: [], steps: [], subgoals: [], turnsWaiting: 0, maxWait: 8, goalLine: true, chance: 35, waitMin: 6, waitMax: 10, autoDone: true, whenDone: 'stop', big: false };
 }
 
 /** The tiered subgoal statuses (W3-1D): a subgoal waits pending, works active, or reads done. */
 export const SUBGOAL_STATUSES = Object.freeze(['pending', 'active', 'done']);
+/** How a subgoal earns its turn: next reply, the pressure roll, or a soft background offer. */
+export const SUBGOAL_URGENCIES = Object.freeze(['now', 'pressure', 'background']);
 
 /** Read one subgoal through its picker ranges, in place. */
 function tidySubgoal(t) {
     t.status = SUBGOAL_STATUSES.includes(t.status) ? t.status : 'pending';
+    t.urgency = SUBGOAL_URGENCIES.includes(t.urgency) ? t.urgency : 'pressure';
+    t.endsWhen = String(t.endsWhen || '').slice(0, 200);
     t.priority = num(t.priority, 0, 99, 0);
     t.turnsWaiting = num(t.turnsWaiting, 0, 999, 0);
     t.maxWait = Math.max(1, num(t.maxWait, 1, 200, 8));
@@ -121,8 +125,12 @@ export function buildGoalOrder(g, p, opts = {}) {
         misses = Math.min(2, p.pending.misses + 1);
     } else if (!opts.noNewTask) {
         const activeSub = (g.subgoals || []).find(s => s.on && s.status === 'active' && clean(s.text));
+        // Now sends the subgoal next reply, Pressure keeps the rising roll, Background stays a soft offer.
+        const urgency = activeSub?.urgency || 'pressure';
         const roll = activeSub
-            ? pressureRoll({ baseChance: g.chance, turnsWaiting: activeSub.turnsWaiting || 0, maxWait: activeSub.maxWait || g.maxWait || 8 })
+            ? urgency === 'now' ? { hit: true, binding: true }
+                : urgency === 'background' ? { hit: false, binding: false }
+                    : pressureRoll({ baseChance: g.chance, turnsWaiting: activeSub.turnsWaiting || 0, maxWait: activeSub.maxWait || g.maxWait || 8 })
             : { hit: rollInt(100) < g.chance, binding: false };
         if (roll.hit) {
             if (activeSub) {
@@ -135,7 +143,7 @@ export function buildGoalOrder(g, p, opts = {}) {
                 const pool = [...steps, ...actions];
                 if (pool.length) task = pool[rollInt(pool.length)];
             }
-        } else if (activeSub) {
+        } else if (activeSub && urgency === 'pressure') {
             activeSub.turnsWaiting = (activeSub.turnsWaiting || 0) + 1;
         }
     }
@@ -214,7 +222,8 @@ export function saveToLibrary(name) {
     const g = goals();
     if (!g) return;
     const lib = library();
-    const copy = { name, goal: g.goal, actions: g.actions.map(a => ({ text: a.text })), steps: g.steps.map(s => ({ text: s.text })), subgoals: g.subgoals.map(s => ({ text: s.text, priority: s.priority })) };
+    const copy = { name, goal: g.goal, actions: g.actions.map(a => ({ text: a.text })), steps: g.steps.map(s => ({ text: s.text })),
+        subgoals: g.subgoals.map(s => ({ text: s.text, priority: s.priority, urgency: s.urgency, endsWhen: s.endsWhen })) };
     const i = lib.findIndex(x => x.name === name);
     if (i >= 0) lib[i] = copy; else lib.push(copy);
     saveSettings();
@@ -229,7 +238,7 @@ export function loadFromLibrary(name) {
     g.goalDoneManual = false;
     g.actions = (saved.actions || []).map(a => ({ id: newId(), text: a.text, on: true }));
     g.steps = (saved.steps || []).map(s => ({ id: newId(), text: s.text, on: true }));
-    g.subgoals = (saved.subgoals || []).map((s, i) => ({ id: newId(), text: s.text, on: true, status: i === 0 ? 'active' : 'pending', priority: num(s.priority, 0, 99, 0), turnsWaiting: 0, maxWait: 8 }));
+    g.subgoals = (saved.subgoals || []).map((s, i) => ({ id: newId(), text: s.text, on: true, status: i === 0 ? 'active' : 'pending', priority: num(s.priority, 0, 99, 0), urgency: s.urgency, endsWhen: s.endsWhen, turnsWaiting: 0, maxWait: 8 }));
     g.loaded = name;
     saveGoals();
     return true;

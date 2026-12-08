@@ -230,9 +230,10 @@ export function readCandidates(value) {
 }
 
 /** The request text of a Contingency answer: the JS-drawn sparks and what the scene holds. */
-export function contingencyUser({ message = '', lastReply = '', scene = '', npcNames = [], lwSparks = '' } = {}) {
+export function contingencyUser({ message = '', lastReply = '', scene = '', npcNames = [], lwSparks = '', stateText = '' } = {}) {
     return [
         lwSparks ? `Candidate behaviours drawn at random from the living world banks:\n${lwSparks}` : '',
+        stateText ? `Character state and commitments:\n${clip(stateText, 900)}` : '',
         scene ? `Scene: ${clip(scene, 300)}` : '',
         npcNames.length ? `NPCs in the scene: ${npcNames.join(', ')}.` : '',
         lastReply ? `Last reply: ${clip(lastReply, 1200)}` : '',

@@ -4,7 +4,7 @@ import { ctx, KEY, names, isReply } from './st.js';
 import { settings } from './store.js';
 import { DEFAULT_WRITER_RULES, DEFAULT_WORDS } from './defaults.js';
 import { isPaused, endsWhenOf } from './memory/thread-state.js';
-import { ruleHeld } from './story-rules.js';
+import { ruleHeld, RULES } from './story-rules.js';
 
 export { DEFAULT_WRITER_RULES, DEFAULT_WORDS };
 
@@ -98,6 +98,8 @@ export function quietNow(type) {
     for (let d = 1; d <= quiet && d <= back.length; d++) {
         const big = (back[d - 1].extra?.[KEY]?.items || []).find(it => it.big && (it.status === 'done' || ((checkOff || it.noCheck) && it.status === 'sent')));
         if (big) return { left: quiet - d + 1, name: big.name };
+        const firedBig = (back[d - 1].extra?.[RULES]?.fired || []).find(f => f?.big);
+        if (firedBig) return { left: quiet - d + 1, name: firedBig.then?.text || 'a story rule' };
     }
     return null;
 }

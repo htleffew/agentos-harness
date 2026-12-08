@@ -43,4 +43,19 @@ assert.deepEqual(prompts.at(-1), [auto.AUTO_EVENTS_KEY, roll.text]);
 auto.publishAutoEvent('');
 assert.deepEqual(prompts.at(-1), [auto.AUTO_EVENTS_KEY, '']);
 
+// World liveliness sets the chance, the roll takes the slot, and a missed roll leaves the slot free.
+const store = await import('../../src/store.js');
+const cs = store.chatState();
+cs.liveliness = 'wild';
+assert.equal(auto.autoEventBaseChance(), 90);
+assert.equal(auto.autoEventChance(), 90, 'phases are off in the test');
+const fired = auto.rollAutoEvent({ rng: () => 0 });
+assert.ok(fired.includes('an event must happen'), 'a roll under the chance fires');
+assert.equal(auto.autoEventClaimed(), true, 'the event claims the reply slot');
+auto.clearAutoEventClaim();
+assert.equal(auto.autoEventClaimed(), false);
+assert.equal(auto.rollAutoEvent({ rng: () => 0.999 }), '', 'a roll over the chance sends nothing');
+cs.liveliness = 'natural';
+assert.equal(auto.autoEventBaseChance(), 55);
+
 console.log('auto_events: pass');

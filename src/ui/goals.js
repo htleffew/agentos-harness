@@ -1,7 +1,7 @@
 import { slot } from './homes.js';
 // Character Goals tab: one goal for {{char}} in this chat, repeatable actions, one-time steps.
 import { h, button, toggle, select, numberInput, textInput, textArea, field, section, versionText, chip, howItWorks } from './dom.js';
-import { goals, saveGoals, goalProgress, stepDone, goalDone, setStepDone, library, saveToLibrary, loadFromLibrary, blankGoal } from '../goals.js';
+import { goals, saveGoals, goalProgress, stepDone, goalDone, setStepDone, library, saveToLibrary, loadFromLibrary, blankGoal, SUBGOAL_URGENCIES } from '../goals.js';
 import { settings } from '../store.js';
 import { validateVersion, swapNames } from '../validate.js';
 import { writeGoal } from '../writer.js';
@@ -134,7 +134,13 @@ export function renderGoals(body, app) {
                 chip(`${subgoalStatus[s.status] || s.status}`, s.status === 'done' ? 'ri-chip-done' : s.status === 'active' ? 'ri-chip-group' : '')),
             h('div', { class: 'ri-row ri-row-tight' },
                 button(s.status === 'done' ? 'Reopen' : 'Mark done', () => { s.status = s.status === 'done' ? 'pending' : 'done'; s.turnsWaiting = 0; saveGoals(); redraw(); }, { kind: 'ghost' }),
-                button('Remove', () => { const at = g.subgoals.indexOf(s); if (at >= 0) g.subgoals.splice(at, 1); saveGoals(); redraw(); }, { kind: 'danger' }))));
+                button('Remove', () => { const at = g.subgoals.indexOf(s); if (at >= 0) g.subgoals.splice(at, 1); saveGoals(); redraw(); }, { kind: 'danger' })),
+            h('div', { class: 'ri-grid2' },
+                field('Urgency', 'Now sends it with the next reply, Pressure waits for its roll, and Background keeps it as a soft offer.',
+                    select(SUBGOAL_URGENCIES.map(value => ({ value, label: value[0].toUpperCase() + value.slice(1) })),
+                        s.urgency || 'pressure', value => { s.urgency = value; saveGoals(); redraw(); }, { 'aria-label': 'Subgoal urgency' })),
+                field('Ends when', 'What finished looks like, in plain words.',
+                    textInput(s.endsWhen || '', value => { s.endsWhen = value.slice(0, 200); saveGoals(); }, { placeholder: 'Ends when the key is in hand', 'aria-label': 'Subgoal ends when' })))));
     });
     if (!g.subgoals.length) subgoalList.appendChild(h('div', { class: 'ri-empty' }, 'No subgoals yet. Type one below, for example: win the key from the Ferryman'));
     const subgoalBox = textInput(ui.add_subgoal || '', v => { ui.add_subgoal = v; }, { placeholder: 'Type a subgoal, for example: win the key from the Ferryman', 'aria-label': 'New subgoal' });
@@ -142,7 +148,7 @@ export function renderGoals(body, app) {
         const text = swapNames(String(ui.add_subgoal || '').trim()).text;
         if (!text) { toast('info', 'Type it first.'); return; }
         const waiting = g.subgoals.some(s => s.status !== 'done');
-        g.subgoals.push({ id: newId(), text, on: true, status: waiting ? 'pending' : 'active', priority: g.subgoals.length, turnsWaiting: 0, maxWait: 8 });
+        g.subgoals.push({ id: newId(), text, on: true, status: waiting ? 'pending' : 'active', priority: g.subgoals.length, urgency: 'pressure', endsWhen: '', turnsWaiting: 0, maxWait: 8 });
         ui.add_subgoal = ''; saveGoals(); redraw();
     };
     subgoalBox.addEventListener('keydown', ev => { if (ev.key === 'Enter') { ev.preventDefault(); addSubgoal(); } });
@@ -158,6 +164,8 @@ export function renderGoals(body, app) {
             field('Keep beats moving', 'When a subgoal in play has waited this many replies, it is sent as an order that must happen now.',
                 select(BEATS.map(b => ({ value: String(b.value), label: `${b.label} (${b.value} replies)` })), String(g.maxWait),
                     v => { g.maxWait = Math.max(1, Number(v)); saveGoals(); redraw(); }, { 'aria-label': 'Keep beats moving' })),
+            field('This goal can start a calm spell', 'A task from this goal pauses new things for the calm replies set in Story pacing.',
+                toggle(g.big, v => { g.big = v; saveGoals(); }, 'Calm spell after this goal')),
             h('div', { class: 'ri-grid2' },
                 field('Send the goal with every reply', 'On: the goal line goes with every reply, so the character keeps it in view. Off: the goal is only sent together with a task.', onOff(g.goalLine, v => { g.goalLine = v; saveGoals(); })),
                 field('Chance to add a task each reply (%)', 'At most one task is sent at a time. 35 adds a task to about 1 reply in 3.', numberInput(g.chance, { min: 0, max: 100, unit: '%' }, v => { g.chance = v; saveGoals(); })),

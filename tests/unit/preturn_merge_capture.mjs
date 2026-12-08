@@ -89,6 +89,29 @@ test('Light Mode rolls the sparks and the state cue in JS with zero decide-route
     assert.equal(prompts.get('RI_DICE') || '', '', 'no verdict while dice are off');
 });
 
+test('the pre-turn state carries emotions, holding back and subgoals', async () => {
+    const st = store.settings();
+    st.dice = { on: false };
+    host.chatMetadata.livingWorld = 'full-manual';
+    setChat();
+    host.chat[0].extra = { [KEY]: { tracker: {
+        emotions: [{ name: 'Hale', axes: { angry: 7, scared: 2, energy: 4 } }],
+        holding_back: { dam: ['Hale to Mira | steady voice | the fear under it | high'] },
+    } } };
+    const cs = store.chatState();
+    cs.goals = { subgoals: [{ id: 's1', text: 'win the key from the ferryman', on: true, status: 'active' }] };
+    desktopCalls = [];
+    prompts.clear();
+    desktopAnswer = () => ({ value: { candidates: CANDIDATES }, model: 'fake' });
+    await emit('GENERATION_AFTER_COMMANDS', 'normal', {}, false);
+    const sent = String(desktopCalls[0]?.user || '');
+    assert.match(sent, /Character state: (?:Hale, )?anger 7\/10, fear 2\/10, exhausted 6\/10/, 'the meters travel');
+    assert.match(sent, /Holding back: Hale to Mira/, 'the holding-back line travels');
+    assert.match(sent, /Active subgoals: win the key from the ferryman/, 'the subgoal travels');
+    delete host.chatMetadata.livingWorld;
+    delete host.chat[0].extra;
+});
+
 test('livingWorldMode off publishes nothing and calls nothing', async () => {
     const st = store.settings();
     st.dice = { on: false };
@@ -118,7 +141,8 @@ test('the merged pre-turn call is one model call and answers with attempts and o
     assert.match(verdict, /climb the rigging/i, 'the dice attempts survive the merged call');
     const licence = prompts.get('RI_LIVING_WORLD') || '';
     assert.match(licence, /Conduct licence for Hale/, 'the weighted draw names the winning candidate');
-    assert.match(licence, /never write for the player/);
+    assert.match(licence, /This happens in the reply/, 'the winning choice is binding');
+    assert.match(licence, /Never write for the player/);
     assert.ok(!/Living world inspiration/.test(licence), 'a licence wins over the light sparks');
     assert.ok(licence.length / 4 <= 120, `the licence stays small (${Math.ceil(licence.length / 4)} tokens)`);
     assert.equal(judgeMod.pendingTurn()?.receipt?.livingWorld, 'full-merged', 'the receipt names the living world mode');

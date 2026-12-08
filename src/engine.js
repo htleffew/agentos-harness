@@ -8,6 +8,7 @@ import { automaticAllowed, executionPreview, executionScope, runAdditional } fro
 import { flaggedNpcNames } from './npc-names.js';
 import { acceptProseDiagnostics, confirmProseDiagnostics, DEFAULT_PROSE_DISCIPLINE, extractProseNotes, prepareProseDiagnostics, proseDisciplinePrompt } from './prose-diagnostics.js';
 import { writingVibePrompt } from './style-bundles.js';
+import { autoEventClaimed } from './auto-events.js';
 import { bankItems } from './banks.js';
 import { correctedLoreEntry, characterCorrectionFields, replaceUnique, storyCorrectionPrompt } from './correction-rules.js';
 import { rememberStoryTimeline, refreshAfterReplyEdit, refreshAfterDeletion, flushStoryDeletion, refreshAfterChatOpen } from './story-refresh.js';
@@ -755,7 +756,8 @@ function onScanDone(args) {
             if (cap > 0) {
                 const goalAgain = !!(goalOrder?.task && goalOrder.misses > 0);
                 const goalNew = !!(goalOrder?.task && !goalOrder.misses);
-                const room = Math.max(0, cap - continuing.length - overdue.length - (goalAgain ? 1 : 0));
+                // An automatic event that fired for this reply uses one of the new-thing slots.
+                const room = Math.max(0, cap - continuing.length - overdue.length - (goalAgain ? 1 : 0) - (autoEventClaimed() ? 1 : 0));
                 const tickets = [...fresh.map(e => ({ e })), ...(goalNew ? [{ goal: true }] : []), ...(worldNew ? [{ world: true }] : [])];
                 // Required directions take precedence over optional world opportunities in v10.
                 const required = plan.v10Turn ? tickets.filter(ticket => !ticket.world) : [];
@@ -768,7 +770,7 @@ function onScanDone(args) {
             }
             if (goalE) {
                 if (!goalOrder) map.delete(keyOf(goalE));
-                else items.push(makeItem(goalE, 'system', goalOrder.version, goalOrder.misses, 'new', false, { noCheck: goalOrder.noCheck, goalTask: goalOrder.task, checkText: goalOrder.checkText }));
+                else items.push(makeItem(goalE, 'system', goalOrder.version, goalOrder.misses, 'new', false, { noCheck: goalOrder.noCheck, goalTask: goalOrder.task, checkText: goalOrder.checkText, big: !!g.big && !!goalOrder.task }));
             }
 
             if (orderE) {

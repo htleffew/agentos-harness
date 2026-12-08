@@ -14,6 +14,10 @@ import { judge, DICE, STEPS, STANCES, screenTurn, actorFromText, CONTINGENCY, ca
 import { currentVars } from './story-rules.js';
 import { livingWorldMode, rollLightSparks, dialogueStateCue, ensureLivingWorld, livingWorldPools } from './living-world.js';
 import { autoEventsOn, publishAutoEvent, rollAutoEvent } from './auto-events.js';
+import { fold } from './memory/fold.js';
+import { speedFor } from './memory/temperament.js';
+import { goals } from './goals.js';
+import { readScene } from './world.js';
 import { pacingGate } from './pacing.js';
 import {
     diceOn, rollAttempt, verdictText, publishVerdict, storeRolls, forgetRolls, dropSavedRolls, queuedRoll, clearQueuedRoll, actorOf, actorName, setDiceFeatureReader, statNames,
@@ -132,7 +136,8 @@ export const DICE_CONTINGENCY = Object.freeze({
         };
     },
     system: `${JUDGE_SYSTEM}\n${CONTINGENCY_STAGE}`,
-    user: input => [judgeUser(input), input.lwSparks ? `Candidate behaviours drawn at random from the living world banks:\n${input.lwSparks}` : ''].filter(Boolean).join('\n\n'),
+    user: input => [judgeUser(input), input.lwSparks ? `Candidate behaviours drawn at random from the living world banks:\n${input.lwSparks}` : '',
+        input.stateText ? `Character state and commitments:\n${input.stateText}` : ''].filter(Boolean).join('\n\n'),
     screen: screenDiceTurn,
     phone: DICE_TURN.phone,
     fromPhone: DICE_TURN.fromPhone,
@@ -157,7 +162,7 @@ export function drawConductLicence(candidates, { rng = Math.random } = {}) {
     let won = list[list.length - 1];
     for (const c of list) { u -= weightOf(c); if (u < 0) { won = c; break; } }
     const who = actorName(actorOf(won.actor));
-    return `Conduct licence for ${who} this reply (non-binding inspiration; never write for the player):\n`
+    return `Conduct licence for ${who} this reply. This happens in the reply. Never write for the player.\n`
         + `Notices: ${won.experience}\nDoes: ${won.attempt}\n`
         + (won.speech ? `Speech: ${won.speech}` : 'Speech: none unless the scene gives them a natural opening');
 }
@@ -180,13 +185,13 @@ const cell10 = raw => {
     return Number.isFinite(n) ? Math.max(0, Math.min(10, n)) : null;
 };
 
-// shortcut: the spark weighting reads the tension tracker and the newest reply's emotion meters; temperament and
-// volatility keep the neutral defaults until the cards expose them, and lying, seduction and authority have no meter
+// The spark weighting reads the tension tracker, the newest reply's emotion meters, the leading person's filed
+// temperament, and the newest holding-back strain. Lying, seduction and authority have no meter yet.
 function sparkState() {
     const tension = Math.max(0, Math.min(10, Math.round(Number(currentVars().find(v => v.id === 'tension')?.value)) || 0));
     const cue = { tension };
     const chat = ctx().chat || [];
-    for (let i = chat.length - 1; i > 0; i--) {
+    for (let i = chat.length - 1; i >= 0; i--) {
         const tracker = chat[i]?.extra?.[KEY]?.tracker;
         if (!tracker?.emotions && !tracker?.characters) continue;
         const meters = Array.isArray(tracker.emotions) ? tracker.emotions : tracker.emotions ? [tracker.emotions] : [];
@@ -204,6 +209,60 @@ function sparkState() {
     return { tension, cue };
 }
 
+const foldName = value => String(value || '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+
+/** The filed temperament and volatility of the first person present, with neutral values when none is filed. */
+function personState(type = 'normal') {
+    const present = String(readScene(type).present || '').split(/\s*[,;]\s*/).map(foldName).filter(Boolean);
+    const neutral = { temperament: 1, volatility: 0, name: '' };
+    if (!present.length) return neutral;
+    let people = [];
+    try { people = (fold(ctx().chat || [], ctx().chatMetadata || {}).current || []).filter(r => r.kind === 'person' && r.status !== 'suspect'); }
+    catch { return neutral; }
+    const hit = people.find(r => [r.subject, ...(r.aliases || [])].map(foldName)
+        .some(name => name && present.some(here => here === name || here.includes(name) || name.includes(here))));
+    if (!hit?.temperament) return neutral;
+    const speeds = Object.values(hit.temperament).filter(value => Number.isFinite(Number(value))).map(Number);
+    const average = speeds.length ? speeds.reduce((sum, value) => sum + value, 0) / speeds.length : 1;
+    const angry = speedFor(hit.temperament, 'angry');
+    return {
+        temperament: Math.round(Math.max(0.5, Math.min(1.5, average)) * 100) / 100,
+        volatility: Math.max(0, Math.min(10, Math.round((angry - 0.5) * 10))),
+        name: String(hit.subject || ''),
+    };
+}
+
+/** The newest holding-back lines and their strongest strain, if any. */
+function holdingState() {
+    const chat = ctx().chat || [];
+    for (let i = chat.length - 1; i >= 0; i--) {
+        const dam = chat[i]?.extra?.[KEY]?.tracker?.holding_back?.dam;
+        if (!dam) continue;
+        const lines = (Array.isArray(dam) ? dam : [dam]).map(item => typeof item === 'string' ? item
+            : [item?.pair, item?.shows, item?.held ?? item?.holding, item?.strain].filter(Boolean).join(' | ')).map(line => String(line).trim()).filter(Boolean);
+        if (!lines.length) continue;
+        const text = lines.join(' ');
+        const strain = /\b(?:high|breaking|severe|crack)/i.test(text) ? 'high' : /\b(?:rising|growing|mounting|moderate|medium)/i.test(text) ? 'rising' : 'low';
+        return { lines, strain };
+    }
+    return { lines: [], strain: '' };
+}
+
+/** The state blocks the pre-turn choice reads and the spark weighting uses. */
+function preTurnState(type = 'normal') {
+    const { tension, cue } = sparkState();
+    const person = personState(type);
+    const holding = holdingState();
+    const subs = (goals()?.subgoals || []).filter(sub => sub?.on && sub.status === 'active' && String(sub.text || '').trim())
+        .map(sub => ({ id: String(sub.id || ''), text: String(sub.text).trim(), endsWhen: String(sub.endsWhen || '').trim() }));
+    const meters = ['anger', 'fear', 'drunk', 'exhausted'].filter(key => Number(cue[key]) > 0).map(key => `${key} ${cue[key]}/10`);
+    const lines = [];
+    if (meters.length || person.name) lines.push(`Character state: ${[person.name, ...meters].filter(Boolean).join(', ')}.`);
+    if (holding.lines.length) lines.push(`Holding back: ${holding.lines.join('; ')}`);
+    if (subs.length) lines.push(`Active subgoals: ${subs.map(sub => `${sub.text}${sub.endsWhen ? ` (ends when ${sub.endsWhen})` : ''}`).join('; ')}`);
+    return { tension, cue, ...person, holdingBack: holding.strain, holdingLines: holding.lines, subgoals: subs, text: lines.join('\n') };
+}
+
 // The spark ids of recent turns, so the same spark never repeats back to back (living-world.js recentIds).
 let recentSparkIds = [];
 const rememberSparks = ids => { recentSparkIds = [...recentSparkIds, ...(ids || [])].slice(-24); };
@@ -214,15 +273,16 @@ const sparkText = id => {
 };
 
 /** 6 to 8 sparks drawn across the pools in JS for the Stage 1 candidates (design 3, Tier 2): zero cost before the call. */
-function candidateSparks() {
+function candidateSparks(pre = preTurnState()) {
     if (!livingWorldPools()) return '';
-    const state = sparkState();
+    const state = pre;
     const ids = [];
     const lines = [];
     // A pool too small to honour the recentIds ban keeps drawing without it, so the candidate list never comes up empty.
     let misses = 0;
     for (let i = 0; i < 8 && lines.length < 7; i++) {
-        const roll = rollLightSparks({ tension: state.tension, recentIds: misses >= 2 ? [] : [...recentSparkIds, ...ids] });
+        const roll = rollLightSparks({ tension: state.tension, temperament: state.temperament, volatility: state.volatility,
+            holdingBack: state.holdingBack, recentIds: misses >= 2 ? [] : [...recentSparkIds, ...ids] });
         const fresh = roll.ids.filter(id => !ids.includes(id));
         if (!fresh.length) { misses++; continue; }
         misses = 0;
@@ -237,11 +297,12 @@ function candidateSparks() {
  * Publish the turn's living world block: the conduct licence when the Stage 1 draw picked one, else the Light Mode spark
  * roll (zero calls), or nothing when the mode is off or the pools are empty.
  */
-function publishLivingWorld(mode, licence) {
+function publishLivingWorld(mode, licence, pre = preTurnState()) {
     if (mode === 'off') { publishSparks(''); return; }
     if (licence) { publishSparks(licence); return; }
-    const state = sparkState();
-    const roll = rollLightSparks({ tension: state.tension, recentIds: recentSparkIds });
+    const state = pre;
+    const roll = rollLightSparks({ tension: state.tension, temperament: state.temperament, volatility: state.volatility,
+        holdingBack: state.holdingBack, recentIds: recentSparkIds });
     if (!roll.text) { publishSparks(''); return; }
     const pools = livingWorldPools();
     const rawItems = (roll.ids || []).map(id => {
@@ -348,13 +409,15 @@ export async function beforeReply(type, opts, dryRun) {
             // degrades to no living world block and never touches the dice flow below.
             const lwState = chatState()?.livingWorld !== undefined ? chatState() : (ctx().chatMetadata || {});
             const mode = livingWorldMode(lwState, { diceOn: dice });
+            const pre = preTurnState(type);
+            if (pre.text) input.stateText = pre.text;
             let licence = '';
             if (mode !== 'off') {
                 try {
                     await ensureLivingWorld();
-                    if (mode === 'full-merged' && dice) input.lwSparks = candidateSparks();
+                    if (mode === 'full-merged' && dice) input.lwSparks = candidateSparks(pre);
                     else if (mode === 'full-manual') {
-                        const contingency = await judge(CONTINGENCY, { ...input, lwSparks: candidateSparks() }, judgeDeps);
+                        const contingency = await judge(CONTINGENCY, { ...input, lwSparks: candidateSparks(pre), stateText: pre.text }, judgeDeps);
                         licence = drawConductLicence(contingency?.value?.candidates);
                     }
                 } catch (error) { console.warn(LOG, 'living world sparks', error); }
@@ -365,12 +428,12 @@ export async function beforeReply(type, opts, dryRun) {
                 try { publishAutoEvent(rollAutoEvent({ type })); }
                 catch (error) { console.warn(LOG, 'automatic story events', error); publishAutoEvent(''); }
             } else publishAutoEvent('');
-            if (!dice) { turn = null; publishVerdict(''); publishLivingWorld(mode, licence); return; }
+            if (!dice) { turn = null; publishVerdict(''); publishLivingWorld(mode, licence, pre); return; }
             const { rolls, receipt, candidates } = await judgeTurn(input, { queued, deps: judgeDeps, judgeDef: mode === 'full-merged' ? DICE_CONTINGENCY : DICE_TURN });
             if (queued) clearQueuedRoll();
             if (mode === 'full-merged') licence = drawConductLicence(candidates);
             turn = { type, chatId, rolls, receipt: mode === 'off' ? receipt : { ...receipt, livingWorld: mode } };
-            publishLivingWorld(mode, licence);
+            publishLivingWorld(mode, licence, pre);
             for (const roll of rolls) if (roll.actor !== 'user' && roll.actor !== 'char') inferNpcSheet(roll.actor, { storyText: [input.lastReply, input.message].join('\n') }).catch(error => console.warn(LOG, 'NPC stat sheet', error));
         }
         publishVerdict(verdictText(turn.rolls));

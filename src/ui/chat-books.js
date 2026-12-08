@@ -77,7 +77,7 @@ export function renderChatBooks(app, { assignedEditors = false } = {}) {
         .replace(/^Earlier or source Story World$/, 'Earlier or source Memory book')).join(' · ');
     const inventory = section('World Info books for this chat',
         h('p',{class:'ri-help'},'Every book this chat uses, and where it comes from. Remove from this chat stops the extension using a book and leaves SillyTavern’s own attachment alone.'),
-        howItWorks(h('p',{},'A book appears here when this chat keeps its memory in it, when you add it as a Base book, when you assign it as a reusable book, or when SillyTavern itself has it attached for the chat, the character, your persona or the global selection. Delete book everywhere removes the file, and only books the extension made offer it.')),
+        howItWorks(h('p',{},'A book appears here when this chat keeps its memory in it, when you add it as a Base book, when you assign it as a reusable book, or when SillyTavern itself has it attached for the chat, the character, your persona or the global selection. The extension sends its prompts from its own settings, and a book here is a copy you can read and edit. Delete book everywhere removes the file, and only books the extension made offer it.')),
         catalog.some(book=>book.hidden) && button(app.showHiddenBooks ? 'Hide books again' : 'Show hidden books',()=>{
             app.showHiddenBooks=!app.showHiddenBooks;app.render();
         },{kind:'ghost'}),

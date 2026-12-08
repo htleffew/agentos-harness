@@ -9,6 +9,7 @@ globalThis.toastr = { warning() {}, info() {}, error() {}, success() {} };
 
 const G = await import('../../src/goals.js');
 const R = await import('../../src/story-rules.js');
+const P = await import('../../src/pacing.js');
 
 const KEY = 'roleplay_instructions';
 const reply = (extra = {}) => ({ is_user: false, name: 'Hale', mes: 'x', swipe_id: 0, swipes: ['x'], swipe_info: [{ extra: {} }], extra: { [KEY]: { ...extra } } });
@@ -40,6 +41,62 @@ test('pressureRoll: a miss binds nothing, a hit binds, and the maxWait deadline 
     assert.deepEqual(never, { hit: false, binding: false, chance: 0 });
     const rolled = G.pressureRoll();
     assert.deepEqual(Object.keys(rolled).sort(), ['binding', 'chance', 'hit'], 'the default roll answers without arguments');
+});
+
+test('a subgoal carries an urgency and a plain-language end, and Now binds even at zero chance', () => {
+    const blank = G.blankGoal();
+    assert.deepEqual(blank.subgoals, []);
+    const base = { on: true, goal: 'Escape the city', goalLine: true, chance: 0, steps: [], actions: [],
+        subgoals: [{ id: 's1', text: 'Reach the docks', on: true, status: 'active', urgency: 'now', endsWhen: 'the docks are in sight', turnsWaiting: 0, maxWait: 8 }] };
+    const progress = { next: 1, done: new Set(), lastSent: new Map(), pending: null };
+    const now = G.buildGoalOrder(base, progress);
+    assert.equal(now.task?.id, 's1', 'Now sends the subgoal without a roll');
+    assert.equal(now.misses, 0);
+    base.goalLine = true;
+    base.subgoals[0].urgency = 'background';
+    const back = G.buildGoalOrder(base, progress);
+    assert.equal(back.task, null, 'Background never becomes an order');
+    assert.equal(base.subgoals[0].turnsWaiting, 0, 'Background does not climb toward maxWait');
+    base.subgoals[0].urgency = 'pressure';
+    base.chance = 100;
+    const press = G.buildGoalOrder(base, progress);
+    assert.equal(press.task?.id, 's1', 'Pressure can still send it');
+});
+
+test('goals() tidies the urgency and the end text without losing old saves', () => {
+    host.chatMetadata = { [KEY]: {} };
+    const g = G.goals();
+    g.subgoals = [{ text: 'Reach the docks', status: 'active' }];
+    const back = G.goals();
+    assert.equal(back.subgoals[0].urgency, 'pressure');
+    assert.equal(back.subgoals[0].endsWhen, '');
+    back.subgoals[0].urgency = 'now';
+    back.subgoals[0].endsWhen = 'the docks are in sight';
+    assert.equal(G.goals().subgoals[0].urgency, 'now');
+    assert.equal(G.goals().subgoals[0].endsWhen, 'the docks are in sight');
+});
+
+test('a direction rule can reset a tracker in the same firing', () => {
+    const defs = [R.normalVar({ id: 'nausea', label: 'Nausea', value: 8, min: 0, max: 10, updateMode: 'manual' })];
+    const rules = [R.normalRule({ when: { kind: 'varCompare', varId: 'nausea', op: 'atLeast', value: 8 },
+        then: { kind: 'direction', text: 'The nausea wins.', alsoReset: { varId: 'nausea', label: 'Nausea' } } })];
+    const result = R.resolveTurnVars({ chat: [{ is_user: true, mes: 'x' }], vars: defs, rules, isNewTurn: false, end: 1 });
+    assert.equal(result.vars[0].value, 0, 'the tracker resets on the same firing');
+    assert.equal(result.fired[0].then.alsoReset.varId, 'nausea');
+    assert.match(R.thenWords(rules[0]), /reset Nausea/);
+});
+
+test('a goal can carry the big flag that starts a calm spell', () => {
+    assert.equal(G.blankGoal().big, false);
+});
+
+test('a big rule firing starts the calm window', () => {
+    host.chatMetadata = { [KEY]: {} };
+    const message = reply();
+    message.extra[R.RULES] = { swipe: 0, fired: [{ id: 'r1', big: true, then: { kind: 'direction', text: 'The nausea wins.' } }], states: {}, vars: [] };
+    host.chat = [{ is_user: true, mes: 'x', name: 'Heather' }, message];
+    const quiet = P.quietNow('normal');
+    assert.equal(quiet?.name, 'The nausea wins.');
 });
 
 test('blankGoal and goals carry tiered subgoals and the pressure fields without breaking old saves', () => {

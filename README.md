@@ -493,6 +493,8 @@ The extension rolls in code and saves the seed, bank version, category pools, co
 
 The default banks ship option text as written by the authors below, used with their permission; Writer's Workbench is shared under its licence, which allows redistribution with credit. Every bank item is the author's own text, word for word, and names its author, work, file and block in its `source` field. No author wrote a list for Constraint, Twist focus, Pacing or {{char}}'s mood, so each starts with copies of the nearest authors' items: Constraint from Rule for this reply plus Pura's two constraint lines, Twist focus from the heavy tier of Hidden subtext plus Pura's two ruptures and two Writer's Block hooks, Pacing from Pace plus Writer's Block's three momentum levels, and Mood from Voice lens. What it puts at stake ships empty for your own items. An item that names an author lives in Author's style.
 
+The Living World banks in `src/banks/living-world/` expand on tryhardapple's GPT-6 Living World RP Controller V7.132 at https://github.com/tryhardapple/GPT-6-Living-World-RP-Controller.
+
 | Source | Author | Used for |
 | --- | --- | --- |
 | Pura's Director Preset 16.0 | Pura (platberlitz) | Genre lens, situation, complication, constraint, twist focus, consequence, scene engine, tension, social weather, pace, pacing, author's style, narrative focus, length, adult banks |

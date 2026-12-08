@@ -182,7 +182,8 @@ export const captureReadSchema = (fields, options) => ({ ...plainCapture(fields,
  * The top-level goal completes through its steps and the manual tick, so it lists no entry of its own.
  */
 export function captureGoalSteps(g) {
-    return (Array.isArray(g?.subgoals) ? g.subgoals : []).filter(s => s && s.id && s.status === 'active').map(s => ({ id: String(s.id), text: String(s.text || '') }));
+    return (Array.isArray(g?.subgoals) ? g.subgoals : []).filter(s => s && s.id && s.status === 'active')
+        .map(s => ({ id: String(s.id), text: String(s.text || ''), ...(s.endsWhen ? { endsWhen: String(s.endsWhen) } : {}) }));
 }
 
 /** The answer's varDeltas as tracker id -> whole step, clamped to -5..5, for the trackers the request listed. */
@@ -379,7 +380,7 @@ export function buildCaptureRequest({ exchanges, records = [], fields = [], susp
         sceneContext(previous),
         suspects.length ? `Suspects to rule (each resembles a stored record):\n${suspects.map(s => `${s.id} resembles ${s.suspectOf} (raised at reply ${s.raisedAt ?? '?'}): ${s.text}`).join('\n')}` : '',
         trackers.length ? `Story trackers (id | label | range):\n${trackers.map(t => `${t.id} | ${t.label} | ${t.min} to ${t.max}`).join('\n')}` : '',
-        goalSteps.length ? `Open goal steps (id | what finished looks like):\n${goalSteps.map(s => `${s.id} | ${s.text}`).join('\n')}` : '',
+        goalSteps.length ? `Open goal steps (id | what finished looks like):\n${goalSteps.map(s => `${s.id} | ${s.text}${s.endsWhen ? ` (ends when ${s.endsWhen})` : ''}`).join('\n')}` : '',
         ...exchanges.map((x, i) => [
             batch ? `Exchange ${i + 1} (reply ${x.reply}):` : 'Newest exchange:',
             `The player wrote:\n${x.player || '(nothing)'}`,

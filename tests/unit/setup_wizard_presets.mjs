@@ -52,6 +52,7 @@ test('switching Minimalist to Adventure/RPG updates all four layer flags cleanly
     assert.equal(st.perReply, 1, 'layer 1: one new thing per reply');
     assert.equal(st.writingVibe.styleBundle, '', 'layer 4: no style bundle');
     assert.equal(st.world.head, 10, 'layer 2: quiet ordering into the scene');
+    assert.equal(st.autoEvents, false, 'layer 1: automatic story events off');
     // Minimalist keeps Living World, story events and dice off, with the slop screen as the only discipline.
     assert.equal(chat.v10.proseDiscipline.slop, true);
 
@@ -62,6 +63,7 @@ test('switching Minimalist to Adventure/RPG updates all four layer flags cleanly
     assert.equal(st.pace.quiet, 1, 'layer 1: complications rise sooner');
     assert.equal(st.perReply, 2, 'layer 1: more room for rising complications');
     assert.equal(st.world.head, 30, 'layer 2: the scene orders more of what is ready');
+    assert.equal(st.autoEvents, true, 'layer 1: automatic story events stay on');
     assert.ok(adventure.length <= 140 && adventure && adventure !== minimal);
 });
 

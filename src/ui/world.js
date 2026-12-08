@@ -609,7 +609,7 @@ export function renderWorldInfoMemory(body, app) {
         const picker = select([{ value: '', label: 'Choose a Base book' }, ...choices.map(row => ({ value: row.name, label: row.name }))],
             '', () => {}, { 'aria-label': 'Base book to add' });
         const owned = rows.filter(row => row.identity && (row.identity.chat ? row.identity.chat === id :
-            attached.has(row.name) || row.name === receiveBookOf(ctx().chatMetadata) || row.identity.purpose === 'bank'));
+            attached.has(row.name) || row.name === receiveBookOf(ctx().chatMetadata) || row.identity.purpose === 'bank' || row.name === settings().home));
         const review = rows.filter(row => !row.identity).map(row => ({ ...row, legacy: legacyPurpose(row.name, row.data) })).filter(row => row.legacy);
         const generated = h('div', { id: 'ri-generated-books' });
         holder.replaceChildren(

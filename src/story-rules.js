@@ -101,10 +101,11 @@ export function normalRule(r = {}) {
     else if (effect === 'setVar' || effect === 'addVar') Object.assign(then, { varId: clean(t.varId).slice(0, 40), label: clean(t.label).slice(0, 60), value: whole(t.value, -99, 99, 1) });
     else if (effect === 'resetVar') Object.assign(then, { varId: clean(t.varId).slice(0, 40), label: clean(t.label).slice(0, 60) });
     else Object.assign(then, { set: String(t.set || ''), cat: String(t.cat || ''), item: String(t.item || ''), label: clean(t.label).slice(0, 160) });
+    if (effect === 'direction' && t.alsoReset?.varId) then.alsoReset = { varId: clean(t.alsoReset.varId).slice(0, 40), label: clean(t.alsoReset.label).slice(0, 60) };
     const p = r.repeat || {};
     const repeat = { kind: REPEATS[p.kind] ? p.kind : 'once' };
     if (repeat.kind === 'every') repeat.every = whole(p.every, 1, 999, 5);
-    return { id: String(r.id || newId()), on: r.on !== false, when, then, repeat };
+    return { id: String(r.id || newId()), on: r.on !== false, when, then, repeat, big: !!r.big };
 }
 
 /** A blank rule, as the Add rule button makes it. */
@@ -151,7 +152,10 @@ export function thenWords(rule) {
         if (t.kind === 'addVar') return `add ${t.value >= 0 ? '+' : ''}${t.value} to ${name}`;
         return `reset ${name} to its lowest value`;
     }
-    if (t.kind === 'direction') return `send the private direction "${t.text || '(no wording yet)'}"`;
+    if (t.kind === 'direction') {
+        const base = `send the private direction "${t.text || '(no wording yet)'}"`;
+        return t.alsoReset?.varId ? `${base} and reset ${t.alsoReset.label || t.alsoReset.varId} to its lowest value` : base;
+    }
     const item = t.label ? `"${t.label}"` : 'an event item';
     return t.kind === 'add' ? `add ${item} to the next story event roll` : `make ${item} available`;
 }
@@ -397,7 +401,7 @@ export function decide(rules, view, chat, end) {
             if (!prev || prev.states[rule.id] !== false) continue;
         }
         if (rule.repeat.kind === 'every' && last && view.reply - last.reply < rule.repeat.every) continue;
-        fired.push({ id: rule.id, when: whenWords(rule), why, then: structuredClone(rule.then), repeat: repeatWords(rule), at: view.reply });
+        fired.push({ id: rule.id, when: whenWords(rule), why, then: structuredClone(rule.then), repeat: repeatWords(rule), at: view.reply, big: !!rule.big });
     }
     return { fired, states };
 }
@@ -520,10 +524,13 @@ export function resolveTurnVars({ chat, vars, rules, captureDeltas = {}, isNewTu
     for (const f of fired) {
         const t = f.then || {};
         const d = defs.find(x => x.id === t.varId);
-        if (!d) continue;
-        if (t.kind === 'setVar') value[d.id] = clampVar(d, t.value);
-        if (t.kind === 'addVar') value[d.id] = clampVar(d, value[d.id] + t.value);
-        if (t.kind === 'resetVar') value[d.id] = clampVar(d, d.min);
+        if (d) {
+            if (t.kind === 'setVar') value[d.id] = clampVar(d, t.value);
+            if (t.kind === 'addVar') value[d.id] = clampVar(d, value[d.id] + t.value);
+            if (t.kind === 'resetVar') value[d.id] = clampVar(d, d.min);
+        }
+        const also = t.alsoReset?.varId ? defs.find(x => x.id === t.alsoReset.varId) : null;
+        if (also) value[also.id] = clampVar(also, also.min);
     }
     return { vars: defs.map(d => ({ ...d, value: value[d.id] })), fired, states, triggers: dueTriggers(list, stop) };
 }

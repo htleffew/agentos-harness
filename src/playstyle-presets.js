@@ -40,6 +40,7 @@ export const PLAYSTYLE_PRESETS = Object.freeze([
         plot: { quiet: 2, perReply: 1 },
         world: { livingWorld: 'light', liveliness: 'natural' },
         dice: { on: false },
+        autoEvents: true,
         prose: { styleBundle: '', discipline: { resolution: false, omniscience: true, slop: true } },
     },
     {
@@ -50,6 +51,7 @@ export const PLAYSTYLE_PRESETS = Object.freeze([
         plot: { quiet: 1, perReply: 2 },
         world: { livingWorld: 'light', liveliness: 'lively' },
         dice: { on: true },
+        autoEvents: true,
         prose: { styleBundle: '', discipline: { resolution: false, omniscience: true, slop: true } },
     },
     {
@@ -60,6 +62,7 @@ export const PLAYSTYLE_PRESETS = Object.freeze([
         plot: { quiet: 4, perReply: 1 },
         world: { livingWorld: 'light', liveliness: 'natural' },
         dice: { on: false },
+        autoEvents: true,
         prose: { styleBundle: 'slow-burn-noir', discipline: { resolution: true, omniscience: false, slop: true } },
     },
     {
@@ -70,6 +73,7 @@ export const PLAYSTYLE_PRESETS = Object.freeze([
         plot: { quiet: 0, perReply: 3 },
         world: { livingWorld: 'light', liveliness: 'wild' },
         dice: { on: false },
+        autoEvents: true,
         prose: { styleBundle: '', discipline: { resolution: false, omniscience: false, slop: true } },
     },
     {
@@ -80,6 +84,7 @@ export const PLAYSTYLE_PRESETS = Object.freeze([
         plot: { quiet: 2, perReply: 1 },
         world: { livingWorld: 'off', liveliness: 'low' },
         dice: { on: false },
+        autoEvents: false,
         prose: { styleBundle: '', discipline: { resolution: false, omniscience: false, slop: true } },
     },
 ]);
@@ -97,6 +102,7 @@ export function applyPlaystyle(presetId, settingsState = {}, chat = {}) {
     const plot = settingsState.pace ||= {};
     plot.quiet = percent(preset.plot.quiet);
     settingsState.perReply = count(preset.plot.perReply);
+    settingsState.autoEvents = preset.autoEvents !== false;
     const bundleId = cleanBundle(preset.prose.styleBundle);
     if (bundleId) {
         settingsState.writingVibe = applyStyleBundle(bundleId, settingsState.writingVibe || {});

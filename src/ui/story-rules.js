@@ -116,6 +116,11 @@ function conditionFields(rule, change) {
     return out;
 }
 
+function bigField(rule, change) {
+    return field('This rule can start a calm spell', 'When it fires, new things pause for the calm replies set in Story pacing.',
+        toggle(rule.big, v => change(r => { r.big = v; }, false), 'Calm spell after this rule'));
+}
+
 function effectFields(rule, change) {
     const t = rule.then;
     const effectOpts = Object.getOwnPropertyNames(EFFECTS).map(value => ({ value, label: EFFECTS[value] }));
@@ -123,6 +128,14 @@ function effectFields(rule, change) {
     if (t.kind === 'direction') {
         out.push(field('Next-reply guidance', 'Sent privately with the reply the rule fires on.',
             textArea(t.text, v => change(r => { r.then.text = v; }, false), { 'aria-label': 'Next-reply guidance wording', maxLength: 600, rows: 2 })));
+        const vars = customVars();
+        out.push(field('Also reset a tracker', 'The tracker returns to its lowest value when the rule fires.',
+            select([{ value: '', label: 'None' }, ...vars.map(v => ({ value: v.id, label: v.label || v.id }))], t.alsoReset?.varId || '',
+                v => change(r => {
+                    if (!v) delete r.then.alsoReset;
+                    else { const hit = vars.find(x => x.id === v); r.then.alsoReset = { varId: v, label: hit?.label || '' }; }
+                }),
+                { 'aria-label': 'Also reset a tracker' })));
         return out;
     }
     if (t.kind === 'setVar' || t.kind === 'addVar' || t.kind === 'resetVar') {
@@ -257,7 +270,7 @@ export function renderStoryRulesPage(body, app) {
         if (rule.when.stale) return h('div', { class: 'ri-card', 'data-story-rule': rule.id }, sentence, staleFields(rule, change, remove));
         return h('div', { class: 'ri-card', 'data-story-rule': rule.id },
             h('div', { class: 'ri-row' }, toggle(rule.on, v => change(r => { r.on = v; }, false), 'Rule on'), sentence),
-            conditionFields(rule, change), effectFields(rule, change),repeatFields(rule, change),
+            conditionFields(rule, change), effectFields(rule, change), bigField(rule, change), repeatFields(rule, change),
             h('div', { class: 'ri-row ri-row-tight' }, button('Remove rule', remove, { kind: 'ghost' })));
     });
     const next = isChatOpen() ? upcoming() : null;
