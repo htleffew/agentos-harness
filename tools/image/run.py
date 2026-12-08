@@ -73,7 +73,7 @@ def comfy_start():
 
 
 def run_graph(g, out_png, meta):
-    with turn("picture", f"Bench picture {meta['arm']}"):
+    with turn("picture", f"Bench {meta.get('job', 'picture')} ({meta['arm']})"):
         if not comfy_up() and not comfy_start():
             raise RuntimeError("ComfyUI did not start.")
         return draw_graph(g, out_png, meta)

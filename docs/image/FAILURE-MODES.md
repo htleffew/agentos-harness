@@ -19,6 +19,7 @@ The ids are stable. Add new ones at the end and never renumber. A mode that caus
 | The frame and the size | FM-11, FM-12 |
 | How the set is read | FM-7, FM-8, FM-13 |
 | The test itself | FM-21, FM-22, FM-23, FM-24 |
+| The card | FM-25 |
 
 ## FM-1 The base draw drops the act
 
@@ -331,6 +332,18 @@ The three files are one draw. The arm `20261206-a12284` is the same request on t
 
 **What would prevent it.** Both suites now take `--dry`, which builds every arm with a placeholder LoRA and asserts a SaveImage before any draw. Run the dry pass after any edit to an arm or a graph, and read it the same way as the gate.
 
+## FM-25 A killed draw leaves the card held for every later job
+
+**What she sees.** The status tab shows a job stuck at "checking the card is free" with a reason that a picture stopped answering, and nothing new starts.
+
+**Cause.** When a draw client dies, the GPU manager sets `recovering` and clears it only when the card is free. ComfyUI keeps its model resident after a draw, so the used memory never falls to the threshold, the flag never clears, and every later ticket waits behind it.
+
+**How to spot it.** The manager status shows `recovering` with the old job's name and a queued ticket whose `waiting_for` repeats it. The card sits at more than ten gigabytes with no client running.
+
+**Evidence.** 8 December, the A/B likeness draw was killed at 09:00. Its ticket sat queued with "Bench picture moss_snofs stopped answering". Cancelling that ticket stopped the live draw that waited behind it. Freeing ComfyUI with `POST /free` cleared `recovering` and the queued capability draw started.
+
+**What would prevent it.** The manager should unload ComfyUI itself after a minute of recovery, and the bench should name the arm in its ticket so the status tab says which draw is stuck. The bench names it now: `Bench <job> (<arm>)`. Until the manager does the unload, free ComfyUI and cancel only the dead ticket.
+
 # The axes
 
 Every row is judged on the same list, so a trade is visible:
@@ -343,4 +356,6 @@ Every row is judged on the same list, so a trade is visible:
 6. Prompt adherence and scene.
 
 Write the trade as `gained` and `lost` in those words.
+
+
 
