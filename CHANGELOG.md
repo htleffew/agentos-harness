@@ -1,5 +1,8 @@
 # Changelog
 
+## 10.0.124
+- **Automatic story events:** The switch applies to every chat. It rolls one story event from the built-in banks before each reply, and the event wording fits the parts to the people and place already in the scene. There is no set to make and no book to keep.
+
 ## 10.0.123
 - **Automatic story events:** Living World has a new switch that turns on a ready-made story events set. Something keeps happening without you building a list, and the set appears in Random story events, where you can change its chance, wait or categories.
 

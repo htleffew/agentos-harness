@@ -244,14 +244,8 @@ function renderLivingWorldPage(body, app) {
                 value => { chat.livingWorld = value; saveChatState(); refresh(); },
                 { 'aria-label': 'Surprising character moments' })),
         mode === 'full-merged' ? h('p', { class: 'ri-help' }, 'With dice on, the surprising moments ride the same pre-reply check as the dice, at no extra call.') : null,
-        field('Automatic story events', 'Turns on a ready-made story events set, so something keeps happening without you building a list. Change its chance or categories in Random story events.',
-            (() => {
-                const control = toggle(autoEventsOn(), value => {
-                    control.disabled = true;
-                    setAutoEvents(value).then(refresh, error => { toast('error', error.message); refresh(); });
-                }, 'Automatic story events in this chat');
-                return control;
-            })()),
+        field('Automatic story events', 'Rolls one story event from the built-in banks before every reply, in every chat, and fits it to the people and place in the scene. There is no set to make and no book to keep.',
+            toggle(autoEventsOn(), value => { setAutoEvents(value); refresh(); }, 'Automatic story events in every chat')),
         h('div', { class: 'ri-row' }, button('Open Story, Characters', () => app.openPage('emotion', { focusPage: true }), { kind: 'ghost' })),
         howItWorks('The moments are drawn from shipped banks in memory. Nothing reaches the chat until a roll fires, and nothing writes for your persona.')));
     const custom = h('details', { class: 'ri-card ri-fold' }, h('summary', { class: 'ri-fold-head' },
@@ -320,7 +314,7 @@ export function installSetupWizardUi() {
                 { icon: 'fa-globe', label: 'Set liveliness', description: 'World liveliness scales the surprising moments together with how much of what is ready walks into the scene.' },
                 { icon: 'fa-comment', label: 'Meet the people', description: 'Open Story, Characters to tune how each person feels, how volatile they are and what they hold back.' },
                 { icon: 'fa-book-open', label: 'Read the banks', description: 'Customize creates the disabled RI Living World book, so you can read every entry yourself.' },
-                { icon: 'fa-bolt', label: 'Let events run', description: 'Turn on Automatic story events to keep something happening without building a list.' },
+                { icon: 'fa-bolt', label: 'Let events run', description: 'Turn on Automatic story events to keep something happening in every chat without building a list.' },
             ],
         },
     });

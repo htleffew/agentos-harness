@@ -1,53 +1,53 @@
-// Automatic story events (Living World). One switch turns on a ready-made story events set, so a user who wants
-// something to keep happening does not have to build a list from the option banks by hand. The set is an ordinary
-// story events set: it draws from the built-in banks, it appears under Random story events, and its chance, wait and
-// categories stay hers to change. Turning the switch off keeps the set, so her edits survive a later turn back on.
-import { createSet, knownSets } from './books.js';
-import { ensureBankBook } from './banks.js';
-import { newEvent, writeEvent } from './events.js';
-import { chatState, saveChatState, saveSettings, settings } from './store.js';
+// Automatic story events (Living World). The built-in option banks roll one story event before each reply, in every
+// chat, with no set to make and no book to keep. The banks hold setting-agnostic parts, and the event wording tells the
+// writer to fit them to the people and place already in the scene, so the same mechanism adapts to any story. The
+// switch on Living World turns it off everywhere at once.
+import { settings, saveSettings } from './store.js';
+import { ctx } from './st.js';
+import { newEvent, rollEvent } from './events.js';
+import { countPresent, pacingGate } from './pacing.js';
+import { readScene } from './world.js';
+import { blockedEventTags } from './state.js';
 
-export const AUTO_EVENTS_NAME = 'Automatic story events';
+/** The extension prompt key the non-binding automatic event goes out under, ahead of the reply. */
+export const AUTO_EVENTS_KEY = 'RI_AUTO_EVENT';
 
-/** The event behind the switch: every default category, firing on every reply that has room for a new thing. */
-export function autoEventRecipe() {
-    return { ...newEvent(AUTO_EVENTS_NAME), chance: 100, wait: 0, keep: 0, notBefore: 0 };
-}
+let recent = { chat: '', text: '' };
 
-/** The id of her automatic set, when the set still exists. */
-export function autoEventSetId() {
-    const id = String(settings().autoEventSet || '');
-    return id && knownSets('events').includes(id) ? id : '';
-}
-
-/** Is automatic events on for this chat? */
+/** On unless she turned it off. It is one setting for the whole extension, not a per-chat choice. */
 export function autoEventsOn() {
-    const id = autoEventSetId();
-    return !!id && (chatState()?.activeSets || []).includes(id);
+    return settings().autoEvents !== false;
 }
 
-/** Make the set when it is missing: the first turn of the switch, or after she deleted its book. */
-export async function ensureAutoEventSet() {
-    const existing = autoEventSetId();
-    if (existing) return existing;
-    // The set's saved text is built from the banks, so read them before the set is written.
-    await ensureBankBook();
-    const data = { entries: {} };
-    writeEvent(data, autoEventRecipe());
-    const id = await createSet(AUTO_EVENTS_NAME, 'events', data);
-    settings().autoEventSet = id;
+export function setAutoEvents(on) {
+    settings().autoEvents = !!on;
     saveSettings();
-    return id;
+    return !!on;
 }
 
-/** Turn automatic events on or off for this chat. Off keeps the set, so her edits survive a later turn back on. */
-export async function setAutoEvents(on) {
-    const id = on ? await ensureAutoEventSet() : autoEventSetId();
-    if (!id) return false;
-    const cs = chatState();
-    if (!cs) throw new Error('Open a chat first.');
-    const others = on ? (cs.activeSets || []) : (cs.activeSets || []).filter(name => name !== id);
-    cs.activeSets = [...new Set([...others, ...(on ? [id] : [])])];
-    saveChatState();
-    return !!on;
+/** The event behind the switch: the default bank categories, five parts to a reply so the block stays small. */
+export function autoEventRecipe() {
+    return { ...newEvent('Automatic story events'), cap: 5 };
+}
+
+/** The event text for this reply, fitted to the scene, or '' when the story is in a calm window. */
+export function rollAutoEvent({ type = 'normal' } = {}) {
+    const gate = pacingGate({ n: (ctx().chat || []).length, type });
+    if (gate.quiet) return '';
+    const chat = String(ctx().getCurrentChatId?.() || '');
+    const reply = Math.max(1, (ctx().chat || []).filter(m => m && !m.is_user && !m.is_system).length +
+        (['swipe', 'regenerate'].includes(type) ? 0 : 1));
+    const scene = { count: countPresent(readScene(type).present) };
+    const roll = seed => rollEvent(autoEventRecipe(), null, { scene, reply, blockedTags: blockedEventTags(), seed });
+    let event = roll();
+    // One reroll keeps the same event from arriving twice in a row.
+    if (event?.text && recent.chat === chat && recent.text === event.text) event = roll();
+    if (!event?.text) return '';
+    recent = { chat, text: event.text };
+    return event.text;
+}
+
+/** Put the event into the next request, or take it out with an empty text. */
+export function publishAutoEvent(text) {
+    try { ctx().setExtensionPrompt?.(AUTO_EVENTS_KEY, text || '', 1, 1, false, 0); } catch { /* the host has no extension prompts */ }
 }

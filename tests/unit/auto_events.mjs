@@ -1,9 +1,15 @@
-// Automatic story events: the switch's set fires on the replies that have room for a new thing, draws on the built-in
-// banks, and keeps one ready-made set rather than a fresh list in every chat.
+// Automatic story events: the built-in banks roll one event for every reply, in every chat, with no set to make. The
+// same seed gives the same event, and the switch is one setting for the whole extension.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
-globalThis.SillyTavern = { getContext: () => ({ extensionSettings: { roleplay_instructions: { sets: {} } }, getCurrentChatId: () => 'chat', chatMetadata: {}, chat: [] }) };
+const prompts = [];
+const host = {
+    extensionSettings: { roleplay_instructions: {} }, getCurrentChatId: () => 'auto-events-chat',
+    chatMetadata: {}, chat: [{ name: 'Mira', is_user: false, mes: 'The gate stands open.', extra: {} }],
+    setExtensionPrompt: (key, text) => prompts.push([key, text]),
+};
+globalThis.SillyTavern = { getContext: () => host };
 
 const banks = await import('../../src/banks.js');
 const events = await import('../../src/events.js');
@@ -13,24 +19,28 @@ const read = file => JSON.parse(readFileSync(new URL(`../../src/banks/${file}`, 
 await banks.loadShipped(file => read(file));
 
 const recipe = auto.autoEventRecipe();
-assert.equal(recipe.name, 'Automatic story events');
-assert.equal(recipe.chance, 100);
-assert.equal(recipe.wait, 0);
-assert.equal(recipe.keep, 0);
-
-// Every category that starts on draws from a built-in bank or the fixed driver list, so the set works with no list.
+assert.equal(recipe.cap, 5, 'five parts keep the block small');
 const linked = recipe.categories.map(category => category.bank).filter(Boolean);
 for (const id of ['situation', 'complication', 'stake', 'tone', 'genre']) assert.ok(linked.includes(id), `${id} is in the set`);
-assert.ok(recipe.categories.filter(category => category.on).every(category => category.driver || category.bank));
 
-// The saved entry stays on for every reply, has no cooldown, and carries bank text for a host reading the book alone.
-const entry = events.writeEvent({ entries: {} }, recipe);
-assert.equal(entry.constant, true);
-assert.equal(entry.probability, 100);
-assert.equal(entry.cooldown, null);
-assert.equal(entry.sticky, null);
-assert.match(entry.content, /\{\{random::/);
-assert.equal(entry.extensions.ri.type, 'event');
-assert.equal(entry.extensions.ri.categories.filter(category => category.on).length, recipe.categories.filter(category => category.on).length);
+// A roll reads the banks and returns the event wording that tells the writer to fit it to the scene.
+const options = { scene: { count: 2 }, reply: 3, seed: 7 };
+const roll = events.rollEvent(recipe, null, options);
+assert.ok(roll?.text.includes('an event must happen'), 'the event wording is sent');
+assert.ok(roll.text.includes('Fit it to the people, place and facts already established'));
+assert.ok(roll.parts.length >= 1 && roll.parts.length <= 5);
+assert.equal(events.rollEvent(recipe, null, options).text, roll.text, 'the same seed gives the same event');
+
+// The switch is global and on unless she turns it off.
+assert.equal(auto.autoEventsOn(), true);
+auto.setAutoEvents(false);
+assert.equal(auto.autoEventsOn(), false);
+auto.setAutoEvents(true);
+assert.equal(auto.autoEventsOn(), true);
+
+auto.publishAutoEvent(roll.text);
+assert.deepEqual(prompts.at(-1), [auto.AUTO_EVENTS_KEY, roll.text]);
+auto.publishAutoEvent('');
+assert.deepEqual(prompts.at(-1), [auto.AUTO_EVENTS_KEY, '']);
 
 console.log('auto_events: pass');

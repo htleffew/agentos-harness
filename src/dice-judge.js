@@ -13,6 +13,7 @@ import { chatState } from './store.js';
 import { judge, DICE, STEPS, STANCES, screenTurn, actorFromText, CONTINGENCY, candidateSchema, readCandidates } from './memory/decide.js';
 import { currentVars } from './story-rules.js';
 import { livingWorldMode, rollLightSparks, dialogueStateCue, ensureLivingWorld, livingWorldPools } from './living-world.js';
+import { autoEventsOn, publishAutoEvent, rollAutoEvent } from './auto-events.js';
 import { pacingGate } from './pacing.js';
 import {
     diceOn, rollAttempt, verdictText, publishVerdict, storeRolls, forgetRolls, dropSavedRolls, queuedRoll, clearQueuedRoll, actorOf, actorName, setDiceFeatureReader, statNames,
@@ -331,7 +332,7 @@ function swipeInput(input, chat) {
 export async function beforeReply(type, opts, dryRun) {
     if (dryRun) return;
     const quiet = type === 'quiet' || !!opts?.quiet_prompt || type === 'impersonate';
-    if (quiet || !isChatOpen()) { turn = null; publishVerdict(''); publishSparks(''); return; }
+    if (quiet || !isChatOpen()) { turn = null; publishVerdict(''); publishSparks(''); publishAutoEvent(''); return; }
     const chat = ctx().chat || [];
     const chatId = String(ctx().getCurrentChatId?.() || '');
     const dice = diceOn();
@@ -358,6 +359,12 @@ export async function beforeReply(type, opts, dryRun) {
                     }
                 } catch (error) { console.warn(LOG, 'living world sparks', error); }
             }
+            // Automatic story events run in every chat from the built-in banks: one event, fitted to the scene by the
+            // event wording, with no set to make. It is cleared during a calm window or a quiet request.
+            if (autoEventsOn()) {
+                try { publishAutoEvent(rollAutoEvent({ type })); }
+                catch (error) { console.warn(LOG, 'automatic story events', error); publishAutoEvent(''); }
+            } else publishAutoEvent('');
             if (!dice) { turn = null; publishVerdict(''); publishLivingWorld(mode, licence); return; }
             const { rolls, receipt, candidates } = await judgeTurn(input, { queued, deps: judgeDeps, judgeDef: mode === 'full-merged' ? DICE_CONTINGENCY : DICE_TURN });
             if (queued) clearQueuedRoll();
