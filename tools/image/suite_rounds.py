@@ -71,15 +71,17 @@ KREA_PAIRS = [
 CROSS = [("anchor-A", "A"), ("anchor-B", "B"), ("anchor-C", "C")]
 CROSS += [("pair-scene", None), ("control-pair", None), ("pair-act-base", None)]
 CROSS += [("expression-A", "A"), ("expression-C", "C")]
+# The Krea suite names its act arm pair-act; the MOSS suite names it pair-act-base.
+KREA_NAME = {"pair-act-base": "pair-act"}
 
 LIKENESS = [
     pair(f"base-{arm}", f"Which one is {ch}?" if ch else "Which one has B and C in it?",
-         "The same words, seed and size on two bases.", ("krea", arm), ("moss", arm), ch)
+         "The same words, seed and size on two bases.", ("krea", KREA_NAME.get(arm, arm)), ("moss", arm), ch)
     for arm, ch in CROSS
 ]
 FINISH = [
     pair(f"finish-{arm}", "Which looks more like a real photograph?",
-         "The same words, seed and size on two bases.", ("krea", arm), ("moss", arm), ch)
+         "The same words, seed and size on two bases.", ("krea", KREA_NAME.get(arm, arm)), ("moss", arm), ch)
     for arm, ch in CROSS
 ]
 

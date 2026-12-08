@@ -2,24 +2,26 @@
 
 <!-- Canonical copy in the extension repo. The live pictures, the rating rows and the run logs stay in C:\image-bench; see docs/image/ASSETS.md. -->
 
-## Resume here, 7 December, 18:55
+## Resume here, 8 December, 07:58
 
-**On the card:** B's Krea round-5 LoRA, 1,614 of 2,000 since 17:33, about forty-five minutes left. Idle priority, set by `priority-watch.ps1`.
+**The runs are done.** All six LoRAs exist: the three Krea round-5 files and the three MOSS files. Both suites drew: 22 of 22 MOSS arms and 14 of 14 Krea arms, every one `ok` in its log.
 
-**Queued, no hand-start:** `results/bakeoff/moss_train_20261207/moss-chain.ps1` waits for the card, then trains A, B and C on `moss_snofs_v1_sft_bf16` at 2,000 steps each, about two and a third hours each, ending near 02:30. `results/bakeoff/moss_train_20261207/suite-chain.ps1` waits for that training, re-checks both suites against their configs, draws the 22 MOSS arms, then the 14 Krea arms, ending near 03:30. Each writes start and exit lines to `krea_train_20261203/queue.log`.
+**Waiting on her, and nothing else:** the labeling portal has four comparison rounds, 37 pairs, all ready. `loraSuiteMoss` has 14 pairs, `loraSuiteKrea` 7, and `baseLikeness` and `baseFinish` have 8 each with the same pictures asked for likeness and for the photograph. The pair read decides whether two people stay on Krea or move to MOSS.
+
+**The night's fault:** both suites failed on my bookkeeping before drawing. The MOSS loop read a `kind` key twenty arms do not carry, and the Krea pair graph names its SaveImage `scene_save` while the runner copies `outputs["save"]`. Both are fixed, and each suite now has `--dry`, which builds every arm and asserts a SaveImage before any draw. Recorded as FM-24.
 
 **Her decision of 7 December:** the Krea LoRAs finish and stay as the fallback and as a possible picture source for a later MOSS set. The MOSS LoRAs she asked for train next on the SNOFS checkpoint. The round-5 configs trained Krea 2 Raw (`arch: krea2`), so the Krea LoRAs run on Krea 2 Turbo at 8 steps and CFG 1, and a LoRA is only ever tested on the arch its config names (FM-23).
 
-**The two suites:** `bench/lora_suite.py` (14 Krea arms) and `bench/lora_suite_moss.py` (22 MOSS arms). `bench/suite_rows.py` writes every arm's prompt and settings, `desk/tools/check-suite.mjs` gates them against the config's arch, the triggers, the strengths and each arm's own question, plan, prior and read, and both report 0 findings. The gate every new arm passes is in `TEST-PLAN.md`; the arm tables and the sources are in `LORA-SUITE.md`.
+**The two suites:** `bench/lora_suite.py` (14 Krea arms) and `bench/lora_suite_moss.py` (22 MOSS arms). `bench/suite_rows.py` writes every arm's prompt and settings, `desk/tools/check-suite.mjs` gates them against the config's arch, the triggers, the strengths and each arm's own question, plan, prior and read, and both report 0 findings. `bench/suite_rounds.py` writes the four portal rounds. The gate every new arm passes is in `TEST-PLAN.md`; the arm tables and the sources are in `LORA-SUITE.md`.
 
-**The pair question:** MOSS users report concept bleed from two globally loaded character LoRAs, so the MOSS pair is drawn both ways, global and with each LoRA in its own box through the community node `ComfyUI/custom_nodes/Multi-LoRA-Regional-Node` (`d704794`). The read decides whether two people stay on Krea or move to MOSS.
+**The pair question:** MOSS users report concept bleed from two globally loaded character LoRAs, so the MOSS pair is drawn both ways, global and with each LoRA in its own box through the community node `ComfyUI/custom_nodes/Multi-LoRA-Regional-Node` (`d704794`).
 
 **Three faults of mine, caught before a draw:** the suite ran the LoRAs on MOSS when they are Krea, A's test named B's trigger, and the LoRA paths sat outside the folder ComfyUI loads from. Recorded as FM-21, FM-22 and FM-23.
 
 **Cold resume:** read this block, then `LORA-SUITE.md`, then the gate in `TEST-PLAN.md`. Check `queue.log` for the last start and exit, and `moss_train_20261207/chain.log` and `suite-chain.log` for the chains. Nothing needs a hand-start.
 
 **Next, in order:**
-1. Read the two suites with her when they land. Record each row in `records.jsonl` and here. The pair read decides Krea or MOSS for two people.
+1. Read the four rounds with her. Record each answer in `records.jsonl` and here. The pair read decides Krea or MOSS for two people.
 2. If A's Krea picture shows the "beside her" damage, continue-train his LoRA 250 steps from his last checkpoint.
 3. The strength and step arms for A and B only where her read of C's says the step matters.
 4. Extension, the IG12 bundle: A1 the replay, the `eyes` field and POV in the call; then A3, A4's DOM test, A7, the extension half of A10, and the B5 audit.
