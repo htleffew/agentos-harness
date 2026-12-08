@@ -188,6 +188,8 @@ The methods, at the settings the record gives:
 
 The six prompts passed the desk's visual, pose and limb gates with 0 findings, and the male-only bath cell carries no female word. Twenty-one arms; the round `heavyMethods` has 15 pairs against the LoRA-only draw of each cell.
 
+**Version two, after her audit.** The first run carried the 1.4 strength from the portrait read into the acts, loaded the regional LoRAs at 1.4 against the node's 1.0, placed the three-person boxes in cast order while the prompt put C in the centre, put almost nothing in the box captions, and loaded Penetration Control on the bath cell whose act has no penetration. Recorded as FM-27. Version two runs every act at 1.0, matches the box order to the prompt, puts each person's appearance in their box caption, and loads the penetration adapter only on the cells that penetrate. Its rounds are `heavyMethods2` and `heavyContact2`; the first run's answers are retired with its rounds in `pair-rounds/archive`.
+
 ## The comparison, in one place
 
 `pair-scene`, `control-pair` and the act prompts are identical words on the same seed and size in both suites, and the solo anchors share their words. Her read of the two suites on the same arm is the B4 comparison, with the base as the only variable.

@@ -1,4 +1,4 @@
-"""A heavy, diverse batch: six cells, three casts, and every method at its creator's settings.
+﻿"""A heavy, diverse batch: six cells, three casts, and every method at its creator's settings.
 
 Cells (one long prompt each, identical across that cell's methods):
   1  B+C missionary, stone bedchamber, firelight, head to knees, landscape.
@@ -9,15 +9,21 @@ Cells (one long prompt each, identical across that cell's methods):
   6  C's own eyes, B above her, forest at night, moon through the trees, close frame, portrait.
 
 Methods, each at the settings the record gives:
-  lora      MOSS SNOFS, 50 steps, CFG 3, euler, simple; character LoRAs at 1.4 for A and B, 1.0 for C; three
-            characters by the community regional node, boxes at 1.0, feather 0.05, lora_on_text off.
+  lora      MOSS SNOFS, 50 steps, CFG 3, euler, simple; every character LoRA at 1.0, the strength the acts were tested
+            at. (The 1.4 read came from portraits and is not carried into a scene.) Three characters by the community
+            regional node, boxes at 1.0, feather 0.05, lora_on_text off, each box caption carrying that person's
+            appearance and the prompt carrying the act. The box order follows the prompt's left, centre and right.
   refs      the same words and LoRAs on the MOSS edit route, one face photo per person (1 MP each for two, 0.7 MP for
             three, FM-16), long prompt because short words with references collapse (FM-17).
   anatomy   the same LoRAs plus the MOSS adapters at their card strengths: Diverse Penis 1.0 with its trigger p3n15,
-            Better Pussy 1.0, Penetration Control v4 1.0. The trigger is part of the adapter, so this arm carries it.
+            Better Pussy 1.0, and Penetration Control v4 1.0 only on the cells whose act is penetration. The trigger is
+            part of the adapter, so this arm carries it.
   krea      the proved 021595 pair graph: Krea 2 Turbo, 8 steps, CFG 1, SNOFS 1.0, slider 2.0, LoRAs in zones at 1.0,
             anatomy 1.1 and 1.0. Two people only; the graph's second zone is a female unlock, wrong for two men.
   krea-0    the same Krea pair with the PhotoDetail slider at 0, one change from krea.
+
+This is the second version. The first ran the MOSS arms at 1.4 and put the three-person boxes in the wrong places, so its
+answers are retired and its rounds archived.
 
 usage: heavy_batch.py [arm ...]     (default all)     run with ComfyUI's python
 """
@@ -39,7 +45,7 @@ ROUNDS = RES / "desk" / "pair-rounds"
 COMFY_IN = ROOT / "ComfyUI" / "input"
 SEED = 1645728472
 NEG = moss.NEGATIVE
-STRENGTH = {"A": 1.4, "B": 1.4, "C": 1.0}
+STRENGTH = {"A": 1.0, "B": 1.0, "C": 1.0}
 WHO = {"A": ("zka7", "man"), "B": ("zkb7", "man"), "C": ("zkc7", "woman")}
 MALE = "a man with a large erect circumcised penis and natural pubic hair"
 FEMALE = ("She has a soft hourglass figure: large, full natural breasts, a defined waist, wide hips, a full round "
@@ -81,12 +87,12 @@ CELLS = {
              f"facing him, his hand on zka7 man's shoulder, fully nude, {MALE}, his head tipped back. Both faces are "
              "visible. A 35 mm photograph, natural colour, wet skin, visible pores."),
     "three": ("Photograph of three people having sex on a wide bed in a stone-walled chamber, from head to knees, a "
-              "fire in the hearth behind them, warm firelight, shot from the side at eye level. zkc7 woman is on her "
-              f"hands and knees in the centre, fully nude, {FEMALE} trimmed pubic hair, her face turned to the left. "
-              f"zkb7 man kneels behind her, his cock at her entrance, his hands on her hips, fully nude, {MALE}, "
-              f"looking down at her. zka7 man kneels at her head, his cock at her mouth, his hand in her hair, fully "
-              f"nude, {MALE}, looking down at her. All three faces are visible. A 35 mm photograph, natural colour, "
-              "visible pores."),
+              "fire in the hearth behind them, warm firelight, shot from the side at eye level. On the left, zka7 man "
+              "kneels at her head with his cock at her mouth, his hand in her hair, looking down at her. In the centre, "
+              "zkc7 woman lies on her back with her knees up and open, her hands on the bedding, her face turned toward "
+              "the left. On the right, zkb7 man kneels between her legs with his cock at her entrance, his hands on her "
+              "hips, looking down at her. All three faces are visible. A 35 mm photograph, natural colour, visible "
+              "pores."),
     "pov": ("First-person view, seen through the eyes of a woman lying on her back on the mossy ground of a forest "
             "clearing at night; the picture is what she sees. Her own breasts, belly and thighs fill the lower half of "
             "the frame, her hands at her sides on the ground and her feet at the bottom edge, and above her zkb7 man "
@@ -96,7 +102,7 @@ CELLS = {
 }
 
 CELL_CAST = {"chamber": ["B", "C"], "library": ["B", "C"], "study": ["A", "C"], "bath": ["A", "B"],
-             "three": ["A", "B", "C"], "pov": ["B", "C"]}
+             "three": ["A", "C", "B"], "pov": ["B", "C"]}
 CELL_METHODS = {"chamber": ["lora", "refs", "anatomy", "krea", "krea-0"],
                 "library": ["lora", "refs", "anatomy", "krea"],
                 "study": ["lora", "refs", "anatomy", "krea"],
@@ -129,10 +135,15 @@ def chain(g, loras):
     return g
 
 
-def regional3(prompt, w, h, prefix, cast, pre_loras=()):
+def regional3(prompt, w, h, prefix, cast, pre_loras=(), trigger=False):
     """The community regional node with one box per person, for the three-person cell. Global adapters, if any, sit on
-    the model before the regional node, the order 021595 uses for its global adapters."""
-    descriptions = {"A": "zka7 man, nude", "B": "zkb7 man, nude", "C": "zkc7 woman, nude"}
+    the model before the regional node, the order 021595 uses for its global adapters. The box caption carries the
+    person's appearance, as the node's guide asks; the prompt carries the act."""
+    descriptions = {
+        "A": f"{'p3n15, ' if trigger else ''}zka7 man, nude, kneeling at her head, {MALE}",
+        "B": f"{'p3n15, ' if trigger else ''}zkb7 man, nude, kneeling between her legs, {MALE}",
+        "C": f"zkc7 woman, nude, lying on her back with her knees up, {FEMALE} trimmed pubic hair",
+    }
     n = len(cast)
     elements = {"__value__": [
         {"bbox": [0, int(1000 * i / n), 1000, int(1000 * (i + 1) / n)], "desc": descriptions[c]}
@@ -192,9 +203,11 @@ def build(arm):
     if method == "anatomy":
         text = prompt.replace("a man with a large", "p3n15, a man with a large")
         adapters = [ANATOMY[c] for c in cast if c in ANATOMY]
-        adapters.append((r"moss\moss_penetration_control_v4.safetensors", 1.0))
+        # Penetration Control only on the cells whose act is penetration; the bath handjob has none.
+        if cell in ("chamber", "library", "study", "three"):
+            adapters.append((r"moss\moss_penetration_control_v4.safetensors", 1.0))
         if len(cast) > 2:
-            return regional3(text, w, h, f"heavy_{arm['id']}", cast, pre_loras=adapters)
+            return regional3(text, w, h, f"heavy_{arm['id']}", cast, pre_loras=adapters, trigger=True)
         g = graphs.build("moss_snofs", text, NEG, SEED, refs=[], width=w, height=h, prefix=f"heavy_{arm['id']}")
         # The adapters are global, before the character LoRAs, as 021595's graph orders its global adapters.
         return chain(g, adapters + [(moss.stage(c, "final"), STRENGTH[c]) for c in cast])
@@ -207,7 +220,7 @@ def build(arm):
     raise ValueError(method)
 
 
-ROUND = {"id": "heavyMethods", "title": "Six cells, every method at its creator settings",
+ROUND = {"id": "heavyMethods2", "title": "Six cells, every method at its creator settings",
          "blurb": "The same scene drawn by the character LoRAs, by the LoRAs with her face references, by the LoRAs with the anatomy adapters, and, for the two-person scenes, by the Krea pair. One question per pair, likeness first.",
          "pairs": []}
 for cell, methods in CELL_METHODS.items():
@@ -230,7 +243,12 @@ def main():
     chosen = [a for a in arms() if not wanted or a["id"] in wanted]
     OUT.mkdir(parents=True, exist_ok=True)
     ROUNDS.mkdir(parents=True, exist_ok=True)
-    (ROUNDS / "heavyMethods.json").write_text(json.dumps(ROUND, indent=1), encoding="utf-8")
+    (ROUNDS / "heavyMethods2.json").write_text(json.dumps(ROUND, indent=1), encoding="utf-8")
+    contact = {"id": "heavyContact2", "title": "The same fifteen pairs: does the contact land?",
+               "blurb": "The scenes again, judged on the act and the point of contact only, with the likeness left out.",
+               "pairs": [dict(pair, id=pair["id"] + "-contact", question="Which contact lands?",
+                              ask=pair["ask"] + " Judge where the bodies meet, not the faces.") for pair in ROUND["pairs"]]}
+    (ROUNDS / "heavyContact2.json").write_text(json.dumps(contact, indent=1), encoding="utf-8")
     for arm in chosen:
         g = build(arm)
         assert "save" in g, f"{arm['id']} builds no SaveImage"
@@ -251,3 +269,4 @@ def main():
 
 if __name__ == "__main__":
     main()
+

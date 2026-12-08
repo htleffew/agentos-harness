@@ -20,6 +20,7 @@ The ids are stable. Add new ones at the end and never renumber. A mode that caus
 | How the set is read | FM-7, FM-8, FM-13 |
 | The test itself | FM-21, FM-22, FM-23, FM-24 |
 | The card | FM-25 |
+| The batch | FM-27 |
 
 ## FM-1 The base draw drops the act
 
@@ -356,6 +357,18 @@ The three files are one draw. The arm `20261206-a12284` is the same request on t
 
 **What would prevent it.** Run the word and visual gates on the upsampled text before it is sent, and either rewrite the banned words or drop the arm. The enhancer stays a tested lever, not a default.
 
+## FM-27 A batch changes a settled setting and breaks the regional practice
+
+**What she sees.** A batch meant to compare methods whose identity zones sit on the wrong person, or whose bodies look over-baked, so no method can be judged.
+
+**Cause.** Five faults in the diversity batch of 8 December. The character strength of 1.4 came from a portrait read and was carried into acts and pairs that were tested at 1.0. The three-person regional boxes went left to right in cast order (A, B, C), while the prompt put C in the centre, B behind her and A at her head. The box captions held only the trigger, where the node's guide puts the person's appearance, and the prompt carried the appearance instead. Penetration Control was loaded on the bath cell, whose act has no penetration. Each fault alone would blur the comparison.
+
+**How to spot it.** Read every arm's strength against the strength the record tested for that picture. Lay the box order beside the prompt's positions. Read each box caption for appearance. Check that each adapter belongs to that arm's act.
+
+**Evidence.** `heavy_20261208` version one, 21 arms, answered by her on 8 December.
+
+**What would prevent it.** Per-cell settings taken from the record, not carried from another picture's finding. A regional box caption carries the person's appearance and the box order follows the prompt. An adapter goes only on an arm whose act uses it. The batch prints each arm's strength, box order and adapter list before it draws.
+
 # The axes
 
 Every row is judged on the same list, so a trade is visible:
@@ -368,6 +381,7 @@ Every row is judged on the same list, so a trade is visible:
 6. Prompt adherence and scene.
 
 Write the trade as `gained` and `lost` in those words.
+
 
 
 
