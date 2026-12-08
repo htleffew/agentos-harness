@@ -166,6 +166,28 @@ Her answers, with the notes she wrote on the pairs that needed them.
 - The pair can use the edit route with references on top of the LoRAs.
 - The act needs a decision: draw it as a first-person picture, which the POV wording now handles, or keep the third person and find another way to set the camera.
 
+## The diversity batch, 8 December
+
+Her ask: more scenes, more casts, every method at its creator settings. Six cells, one prompt each, identical across that cell's methods so the method is the only change.
+
+| Cell | Cast | Scene and act |
+| --- | --- | --- |
+| `chamber` | B, C | Missionary on a bed, stone bedchamber, firelight. |
+| `library` | B, C | Lying on their sides from behind, dark wood library, lamplight. |
+| `study` | A, C | She straddles him on a chair, small study, candlelight. |
+| `bath` | A, B | Two men kneeling facing, tiled bath, window daylight. |
+| `three` | A, B, C | She on hands and knees, B behind her, A at her head, firelight. |
+| `pov` | B, C | Her own eyes, him above her, forest at night, close frame. |
+
+The methods, at the settings the record gives:
+
+- **lora:** MOSS SNOFS, 50 steps, CFG 3, euler, simple; A and B at 1.4, C at 1.0; three characters through the community regional node.
+- **refs:** the same words and LoRAs on the MOSS edit route, one face photo each at 1 MP for two and 0.7 MP for three.
+- **anatomy:** the same plus Diverse Penis 1.0 with its trigger `p3n15`, Better Pussy 1.0, Penetration Control v4 1.0, the global adapters before the character LoRAs.
+- **krea** and **krea-0:** the proved 021595 pair graph with the new LoRAs in its zones, and the PhotoDetail slider at 2.0 against 0. Krea is left out of the two-men and three-person cells because its second zone is a female unlock.
+
+The six prompts passed the desk's visual, pose and limb gates with 0 findings, and the male-only bath cell carries no female word. Twenty-one arms; the round `heavyMethods` has 15 pairs against the LoRA-only draw of each cell.
+
 ## The comparison, in one place
 
 `pair-scene`, `control-pair` and the act prompts are identical words on the same seed and size in both suites, and the solo anchors share their words. Her read of the two suites on the same arm is the B4 comparison, with the base as the only variable.
