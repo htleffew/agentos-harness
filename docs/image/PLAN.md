@@ -6,7 +6,7 @@
 
 **The runs are done.** All six LoRAs exist: the three Krea round-5 files and the three MOSS files. Both suites drew: 22 of 22 MOSS arms and 14 of 14 Krea arms, every one `ok` in its log.
 
-**Waiting on her, and nothing else:** the labeling portal has four comparison rounds, 37 pairs, all ready. `loraSuiteMoss` has 14 pairs, `loraSuiteKrea` 7, and `baseLikeness` and `baseFinish` have 8 each with the same pictures asked for likeness and for the photograph. The pair read decides whether two people stay on Krea or move to MOSS.
+**Answered, 8 December:** the portal has six comparison rounds and 48 pairs, and she labeled all of them. The read is the "8 December, 48 pairs" section of `LORA-SUITE.md`: finish goes to MOSS, likeness to Krea for A and B with C even, the body to Krea, and the act close on the regional route with the view pointed at the wrong person.
 
 **The night's fault:** both suites failed on my bookkeeping before drawing. The MOSS loop read a `kind` key twenty arms do not carry, and the Krea pair graph names its SaveImage `scene_save` while the runner copies `outputs["save"]`. Both are fixed, and each suite now has `--dry`, which builds every arm and asserts a SaveImage before any draw. Recorded as FM-24.
 
@@ -21,11 +21,12 @@
 **Cold resume:** read this block, then `LORA-SUITE.md`, then the gate in `TEST-PLAN.md`. Check `queue.log` for the last start and exit, and `moss_train_20261207/chain.log` and `suite-chain.log` for the chains. Nothing needs a hand-start.
 
 **Next, in order:**
-1. Read the four rounds with her. Record each answer in `records.jsonl` and here. The pair read decides Krea or MOSS for two people.
-2. If A's Krea picture shows the "beside her" damage, continue-train his LoRA 250 steps from his last checkpoint.
-3. The strength and step arms for A and B only where her read of C's says the step matters.
-4. Extension, the IG12 bundle: A1 the replay, the `eyes` field and POV in the call; then A3, A4's DOM test, A7, the extension half of A10, and the B5 audit.
-5. Desk: E1 the portal groups a set; A8 the MOSS recipe, now that MOSS is the route.
+1. The focused likeness test on MOSS for A and B, since only C had strength and step arms: the anchor at 1.0, 1.2 and 1.4, and at steps 1,500, 1,750 and 2,000, with her pick of the best likeness for each. This is the one open question the 48 pairs left.
+2. The point of view wording fix, then two draws, base and with the POV LoRA, and her read. Both arms drew third person, so the words are the fault.
+3. The act on the regional route with the view from C, one draw and her read. Her note calls the regional act fantastic on everything except the viewing character.
+4. If A's Krea picture shows the "beside her" damage, continue-train his LoRA 250 steps from his last checkpoint.
+5. Extension, the IG12 bundle: A1 the replay, the `eyes` field and POV in the call; then A3, A4's DOM test, A7, the extension half of A10, and the B5 audit.
+6. Desk: E1 the portal groups a set; A8 the MOSS recipe, now that MOSS is the route.
 
 **Evidence lives in:** `records.jsonl`, `INDEX.md`, `TLDR.md`, `TEST-PLAN.md`, `WHAT-WORKS.md`, `PROMPTING-NOTES.md`, `FAILURE-MODES.md`, `KREA-CONTROLS.md`, `MOSS-QUESTIONS.md`, `MOSS-PROFILE-PATCH.md`, `LORA-SUITE.md`, and this file.
 

@@ -1,4 +1,4 @@
-# The round-5 LoRA suite, and the documents behind it
+﻿# The round-5 LoRA suite, and the documents behind it
 
 <!-- Canonical copy in the extension repo. The live pictures, the rating rows and the run logs stay in C:\image-bench; see docs/image/ASSETS.md. -->
 
@@ -67,7 +67,7 @@ One change per arm against its control, and every arm names the plan item and th
 - **The desk route.** These are bench graphs. The desk's pair recipe is the same recipe, and its own draw is separate.
 - **The long prompt against the short caption.** FM-17 settled it for references. With a LoRA it is a separate arm.
 
-## The read
+## How to answer a pair
 
 Each picture goes to her with its question on the row, and she answers that question. A row is kept only if its axis improves and no other axis gets worse (the stopping rule in `TEST-PLAN.md`). The strength answer decides whether A and B get the 0.8 arm. The step arms cover all three, because D38 chose a different step for each.
 
@@ -111,7 +111,40 @@ The suite now draws both: the two global arms stay as the naive baseline, and `p
 
 The node is experimental, so it is confined to those two arms. If it fails, the other twenty draw and the global pair still reports the bleed.
 
-## The Krea and MOSS comparison
+## The read, 8 December, 48 pairs
+
+Her answers, with the notes she wrote on the pairs that needed them.
+
+**Krea against MOSS, the same eight pictures.**
+- **The photograph:** MOSS 6, tie 2. It holds the finish she rated best.
+- **Likeness:** Krea for A and B, C a tie, MOSS for the pair scene, and both bad on the act and on the pair with no LoRA.
+- **The body:** Krea for A, B, the pair scene and the act; MOSS for C and the no-LoRA pair; the two expressions tied.
+- **Anatomy:** Krea for B, ties for C and the act.
+
+**The MOSS arms.**
+- The character LoRA beats the words alone, and the pair needs its LoRAs.
+- The short caption beats the long scene.
+- Strength 1.0 against 0.8 and the final step against 1,500 made no difference.
+- Better Circumcised did not fix B's anatomy, and Diverse Penis beat it. Better Pussy tied with the words alone.
+- Global and regional pair routing tied on distinctness. Her note on the regional act calls it fantastic on contact, bodies, faces, genitals and photo realism, and names one fault: the view is from B when it should be C's.
+- Penetration Control did not help.
+- The point of view came out third person in both arms.
+- Famegrid and Wanderer both lost to the anchor.
+
+**The Krea arms.**
+- The character LoRA beats the words alone, and the pair needs its LoRAs.
+- Prompt form, strength and step made no difference for any of the three.
+
+**What the read decides.**
+- **Finish goes to MOSS, likeness to Krea for A and B, and C is even.** Her note on the act says the trade plainly: the most photographic side carries the weaker likeness.
+- **Stop the strength, step, prompt-form and finish-adapter arms.** They cost card time and showed nothing.
+- **B's anatomy is not an adapter problem.** Diverse Penis is the better of the two, and the regional act drew the right genitals, so the act route is the place to fix it.
+- **The point of view needs a wording fix.** Both arms drew third person, so the prompt, not the adapter, is the fault.
+- **The act is close.** The regional act is her strongest note; the only named fault is the viewing character.
+
+**What is still open, and it is not more labels on these pictures.** Whether MOSS can raise A's and B's likeness at a different strength or step, since only C had those arms, and whether the point of view draws first person once the words change.
+
+## The comparison, in one place
 
 `pair-scene`, `control-pair` and the act prompts are identical words on the same seed and size in both suites, and the solo anchors share their words. Her read of the two suites on the same arm is the B4 comparison, with the base as the only variable.
 
@@ -125,3 +158,4 @@ Her rule of 7 December: a test carries the conditioning its question needs, and 
 - **A's no-reference test named B's trigger.** A's run would have loaded A's LoRA and asked for B's name. It follows the letter now (FM-21).
 - **The LoRA path was outside ComfyUI's folder.** The suite named the checkpoint by its path under `results`, which ComfyUI cannot load. It now copies each file into `models/loras/krea_char` once (FM-22).
 - **The suite had no control and no plan item per arm.** Both are in this file and in each row of `runs.jsonl`.
+
