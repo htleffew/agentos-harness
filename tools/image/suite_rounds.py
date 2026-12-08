@@ -99,13 +99,13 @@ ANATOMY = [
     for arm, ch in [("anchor-B", "B"), ("anchor-C", "C"), ("pair-act-base", None)]
 ]
 AB_PAIRS = [
-    pair("ab-A-strength12", "Which face is closer to A?", "Only the LoRA strength changes, 1.0 against 1.2.", ("moss", "anchor-A"), ("ab", "A-strength12"), "A"),
-    pair("ab-A-strength14", "Which face is closer to A?", "Only the LoRA strength changes, 1.0 against 1.4.", ("moss", "anchor-A"), ("ab", "A-strength14"), "A"),
-    pair("ab-A-step1500", "Which face is closer to A?", "Only the saved step changes, 1,500 against the final.", ("moss", "anchor-A"), ("ab", "A-step1500"), "A"),
-    pair("ab-A-step1750", "Which face is closer to A?", "Only the saved step changes, 1,750 against the final.", ("moss", "anchor-A"), ("ab", "A-step1750"), "A"),
-    pair("ab-B-strength12", "Which face is closer to B?", "Only the LoRA strength changes, 1.0 against 1.2.", ("moss", "anchor-B"), ("ab", "B-strength12"), "B"),
-    pair("ab-B-strength14", "Which face is closer to B?", "Only the LoRA strength changes, 1.0 against 1.4.", ("moss", "anchor-B"), ("ab", "B-strength14"), "B"),
-    pair("ab-B-step1500", "Which face is closer to B?", "Only the saved step changes, 1,500 against the final.", ("moss", "anchor-B"), ("ab", "B-step1500"), "B"),
+    pair("ab-A-strength12", "Which face is closer to A?", "Portraits at the same size and seed. Only the LoRA strength changes, 1.0 against 1.2.", ("ab", "A-base"), ("ab", "A-strength12"), "A"),
+    pair("ab-A-strength14", "Which face is closer to A?", "Portraits at the same size and seed. Only the LoRA strength changes, 1.0 against 1.4.", ("ab", "A-base"), ("ab", "A-strength14"), "A"),
+    pair("ab-A-step1500", "Which face is closer to A?", "Portraits at the same size and seed. Only the saved step changes, 1,500 against the final.", ("ab", "A-base"), ("ab", "A-step1500"), "A"),
+    pair("ab-A-step1750", "Which face is closer to A?", "Portraits at the same size and seed. Only the saved step changes, 1,750 against the final.", ("ab", "A-base"), ("ab", "A-step1750"), "A"),
+    pair("ab-B-strength12", "Which face is closer to B?", "Portraits at the same size and seed. Only the LoRA strength changes, 1.0 against 1.2.", ("ab", "B-base"), ("ab", "B-strength12"), "B"),
+    pair("ab-B-strength14", "Which face is closer to B?", "Portraits at the same size and seed. Only the LoRA strength changes, 1.0 against 1.4.", ("ab", "B-base"), ("ab", "B-strength14"), "B"),
+    pair("ab-B-step1500", "Which face is closer to B?", "Portraits at the same size and seed. Only the saved step changes, 1,500 against the final.", ("ab", "B-base"), ("ab", "B-step1500"), "B"),
 ]
 
 ROUNDS = [

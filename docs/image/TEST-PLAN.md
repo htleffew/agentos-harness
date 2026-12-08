@@ -1,4 +1,4 @@
-# The test plan, consistency first
+﻿# The test plan, consistency first
 
 <!-- Canonical copy in the extension repo. The live pictures, the rating rows and the run logs stay in C:\image-bench; see docs/image/ASSETS.md. -->
 
@@ -51,7 +51,7 @@ So the primary route is Krea, not MOSS: the Krea pair's identity, the contact wo
 | Female Body Retouched | MOSS | 1.0 | No card value |
 | Famegrid Realism | MOSS | 1.0 | Trigger `famegrid`, no strength given |
 | Wanderer Sharp Details | MOSS | 1.0 | No card value |
-| First Person POV (Ipsé) | MOSS | 1.0 | Tested on SFT, no strength given |
+| First Person POV (IpsÃ©) | MOSS | 1.0 | Tested on SFT, no strength given |
 | Mystic XXX | MOSS | 1.0 | The card says STR 1 |
 
 **Helpers and where they work**
@@ -155,13 +155,15 @@ Her rule of 7 December: every test carries the conditioning its question needs, 
 1. **The question:** one line, in her words, that the picture answers.
 2. **The plan item and the archive line:** what the record already says, so the arm adds knowledge rather than repeating it (`MOSS-QUESTIONS.md`).
 3. **The conditioning:** which references and which LoRAs, and why that is the right carrier. A likeness question needs a LoRA or a reference. A contact question needs the act words on a model that has held them. A scene question needs the words.
-4. **One change against a drawn control:** the control is a picture, never an assumption.
-5. **The model and the creator's settings:** Krea 2 Turbo at 8 steps and CFG 1, MOSS SNOFS at 50 steps and CFG 3, each from its own guidance. A LoRA runs on the base it was trained on.
-6. **The words, built from what we know:** P-1 to P-9, each person's doing names the act and the contact, no clock times or sensations, few colour words, the negative without `nsfw`.
-7. **The check:** the gates run on the exact prompt that draws, and the arm's row states its question, plan, prior and read.
+4. **The framing for a face:** both sides of a face question are portraits at the same size and framing. A full body beside a portrait cannot be judged for a face (her note of 8 December).
+5. **One change against a drawn control:** the control is a picture, never an assumption.
+6. **The model and the creator's settings:** Krea 2 Turbo at 8 steps and CFG 1, MOSS SNOFS at 50 steps and CFG 3, each from its own guidance. A LoRA runs on the base it was trained on.
+7. **The words, built from what we know:** P-1 to P-9, each person's doing names the act and the contact, no clock times or sensations, few colour words, the negative without `nsfw`.
+8. **The check:** the gates run on the exact prompt that draws, and the arm's row states its question, plan, prior and read.
 
 An arm that fails any of these does not draw.
 
 ## The stopping rule
 
 A stage is kept only if its axis improves and no other axis gets worse. Consistency that costs the expression is a loss, as `021595` showed. The plan ends when a reference set plus the kept parts holds both people, her body, the act and both expressions.
+
