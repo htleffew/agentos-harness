@@ -1,5 +1,8 @@
 # Changelog
 
+## 10.0.128
+- **Image pipeline:** Unified scene facts through promptScene with a regression check (`tests/t_scene_fields.js`), synced act vocabulary across the extension and Image Desk, and cleaned shot-call glossary formatting.
+
 ## 10.0.127
 - **Living World banks:** The six pools now carry the full V7.132 reference corpus, 3,195 new entries for 3,403 in all, the controller-vocabulary lines included. The spark wording replaces those terms at send time, and the spark header says to use what fits the scene and ignore the rest.
 

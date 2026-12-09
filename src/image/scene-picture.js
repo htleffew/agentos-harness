@@ -22,11 +22,12 @@
 // not made again. The shot reads the scene saved on the reply. A reply from before per-reply capture gets a record first.
 //
 // Pure: runs in node (tests/t_shot_call.js, tests/t_scene_picture.js). The page is scene-picture-page.js.
-import { VIEWER_PARTS, buildImagePrompt, plainWords, pictureToken, reviseImagePrompt } from './prompt-builder.js';
+import { VIEWER_PARTS, buildImagePrompt, indoorsOf, plainWords, pictureToken, reviseImagePrompt } from './prompt-builder.js';
 export { VIEWER_PARTS };
 import { workflowFor } from './template-resolve.js';
 import { deskJob, drawOnDesk, followOnDesk } from './desk-client.js';
 import { revisionOf, swipeOf } from '../memory/fold.js';
+import { ACTS, actOf } from './act-list.js';
 
 export const PICTURE_KEY = 'ri_picture';
 /** The routing job the shot call runs under (routing.js JOBS and RECOMMENDED_CHAINS). */
@@ -53,6 +54,18 @@ export const SHOT_DEFAULTS = Object.freeze({ shot: 'medium', camera: 'eye level'
 
 /** The words the Picture panel's switch shows (IG11 design item 3). */
 export const POV_WORDS = Object.freeze({ third: 'Third person', first: 'Your eyes' });
+
+// ---------- the one act vocabulary (IG12) ----------
+
+// The act names and their position/contact words, pasted into the shot call's instructions so the caller and the desk's
+// guard read one vocabulary. Built from act-list.js so the two cannot drift.
+const ACTGLOSSARY = Object.entries(ACTS).filter(([, act]) => act.words.length).map(([name, act]) => `${name}: ${act.words.join(', ')}`).join('; ');
+
+/** The act the built request names, resolved once here and carried to the desk so it is not re-derived from prose there. */
+function requestAct(built) {
+    const text = [built.prompt, built.summary, built.loraScene?.action, built.shot].filter(Boolean).join(' ');
+    return actOf(text);
+}
 
 // ---------- one tap, or the prompt first ----------
 
@@ -178,6 +191,7 @@ export const SHOT_SYSTEM = [
     '- place: left, middle or right in the frame.',
     'action is what the people do together, as words that follow "are", or an empty string. contactAction is hug for two clothed people embracing, other for any other contact, none when nobody touches, and unknown when it is unclear.',
     'adult is true only when the moment shows sex or nudity between adults. Then write it as an explicit photo caption would: name the sex act and the position in action, and in each pose and touches say exactly which body parts meet, such as "his penis inside her vagina", "her mouth on his penis" or "her thighs straddling his hips". Never soften it to words like "being intimate" or "making love".',
+    `Name the act and the points of contact from this one list, and keep the whole scene on one act: ` + ACTGLOSSARY,
     'Use the person codes exactly as given. Write no names. Answer with the JSON the schema asks for.',
 ].join('\n');
 
@@ -529,6 +543,25 @@ export function pictureScene({ scene = {}, own = {}, shot = {} } = {}) {
     return { place: place.text, time: time.text, weather: filledText(scene.weather), sources: { place, time } };
 }
 
+/**
+ * The scene facts the prompt builder reads, from the reply's own place and time and what the shot call read from it: the
+ * setting, how much of it shows, the time, the weather, whether it is indoors, and the story names that stay out of the
+ * words. Every key here reaches the prompt or is named out on the receipt (A5, nothing dropped in translation).
+ */
+export function promptScene({ scene = {}, own = {}, shot = {}, environment = '', otherNames = [] } = {}) {
+    const sc = pictureScene({ scene, own, shot });
+    const background = pictureBackground(sc.place, environment, otherNames);
+    return {
+        place: sc.place,
+        background,
+        time: sc.time,
+        weather: sc.weather,
+        // Indoors the light is a lamp's and the sky stays out, as on a backdrop.
+        indoors: indoorsOf(sc.place, typeof environment === 'string' ? environment : ''),
+        properNouns: otherNames,
+    };
+}
+
 /** Keep a setting readable after a story place name is removed. */
 export function pictureBackground(place, environment, names) {
     if (plainWords(place, names)) return '';
@@ -610,6 +643,7 @@ export function revisePicture(built, text) {
 export function pictureJob(built, { profiles, seed = built.seed, everyVariation = false } = {}) {
     const body = deskJob(built, { fn: built.plan?.functionId || built.functionId, profiles, seed });
     body.request.pov = built.pov || 'third';
+    body.request.act = built.act ?? requestAct(built);
     if (built.plan?.recipe) body.recipe = built.plan.recipe;
     if (built.plan?.contactAction) body.request.contactAction = built.plan.contactAction;
     // Her edit of the words the desk writes itself (the panel shows them from the desk's preview) goes as the job's prompt.
@@ -748,7 +782,7 @@ export function recordFromBuilt(built, body) {
         shot: built.shot, shape: built.shape, model: built.model, modelLabel: built.modelLabel, functionId: built.plan?.functionId || built.functionId,
         workflow: built.workflow?.label || null, settings: built.settings, seed: built.seed ?? null, size: [built.width, built.height],
         loras: (built.loras || []).map(l => ({ file: l.file, strength: l.strength, trigger: l.trigger })), prompt: built.prompt, edited: !!built.edited,
-        builtPrompt: built.builtPrompt || null, summary: built.summary, pov: built.pov || 'third', adult: built.adult || null, plan: built.plan || null, warnings: built.warnings || [], body,
+        builtPrompt: built.builtPrompt || null, summary: built.summary, pov: built.pov || 'third', act: built.act ?? body?.request?.act ?? null, adult: built.adult || null, plan: built.plan || null, warnings: built.warnings || [], body,
         ...(built.sources ? { sources: built.sources } : {}),
     };
 }

@@ -24,7 +24,7 @@ import { POV_SETTINGS, choosePov, chatPovSetting, setChatPov } from './pov.js';
 import { cancelDeskJob, deskCard, drawOnDesk, followOnDesk, getDeskJob, previewOnDesk, trainOnDesk } from './desk-client.js';
 import {
     EARLIER_MESSAGES, POV_WORDS, PictureError, RETRY_MS, SHOT_JOB, addPictureTokens, buildPicture, builderPeople, cardFacts, ADULT_SETTINGS, ADULT_WORDS, adultShot, chatAdultSetting, setChatAdult, everyVariationOn, faceFixJob, fixablePeople, nextNumber, trainLetter,
-    comparePictures, ownScene, pendingComparison, peopleSources, pictureBackground, pictureReceipt, pictureScene, pictureVersions, recoveryRedraw, removePicture, redrawWords, savePictureComparison, setPendingComparison,
+    comparePictures, ownScene, pendingComparison, peopleSources, pictureBackground, pictureReceipt, pictureScene, pictureVersions, promptScene, recoveryRedraw, removePicture, redrawWords, savePictureComparison, setPendingComparison,
     pictureJob, pictureOf, picturesOf, planPerson, planPicture, promptFirstOn, readShot, receiptLines, recordFromBuilt, revisePicture,
     sendPicture, shotRequest, storePicture, targetOf, waitNote, waitingPictures, peopleCodes, spellShot,
 } from './scene-picture.js';
@@ -206,10 +206,7 @@ async function compose(cast, shotInfo, pov, { seed = Math.floor(Math.random() * 
     const viewer = persona ? builderPeople({ people: [persona] }, cast.sheets, inputs)[0] : null;
     // The reply's own place and time, else what the shot call read from it, else what earlier replies carry (B77).
     const sc = pictureScene({ scene: cast.scene, own: cast.own || {}, shot });
-    const background = pictureBackground(sc.place, cast.scene.environment, cast.otherNames);
-    // Indoors the light is a lamp's and the sky stays out, as on a backdrop.
-    const indoors = indoorsOf(sc.place, typeof cast.scene.environment === 'string' ? cast.scene.environment : '');
-    const scene = { place: sc.place, background, time: sc.time, weather: sc.weather, indoors, properNouns: cast.otherNames };
+    const scene = promptScene({ scene: cast.scene, own: cast.own || {}, shot, environment: cast.scene.environment, otherNames: cast.otherNames });
     const built = buildPicture({ profiles: p, plan, people, viewer, scene, shot, pov, seed, custom: settings().imagePrompts || null });
     built.sources = { ...sc.sources, ...peopleSources(people, shot, shotInfo.codes || []) };
     return { plan, built };

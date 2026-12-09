@@ -361,7 +361,7 @@ function prepare(people, { names, strict, refModel, profile, practice, profiles,
             height, bandText: lookHasHeight ? '' : bandWords(height.band, p.sex), makeup, outfit, doing, holding, location,
             condition: /^(?:none|unknown)$/i.test(condition) ? '' : condition,
             expression: faceHidden ? '' : plainWords(p.expression || '', names), gaze: faceHidden ? '' : p.gaze || '', faceHidden, nude: p.nude === true, nudeWords,
-            refs: (p.refs || []).filter(r => r && r.file), known: (p.refs || []).some(r => r && r.file), position: p.position, lora, bareFace: p.makeup === 'none',
+            touches: plainWords(p.touches || '', names), refs: (p.refs || []).filter(r => r && r.file), known: (p.refs || []).some(r => r && r.file), position: p.position, lora, bareFace: p.makeup === 'none',
         };
     });
     // Order left to right: an explicit position first, then capture's order.
@@ -834,6 +834,7 @@ function loraScene(people, frame, parts, scene, out, names) {
             look: p.look, makeup: p.bareFace ? 'none' : p.makeup || '', outfit: p.outfit,
             ...(p.nude ? { nude: true } : {}),
             ...(parts.individualActions[i] ? { doing: parts.individualActions[i] } : {}),
+            ...(p.touches ? { touches: p.touches } : {}),
             ...(p.holding ? { holding: p.holding } : {}),
             ...(p.expression ? { expression: p.expression } : {}), ...(p.gaze ? { gaze: p.gaze } : {}),
             ...(p.condition ? { condition: p.condition } : {}),
